@@ -17,6 +17,16 @@ java -cp "$api_cp" org.junit.platform.console.ConsoleLauncher execute \
 
 # Run with the PDP's Jersey 2 and Tomcat ahead of the Ranger Admin libraries.
 cp='/oracle/pdp/classes:/oracle/pdp/lib/*:/oracle/classes:/oracle/resources:/oracle/lib/*:/oracle/jupiter.jar'
+calendar=/fixtures/requestscripts/date-calendar
+for zone in UTC America/New_York Europe/Berlin Australia/Lord_Howe; do
+    java -Duser.timezone="$zone" -cp "$cp" org.apache.ranger.plugin.policyengine.ScriptCalendarOracle "$calendar/fields.json"
+done
+for profile in utc new-york; do
+    zone=UTC
+    if [ "$profile" = new-york ]; then zone=America/New_York; fi
+    java -Duser.timezone="$zone" --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+        EmbeddedHttpOracle "$calendar/http-$profile.json" "$calendar/policies.json" "/results/java-http-calendar-$profile.json"
+done
 java -cp "$cp" org.junit.platform.console.ConsoleLauncher execute \
     --disable-banner --disable-ansi-colors --details=summary --include-engine=junit-jupiter --fail-if-no-tests \
     --select-class org.apache.ranger.authz.embedded.TestRangerAuthzConfig \

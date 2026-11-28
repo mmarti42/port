@@ -51,7 +51,7 @@ func checkEmbeddedHTTP(t *testing.T, root, suite string, want int) {
 		return value
 	}
 	var f struct {
-		Snapshot, RolesFile, UserStoreFile                          string
+		Snapshot, RolesFile, UserStoreFile, TagsFile                string
 		NameTransformation, UseRangerGroups, ConvertEmailToUsername bool
 		Cases                                                       []struct {
 			Name, Path, Caller, Body string
@@ -74,7 +74,7 @@ func checkEmbeddedHTTP(t *testing.T, root, suite string, want int) {
 		if phase == "restore" {
 			err = store.RestoreCache()
 		} else {
-			err = store.InstallDocuments(policystore.Documents{Policies: read(f.Snapshot), Roles: read(f.RolesFile), UserStore: read(f.UserStoreFile)})
+			err = store.InstallDocuments(policystore.Documents{Policies: read(f.Snapshot), Roles: read(f.RolesFile), UserStore: read(f.UserStoreFile), Tags: read(f.TagsFile)})
 		}
 		if err != nil {
 			t.Fatal(err)

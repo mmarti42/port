@@ -1,0 +1,39 @@
+{
+  "serviceName": "gpdb_dev",
+  "tagVersion": 1,
+  "tagDefinitions": {
+    "1": {
+      "id": 1,
+      "name": "CALENDAR"
+    }
+  },
+  "tags": {
+    "1": {
+      "id": 1,
+      "type": "CALENDAR",
+      "attributes": {
+        "until": "２０２８- ２-２９T ４:٥:\t६.७Z"
+      }
+    }
+  },
+  "serviceResources": [
+    {
+      "id": 31,
+      "serviceName": "gpdb_dev",
+      "resourceElements": {
+        "database": {
+          "values": [
+            "tagvalue",
+            "tagold",
+            "tagfuture"
+          ]
+        }
+      }
+    }
+  ],
+  "resourceToTagIds": {
+    "31": [
+      1
+    ]
+  }
+}

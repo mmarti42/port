@@ -1,7 +1,6 @@
 package validityschedule
 
 import (
-	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -20,36 +19,17 @@ func parseDate(s string, local *time.Location) (time.Time, bool) {
 			}
 			s = s[1:]
 		}
-		s = strings.TrimLeft(s, " \t")
-		var negative bool
-		s, negative = strings.CutPrefix(s, "-")
-		rest := s
-		for len(rest) > 0 {
-			r, width := utf8.DecodeRuneInString(rest)
-			digit := decimalDigit(r)
-			if digit < 0 {
-				break
-			}
-			fields[i] = fields[i]*10 + digit
-			if fields[i] > limit {
-				return time.Time{}, false
-			}
-			rest = rest[width:]
-		}
-		if len(s) == len(rest) || negative && fields[i] != 0 {
+		number, rest, ok := CalendarNumber(s, limit)
+		if !ok || number < 0 || number > limit {
 			return time.Time{}, false
 		}
+		fields[i] = number
 		s = rest
 	}
-	y, m, d := fields[0], time.Month(fields[1]), fields[2]
-	if y == 0 || m == 0 || d == 0 {
+	if fields[0] == 0 || fields[1] == 0 || fields[2] == 0 {
 		return time.Time{}, false
 	}
-	t := wallTime(y, m, d, fields[3], fields[4], local).Add(time.Duration(fields[5]) * time.Second)
-	// Both civil dates outside the calendar and times skipped by a timezone
-	// transition normalize to a different local time in time.Date.
-	ok := t.Year() == y && t.Month() == m && t.Day() == d && t.Hour() == fields[3] && t.Minute() == fields[4] && t.Second() == fields[5]
-	return t, ok
+	return LocalCalendarTime(fields[0], fields[1], fields[2], fields[3], fields[4], fields[5], 0, local)
 }
 
 // DecimalFormat reads Character.digit(char, 10) one UTF-16 unit at a time.

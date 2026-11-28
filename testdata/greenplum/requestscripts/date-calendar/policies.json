@@ -1,0 +1,487 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 7,
+  "serviceDef": {
+    "name": "greenplum",
+    "id": 100,
+    "options": {
+      "enableImplicitConditionExpression": "true"
+    },
+    "resources": [
+      {
+        "itemId": 1,
+        "name": "database",
+        "type": "string",
+        "level": 1,
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      }
+    ],
+    "policyConditions": [
+      {
+        "itemId": 1,
+        "name": "_expression",
+        "evaluator": "org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator"
+      }
+    ],
+    "contextEnrichers": [
+      {
+        "itemId": 1,
+        "name": "tags",
+        "enricher": "org.apache.ranger.plugin.contextenricher.RangerTagEnricher",
+        "enricherOptions": {
+          "tagRetrieverClassName": "org.apache.ranger.plugin.contextenricher.RangerAdminTagRetriever"
+        }
+      }
+    ]
+  },
+  "policies": [
+    {
+      "id": 63800,
+      "version": 7,
+      "name": "date-before",
+      "resources": {
+        "database": {
+          "values": [
+            "before"
+          ]
+        }
+      },
+      "isAuditEnabled": true,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "ctx.isAccessTimeBefore('２０２７/０２/０３ ４:５:６', 'UTC')"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 63801,
+      "version": 7,
+      "name": "date-after",
+      "resources": {
+        "database": {
+          "values": [
+            "after"
+          ]
+        }
+      },
+      "isAuditEnabled": true,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "ctx.isAccessTimeAfter('२०२७/ २/\t३  ४:५:६', 'UTC')"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 63802,
+      "version": 7,
+      "name": "date-between",
+      "resources": {
+        "database": {
+          "values": [
+            "between"
+          ]
+        }
+      },
+      "isAuditEnabled": true,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "ctx.isAccessTimeBetween('2027/2/3 4: 5:6', '2027/2/3 4: 6:7', 'UTC')"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 63803,
+      "version": 7,
+      "name": "date-spring",
+      "resources": {
+        "database": {
+          "values": [
+            "spring"
+          ]
+        }
+      },
+      "isAuditEnabled": true,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "ctx.isAccessTimeAfter('2027/3/14 2:30:00')"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 63804,
+      "version": 7,
+      "name": "date-fall",
+      "resources": {
+        "database": {
+          "values": [
+            "fall"
+          ]
+        }
+      },
+      "isAuditEnabled": true,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "ctx.isAccessTimeBefore('2027/11/7 1:30:00')"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 63805,
+      "version": 7,
+      "name": "date-strictgap",
+      "resources": {
+        "database": {
+          "values": [
+            "strictgap"
+          ]
+        }
+      },
+      "isAuditEnabled": true,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "ctx.getAsDate('2027-3-14T2:30:0.000Z') == null"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 63806,
+      "version": 7,
+      "name": "date-strictfall",
+      "resources": {
+        "database": {
+          "values": [
+            "strictfall"
+          ]
+        }
+      },
+      "isAuditEnabled": true,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "ctx.getAsDate('2027-11-7T1:30:0.123Z') != null"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 63807,
+      "version": 7,
+      "name": "date-lenient",
+      "resources": {
+        "database": {
+          "values": [
+            "lenient"
+          ]
+        }
+      },
+      "isAuditEnabled": true,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "ctx.isAccessTimeAfter('2027/2/29 11:2', 'PST')"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 63808,
+      "version": 7,
+      "name": "date-tagvalue",
+      "resources": {
+        "database": {
+          "values": [
+            "tagvalue"
+          ]
+        }
+      },
+      "isAuditEnabled": true,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "ctx.getTagAttributeAsDate('CALENDAR','until') != null && ctx.getTagAttributeAsDate('CALENDAR','until').equals(ctx.getAsDate('2028-2-29T4:5:6.7Z'))"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 63809,
+      "version": 7,
+      "name": "date-tagold",
+      "resources": {
+        "database": {
+          "values": [
+            "tagold"
+          ]
+        }
+      },
+      "isAuditEnabled": true,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "ctx.isAccessedAfter('CALENDAR','until')"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 63810,
+      "version": 7,
+      "name": "date-tagfuture",
+      "resources": {
+        "database": {
+          "values": [
+            "tagfuture"
+          ]
+        }
+      },
+      "isAuditEnabled": true,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "ctx.isAccessedBefore('CALENDAR','until')"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 63811,
+      "version": 7,
+      "name": "date-missing",
+      "resources": {
+        "database": {
+          "values": [
+            "missing"
+          ]
+        }
+      },
+      "isAuditEnabled": true,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "ctx.getTagAttributeAsDate('MISSING','until') == null"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 63812,
+      "version": 7,
+      "name": "date-strictbad",
+      "resources": {
+        "database": {
+          "values": [
+            "strictbad"
+          ]
+        }
+      },
+      "isAuditEnabled": true,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "ctx.getAsDate('2027/2/29') != null"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,15 +1,12 @@
 package policyevaluator
 
 import (
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/mmarti42/port/internal/model"
 )
-
-var rangeDate = regexp.MustCompile("^ *(-?[0-9]+)/(-?[0-9]+)/(-?[0-9]+)(?: +(-?[0-9]+):(-?[0-9]+)(?::(-?[0-9]+))?)?")
 
 // java.time.ZoneId.SHORT_IDS supplies the regional meanings of the legacy
 // three-letter IDs accepted by java.util.TimeZone in the Ranger script API.
@@ -72,28 +69,22 @@ func scriptTimeZone(name string) *time.Location {
 // RangerTimeRangeChecker uses lenient SimpleDateFormat and adjusts offsets
 // at the parsed instant. An unrecognized Java time-zone ID falls back to GMT.
 func rangeBound(text, zone string) int64 {
-	m := rangeDate.FindStringSubmatch(text)
-	if m == nil {
-		return -1
-	}
-	var n [6]int
-	for i, v := range m[1:] {
-		if v != "" {
-			num, err := strconv.Atoi(v)
-			if err != nil || num > 100000 || num < -100000 {
-				return -1
-			}
-			n[i] = num
+	for _, layout := range [...]string{"Y/M/D h:m:s", "Y/M/D h:m", "Y/M/D"} {
+		at, status := scriptCalendarDate(text, layout, 100000, true)
+		if status == calendarOutsideLimit {
+			return -1
 		}
+		if status != calendarParsed {
+			continue
+		}
+		if !model.JavaBlank(zone) {
+			_, src := at.Zone()
+			_, target := at.In(scriptTimeZone(zone)).Zone()
+			at = at.Add(time.Duration(src-target) * time.Second)
+		}
+		return at.UnixMilli()
 	}
-	at := time.Date(n[0], time.Month(n[1]), n[2], n[3], n[4], n[5], 0, time.Local)
-	if !model.JavaBlank(zone) {
-		loc := scriptTimeZone(zone)
-		_, src := at.Zone()
-		_, target := at.In(loc).Zone()
-		at = at.Add(time.Duration(src-target) * time.Second)
-	}
-	return at.UnixMilli()
+	return -1
 }
 
 func inTimeRange(at time.Time, start, end, zone string) bool {

@@ -12,6 +12,8 @@
 
 В общем прогоне `-schedule-oracle` сравнивает окна по дню недели и месяца. Эталон включает 240 расписаний и 289 моментов с шагом в 15 минут на расписание. Шаг по календарным дням воспроизводит `GregorianCalendar.add(DAY_OF_MONTH)`; сложение часов и минут идёт по прошедшему времени. [Генератор Apache-наблюдений](../../oracle/condition/ScheduleCalendarOracle.java) · [Операция календаря OpenJDK 17](https://github.com/openjdk/jdk17u/blob/master/src/java.base/share/classes/java/util/GregorianCalendar.java)
 
+Для методов времени скриптов `ScriptCalendarOracle` запускает оригинальные классы в четырёх отдельных JVM. Сверяются 432 строки границ интервала и 96 строк дат тегов, затем 48 полных HTTP-ответов в UTC и Нью-Йорке. `TestGreenplumScriptCalendarHTTP` повторяет каждый запрос до и после восстановления кеша. [Описание полей и команды](../../testdata/greenplum/requestscripts/date-calendar/README.md)
+
 | Проверка | Команда |
 |---|---|
 | Все рабочие Go-тесты | `docker compose run --rm dev` |

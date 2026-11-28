@@ -1,8 +1,6 @@
 package policyevaluator
 
 import (
-	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -12,29 +10,11 @@ import (
 
 // SimpleDateFormat.parse accepts variable-width decimal components and stops
 // at the end of the matched pattern. Atlas' trailing Z is a literal.
-var tagDatePatterns = []*regexp.Regexp{
-	regexp.MustCompile("^([0-9]+)-([0-9]+)-([0-9]+)T([0-9]+):([0-9]+):([0-9]+)[.]([0-9]+)Z"),
-	regexp.MustCompile("^([0-9]+)/([0-9]+)/([0-9]+)"),
-}
-
 func parseTagDate(value string) (time.Time, bool) {
-	for _, pattern := range tagDatePatterns {
-		match := pattern.FindStringSubmatch(value)
-		if match == nil {
+	for _, layout := range [...]string{"Y/M/D", "Y-M-DTh:m:s.fZ"} {
+		at, status := scriptCalendarDate(value, layout, 999999, false)
+		if status != calendarParsed {
 			continue
-		}
-		var values [7]int
-		for i, text := range match[1:] {
-			n, err := strconv.Atoi(text)
-			if err != nil || n > 999999 {
-				return time.Time{}, false
-			}
-			values[i] = n
-		}
-		y, m, d, h, min, sec, ms := values[0], time.Month(values[1]), values[2], values[3], values[4], values[5], values[6]
-		at := time.Date(y, m, d, h, min, sec, ms*1000000, time.Local)
-		if y == 0 || at.Year() != y || at.Month() != m || at.Day() != d || at.Hour() != h || at.Minute() != min || at.Second() != sec || ms > 999 {
-			return time.Time{}, false
 		}
 		// StringUtil.getUTCDateForLocalDate subtracts the local offset at
 		// evaluation time (including the current daylight-saving offset).

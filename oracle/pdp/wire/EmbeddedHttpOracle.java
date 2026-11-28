@@ -32,7 +32,7 @@ public final class EmbeddedHttpOracle {
     for (String suffix : List.of("_tag", "_roles", "_userstore"))
       Files.writeString(
           resources.resolve("gpdb_dev" + suffix + ".json"), "{\"serviceName\":\"gpdb_dev\"}");
-    for (var entry : Map.of("rolesFile", "_roles", "userStoreFile", "_userstore").entrySet()) {
+    for (var entry : Map.of("rolesFile", "_roles", "userStoreFile", "_userstore", "tagsFile", "_tag").entrySet()) {
       if (fixture.has(entry.getKey())) {
         Path document = Path.of(args[0]).resolveSibling(fixture.get(entry.getKey()).getAsString());
         Files.copy(
