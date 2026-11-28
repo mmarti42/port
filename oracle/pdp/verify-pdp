@@ -2,6 +2,7 @@
 set -eu
 
 sh /oracle/stock-model/verify
+sh /oracle/resource-paths/verify
 
 # authz-api's factory tests run on its own module classpath. In particular,
 # the default embedded implementation is absent in the original factory test.

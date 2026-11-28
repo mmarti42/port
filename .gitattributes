@@ -23,3 +23,5 @@ testdata/apache/test_hive/*.properties -text -whitespace
 testdata/apache/policyengine/*.json -text -whitespace
 internal/geolocation/data/*.txt -text -whitespace
 internal/thirdparty/goja/direct-eval.patch -text -whitespace
+oracle/resource-paths/src/*.java -text -whitespace
+oracle/resource-paths/fixtures/** -text -whitespace

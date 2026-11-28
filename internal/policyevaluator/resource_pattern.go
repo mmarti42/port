@@ -24,15 +24,14 @@ const (
 // The matcher class is selected from the policy text before substitution. A
 // '*' in a user attribute cannot turn an exact string matcher into a wildcard.
 type resourcePattern struct {
-	kind                  patternKind
-	template              expressionTemplate
-	ignoreCase, tokens    bool
-	wildcard              *regexp.Regexp
-	caseSensitiveWildcard *regexp.Regexp
-	quoteChars            string
-	delimiters            tokenDelimiters
-	pathSeparator         rune
-	url                   bool
+	kind               patternKind
+	template           expressionTemplate
+	ignoreCase, tokens bool
+	wildcard           []filenameToken
+	quoteChars         string
+	delimiters         tokenDelimiters
+	pathSeparator      rune
+	url                bool
 }
 
 func newResourcePattern(value string, def resourceDef, recursive bool) (resourcePattern, error) {
@@ -80,18 +79,8 @@ func newResourcePattern(value string, def resourceDef, recursive bool) (resource
 		}
 	}
 	p.tokens = def.replaceTokens && (len(p.template.parts) > 0 || p.delimiters.hasToken(value))
-	if p.kind == wildcardPattern && !p.dynamic() && utf8.ValidString(value) {
-		var err error
-		p.wildcard, err = wildcardRegex(value, p.ignoreCase)
-		if err != nil {
-			return p, err
-		}
-		if p.quoteChars != "" {
-			p.caseSensitiveWildcard, err = wildcardRegex(value, false)
-			if err != nil {
-				return p, err
-			}
-		}
+	if (p.kind == wildcardPattern || p.kind == recursiveWildcardPattern) && !p.dynamic() {
+		p.wildcard = filenameTokens(value)
 	}
 	return p, nil
 }
@@ -111,11 +100,8 @@ func (p resourcePattern) matches(value string, r model.AccessRequest) (bool, err
 	first, _ := utf8.DecodeRuneInString(value)
 	quoted := p.quoteChars != "" && strings.ContainsRune(p.quoteChars, first)
 	ignoreCase := p.ignoreCase && !quoted
-	if p.wildcard != nil && utf8.ValidString(value) {
-		if quoted {
-			return p.caseSensitiveWildcard.MatchString(value), nil
-		}
-		return p.wildcard.MatchString(value), nil
+	if p.kind == wildcardPattern && p.wildcard != nil {
+		return matchesFilename(p.wildcard, value, ignoreCase), nil
 	}
 	expected, err := p.template.resolve(r)
 	if err != nil {
@@ -124,24 +110,25 @@ func (p resourcePattern) matches(value string, r model.AccessRequest) (bool, err
 	if p.tokens {
 		expected = p.delimiters.replace(expected, r, false)
 	}
+	if p.kind == wildcardPattern || p.kind == recursiveWildcardPattern {
+		tokens := p.wildcard
+		if tokens == nil {
+			tokens = filenameTokens(expected)
+		}
+		match := func(text string) bool { return matchesFilename(tokens, text, ignoreCase) }
+		if p.kind == recursiveWildcardPattern {
+			if p.url {
+				return recursiveURLMatch(value, match, p.pathSeparator), nil
+			}
+			return recursiveWildcardMatch(value, expected, match, ignoreCase, p.pathSeparator), nil
+		}
+		return match(value), nil
+	}
 	if !utf8.ValidString(value) || !utf8.ValidString(expected) {
 		value, expected, err = matchableJavaStrings(value, expected)
 		if err != nil {
 			return false, err
 		}
-	}
-	if p.kind == wildcardPattern || p.kind == recursiveWildcardPattern {
-		re, err := wildcardRegex(expected, ignoreCase)
-		if err != nil {
-			return false, err
-		}
-		if p.kind == recursiveWildcardPattern {
-			if p.url {
-				return recursiveURLMatch(value, re, p.pathSeparator), nil
-			}
-			return recursiveWildcardMatch(value, expected, re, ignoreCase, p.pathSeparator), nil
-		}
-		return re.MatchString(value), nil
 	}
 	if ignoreCase {
 		value, expected = strings.ToLower(value), strings.ToLower(expected)
@@ -162,7 +149,7 @@ func (p resourcePattern) matches(value string, r model.AccessRequest) (bool, err
 
 // RangerURLResourceMatcher keeps the scheme while testing each complete
 // resource prefix. Its scheme test requires :// and rejects :/// anywhere.
-func recursiveURLMatch(input string, re *regexp.Regexp, sep rune) bool {
+func recursiveURLMatch(input string, match func(string) bool, sep rune) bool {
 	url := strings.TrimSpace(input)
 	if !strings.Contains(url, "://") || strings.Contains(url, ":///") {
 		return false
@@ -173,7 +160,7 @@ func recursiveURLMatch(input string, re *regexp.Regexp, sep rune) bool {
 	}
 	parts := strings.FieldsFunc(url[colon+2:], func(c rune) bool { return c == sep })
 	if len(parts) == 0 {
-		return re.MatchString(input)
+		return match(input)
 	}
 	var prefix strings.Builder
 	prefix.WriteString(url[:colon+3])
@@ -182,23 +169,23 @@ func recursiveURLMatch(input string, re *regexp.Regexp, sep rune) bool {
 	}
 	for i, part := range parts {
 		prefix.WriteString(part)
-		if re.MatchString(prefix.String()) {
+		if match(prefix.String()) {
 			return true
 		}
 		if i < len(parts)-1 || strings.HasSuffix(url, string(sep)) {
 			prefix.WriteRune(sep)
 		}
 	}
-	return re.MatchString(prefix.String())
+	return match(prefix.String())
 }
 
 // RangerPathResourceMatcher.isRecursiveWildCardMatch tests each complete path
 // prefix, including a trailing separator before a terminal star.
-func recursiveWildcardMatch(value, pattern string, re *regexp.Regexp, ignoreCase bool, separator rune) bool {
+func recursiveWildcardMatch(value, pattern string, match func(string) bool, ignoreCase bool, separator rune) bool {
 	split := func(s string) []string { return strings.FieldsFunc(s, func(r rune) bool { return r == separator }) }
 	parts, expected := split(value), split(pattern)
 	if len(parts) == 0 {
-		return value != "" && re.MatchString(value)
+		return value != "" && match(value)
 	}
 	var prefix strings.Builder
 	if strings.HasPrefix(value, string(separator)) {
@@ -213,7 +200,7 @@ func recursiveWildcardMatch(value, pattern string, re *regexp.Regexp, ignoreCase
 				return false
 			}
 		}
-		if !literal && re.MatchString(prefix.String()) {
+		if !literal && match(prefix.String()) {
 			return true
 		}
 		prefix.WriteRune(separator)

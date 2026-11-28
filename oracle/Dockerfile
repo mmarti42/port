@@ -63,4 +63,9 @@ RUN cd /oracle/stock-model && sha256sum -c sources.sha256 && mkdir -p classes \
     && javac -encoding UTF-8 -cp '/oracle/pdp/classes:/oracle/pdp/lib/*:/oracle/classes:/oracle/lib/*:/oracle/jupiter.jar' \
         -d classes $(find src -name '*.java') StockModelOracle.java StockRefreshOracle.java
 
+COPY resource-paths/ /oracle/resource-paths/
+RUN cd /oracle/resource-paths && sha256sum -c sources.sha256 && mkdir -p classes \
+    && javac -proc:none -encoding UTF-8 -cp '/oracle/classes:/oracle/pdp/lib/*:/oracle/lib/*:/oracle/jupiter.jar' \
+        -d classes src/*.java FilenamePatternOracle.java
+
 ENTRYPOINT ["ranger-oracle"]

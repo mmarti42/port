@@ -1068,17 +1068,31 @@
       "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
       "literalFixtures": [],
       "greenplumApplicability": "implementation-specific-cache",
-      "applicabilityBasis": "Проверяет bounded Java CacheMap. Go не использует этот класс. Видимые cache/refresh/lazy evaluator эффекты требуют отдельных regression, прямой Java LRU контейнер не считается public API.",
+      "applicabilityBasis": "Метод вставляет и читает строки из внутреннего кеша Java. Неожиданное значение записывается в лог, JUnit assertion отсутствует.",
       "goNavigation": [
         "internal/policystore",
         "internal/refresher"
       ],
-      "nextCandidatePriority": "review-by-method",
-      "additionalFreeze": null,
+      "nextCandidatePriority": "registered-resource-paths",
+      "additionalFreeze": {
+        "status": "original-methods-passed-in-Docker",
+        "methods": [
+          "runTests"
+        ],
+        "sourcePath": "oracle/resource-paths/src/TestCacheMap.java",
+        "sourceSha256": "8bbdbf73a37c107e5e27f1d134b5e498aa1da4be523b1cb835ffbb24558d458c",
+        "sourceChanged": false,
+        "evidence": [
+          "oracle/resource-paths/verify",
+          "oracle/resource-paths/sources.sha256"
+        ],
+        "commandRefs": [
+          "resource-paths-java"
+        ],
+        "comparedInGo": "The test exercises the original Java cache. Its internal keys have no equivalent field in a Greenplum authorization response."
+      },
       "baselineCommandRefs": [],
-      "uncoveredDeclaredMethods": [
-        "runTests"
-      ]
+      "uncoveredDeclaredMethods": []
     },
     {
       "class": "org.apache.ranger.plugin.policyengine.TestPathResourceTrie",
@@ -1097,20 +1111,34 @@
       "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
       "literalFixtures": [],
       "greenplumApplicability": "core-resource-semantics",
-      "applicabilityBasis": "Обычные строковые ресурсы и иерархии влияют на Greenplum ACCESS/permissions. Element SELF_OR_CHILD/SELF_OR_PREFIX и Java collections не создаются публичным embedded JSON, их отмечать отдельно.",
+      "applicabilityBasis": "Индекс Java выбирает кандидатов для SELF, SELF_OR_CHILD и SELF_OR_PREFIX. Публичный embedded API использует SELF на отдельном элементе. Проверяются его решения и поля HTTP-ответа для путей и обычных имён.",
       "goNavigation": [
         "internal/policyevaluator",
         "internal/securityzone",
         "internal/policystore/resource.go"
       ],
-      "nextCandidatePriority": "high",
-      "additionalFreeze": null,
+      "nextCandidatePriority": "registered-resource-paths",
+      "additionalFreeze": {
+        "status": "original-methods-passed-in-Docker",
+        "methods": [
+          "testChildrenScope",
+          "testPrefixScope",
+          "testSelfScope"
+        ],
+        "sourcePath": "oracle/resource-paths/src/TestPathResourceTrie.java",
+        "sourceSha256": "43fae2ca398c29080623a679d08733099c7d0f8f098c227a596b0b3b0899e6dc",
+        "sourceChanged": false,
+        "evidence": [
+          "oracle/resource-paths/verify",
+          "oracle/resource-paths/sources.sha256"
+        ],
+        "commandRefs": [
+          "resource-paths-java"
+        ],
+        "comparedInGo": "A separate Greenplum HTTP suite compares final decisions and ACL fields under SELF. Native Go does not expose the candidate set."
+      },
       "baselineCommandRefs": [],
-      "uncoveredDeclaredMethods": [
-        "testChildrenScope",
-        "testPrefixScope",
-        "testSelfScope"
-      ]
+      "uncoveredDeclaredMethods": []
     },
     {
       "class": "org.apache.ranger.plugin.policyengine.TestPolicyACLs",
@@ -1375,18 +1403,32 @@
         "/policyengine/test_compare_policyengines.json"
       ],
       "greenplumApplicability": "core-policy-or-update",
-      "applicabilityBasis": "Может влиять на ACL, выбор политики, обогащение или обновление поколения. Для Hive-only/native-only входов нужна отдельная оценка wire достижимости.",
+      "applicabilityBasis": "Исходный тест сравнивает попарно Java-репозитории и структуры обработчиков тегов для двух наборов снимков.",
       "goNavigation": [
         "internal/policystore",
         "internal/resourceacl",
         "internal/authz"
       ],
-      "nextCandidatePriority": "review-by-method",
-      "additionalFreeze": null,
+      "nextCandidatePriority": "registered-resource-paths",
+      "additionalFreeze": {
+        "status": "original-methods-passed-in-Docker",
+        "methods": [
+          "testComparePolicyEngines"
+        ],
+        "sourcePath": "oracle/resource-paths/src/TestPolicyEngineComparison.java",
+        "sourceSha256": "c200b75ad771ddbfe34e8fbf805ab6ec9e11199fdcffe256a05d7270d3decd85",
+        "sourceChanged": false,
+        "evidence": [
+          "oracle/resource-paths/verify",
+          "oracle/resource-paths/sources.sha256"
+        ],
+        "commandRefs": [
+          "resource-paths-java"
+        ],
+        "comparedInGo": "Java repository equivalence is an internal inspection API. Greenplum HTTP responses are checked independently."
+      },
       "baselineCommandRefs": [],
-      "uncoveredDeclaredMethods": [
-        "testComparePolicyEngines"
-      ]
+      "uncoveredDeclaredMethods": []
     },
     {
       "class": "org.apache.ranger.plugin.policyengine.TestPolicyEngineForDeltas",
@@ -1528,18 +1570,32 @@
         "/policyengine/plugin/test_auth_context.json"
       ],
       "greenplumApplicability": "core-policy-or-update",
-      "applicabilityBasis": "Может влиять на ACL, выбор политики, обогащение или обновление поколения. Для Hive-only/native-only входов нужна отдельная оценка wire достижимости.",
+      "applicabilityBasis": "Проверяется карта с двумя исходными Java-объектами обогащения Hive. Публичный API Greenplum не возвращает эту карту.",
       "goNavigation": [
         "internal/policystore",
         "internal/resourceacl",
         "internal/authz"
       ],
-      "nextCandidatePriority": "high",
-      "additionalFreeze": null,
+      "nextCandidatePriority": "registered-resource-paths",
+      "additionalFreeze": {
+        "status": "original-methods-passed-in-Docker",
+        "methods": [
+          "testRangerAuthContext"
+        ],
+        "sourcePath": "oracle/resource-paths/src/TestRangerAuthContext.java",
+        "sourceSha256": "3d00a34fdafb57a804cab12d975f23fe7ed5d8639aeaaef1a0a5e8043fa47cf6",
+        "sourceChanged": false,
+        "evidence": [
+          "oracle/resource-paths/verify",
+          "oracle/resource-paths/sources.sha256"
+        ],
+        "commandRefs": [
+          "resource-paths-java"
+        ],
+        "comparedInGo": "Java-only registration of ProjectProvider and TagEnricher. Native response comparisons do not create a Hive ProjectProvider."
+      },
       "baselineCommandRefs": [],
-      "uncoveredDeclaredMethods": [
-        "testRangerAuthContext"
-      ]
+      "uncoveredDeclaredMethods": []
     },
     {
       "class": "org.apache.ranger.plugin.policyengine.TestRangerPluginCapability",
@@ -3182,7 +3238,19 @@
       "refreshVersionSteps": 6
     }
   },
+  "stockResourcePathSuite": {
+    "baseCommit": "dfa456f85de6c8d0c805401b4a33a2caee97ae1d",
+    "originalClasses": 4,
+    "declaredMethodsPassed": 6,
+    "runner": "oracle/resource-paths/verify",
+    "fixtures": "testdata/greenplum/resource-paths/README.md",
+    "filenameMatchComparisons": 39270,
+    "publicHTTPResponses": 66,
+    "nativeHTTPResponsesInstallAndRestore": 132
+  },
   "commands": {
+    "resource-paths-java": "docker compose --profile verification run --rm --build --entrypoint sh parity /oracle/resource-paths/verify",
+    "resource-paths-go": "docker compose run --rm dev go test -count=1 ./internal/policyevaluator ./internal/pdprest -run 'TestFilenamePatternsAgainstCommonsIO|TestGreenplumResourcePaths'",
     "stock-model-java": "docker compose --profile verification run --rm --build --entrypoint sh parity /oracle/stock-model/verify",
     "stock-model-go": "docker compose run --rm dev go test -count=1 ./internal/policystore ./internal/refresher -run TestStock",
     "full-parity": "docker compose --profile verification run --rm --build parity",

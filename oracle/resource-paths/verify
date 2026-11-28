@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+
+base=/oracle/resource-paths
+cp="$base/classes:$base/fixtures:/oracle/pdp/classes:/oracle/pdp/lib/*:/oracle/classes:/oracle/resources:/oracle/extra:/oracle/lib/*:/oracle/jupiter.jar"
+(cd "$base" && sha256sum -c sources.sha256)
+java -cp "$cp" org.junit.runner.JUnitCore \
+    org.apache.ranger.plugin.policyengine.TestPathResourceTrie \
+    org.apache.ranger.plugin.policyengine.TestPolicyEngineComparison \
+    org.apache.ranger.plugin.policyengine.TestRangerAuthContext \
+    org.apache.ranger.plugin.policyengine.TestCacheMap
+java -cp "$cp" FilenamePatternOracle /fixtures/resource-paths/filename-patterns.json
+java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" EmbeddedHttpOracle \
+    /fixtures/resource-paths/http.json /fixtures/resource-paths/policies.json /results/java-resource-paths.json

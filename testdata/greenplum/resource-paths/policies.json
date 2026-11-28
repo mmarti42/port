@@ -1,0 +1,634 @@
+{
+  "serviceName": "gpdb_dev",
+  "serviceId": 501,
+  "policyVersion": 1,
+  "serviceDef": {
+    "id": 501,
+    "name": "greenplum",
+    "resources": [
+      {
+        "itemId": 1,
+        "type": "string",
+        "name": "database",
+        "level": 1,
+        "isValidLeaf": true
+      },
+      {
+        "itemId": 2,
+        "type": "string",
+        "name": "schema",
+        "parent": "database",
+        "level": 2,
+        "isValidLeaf": true
+      },
+      {
+        "itemId": 3,
+        "type": "string",
+        "name": "table",
+        "parent": "schema",
+        "level": 3,
+        "isValidLeaf": true
+      },
+      {
+        "itemId": 4,
+        "type": "string",
+        "name": "location",
+        "level": 1,
+        "isValidLeaf": true,
+        "matcher": "org.apache.ranger.plugin.resourcematcher.RangerPathResourceMatcher",
+        "recursiveSupported": true,
+        "matcherOptions": {
+          "wildCard": "true",
+          "ignoreCase": "true",
+          "pathSeparatorChar": "/"
+        }
+      },
+      {
+        "itemId": 5,
+        "name": "column",
+        "type": "string",
+        "parent": "table",
+        "level": 4,
+        "isValidLeaf": true
+      },
+      {
+        "itemId": 6,
+        "name": "stage",
+        "type": "string",
+        "level": 1,
+        "isValidLeaf": true,
+        "matcher": "org.apache.ranger.plugin.resourcematcher.RangerPathResourceMatcher",
+        "recursiveSupported": true,
+        "matcherOptions": {
+          "wildCard": "false",
+          "ignoreCase": "false",
+          "pathSeparatorChar": "."
+        }
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      },
+      {
+        "itemId": 2,
+        "name": "insert"
+      },
+      {
+        "itemId": 3,
+        "name": "update"
+      }
+    ],
+    "dataMaskDef": {
+      "resources": [
+        {
+          "name": "database"
+        },
+        {
+          "name": "schema"
+        },
+        {
+          "name": "table"
+        },
+        {
+          "name": "column"
+        }
+      ],
+      "accessTypes": [
+        {
+          "itemId": 1,
+          "name": "select"
+        }
+      ],
+      "maskTypes": [
+        {
+          "itemId": 1,
+          "name": "MASK_CUSTOM"
+        }
+      ]
+    },
+    "rowFilterDef": {
+      "resources": [
+        {
+          "name": "database"
+        },
+        {
+          "name": "schema"
+        },
+        {
+          "name": "table"
+        }
+      ],
+      "accessTypes": [
+        {
+          "itemId": 1,
+          "name": "select"
+        }
+      ]
+    }
+  },
+  "policies": [
+    {
+      "id": 47001,
+      "version": 1,
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "name": "database g?x",
+      "resources": {
+        "database": {
+          "values": [
+            "g?x"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "alice"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 47002,
+      "version": 2,
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "name": "database h??x",
+      "resources": {
+        "database": {
+          "values": [
+            "h??x"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "alice"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 47003,
+      "version": 3,
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "name": "database p*?q",
+      "resources": {
+        "database": {
+          "values": [
+            "p*?q"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "alice"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 47007,
+      "version": 7,
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "name": "database a???b",
+      "resources": {
+        "database": {
+          "values": [
+            "a???b"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "alice"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 47011,
+      "version": 11,
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "name": "location /stage/?/part",
+      "resources": {
+        "location": {
+          "values": [
+            "/stage/?/part"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "alice"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 47012,
+      "version": 12,
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "name": "location /stage/??/part",
+      "resources": {
+        "location": {
+          "values": [
+            "/stage/??/part"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "alice"
+          ],
+          "accesses": [
+            {
+              "type": "insert",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 47013,
+      "version": 13,
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "name": "location /wide*?q",
+      "resources": {
+        "location": {
+          "values": [
+            "/wide*?q"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "alice"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 47014,
+      "version": 14,
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "name": "location /archive/ready",
+      "resources": {
+        "location": {
+          "values": [
+            "/archive/ready"
+          ],
+          "isRecursive": true
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "alice"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 47015,
+      "version": 15,
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "name": "location /landing/df?",
+      "resources": {
+        "location": {
+          "values": [
+            "/landing/df?"
+          ],
+          "isRecursive": true
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "alice"
+          ],
+          "accesses": [
+            {
+              "type": "insert",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 47016,
+      "version": 16,
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "name": "location /src/do*/log?",
+      "resources": {
+        "location": {
+          "values": [
+            "/src/do*/log?"
+          ],
+          "isRecursive": true
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "alice"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 47030,
+      "version": 2,
+      "name": "Escaped table names",
+      "isAuditEnabled": true,
+      "resources": {
+        "database": {
+          "values": [
+            "db/east"
+          ]
+        },
+        "schema": {
+          "values": [
+            "shared/archive"
+          ]
+        },
+        "table": {
+          "values": [
+            "orders/2026",
+            "orders\\nov"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "groups": [
+            "staff"
+          ],
+          "accesses": [
+            {
+              "type": "insert",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 47031,
+      "version": 12,
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "name": "Read table through staff",
+      "resources": {
+        "database": {
+          "values": [
+            "db/east"
+          ]
+        },
+        "schema": {
+          "values": [
+            "shared/archive"
+          ]
+        },
+        "table": {
+          "values": [
+            "orders/2026"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "groups": [
+            "staff"
+          ],
+          "accesses": [
+            {
+              "type": "select"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 47032,
+      "version": 12,
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "name": "Filter dated orders",
+      "resources": {
+        "database": {
+          "values": [
+            "db/east"
+          ]
+        },
+        "schema": {
+          "values": [
+            "shared/archive"
+          ]
+        },
+        "table": {
+          "values": [
+            "orders/2026"
+          ]
+        }
+      },
+      "policyType": 2,
+      "rowFilterPolicyItems": [
+        {
+          "users": [
+            "alice"
+          ],
+          "accesses": [
+            {
+              "type": "select"
+            }
+          ],
+          "rowFilterInfo": {
+            "filterExpr": "tenant_id = 42"
+          }
+        }
+      ]
+    },
+    {
+      "id": 47033,
+      "version": 12,
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "name": "Mask one Java char column",
+      "resources": {
+        "database": {
+          "values": [
+            "db/east"
+          ]
+        },
+        "schema": {
+          "values": [
+            "shared/archive"
+          ]
+        },
+        "table": {
+          "values": [
+            "orders/2026"
+          ]
+        },
+        "column": {
+          "values": [
+            "p?"
+          ]
+        }
+      },
+      "policyType": 1,
+      "dataMaskPolicyItems": [
+        {
+          "users": [
+            "alice"
+          ],
+          "accesses": [
+            {
+              "type": "select"
+            }
+          ],
+          "dataMaskInfo": {
+            "dataMaskType": "MASK_CUSTOM",
+            "conditionExpr": "id > 100",
+            "valueExpr": "'private'"
+          }
+        }
+      ]
+    },
+    {
+      "id": 47034,
+      "version": 12,
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "name": "Deny updates on a two-unit column",
+      "resources": {
+        "database": {
+          "values": [
+            "db/east"
+          ]
+        },
+        "schema": {
+          "values": [
+            "shared/archive"
+          ]
+        },
+        "table": {
+          "values": [
+            "orders/2026"
+          ]
+        },
+        "column": {
+          "values": [
+            "p??"
+          ]
+        }
+      },
+      "denyPolicyItems": [
+        {
+          "users": [
+            "alice"
+          ],
+          "accesses": [
+            {
+              "type": "update"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 47035,
+      "version": 12,
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "name": "Dotted stage with literal asterisk",
+      "resources": {
+        "stage": {
+          "values": [
+            "ingest.*"
+          ],
+          "isRecursive": true
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "alice"
+          ],
+          "accesses": [
+            {
+              "type": "select"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

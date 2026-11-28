@@ -20,11 +20,11 @@ func TestGreenplumUTF16PrincipalHTTP(t *testing.T) {
 		size int
 	}{{"http.json", 161}, {"mapped-http.json", 9}, {"store-http.json", 32}, {"additional-http.json", 63}} {
 		t.Run(suite.name, func(t *testing.T) {
-			checkJavaPrincipalHTTP(t, root, suite.name, suite.size)
+			checkEmbeddedHTTP(t, root, suite.name, suite.size)
 		})
 	}
 }
-func checkJavaPrincipalHTTP(t *testing.T, root, suite string, want int) {
+func checkEmbeddedHTTP(t *testing.T, root, suite string, want int) {
 	t.Helper()
 	read := func(file string) []byte {
 		t.Helper()
