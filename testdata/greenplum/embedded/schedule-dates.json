@@ -1,0 +1,9 @@
+{
+  "serviceName":"gpdb_dev", "policyVersion":11,
+  "serviceDef":{"name":"greenplum","resources":[{"itemId":1,"name":"database","type":"string","level":1,"mandatory":true,"isValidLeaf":true}],"accessTypes":[{"itemId":1,"name":"select"}]},
+  "policies":[
+    {"id":8801,"version":2,"name":"select during short window","isAuditEnabled":true,"resources":{"database":{"values":["short"]}},"validitySchedules":[{"startTime":"2027/2/3 4:5:6","endTime":"2027/2/3 4:5:8","timeZone":"UTC"}],"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}]}]},
+    {"id":8802,"version":2,"name":"select during localized window","isAuditEnabled":true,"resources":{"database":{"values":["localized"]}},"validitySchedules":[{"startTime":" ２０２７/０２/\t０３  ０４:０５:０６","endTime":"٢٠٢٧/٢/٣ ٤:٥:٨","timeZone":"UTC"}],"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}]}]},
+    {"id":8803,"version":2,"name":"select during wide window","isAuditEnabled":true,"resources":{"database":{"values":["wide"]}},"validitySchedules":[{"startTime":"002027/002/003 004:005:006","endTime":"2027/02/03 04:05:08.900","timeZone":"UTC"}],"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}]}]}
+  ]
+}

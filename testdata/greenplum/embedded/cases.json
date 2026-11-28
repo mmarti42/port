@@ -1,4 +1,21 @@
 [
+  {"snapshot":"embedded/schedule-dates.json","expectedDenials":["short/before","short/after","localized/before","localized/after","wide/before","wide/after"],"cases":[
+    {"requestId":"short/before","user":{"name":"reader"},"access":{"resource":{"name":"database:short"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1801627505999}},
+    {"requestId":"short/start","user":{"name":"reader"},"access":{"resource":{"name":"database:short"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1801627506000}},
+    {"requestId":"short/inside","user":{"name":"reader"},"access":{"resource":{"name":"database:short"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1801627507357}},
+    {"requestId":"short/end","user":{"name":"reader"},"access":{"resource":{"name":"database:short"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1801627508000}},
+    {"requestId":"short/after","user":{"name":"reader"},"access":{"resource":{"name":"database:short"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1801627508001}},
+    {"requestId":"localized/before","user":{"name":"reader"},"access":{"resource":{"name":"database:localized"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1801627505999}},
+    {"requestId":"localized/start","user":{"name":"reader"},"access":{"resource":{"name":"database:localized"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1801627506000}},
+    {"requestId":"localized/inside","user":{"name":"reader"},"access":{"resource":{"name":"database:localized"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1801627507357}},
+    {"requestId":"localized/end","user":{"name":"reader"},"access":{"resource":{"name":"database:localized"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1801627508000}},
+    {"requestId":"localized/after","user":{"name":"reader"},"access":{"resource":{"name":"database:localized"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1801627508001}},
+    {"requestId":"wide/before","user":{"name":"reader"},"access":{"resource":{"name":"database:wide"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1801627505999}},
+    {"requestId":"wide/start","user":{"name":"reader"},"access":{"resource":{"name":"database:wide"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1801627506000}},
+    {"requestId":"wide/inside","user":{"name":"reader"},"access":{"resource":{"name":"database:wide"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1801627507357}},
+    {"requestId":"wide/end","user":{"name":"reader"},"access":{"resource":{"name":"database:wide"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1801627508000}},
+    {"requestId":"wide/after","user":{"name":"reader"},"access":{"resource":{"name":"database:wide"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1801627508001}}
+  ]},
   {"snapshot":"embedded/service_options.json","expectedDenials":[
     "different action","plain i has no dot","empty cluster type excluded","default cluster type",
     "empty service option retains deny items","empty service option retains allow exceptions","numeric quote delimiter other case"

@@ -12,8 +12,6 @@ import (
 	"unicode"
 )
 
-const layout = "2006/01/02 15:04:05"
-
 // Ranger's Gson accepts both quoted field expressions and JSON integers.
 type expression string
 
@@ -80,14 +78,9 @@ func Compile(raw json.RawMessage, local *time.Location, reference time.Time) (*E
 		if s == "" {
 			return time.Time{}
 		}
-		wall, err := time.Parse(layout, s)
-		if err != nil {
-			failures = append(failures, err)
-			return time.Time{}
-		}
-		t := wallTime(wall.Year(), wall.Month(), wall.Day(), wall.Hour(), wall.Minute(), local).Add(time.Duration(wall.Second()) * time.Second)
-		if t.Format(layout) != s {
-			failures = append(failures, fmt.Errorf("nonexistent local validity time %q", s))
+		t, valid := parseDate(s, local)
+		if !valid {
+			failures = append(failures, fmt.Errorf("invalid local validity time %q", s))
 		}
 		return t
 	}

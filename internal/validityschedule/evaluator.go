@@ -31,12 +31,36 @@ func (e *Evaluator) Applicable(at time.Time) bool {
 		if !ok {
 			continue
 		}
-		end := start.Add(time.Hour*time.Duration(r.interval.Hours)+time.Minute*time.Duration(r.interval.Minutes)).AddDate(0, 0, int(r.interval.Days))
+		end := start.Add(time.Hour*time.Duration(r.interval.Hours) + time.Minute*time.Duration(r.interval.Minutes))
+		end = addCalendarDays(end, int(r.interval.Days))
 		if !now.Before(start) && !now.After(end) {
 			return true
 		}
 	}
 	return false
+}
+
+// GregorianCalendar.add(DAY_OF_MONTH) first advances whole days using the
+// original offset. It compensates for an offset change only if the adjusted
+// local date is still the requested one. Adding zero preserves the instant
+// even during a repeated hour.
+func addCalendarDays(t time.Time, days int) time.Time {
+	if days == 0 {
+		return t
+	}
+	advanced := t.UTC().AddDate(0, 0, days).In(t.Location())
+	_, before := t.Zone()
+	_, after := advanced.Zone()
+	if before == after {
+		return advanced
+	}
+	adjusted := advanced.Add(time.Duration(before-after) * time.Second)
+	y, m, d := t.Date()
+	target := time.Date(y, m, d+days, 0, 0, 0, 0, time.UTC)
+	if adjusted.Year() == target.Year() && adjusted.YearDay() == target.YearDay() {
+		return adjusted
+	}
+	return advanced
 }
 
 // previous mirrors getPastFieldValueWithBorrow, including the wrap into a
@@ -81,7 +105,7 @@ func (r *recurrence) closestPastEpoch(now time.Time) (time.Time, bool) {
 	if len(r.fields[dayOfMonth]) > 0 {
 		base := now
 		if prevDay && base.Day() == 1 {
-			base = base.AddDate(0, 0, -1)
+			base = addCalendarDays(base, -1)
 		}
 		// A month lacking the requested calendar day (29-31) can require
 		// one more monthly borrow before a match is found.
@@ -113,7 +137,10 @@ func (r *recurrence) closestPastEpoch(now time.Time) (time.Time, bool) {
 				back = current - day
 			}
 			y, m, d := now.Date()
-			dow = r.fillCalendar(wallTime(y, m, d-back, h, minuteValue, now.Location()))
+			// Ranger sets the clock on the current date before moving to the
+			// selected weekday. The clock may already be in a spring gap.
+			today := wallTime(y, m, d, h, minuteValue, now.Location())
+			dow = r.fillCalendar(addCalendarDays(today, -back))
 		}
 	}
 	if dow.After(dom) {

@@ -2,7 +2,11 @@
 
 Все команды выполняются из каталога проекта с `compose.yaml`. Go/JDK на хосте не используются.
 
+Парсер дат отдельно проверяется командой `docker compose run --rm dev go test ./internal/validityschedule`. Помимо трёх исходных Apache-наборов, в пакете проверяются переходы времени Нью-Йорка, обязательные разделители и разбор цифровых полей. Полный `parity` сверяет 15 публичных запросов по трём Greenplum-расписаниям с `RangerEmbeddedAuthorizer`, в том числе за миллисекунду до и после границ. [Политики](../../testdata/greenplum/embedded/schedule-dates.json) · [Запросы](../../testdata/greenplum/embedded/cases.json)
+
 ## Команды
+
+В общем прогоне `-schedule-oracle` сравнивает окна по дню недели и месяца. Эталон включает 240 расписаний и 289 моментов с шагом в 15 минут на расписание. Шаг по календарным дням воспроизводит `GregorianCalendar.add(DAY_OF_MONTH)`; сложение часов и минут идёт по прошедшему времени. [Генератор Apache-наблюдений](../../oracle/condition/ScheduleCalendarOracle.java) · [Операция календаря OpenJDK 17](https://github.com/openjdk/jdk17u/blob/master/src/java.base/share/classes/java/util/GregorianCalendar.java)
 
 | Проверка | Команда |
 |---|---|

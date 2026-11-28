@@ -356,6 +356,7 @@ func run(oraclePath string, paths []string, w io.Writer) error {
 
 func main() {
 	oraclePath := flag.String("oracle", "/results/java.json", "JSON observations from the pinned Java engine")
+	scheduleOracle := flag.String("schedule-oracle", "", "calendar observations from RangerValidityScheduleEvaluator")
 	tagFixture := flag.String("tag-fixture", "", "Apache TestTagEnricher fixture")
 	tagOracle := flag.String("tag-oracle", "/results/java-tags.json", "tag assignments observed by the Java oracle")
 	aclFixture := flag.String("acl-fixture", "", "manifest of raw ACL and embedded permission scenarios")
@@ -365,8 +366,14 @@ func main() {
 	evalFixture := flag.String("eval-fixture", "", "public requests for the Go eval restriction")
 	evalOracle := flag.String("eval-oracle", "/results/java-eval-profile.json", "original Ranger responses for the eval restriction")
 	flag.Parse()
-	if flag.NArg() != 0 || (*tagFixture == "" && *aclFixture == "" && *authzFixture == "" && *evalFixture == "") {
+	if flag.NArg() != 0 || (*tagFixture == "" && *aclFixture == "" && *authzFixture == "" && *evalFixture == "" && *scheduleOracle == "") {
 		if err := run(*oraclePath, flag.Args(), os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	}
+	if *scheduleOracle != "" {
+		if err := compareScheduleCalendar(*scheduleOracle, os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
