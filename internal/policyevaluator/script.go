@@ -191,11 +191,11 @@ func (c *scriptContext) Get(key string) goja.Value {
 			switch key {
 			case "getUser", "getAction", "getClientType", "getClientIPAddress", "getSessionId", "getRequestData", "getCurrentTagType":
 				if stable == nil {
-					stable = scriptString(c.vm, v.String())
+					stable = scriptString(c.vm, scriptText(v))
 				}
 				return stable
 			}
-			return scriptString(c.vm, v.String())
+			return scriptString(c.vm, scriptText(v))
 		})
 		c.wrapped[key] = fn
 		return fn
@@ -254,11 +254,13 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 		request.AccessType = *request.ScriptAccessType
 	}
 	vm := goja.New()
+	installScriptJSONCodec(vm)
+	vm.EnableJSR223Bindings()
 	_ = vm.Set(hostEqualityBinding, func(call goja.FunctionCall) goja.Value {
 		left, right := call.Argument(0), call.Argument(1)
 		if a, ok := left.(*goja.Object); ok {
 			if b, ok := right.(*goja.Object); ok {
-				x, y := a.GetSymbol(rangerStringValue), b.GetSymbol(rangerStringValue)
+				x, y := a.HostBindingValue(), b.HostBindingValue()
 				if x != nil && y != nil && !goja.IsUndefined(x) && !goja.IsUndefined(y) {
 					return vm.ToValue(x.StrictEquals(y))
 				}
@@ -267,6 +269,19 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 		return vm.ToValue(left.Equals(right))
 	})
 	ctx := &scriptContext{vm: vm, wrapped: map[string]goja.Value{}}
+	_ = vm.Set(hostIdentityBinding, func(call goja.FunctionCall) goja.Value {
+		left, right := call.Argument(0), call.Argument(1)
+		a, aObject := left.(*goja.Object)
+		b, bObject := right.(*goja.Object)
+		if aObject && bObject && a != b {
+			x, y := a.HostBindingValue(), b.HostBindingValue()
+			if x != nil && y != nil && x.StrictEquals(y) {
+				ctx.err = fmt.Errorf("independent Java strings have indistinguishable reference identities")
+				panic(vm.NewTypeError(ctx.err.Error()))
+			}
+		}
+		return vm.ToValue(left.StrictEquals(right))
+	})
 	_ = vm.Set(localReceiverBinding, func(call goja.FunctionCall) goja.Value {
 		val := call.Argument(0)
 		if obj, ok := val.(*goja.Object); ok && obj == vm.GlobalObject() {
@@ -283,7 +298,9 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 	})
 	ctor := vm.Get("Function").ToObject(vm)
 	ctx.functionConstructor = ctor
-	_ = ctor.Get("prototype").ToObject(vm).DefineDataProperty("constructor", blockDynamic, goja.FLAG_FALSE, goja.FLAG_FALSE, goja.FLAG_FALSE)
+	proto := ctor.Get("prototype").ToObject(vm)
+	_ = proto.DefineDataProperty("constructor", blockDynamic, goja.FLAG_FALSE, goja.FLAG_FALSE, goja.FLAG_FALSE)
+	_ = blockDynamic.ToObject(vm).DefineDataProperty("prototype", proto, goja.FLAG_FALSE, goja.FLAG_FALSE, goja.FLAG_FALSE)
 	vm.SetParserOptions(parser.WithDisableSourceMaps)
 	state := &scriptRuntime{vm: vm, ctx: ctx, needsJSON: needsJSON}
 	state.installEvalResolver()
@@ -328,17 +345,20 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 			panic(exception)
 		}
 	}
-	inRole := func(role string) bool { initAttributes(); return slices.Contains(request.UserRoles, role) }
-	inGroup := func(group *string) bool {
+	inRole := func(role goja.Value) bool {
 		initAttributes()
-		if group == nil {
+		return !goja.IsNull(role) && !goja.IsUndefined(role) && slices.Contains(request.UserRoles, scriptText(role))
+	}
+	inGroup := func(group goja.Value) bool {
+		initAttributes()
+		if goja.IsNull(group) || goja.IsUndefined(group) {
 			return request.NullUserGroup
 		}
-		return slices.Contains(request.UserGroups, *group)
+		return slices.Contains(request.UserGroups, scriptText(group))
 	}
 	ctx.methods = map[string]goja.Value{
 		"isInRole": vm.ToValue(inRole), "isInGroup": vm.ToValue(inGroup),
-		"getUser":   vm.ToValue(func() string { return request.User }),
+		"getUser":   vm.ToValue(func() goja.Value { return vmText(vm, request.User) }),
 		"getResult": vm.ToValue(func() bool { return ctx.result }),
 		"setResult": vm.ToValue(func(call goja.FunctionCall) goja.Value { ctx.setResult(call.Argument(0)); return goja.Undefined() }),
 	}

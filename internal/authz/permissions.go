@@ -1,6 +1,8 @@
 package authz
 
 import (
+	"encoding/json"
+	"github.com/mmarti42/port/internal/jtext"
 	"time"
 
 	"github.com/mmarti42/port/internal/policystore"
@@ -14,6 +16,21 @@ type ResourcePermissionsRequest struct {
 }
 
 type PrincipalPermissions map[string]map[string]PermissionResult
+
+func (p PrincipalPermissions) MarshalJSON() ([]byte, error) {
+	if p == nil {
+		return []byte("null"), nil
+	}
+	fields := make(map[string]json.RawMessage, len(p))
+	for key, v := range p {
+		encoded, err := json.Marshal(v)
+		if err != nil {
+			return nil, err
+		}
+		fields[key] = encoded
+	}
+	return jtext.ObjectKeys(fields)
+}
 
 type ResourcePermissions struct {
 	Resource *Resource            `json:"resource"`

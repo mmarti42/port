@@ -178,15 +178,18 @@ type RandSource func() float64
 type Now func() time.Time
 
 type Runtime struct {
-	global          global
-	globalObject    *Object
-	stringSingleton *stringObject
-	rand            RandSource
-	now             Now
-	_collator       *collate.Collator
-	parserOptions   []parser.Option
-	evalGuard       func(source String, direct bool, checked *js_ast.Program) error
-	evalResolver    func(source String, direct bool, site *js_ast.Program) (*js_ast.Program, func(Value) error, error)
+	global            global
+	globalObject      *Object
+	stringSingleton   *stringObject
+	rand              RandSource
+	now               Now
+	_collator         *collate.Collator
+	parserOptions     []parser.Option
+	evalGuard         func(source String, direct bool, checked *js_ast.Program) error
+	jsonStringCodec   func(String) (string, func(string) String)
+	evalResolver      func(source String, direct bool, site *js_ast.Program) (*js_ast.Program, func(Value) error, error)
+	bindingNames      map[unistring.String]bool
+	hostBindingValues weakMap
 
 	symbolRegistry map[unistring.String]*Symbol
 
@@ -311,8 +314,9 @@ type uncatchableException interface {
 }
 
 type Exception struct {
-	val   Value
-	stack []StackFrame
+	val       Value
+	stack     []StackFrame
+	skipCatch bool
 }
 
 type baseUncatchableException struct {
@@ -2437,6 +2441,12 @@ func (r *Runtime) GlobalObject() *Object {
 // Note, any existing references to the previous global object will continue to reference that object.
 func (r *Runtime) SetGlobalObject(object *Object) {
 	r.globalObject = object
+}
+
+// EnableJSR223Bindings converts reads of declared globals in a Java Bindings
+// scope. Other runtimes and function-local JS variables keep native values.
+func (r *Runtime) EnableJSR223Bindings() {
+	r.bindingNames = make(map[unistring.String]bool)
 }
 
 // Set the specified variable in the global context.

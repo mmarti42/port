@@ -82,6 +82,8 @@ public final class Oracle {
         runSuite(DirectEvalOracle.class, "greenplumEvalArguments");
         runSuite(DirectEvalOracle.class, "greenplumStaticConditionSyntax");
         runSuite(DirectEvalOracle.class, "greenplumEvalDeclarations");
+        runSuite(DirectEvalOracle.class, "globalScriptBindings");
+        runSuite(org.apache.ranger.plugin.policyengine.ScriptBindingsOracle.class, "scriptResultsAcrossBindings");
         runSuite(org.apache.ranger.authz.embedded.RuntimeEvalLifecycle.class, "declaredLocalsAcrossTenants");
         runSuite(org.apache.ranger.authz.embedded.StaticConditionLifecycle.class, "syntaxAcrossPolicyDeltas");
         runSuite(org.apache.ranger.authz.embedded.RuntimeEvalLifecycle.class, "perRequestAndGeneration");

@@ -104,7 +104,7 @@ public final class RegexCorpusOracle {
         if(pattern.equals("\\b{g}"))return "";
         if(input.codePoints().noneMatch(cp->cp>0xffff))return "";
         if(Set.of("^","$","\\A","\\Z","\\z","\\b","\\B","(?=a)").contains(pattern)) {
-            return mapped.codePoints().anyMatch(cp -> cp >= 0xd800 && cp <= 0xdfff) ? "UTF16-unpaired-result" : "";
+            return "";
         }
         if(pattern.contains("\\B"))return "UTF16-nonboundary";
         if(!replacement.isEmpty())try {Matcher m=Pattern.compile(pattern).matcher(input);while(m.find())if(m.start()==m.end())return "UTF16-empty-match";}catch(PatternSyntaxException ignored){}

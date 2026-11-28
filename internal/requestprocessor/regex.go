@@ -3,6 +3,7 @@ package requestprocessor
 import (
 	"errors"
 	"fmt"
+	"github.com/mmarti42/port/internal/jtext"
 	"strconv"
 	"strings"
 	"time"
@@ -18,6 +19,7 @@ import (
 // syntax: $0/$1/${name} and backslash escaping have different meanings there.
 type mapper struct{ rules []replacementRule }
 type replacementRule struct {
+	whole                            bool
 	pattern                          string
 	replacement                      string
 	regex, utf16Regex                *regexp2.Regexp
@@ -119,41 +121,18 @@ func newMapper(handlerKey, base string, config map[string]*string) (*mapper, err
 }
 
 func (m *mapper) transform(value string) (string, error) {
-	var pending *unpairedResult
 	for _, rule := range m.rules {
 		if rule.invalid {
 			break
 		}
-		var updated string
-		var err error
-		if pending != nil {
-			if rule.utf16Regex == nil {
-				return "", fmt.Errorf("%w: cannot run next name mapping pattern %q on an intermediate unpaired surrogate", ErrUnsupportedRegex, rule.pattern)
-			}
-			var units []uint16
-			units, err = rule.replaceUnits(pending.units, true)
-			if err == nil {
-				updated, err = checkedUTF16(units)
-			}
-		} else {
-			updated, err = rule.replaceAll(value)
+		updated, err := rule.replaceAll(value)
+		if errors.Is(err, errReplacement) || errors.Is(err, errJavaRefBounds) {
+			break
 		}
 		if err != nil {
-			var orphan *unpairedResult
-			if errors.As(err, &orphan) {
-				pending = orphan
-				continue
-			}
-			if errors.Is(err, errReplacement) || errors.Is(err, errJavaRefBounds) {
-				break
-			}
 			return "", fmt.Errorf("name mapping regex execution: %w", err)
 		}
 		value = updated
-		pending = nil
-	}
-	if pending != nil {
-		return "", pending
 	}
 	return value, nil
 }
@@ -184,6 +163,13 @@ func (rule replacementRule) validateInput(value string) (bool, error) {
 }
 
 func (rule replacementRule) replace(value string, all bool) (string, error) {
+	if !utf8.ValidString(value) && jtext.Valid(value) {
+		unitRule, err := rule.forUnpaired()
+		if err != nil {
+			return "", err
+		}
+		return unitRule.replaceLookbehindUTF16(value, all)
+	}
 	nonBMP, err := rule.validateInput(value)
 	if err != nil {
 		return "", err

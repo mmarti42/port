@@ -262,7 +262,7 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 			}
 			// Two independent Java host returns may refer to the same interned
 			// String. Only the Java object/primitive boundary is portable.
-			if left == hostText && right == hostText && (node.Operator == token.STRICT_EQUAL || node.Operator == token.STRICT_NOT_EQUAL) {
+			if left == hostText && right == hostText && (node.Operator == token.STRICT_EQUAL || node.Operator == token.STRICT_NOT_EQUAL) && !RuntimeStringIdentity(node) {
 				return void, errors.New("comparing identities of two Java string objects is unsupported; use equals")
 			}
 			if right == void {
@@ -381,6 +381,9 @@ func (c scriptCheck) property(left ast.Expression, key string) (valueKind, error
 	}
 	if root, ok := left.(*ast.Identifier); ok && root.Name.String() == "ctx" && key == "result" {
 		return boolean, nil
+	}
+	if root, ok := left.(*ast.Identifier); ok && root.Name.String() == "Function" && key == "prototype" && c.scope.owner("Function") == nil {
+		return jsObject, nil
 	}
 	if forbiddenMember(key) {
 		return void, fmt.Errorf("unsupported attribute name %q", key)
@@ -503,6 +506,11 @@ func (c scriptCheck) call(call *ast.CallExpression) (valueKind, error) {
 			return void, err
 		}
 		switch receiver {
+		case text:
+			if key == "equals" || key == "equalsIgnoreCase" {
+				_, err := c.expressions(args)
+				return boolean, err
+			}
 		case javaMap, javaList, javaTagsList, javaSet, javaDate, javaTag:
 			return c.javaCall(receiver, key, args)
 		case hostText:
@@ -518,6 +526,10 @@ func (c scriptCheck) call(call *ast.CallExpression) (valueKind, error) {
 			return void, fmt.Errorf("unsupported Java String method %q", key)
 		}
 		if root, ok := member.Left.(*ast.Identifier); ok && standardGlobal(root.Name.String()) {
+			if root.Name.String() == "String" && key == "equalsIgnoreCase" {
+				_, err := c.expressions(args)
+				return boolean, err
+			}
 			if err := checkStandardMember(root.Name.String(), key); err != nil {
 				return void, err
 			}

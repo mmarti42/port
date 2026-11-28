@@ -19,8 +19,8 @@ var rhinoOnlyMembers = map[string][]string{
 	"Object.prototype":      {"__lookupGetter__", "__lookupSetter__", "__defineGetter__", "__defineSetter__", "toSource"},
 	"Boolean.prototype":     {"toSource"},
 	"Number.prototype":      {"toSource"},
-	"String":                {"charAt", "charCodeAt", "indexOf", "lastIndexOf", "split", "substring", "toLowerCase", "toUpperCase", "substr", "concat", "slice", "equalsIgnoreCase", "match", "search", "replace", "replaceAll", "localeCompare", "toLocaleLowerCase"},
-	"String.prototype":      {"toSource", "bold", "italics", "fixed", "strike", "small", "big", "blink", "sup", "sub", "fontsize", "fontcolor", "link", "anchor", "equals", "equalsIgnoreCase", "isWellFormed", "toWellFormed"},
+	"String":                {"charAt", "charCodeAt", "indexOf", "lastIndexOf", "split", "substring", "toLowerCase", "toUpperCase", "substr", "concat", "slice", "match", "search", "replace", "replaceAll", "localeCompare", "toLocaleLowerCase"},
+	"String.prototype":      {"toSource", "bold", "italics", "fixed", "strike", "small", "big", "blink", "sup", "sub", "fontsize", "fontcolor", "link", "anchor", "isWellFormed", "toWellFormed"},
 	"RegExp":                {"multiline", "$*", "input", "$_", "lastMatch", "$&", "lastParen", "$+", "leftContext", "$`", "rightContext", "$'", "$1", "$2", "$3", "$4", "$5", "$6", "$7", "$8", "$9"},
 	"RegExp.prototype":      {"toSource", "prefix", "lastIndex"},
 	"Date.prototype":        {"toSource", "getYear", "setYear"},
@@ -40,7 +40,7 @@ var gojaOnlyDataViewMethods = []string{"getBigInt64", "getBigUint64", "setBigInt
 
 var extensionNames = sync.OnceValue(func() []string {
 	names := map[string]bool{"arity": true, "arguments": true, "hasOwnProperty": true, "propertyIsEnumerable": true}
-	for _, key := range strings.Fields("Set Map union intersection difference symmetricDifference isSubsetOf isSupersetOf isDisjointFrom groupBy") {
+	for _, key := range strings.Fields("Set Map union intersection difference symmetricDifference isSubsetOf isSupersetOf isDisjointFrom groupBy equals") {
 		names[key] = true
 	}
 	for _, key := range gojaOnlyDataViewMethods {

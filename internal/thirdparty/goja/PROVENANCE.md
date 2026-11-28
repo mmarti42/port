@@ -28,6 +28,22 @@ expression statement, including statements inside finally blocks. An empty
 branch keeps the prior result. Functions retain Goja's normal return semantics.
 The outer Ranger script begins with the null result of Ranger's safety preamble.
 
+For Ranger's outer scripts the checker marks the AST with `GlobalBindings`
+and the host calls `EnableJSR223Bindings` on the request VM. The compiler
+implements Rhino's top-level declaration rules and the VM retains the declared
+names across fragments in that scope. Reading a declared global converts a
+Java String wrapper to its native string and an undefined value to the string
+`"undefined"`. A private weak map associates each wrapper with its value.
+Function-local bindings retain their normal values. For a failing script-level
+const declaration the VM runs intervening finally blocks and skips JavaScript
+catch handlers, matching the observed Java exception boundary.
+
+`SetJSONParseStringCodec` lets the host project string tokens reversibly
+across Go's UTF-8 JSON decoder. The PDP uses it for JS strings and property
+names containing unpaired UTF-16 code units. The native JSON parser builds
+the values, reports syntax errors and invokes the reviver. Passing a nil
+codec restores Goja's upstream decoding behavior.
+
 `upstream.sha256` lists every copied file before patching. To reproduce the
 comparison offline, run `sh scripts/verify-goja.sh /path/to/goja-module`
 from the project directory. The image build reads these vendored sources.

@@ -815,6 +815,21 @@ func (o *Object) GetSymbol(sym *Symbol) Value {
 	return o.self.getSym(sym, nil)
 }
 
+// SetHostBindingValue tags a host wrapper with its value after conversion by
+// JSR-223. The private weak-map slot is invisible to JS, including reflection,
+// and never consults an object's own properties, interceptors or prototype.
+func (o *Object) SetHostBindingValue(v Value) {
+	r := o.runtime
+	if r.hostBindingValues == 0 {
+		r.hostBindingValues = weakMap(r.genId())
+	}
+	r.hostBindingValues.set(o, v)
+}
+
+func (o *Object) HostBindingValue() Value {
+	return o.runtime.hostBindingValues.get(o)
+}
+
 // Keys returns a list of Object's enumerable keys.
 // This method will panic with an *Exception if a JavaScript exception is thrown in the process. Use Runtime.Try to catch these.
 func (o *Object) Keys() (keys []string) {

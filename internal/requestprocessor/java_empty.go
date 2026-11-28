@@ -1,6 +1,7 @@
 package requestprocessor
 
 import (
+	"github.com/mmarti42/port/internal/jtext"
 	"strings"
 	"sync"
 	"unicode/utf16"
@@ -197,5 +198,5 @@ func (rule replacementRule) replaceUTF16Assertions(value string, all bool) (stri
 		result = append(result, insertUnits...)
 		start = at
 	}
-	return checkedUTF16(append(result, units[start:]...))
+	return jtext.FromUnits(append(result, units[start:]...)), nil
 }

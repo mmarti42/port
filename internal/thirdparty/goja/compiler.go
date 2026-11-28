@@ -67,6 +67,7 @@ type srcMapItem struct {
 // This representation is not linked to a runtime in any way and can be used concurrently.
 // It is always preferable to use a Program over a string when running code as it skips the compilation step.
 type Program struct {
+	globalBindings          bool
 	code                    []instruction
 	preserveStatementResult bool
 
@@ -937,6 +938,10 @@ func (c *compiler) compile(in *ast.Program, strict, inGlobal bool, evalVm *vm) {
 			}
 		}
 	}
+	if in.GlobalBindings && inGlobal && !eval {
+		c.p.globalBindings = true
+		in = c.globalBindingsProgram(in)
+	}
 	funcs := c.extractFunctions(in.Body)
 	c.createFunctionBindings(funcs)
 	numFuncs := len(scope.bindings)
@@ -1009,6 +1014,56 @@ func (c *compiler) compileDeclList(v []*ast.VariableDeclaration, inFunc bool) {
 	for _, value := range v {
 		c.createVarBindings(value, inFunc)
 	}
+}
+
+// Rhino stores script-level let and var declarations in the same Bindings.
+// A later var can reuse an earlier var, and a let can follow a var. A name
+// already declared by let cannot be redeclared within that source string.
+func (c *compiler) globalBindingsProgram(in *ast.Program) *ast.Program {
+	out := *in
+	var lexicals map[unistring.String]int
+	invalid := false
+	for i, statement := range in.Body {
+		lex, ok := statement.(*ast.LexicalDeclaration)
+		if !ok || lex.Token != token.LET {
+			continue
+		}
+		if lexicals == nil {
+			lexicals = make(map[unistring.String]int)
+			out.Body = append([]ast.Statement(nil), in.Body...)
+			out.DeclarationList = append([]*ast.VariableDeclaration(nil), in.DeclarationList...)
+		}
+		for _, binding := range lex.List {
+			c.createBindings(binding.Target, func(name unistring.String, offset int) {
+				if _, exists := lexicals[name]; exists {
+					invalid = true
+				}
+				lexicals[name] = offset
+			})
+		}
+		out.Body[i] = &ast.VariableStatement{Var: lex.Idx, List: lex.List}
+		out.DeclarationList = append(out.DeclarationList, &ast.VariableDeclaration{Var: lex.Idx, List: lex.List})
+	}
+	for _, decl := range in.DeclarationList {
+		for _, binding := range decl.List {
+			c.createBindings(binding.Target, func(name unistring.String, offset int) {
+				if first, exists := lexicals[name]; exists && first < offset {
+					invalid = true
+				}
+				switch name {
+				case "undefined", "NaN", "Infinity":
+					invalid = true
+				}
+			})
+		}
+	}
+	if invalid {
+		// Ranger returns null without executing any statements when Rhino
+		// rejects the declarations before starting the script.
+		out.Body = []ast.Statement{&ast.ExpressionStatement{Expression: &ast.NullLiteral{Idx: in.Idx0()}}}
+		out.DeclarationList = nil
+	}
+	return &out
 }
 
 func (c *compiler) extractLabelled(st ast.Statement) ast.Statement {

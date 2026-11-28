@@ -10,11 +10,14 @@
  	}
  
  	ConditionalExpression struct {
-@@ -630,7 +633,10 @@
+@@ -630,7 +633,13 @@
  // ==== //
  
  type Program struct {
 -	Body []Statement
++	// GlobalBindings enables the JSR-223 top-level declaration rules. A caller
++	// evaluating an ordinary ECMAScript program leaves it false.
++	GlobalBindings bool
 +	// PreserveStatementResult selects Rhino's last executed expression statement
 +	// as the script result, including expressions inside loops and finally blocks.
 +	PreserveStatementResult bool
@@ -33,19 +36,127 @@
  	ret.self.setProto(proto, true)
  	return ret
  }
+--- a/builtin_json.go
++++ b/builtin_json.go
+@@ -17,8 +17,36 @@
+ 
+ const hex = "0123456789abcdef"
+ 
++// SetJSONParseStringCodec installs an optional reversible string projection
++// for encoding/json, whose ordinary decoder replaces unpaired UTF-16 units.
++// JSON structure, parsing errors, data property creation and the reviver
++// remain under the native JSON.parse implementation. Nil restores the default.
++func (r *Runtime) SetJSONParseStringCodec(codec func(String) (string, func(string) String)) {
++	r.jsonStringCodec = codec
++}
++
++type jsonTokenDecoder struct {
++	*json.Decoder
++	restore func(string) String
++}
++
++func (d *jsonTokenDecoder) text(s string) String {
++	if d.restore != nil {
++		return d.restore(s)
++	}
++	return newStringValue(s)
++}
++
+ func (r *Runtime) builtinJSON_parse(call FunctionCall) Value {
+-	d := json.NewDecoder(strings.NewReader(call.Argument(0).toString().String()))
++	source := call.Argument(0).toString()
++	var raw string
++	var restore func(string) String
++	if r.jsonStringCodec == nil {
++		raw = source.String()
++	} else {
++		raw, restore = r.jsonStringCodec(source)
++	}
++	d := &jsonTokenDecoder{json.NewDecoder(strings.NewReader(raw)), restore}
+ 
+ 	value, err := r.builtinJSON_decodeValue(d)
+ 	if errors.Is(err, io.EOF) {
+@@ -47,7 +75,7 @@
+ 	return value
+ }
+ 
+-func (r *Runtime) builtinJSON_decodeToken(d *json.Decoder, tok json.Token) (Value, error) {
++func (r *Runtime) builtinJSON_decodeToken(d *jsonTokenDecoder, tok json.Token) (Value, error) {
+ 	switch tok := tok.(type) {
+ 	case json.Delim:
+ 		switch tok {
+@@ -59,7 +87,7 @@
+ 	case nil:
+ 		return _null, nil
+ 	case string:
+-		return newStringValue(tok), nil
++		return d.text(tok), nil
+ 	case float64:
+ 		return floatToValue(tok), nil
+ 	case bool:
+@@ -71,7 +99,7 @@
+ 	return nil, fmt.Errorf("Unexpected token (%T): %v", tok, tok)
+ }
+ 
+-func (r *Runtime) builtinJSON_decodeValue(d *json.Decoder) (Value, error) {
++func (r *Runtime) builtinJSON_decodeValue(d *jsonTokenDecoder) (Value, error) {
+ 	tok, err := d.Token()
+ 	if err != nil {
+ 		return nil, err
+@@ -79,7 +107,7 @@
+ 	return r.builtinJSON_decodeToken(d, tok)
+ }
+ 
+-func (r *Runtime) builtinJSON_decodeObject(d *json.Decoder) (*Object, error) {
++func (r *Runtime) builtinJSON_decodeObject(d *jsonTokenDecoder) (*Object, error) {
+ 	object := r.NewObject()
+ 	for {
+ 		key, end, err := r.builtinJSON_decodeObjectKey(d)
+@@ -94,12 +122,12 @@
+ 			return nil, err
+ 		}
+ 
+-		object.self._putProp(unistring.NewFromString(key), value, true, true, true)
++		object.self._putProp(key, value, true, true, true)
+ 	}
+ 	return object, nil
+ }
+ 
+-func (r *Runtime) builtinJSON_decodeObjectKey(d *json.Decoder) (string, bool, error) {
++func (r *Runtime) builtinJSON_decodeObjectKey(d *jsonTokenDecoder) (unistring.String, bool, error) {
+ 	tok, err := d.Token()
+ 	if err != nil {
+ 		return "", false, err
+@@ -110,13 +138,13 @@
+ 			return "", true, nil
+ 		}
+ 	case string:
+-		return tok, false, nil
++		return d.text(tok).string(), false, nil
+ 	}
+ 
+ 	return "", false, fmt.Errorf("Unexpected token (%T): %v", tok, tok)
+ }
+ 
+-func (r *Runtime) builtinJSON_decodeArray(d *json.Decoder) (*Object, error) {
++func (r *Runtime) builtinJSON_decodeArray(d *jsonTokenDecoder) (*Object, error) {
+ 	var arrayValue []Value
+ 	for {
+ 		tok, err := d.Token()
 --- a/compiler.go
 +++ b/compiler.go
-@@ -67,7 +67,8 @@
+@@ -67,7 +67,9 @@
  // This representation is not linked to a runtime in any way and can be used concurrently.
  // It is always preferable to use a Program over a string when running code as it skips the compilation step.
  type Program struct {
 -	code []instruction
++	globalBindings          bool
 +	code                    []instruction
 +	preserveStatementResult bool
  
  	funcName unistring.String
  	src      *file.File
-@@ -909,6 +910,7 @@
+@@ -909,6 +911,7 @@
  
  func (c *compiler) compile(in *ast.Program, strict, inGlobal bool, evalVm *vm) {
  	c.ctxVM = evalVm
@@ -53,6 +164,74 @@
  
  	eval := evalVm != nil
  	c.p.src = in.File
+@@ -935,6 +938,10 @@
+ 			}
+ 		}
+ 	}
++	if in.GlobalBindings && inGlobal && !eval {
++		c.p.globalBindings = true
++		in = c.globalBindingsProgram(in)
++	}
+ 	funcs := c.extractFunctions(in.Body)
+ 	c.createFunctionBindings(funcs)
+ 	numFuncs := len(scope.bindings)
+@@ -1007,6 +1014,56 @@
+ 	for _, value := range v {
+ 		c.createVarBindings(value, inFunc)
+ 	}
++}
++
++// Rhino stores script-level let and var declarations in the same Bindings.
++// A later var can reuse an earlier var, and a let can follow a var. A name
++// already declared by let cannot be redeclared within that source string.
++func (c *compiler) globalBindingsProgram(in *ast.Program) *ast.Program {
++	out := *in
++	var lexicals map[unistring.String]int
++	invalid := false
++	for i, statement := range in.Body {
++		lex, ok := statement.(*ast.LexicalDeclaration)
++		if !ok || lex.Token != token.LET {
++			continue
++		}
++		if lexicals == nil {
++			lexicals = make(map[unistring.String]int)
++			out.Body = append([]ast.Statement(nil), in.Body...)
++			out.DeclarationList = append([]*ast.VariableDeclaration(nil), in.DeclarationList...)
++		}
++		for _, binding := range lex.List {
++			c.createBindings(binding.Target, func(name unistring.String, offset int) {
++				if _, exists := lexicals[name]; exists {
++					invalid = true
++				}
++				lexicals[name] = offset
++			})
++		}
++		out.Body[i] = &ast.VariableStatement{Var: lex.Idx, List: lex.List}
++		out.DeclarationList = append(out.DeclarationList, &ast.VariableDeclaration{Var: lex.Idx, List: lex.List})
++	}
++	for _, decl := range in.DeclarationList {
++		for _, binding := range decl.List {
++			c.createBindings(binding.Target, func(name unistring.String, offset int) {
++				if first, exists := lexicals[name]; exists && first < offset {
++					invalid = true
++				}
++				switch name {
++				case "undefined", "NaN", "Infinity":
++					invalid = true
++				}
++			})
++		}
++	}
++	if invalid {
++		// Ranger returns null without executing any statements when Rhino
++		// rejects the declarations before starting the script.
++		out.Body = []ast.Statement{&ast.ExpressionStatement{Expression: &ast.NullLiteral{Idx: in.Idx0()}}}
++		out.DeclarationList = nil
++	}
++	return &out
+ }
+ 
+ func (c *compiler) extractLabelled(st ast.Statement) ast.Statement {
 --- a/compiler_expr.go
 +++ b/compiler_expr.go
 @@ -26,8 +26,9 @@
@@ -94,7 +273,33 @@
  	return r
 --- a/compiler_stmt.go
 +++ b/compiler_stmt.go
-@@ -984,6 +984,7 @@
+@@ -386,7 +386,7 @@
+ 		case *ast.Identifier:
+ 			b := c.createLexicalIdBinding(target.Name, into.IsConst, int(into.Idx)-1)
+ 			c.emit(enumGet)
+-			b.emitInitP()
++			c.initDeclaredLexical(b)
+ 		case ast.Pattern:
+ 			c.createLexicalBinding(target, into.IsConst)
+ 			c.emit(enumGet)
+@@ -804,6 +804,16 @@
+ 		}
+ 		c.emit(loadUndef)
+ 	}
++	c.initDeclaredLexical(b)
++}
++
++func (c *compiler) initDeclaredLexical(b *binding) {
++	// BindingsObject cannot publish a const property in an outer Rhino
++	// script. The initializer has already run, including its side effects.
++	if c.p.globalBindings && b.isConst {
++		c.emit(failBindingConst{})
++		return
++	}
+ 	b.emitInitP()
+ }
+ 
+@@ -984,6 +994,7 @@
  }
  
  func (c *compiler) compileExpressionStatement(v *ast.ExpressionStatement, needResult bool) {
@@ -102,18 +307,70 @@
  	c.emitExpr(c.compileExpression(v.Expression), needResult)
  	if needResult {
  		c.emit(saveResult)
+--- a/object_template.go
++++ b/object_template.go
+@@ -93,7 +93,19 @@
+ 	if ownProp == nil {
+ 		o.materialiseProto()
+ 	}
+-	return o.getStrWithOwnProp(ownProp, name, receiver)
++	value := o.getStrWithOwnProp(ownProp, name, receiver)
++	r := o.val.runtime
++	if o.val == r.globalObject && ownProp != nil && r.bindingNames[name] {
++		if IsUndefined(value) {
++			return asciiString("undefined")
++		}
++		if obj, ok := value.(*Object); ok {
++			if inner := obj.HostBindingValue(); inner != nil {
++				return inner
++			}
++		}
++	}
++	return value
+ }
+ 
+ func (o *templatedObject) getSym(s *Symbol, receiver Value) Value {
 --- a/runtime.go
 +++ b/runtime.go
-@@ -185,6 +185,8 @@
- 	now             Now
- 	_collator       *collate.Collator
- 	parserOptions   []parser.Option
-+	evalGuard       func(source String, direct bool, checked *js_ast.Program) error
-+	evalResolver    func(source String, direct bool, site *js_ast.Program) (*js_ast.Program, func(Value) error, error)
+@@ -178,13 +178,18 @@
+ type Now func() time.Time
+ 
+ type Runtime struct {
+-	global          global
+-	globalObject    *Object
+-	stringSingleton *stringObject
+-	rand            RandSource
+-	now             Now
+-	_collator       *collate.Collator
+-	parserOptions   []parser.Option
++	global            global
++	globalObject      *Object
++	stringSingleton   *stringObject
++	rand              RandSource
++	now               Now
++	_collator         *collate.Collator
++	parserOptions     []parser.Option
++	evalGuard         func(source String, direct bool, checked *js_ast.Program) error
++	jsonStringCodec   func(String) (string, func(string) String)
++	evalResolver      func(source String, direct bool, site *js_ast.Program) (*js_ast.Program, func(Value) error, error)
++	bindingNames      map[unistring.String]bool
++	hostBindingValues weakMap
  
  	symbolRegistry map[unistring.String]*Symbol
  
-@@ -915,7 +917,33 @@
+@@ -309,8 +314,9 @@
+ }
+ 
+ type Exception struct {
+-	val   Value
+-	stack []StackFrame
++	val       Value
++	stack     []StackFrame
++	skipCatch bool
+ }
+ 
+ type baseUncatchableException struct {
+@@ -915,7 +921,33 @@
  	return nil
  }
  
@@ -148,7 +405,7 @@
  	src := escapeInvalidUtf16(srcVal)
  	vm := r.vm
  	inGlobal := true
-@@ -937,7 +965,14 @@
+@@ -937,7 +969,14 @@
  			funcObj = vm.stack[sb-1]
  		}
  	}
@@ -164,7 +421,7 @@
  	if err != nil {
  		panic(err)
  	}
-@@ -956,6 +991,11 @@
+@@ -956,6 +995,11 @@
  		panic(ex)
  	}
  	vm.sp -= 2
@@ -176,7 +433,7 @@
  	return retval
  }
  
-@@ -964,7 +1004,7 @@
+@@ -964,7 +1008,7 @@
  		return _undefined
  	}
  	if str, ok := call.Arguments[0].(String); ok {
@@ -185,7 +442,7 @@
  	}
  	return call.Arguments[0]
  }
-@@ -1377,6 +1417,11 @@
+@@ -1377,6 +1421,11 @@
  
  func (r *Runtime) compile(name, src string, strict, inGlobal bool, evalVm *vm) (p *Program, err error) {
  	p, err = compile(name, src, strict, inGlobal, evalVm, r.parserOptions...)
@@ -197,7 +454,7 @@
  	if err != nil {
  		switch x1 := err.(type) {
  		case *CompilerSyntaxError:
-@@ -1389,7 +1434,7 @@
+@@ -1389,7 +1438,7 @@
  			} // TODO proper message
  		}
  	}
@@ -206,6 +463,43 @@
  }
  
  // RunString executes the given string in the global context.
+@@ -2392,6 +2441,12 @@
+ // Note, any existing references to the previous global object will continue to reference that object.
+ func (r *Runtime) SetGlobalObject(object *Object) {
+ 	r.globalObject = object
++}
++
++// EnableJSR223Bindings converts reads of declared globals in a Java Bindings
++// scope. Other runtimes and function-local JS variables keep native values.
++func (r *Runtime) EnableJSR223Bindings() {
++	r.bindingNames = make(map[unistring.String]bool)
+ }
+ 
+ // Set the specified variable in the global context.
+--- a/value.go
++++ b/value.go
+@@ -815,6 +815,21 @@
+ 	return o.self.getSym(sym, nil)
+ }
+ 
++// SetHostBindingValue tags a host wrapper with its value after conversion by
++// JSR-223. The private weak-map slot is invisible to JS, including reflection,
++// and never consults an object's own properties, interceptors or prototype.
++func (o *Object) SetHostBindingValue(v Value) {
++	r := o.runtime
++	if r.hostBindingValues == 0 {
++		r.hostBindingValues = weakMap(r.genId())
++	}
++	r.hostBindingValues.set(o, v)
++}
++
++func (o *Object) HostBindingValue() Value {
++	return o.runtime.hostBindingValues.get(o)
++}
++
+ // Keys returns a list of Object's enumerable keys.
+ // This method will panic with an *Exception if a JavaScript exception is thrown in the process. Use Runtime.Try to catch these.
+ func (o *Object) Keys() (keys []string) {
 --- a/vm.go
 +++ b/vm.go
 @@ -10,6 +10,7 @@
@@ -216,7 +510,17 @@
  	"github.com/dop251/goja/unistring"
  )
  
-@@ -1001,7 +1002,9 @@
+@@ -801,6 +802,9 @@
+ 	ex := vm.exceptionFromValue(arg)
+ 	for len(vm.tryStack) > 0 {
+ 		tf := &vm.tryStack[len(vm.tryStack)-1]
++		if ex != nil && ex.skipCatch && tf.catchPos >= 0 {
++			tf.catchPos = -1
++		}
+ 		if tf.catchPos == -1 && tf.finallyPos == -1 || ex == nil && tf.catchPos != tryPanicMarker {
+ 			tf.exception = nil
+ 			vm.popTryFrame()
+@@ -1001,7 +1005,9 @@
  var clearResult _clearResult
  
  func (_clearResult) exec(vm *vm) {
@@ -227,7 +531,7 @@
  	vm.pc++
  }
  
-@@ -3526,11 +3529,25 @@
+@@ -3526,11 +3532,25 @@
  }
  
  func (vm *vm) callEval(n int, strict bool) {
@@ -254,3 +558,44 @@
  				vm.stack[vm.sp-n-2] = ret
  			} else {
  				vm.stack[vm.sp-n-2] = srcVal
+@@ -4282,13 +4302,23 @@
+ 	vm.checkBindLexGlobal(b.lets)
+ 	vm.checkBindLexGlobal(b.consts)
+ 	vm.checkBindVarsGlobal(b.vars)
++	if vm.r.bindingNames != nil && vm.prg.globalBindings {
++		for _, name := range b.vars {
++			vm.r.bindingNames[name] = true
++		}
++		for _, name := range b.funcs {
++			vm.r.bindingNames[name] = true
++		}
++	}
+ 
+ 	s := &vm.r.global.stash
+ 	for _, name := range b.lets {
+ 		s.createLexBinding(name, false)
+ 	}
+-	for _, name := range b.consts {
+-		s.createLexBinding(name, true)
++	if !vm.prg.globalBindings {
++		for _, name := range b.consts {
++			s.createLexBinding(name, true)
++		}
+ 	}
+ 	vm.createGlobalFuncBindings(b.funcs, b.deletable)
+ 	vm.createGlobalVarBindings(b.vars, b.deletable)
+@@ -4767,6 +4797,14 @@
+ }
+ 
+ type _throw struct{}
++
++type failBindingConst struct{}
++
++func (failBindingConst) exec(vm *vm) {
++	// Rhino raises a Java NullPointerException outside JavaScript catch
++	// clauses. It still executes intervening JavaScript finally clauses.
++	vm.throw(&Exception{val: _null, skipCatch: true})
++}
+ 
+ var throw _throw
+ 

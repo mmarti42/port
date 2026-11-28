@@ -4,6 +4,7 @@ import (
 	"compress/gzip"
 	"encoding/json"
 	"errors"
+	"github.com/mmarti42/port/internal/jtext"
 	"os"
 	"slices"
 	"strings"
@@ -76,12 +77,12 @@ func TestJavaLookbehind(t *testing.T) {
 		}
 		mapped, mapErr := chain.transform("gp:" + row.Input)
 		hasPair := strings.IndexFunc(row.Input, func(cp rune) bool { return cp > 0xffff }) >= 0
-		_, unpaired := checkedUTF16(row.Mapped)
-		ok := unpaired == nil && mapErr == nil && slices.Equal(utf16.Encode([]rune(mapped)), row.Mapped)
-		if unpaired != nil {
+		unpaired := jtext.HasUnpaired(jtext.FromUnits(row.Mapped))
+		ok := mapErr == nil && slices.Equal(jtext.Units(mapped), row.Mapped)
+		if unpaired {
 			bounds++
-			ok = errors.Is(mapErr, ErrUnsupportedRegex)
 		}
+
 		var captures [][]int
 		if row.Valid {
 			matched, e := whole.Matches(row.Input)
@@ -124,11 +125,11 @@ func TestJavaLookbehind(t *testing.T) {
 			if bad[name] <= 1 {
 				t.Errorf("%s %q: Go %q (%v) groups %v, Java %q groups %v", name, row.Input, mapped, mapErr, captures, string(utf16.Decode(row.Mapped)), row.Captures)
 			}
-		} else if unpaired == nil {
+		} else if !unpaired {
 			exact++
 		}
 	}
-	t.Logf("%d JDK observations (%d invalid-pattern cases), %d exact, %d UTF-16 boundaries, %d width boundaries, differences %v", len(rows), invalid, exact, bounds, widthBoundaries, bad)
+	t.Logf("%d JDK observations (%d invalid-pattern cases), %d exact, %d exact unpaired results, %d width boundaries, differences %v", len(rows), invalid, exact, bounds, widthBoundaries, bad)
 	if len(rows) != 24624 || invalid != 6080 || exact != 23944 || bounds != 72 || widthBoundaries != 608 {
 		t.Fatal("lookbehind corpus coverage changed; review supported cases and diagnostics")
 	}
@@ -184,7 +185,7 @@ func TestLookbehindUTF16SearchAndSubstitution(t *testing.T) {
 	if err != nil || text != "😀<x>" {
 		t.Fatal(text, err)
 	}
-	if _, err = p.Replace("😀x", "<$1>", true); !errors.Is(err, ErrUnsupportedRegex) {
+	if text, err = p.Replace("😀x", "<$1>", true); err != nil || !slices.Equal(jtext.Units(text), []uint16{0xd83d, 0xde00, 60, 0xde00, 62}) {
 		t.Fatal(err)
 	}
 	p, err = CompileJavaPattern(`(?<=(.))x\1`, false)

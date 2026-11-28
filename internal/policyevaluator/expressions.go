@@ -89,7 +89,7 @@ func (t expressionTemplate) resolve(r model.AccessRequest) (string, error) {
 					return "", fmt.Errorf("Ranger request expression %q returned a nonportable object; convert it to a JS string explicitly", part.source)
 				}
 			} else {
-				text = value.String()
+				text = scriptText(value)
 			}
 			if err := appendReplacement(&out, text, t.text[part.start:part.end], part.source); err != nil {
 				return "", err

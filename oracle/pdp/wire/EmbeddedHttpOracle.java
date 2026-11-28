@@ -32,6 +32,15 @@ public final class EmbeddedHttpOracle {
     for (String suffix : List.of("_tag", "_roles", "_userstore"))
       Files.writeString(
           resources.resolve("gpdb_dev" + suffix + ".json"), "{\"serviceName\":\"gpdb_dev\"}");
+    for (var entry : Map.of("rolesFile", "_roles", "userStoreFile", "_userstore").entrySet()) {
+      if (fixture.has(entry.getKey())) {
+        Path document = Path.of(args[0]).resolveSibling(fixture.get(entry.getKey()).getAsString());
+        Files.copy(
+            document,
+            resources.resolve("gpdb_dev" + entry.getValue() + ".json"),
+            StandardCopyOption.REPLACE_EXISTING);
+      }
+    }
     Properties props = new Properties();
     props.setProperty("ranger.authz.init.services", "gpdb_dev");
     props.setProperty("ranger.authz.service.gpdb_dev.servicetype", "greenplum");
@@ -47,6 +56,12 @@ public final class EmbeddedHttpOracle {
       props.setProperty(
           "ranger.authz.default.supports.name.transformation",
           fixture.get("nameTransformation").getAsString());
+    }
+    for (var option : Map.of("useRangerGroups", "use.rangerGroups",
+                             "convertEmailToUsername", "convert.emailToUser").entrySet()) {
+      if (fixture.has(option.getKey())) {
+        props.setProperty("ranger.authz.default." + option.getValue(), fixture.get(option.getKey()).getAsString());
+      }
     }
     RangerEmbeddedAuthorizer authorizer = new RangerEmbeddedAuthorizer(props);
     System.setProperty("ranger.pdp.service.gpdb_dev.delegation.users", "delegate");
@@ -181,8 +196,20 @@ public final class EmbeddedHttpOracle {
       authorizer.close();
       System.clearProperty("ranger.pdp.service.gpdb_dev.delegation.users");
     }
-    Files.writeString(Path.of(args[2]), JSON.toJson(observations) + "\n");
+    Files.writeString(Path.of(args[2]), transportJSON(observations) + "\n");
     System.out.println("REAL_EMBEDDED_HTTP " + observations.size() + " observations");
+  }
+
+  // Gson keeps unpaired Java chars in the diagnostic observation tree. Escape
+  // those units before writing UTF-8 so distinct ACL principal keys survive.
+  private static String transportJSON(JsonElement element) {
+    String value = JSON.toJson(element);
+    StringBuilder out = new StringBuilder(value.length());
+    value.codePoints().forEach(cp -> {
+      if (cp >= 0xd800 && cp <= 0xdfff) out.append(String.format("\\u%04x", cp));
+      else out.appendCodePoint(cp);
+    });
+    return out.toString();
   }
 
   private static boolean containsRequestId(JsonElement value) {

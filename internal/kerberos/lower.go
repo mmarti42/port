@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	_ "embed"
 	"encoding/json"
+	"github.com/mmarti42/port/internal/jtext"
 	"sort"
 	"strings"
 	"sync"
@@ -182,17 +183,25 @@ func (w *wordIterator) finalSigma(sigma int) bool {
 }
 
 func lowerEnglish(s string) string {
-	if len(s) == utf8.RuneCountInString(s) {
+	if utf8.ValidString(s) && len(s) == utf8.RuneCountInString(s) {
 		return strings.ToLower(s)
 	}
 	t := jdkLower()
 	var words wordIterator
 	if strings.ContainsRune(s, 'Σ') {
-		words = wordIterator{data: utf16.Encode([]rune(s)), table: t}
+		words = wordIterator{data: jtext.Units(s), table: t}
 	}
 	var b strings.Builder
 	i := 0
-	for _, r := range s {
+	for len(s) > 0 {
+		r, n := jtext.CodePoint(s)
+		if utf16.IsSurrogate(r) {
+			b.WriteString(s[:n])
+			s = s[n:]
+			i++
+			continue
+		}
+		s = s[n:]
 		width := utf16.RuneLen(r)
 		switch {
 		case r == 'İ':

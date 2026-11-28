@@ -16,7 +16,11 @@ import (
 func scriptList(vm *goja.Runtime, values []any) *goja.Object {
 	items := make([]any, len(values))
 	for i, v := range values {
-		items[i] = stringFromHost(vm, vm.ToValue(v))
+		if text, ok := v.(string); ok {
+			items[i] = scriptString(vm, text)
+		} else {
+			items[i] = stringFromHost(vm, vm.ToValue(v))
+		}
 	}
 	array := vm.NewArray(items...)
 	method := func(name string, fn any) {
@@ -25,7 +29,8 @@ func scriptList(vm *goja.Runtime, values []any) *goja.Object {
 	method("size", func() int { return len(values) })
 	method("isEmpty", func() bool { return len(values) == 0 })
 	method("contains", func(value goja.Value) bool {
-		return slices.ContainsFunc(values, func(v any) bool { return vm.ToValue(v).StrictEquals(unwrapScriptString(value)) })
+		needle := unwrapScriptString(value)
+		return slices.ContainsFunc(items, func(v any) bool { return unwrapScriptString(vm.ToValue(v)).StrictEquals(needle) })
 	})
 	method("get", func(i int) goja.Value {
 		if i < 0 || i >= len(values) {

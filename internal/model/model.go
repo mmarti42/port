@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/mmarti42/port/internal/jtext"
 	"strconv"
 	"time"
 )
@@ -102,15 +103,15 @@ type Policy struct {
 	ZoneName             string                      `json:"zoneName"`
 }
 type PolicyResource struct {
-	Values      []string `json:"values"`
-	IsRecursive bool     `json:"isRecursive"`
-	IsExcludes  bool     `json:"isExcludes"`
+	Values      jtext.Names `json:"values"`
+	IsRecursive bool        `json:"isRecursive"`
+	IsExcludes  bool        `json:"isExcludes"`
 }
 type PolicyItem struct {
 	Accesses      []PolicyItemAccess `json:"accesses"`
-	Users         []string           `json:"users"`
-	Groups        []string           `json:"groups"`
-	Roles         []string           `json:"roles"`
+	Users         jtext.Names        `json:"users"`
+	Groups        jtext.Names        `json:"groups"`
+	Roles         jtext.Names        `json:"roles"`
 	Conditions    []Condition        `json:"conditions"`
 	DelegateAdmin bool               `json:"delegateAdmin"`
 }
@@ -193,15 +194,18 @@ func (r *AccessRequest) decodeJSON(data []byte, strict bool) error {
 	type wire AccessRequest
 	var decoded struct {
 		wire
-		Address       *string         `json:"clientIPAddress"`
-		Remote        *string         `json:"remoteIPAddress"`
-		Cluster       *string         `json:"clusterName"`
-		ClusterKind   *string         `json:"clusterType"`
-		ContextValues json.RawMessage `json:"context"`
-		Groups        []*string       `json:"userGroups"`
-		ClientKind    *string         `json:"clientType"`
-		Action        *string         `json:"action"`
-		RequestData   *string         `json:"requestData"`
+		Resource      principalResourceWire `json:"resource"`
+		Address       *string               `json:"clientIPAddress"`
+		Remote        *string               `json:"remoteIPAddress"`
+		Cluster       *string               `json:"clusterName"`
+		ClusterKind   *string               `json:"clusterType"`
+		ContextValues json.RawMessage       `json:"context"`
+		Principal     jtext.String          `json:"user"`
+		Roles         jtext.Names           `json:"userRoles"`
+		Groups        []*jtext.String       `json:"userGroups"`
+		ClientKind    *string               `json:"clientType"`
+		Action        *string               `json:"action"`
+		RequestData   *string               `json:"requestData"`
 	}
 	d := json.NewDecoder(bytes.NewReader(data))
 	if strict {
@@ -211,6 +215,8 @@ func (r *AccessRequest) decodeJSON(data []byte, strict bool) error {
 		return err
 	}
 	*r = AccessRequest(decoded.wire)
+	r.Resource = decoded.Resource.model()
+	r.User, r.UserRoles = string(decoded.Principal), decoded.Roles
 	r.UserGroups, r.NullGroupAt = DecodeGroupNames(decoded.Groups)
 	r.NullUserGroup = r.NullGroupAt >= 0
 	values, err := JavaValueMap(decoded.ContextValues, true)

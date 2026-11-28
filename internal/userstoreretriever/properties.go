@@ -2,6 +2,7 @@ package userstoreretriever
 
 import (
 	"fmt"
+	"github.com/mmarti42/port/internal/jtext"
 	"io/fs"
 	"os"
 	"path"
@@ -150,5 +151,5 @@ func unescapeProperty(raw string) (string, error) {
 		}
 		units = utf16.AppendRune(units, c)
 	}
-	return string(utf16.Decode(units)), nil
+	return jtext.FromUnits(units), nil
 }

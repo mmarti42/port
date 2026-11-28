@@ -1,6 +1,7 @@
 package policyevaluator
 
 import (
+	"github.com/mmarti42/port/internal/jtext"
 	"regexp"
 	"slices"
 	"strings"
@@ -79,7 +80,7 @@ func newResourcePattern(value string, def resourceDef, recursive bool) (resource
 		}
 	}
 	p.tokens = def.replaceTokens && (len(p.template.parts) > 0 || p.delimiters.hasToken(value))
-	if p.kind == wildcardPattern && !p.dynamic() {
+	if p.kind == wildcardPattern && !p.dynamic() && utf8.ValidString(value) {
 		var err error
 		p.wildcard, err = wildcardRegex(value, p.ignoreCase)
 		if err != nil {
@@ -110,7 +111,7 @@ func (p resourcePattern) matches(value string, r model.AccessRequest) (bool, err
 	first, _ := utf8.DecodeRuneInString(value)
 	quoted := p.quoteChars != "" && strings.ContainsRune(p.quoteChars, first)
 	ignoreCase := p.ignoreCase && !quoted
-	if p.wildcard != nil {
+	if p.wildcard != nil && utf8.ValidString(value) {
 		if quoted {
 			return p.caseSensitiveWildcard.MatchString(value), nil
 		}
@@ -122,6 +123,12 @@ func (p resourcePattern) matches(value string, r model.AccessRequest) (bool, err
 	}
 	if p.tokens {
 		expected = p.delimiters.replace(expected, r, false)
+	}
+	if !utf8.ValidString(value) || !utf8.ValidString(expected) {
+		value, expected, err = matchableJavaStrings(value, expected)
+		if err != nil {
+			return false, err
+		}
 	}
 	if p.kind == wildcardPattern || p.kind == recursiveWildcardPattern {
 		re, err := wildcardRegex(expected, ignoreCase)
@@ -234,17 +241,20 @@ func (d tokenDelimiters) replace(text string, r model.AccessRequest, wildcard bo
 	var out, token strings.Builder
 	inside := false
 	dest := &out
-	runes := []rune(text)
-	for i := 0; i < len(runes); i++ {
-		ch := runes[i]
+
+	for i := 0; i < len(text); {
+		from := i
+		ch, n := jtext.CodePoint(text[i:])
+		i += n
 		switch {
-		case ch == d.escape && i+1 < len(runes):
-			i++
-			next := runes[i]
+		case ch == d.escape && i < len(text):
+			nextAt := i
+			next, k := jtext.CodePoint(text[i:])
+			i += k
 			if next != d.escape && !(inside && next == d.end) && !(!inside && next == d.start) {
 				dest.WriteRune(ch)
 			}
-			dest.WriteRune(next)
+			dest.WriteString(text[nextAt:i])
 		case !inside && ch == d.start:
 			inside = true
 			token.Reset()
@@ -273,7 +283,7 @@ func (d tokenDelimiters) replace(text string, r model.AccessRequest, wildcard bo
 			inside = false
 			dest = &out
 		default:
-			dest.WriteRune(ch)
+			dest.WriteString(text[from:i])
 		}
 	}
 	if inside {

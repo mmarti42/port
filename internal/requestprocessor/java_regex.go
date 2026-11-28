@@ -2,7 +2,10 @@ package requestprocessor
 
 import (
 	"errors"
+	"fmt"
+	"github.com/mmarti42/port/internal/jtext"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mmarti42/port/internal/requestprocessor/regexp2"
 )
@@ -63,7 +66,23 @@ func compileRuleWithUnitInput(pattern string, whole, wantUnits bool) (replacemen
 		zeroWidth = compileZeroWidth(pattern, whole)
 	}
 	checkSearch := parser.graphemeVersion > 0 || parser.canonicalSurrogates && leaf == nil
-	return replacementRule{pattern: pattern, regex: re, utf16Regex: utf16Regex, names: parser.names, groups: parser.groups, bmpBoundary: parser.bmpBoundary, needsUTF16Input: needUnits, zeroWidth: zeroWidth, canonicalLeaf: leaf, graphemeBoundary: standaloneBoundary && !whole, graphemeSearch: checkSearch && !whole}, nil
+	return replacementRule{whole: whole, pattern: pattern, regex: re, utf16Regex: utf16Regex, names: parser.names, groups: parser.groups, bmpBoundary: parser.bmpBoundary, needsUTF16Input: needUnits, zeroWidth: zeroWidth, canonicalLeaf: leaf, graphemeBoundary: standaloneBoundary && !whole, graphemeSearch: checkSearch && !whole}, nil
+}
+
+// Cold path for a request which already contains an unpaired Java char.
+func (r replacementRule) forUnpaired() (replacementRule, error) {
+	if r.utf16Regex != nil {
+		return r, nil
+	}
+	compiled, err := compileRuleWithUnitInput(r.pattern, r.whole, true)
+	if err != nil {
+		return replacementRule{}, err
+	}
+	if compiled.utf16Regex == nil {
+		return replacementRule{}, fmt.Errorf("%w: Java pattern %q on unpaired UTF-16 input", ErrUnsupportedRegex, r.pattern)
+	}
+	compiled.replacement = r.replacement
+	return compiled, nil
 }
 
 // JavaPattern compiles the same Java Pattern dialect as Ranger's name mapper.
@@ -80,6 +99,14 @@ func CompileJavaPattern(pattern string, wholeInput bool) (*JavaPattern, error) {
 }
 
 func (p *JavaPattern) Matches(value string) (bool, error) {
+	if !utf8.ValidString(value) && jtext.Valid(value) {
+		r, err := p.rule.forUnpaired()
+		if err != nil {
+			return false, err
+		}
+		_, units := lookbehindUnits(value)
+		return r.utf16Regex.MatchRunes(units)
+	}
 	nonBMP, err := p.rule.validateInput(value)
 	if err != nil {
 		return false, err
@@ -109,6 +136,18 @@ func (p *JavaPattern) Matches(value string) (bool, error) {
 // Find returns the first matched substring, preserving the input's original
 // characters. A successful empty match is distinct from no match.
 func (p *JavaPattern) Find(value string) (string, bool, error) {
+	if !utf8.ValidString(value) && jtext.Valid(value) {
+		r, err := p.rule.forUnpaired()
+		if err != nil {
+			return "", false, err
+		}
+		raw, units := lookbehindUnits(value)
+		hit, err := r.utf16Regex.FindRunesMatch(units)
+		if err != nil || hit == nil {
+			return "", false, err
+		}
+		return jtext.FromUnits(raw[hit.Index : hit.Index+hit.Length]), true, nil
+	}
 	nonBMP, err := p.rule.validateInput(value)
 	if err != nil {
 		return "", false, err
@@ -119,8 +158,7 @@ func (p *JavaPattern) Find(value string) (string, bool, error) {
 		if err != nil || hit == nil {
 			return "", false, err
 		}
-		result, err := checkedUTF16(raw[hit.Index : hit.Index+hit.Length])
-		return result, err == nil, err
+		return jtext.FromUnits(raw[hit.Index : hit.Index+hit.Length]), true, nil
 	}
 	if p.rule.zeroWidth != nil && nonBMP {
 		_, positions, err := p.rule.zeroPositions(value, true)
@@ -132,8 +170,7 @@ func (p *JavaPattern) Find(value string) (string, bool, error) {
 			return "", false, nil
 		}
 		hit := hits[0]
-		result, err := checkedUTF16(units[hit.from:hit.to])
-		return result, err == nil, err
+		return jtext.FromUnits(units[hit.from:hit.to]), true, nil
 	}
 	match, err := p.rule.regex.FindStringMatch(value)
 	if err == nil && p.rule.graphemeSearch && nonBMP {

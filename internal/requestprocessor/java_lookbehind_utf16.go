@@ -1,6 +1,7 @@
 package requestprocessor
 
 import (
+	"github.com/mmarti42/port/internal/jtext"
 	"strings"
 	"unicode/utf16"
 )
@@ -66,7 +67,7 @@ func (p *patternParser) renderSet(set runeSet) string {
 }
 
 func lookbehindUnits(value string) ([]uint16, []rune) {
-	raw := utf16.Encode([]rune(value))
+	raw := jtext.Units(value)
 	return raw, widenUnits(raw)
 }
 func widenUnits(raw []uint16) []rune {
@@ -81,12 +82,12 @@ func widenUnits(raw []uint16) []rune {
 }
 
 func (rule replacementRule) replaceLookbehindUTF16(value string, all bool) (string, error) {
-	raw := utf16.Encode([]rune(value))
+	raw := jtext.Units(value)
 	out, err := rule.replaceUnits(raw, all)
 	if err != nil {
 		return "", err
 	}
-	return checkedUTF16(out)
+	return jtext.FromUnits(out), nil
 }
 
 func (rule replacementRule) replaceUnits(raw []uint16, all bool) ([]uint16, error) {
@@ -101,7 +102,7 @@ func (rule replacementRule) replaceUnits(raw []uint16, all bool) ([]uint16, erro
 	for hit != nil {
 		out = append(out, raw[last:hit.Index]...)
 		err := emitJavaReplacement(rule.replacement, rule.names, rule.groups, func(s string) {
-			out = append(out, utf16.Encode([]rune(s))...)
+			out = append(out, jtext.Units(s)...)
 		}, func(group int) bool {
 			g := hit.GroupByNumber(group)
 			if g == nil {

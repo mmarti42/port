@@ -153,7 +153,7 @@ docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev 
 
 ## Последовательные фрагменты шаблона
 
-Фрагменты `${{...}}` сохраняют общие переменные. В шаблоне `A${{var n=4;}}B${{n}}` объявление не печатает текст, а следующий фрагмент читает `n`. Результат — `AB4`. Это объявление во внешнем фрагменте шаблона. Объявление `var` внутри direct eval сохраняет отдельную диагностику.
+Фрагменты `${{...}}` одного шаблона используют общую область переменных. В шаблоне `A${{var n=4;}}B${{n}}` объявление даёт пустую подстановку, а следующий фрагмент читает `4`. Получается `AB4`. У прямого `eval` внутри обычной функции действуют [правила локальных объявлений](#локальная-переменная-в-прямом-eval).
 
 Подтверждённая синтаксическая ошибка фрагмента даёт пустую подстановку. Соседние фрагменты продолжают работу с прежними значениями. Обращение к отсутствующему свойству может дать текст `undefined`, поэтому оно отличается от фрагмента с одним объявлением. [Проверенные результаты](../../testdata/greenplum/requestscripts/outer-completion.json)
 
@@ -175,7 +175,7 @@ docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev 
 
 При встроенном флаге Java `(?c)` класс символов `[é]` принимает `é` и последовательность `e` с комбинируемым акцентом U+0301. Поэтому правило преобразования имени `(?c)[é]` может обработать оба написания. Совпавший текст сохраняет исходное написание при подстановке `$0`.
 
-Эта семантика применяется к классам символов и Unicode-свойствам JDK 17. Конечные имена с одиночным суррогатом и отдельные переполнения ширины lookbehind сохраняют явную диагностику. [Закреплённые случаи и ограничения](../../testdata/apache/requestprocessor/README.md)
+Эта семантика применяется к классам символов и Unicode-свойствам JDK 17. При переполнении вычисляемой ширины некоторых lookbehind либо при использовании неподдержанного составного выражения на уже полученном имени с непарным суррогатом PDP сообщает ошибку совместимости. [Закреплённые случаи и ограничения](../../testdata/apache/requestprocessor/README.md)
 
 ## Ретроспективные проверки при преобразовании имени
 
@@ -197,7 +197,24 @@ docker compose run --rm dev go test ./internal/policystore -run TestGreenplumLoo
 docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies testdata/greenplum/requestprocessor/surrogate_access.json -name-transformation < docs/users/examples/surrogate-name.json'
 ```
 
-Флаг `-name-transformation` есть у CLI и сервера. По умолчанию он выключен. Конечное имя с непарной единицей или следующее правило, которое не умеет работать с таким промежуточным значением, даёт диагностику. Проверки HTTP используют корректные Unicode-имена на входе. Произвольные непарные JSON escape в имени пользователя этим примером не подтверждаются.
+Флаг `-name-transformation` есть у CLI и сервера. По умолчанию он выключен. Если последняя замена оставила одиночную кодовую единицу UTF-16, политика получает это имя полностью. Такое имя можно сразу передать как JSON escape в поле пользователя, группы или роли. [Политики, входные HTTP-запросы и ответы Ranger](../../testdata/greenplum/requestprocessor/utf16_principals/)
+
+### Одиночная кодовая единица в имени
+
+В [снимке политик](../../testdata/greenplum/requestscripts/principal-units/policies.json) условие для базы `script_0` вызывает `ctx.getUser().equals('n\ud800')`. Первый запрос получает SELECT по политике `57100` версии `1`. Во втором после `n` стоит символ замены U+FFFD, и PDP возвращает DENY с ID −1. В командах ниже CLI читает исходный JSON через stdin и получает escape-последовательность из файла.
+
+```sh
+docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies testdata/greenplum/requestscripts/principal-units/policies.json < docs/users/examples/utf16-user.json'
+docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies testdata/greenplum/requestscripts/principal-units/policies.json < docs/users/examples/utf16-replacement.json'
+```
+
+Скрипт сохраняет эти различия при чтении `ctx.getUser()`, `REQ.user`, массивов `UGNAMES` и `URNAMES`, а также при `JSON.parse(JSON.stringify(REQ.user))`. Строка результата `${{REQ.user}}` сохраняет исходные единицы. В исходном тексте скрипта одиночную единицу можно записать JS-экранированием, как в условии выше. [HTTP-примеры](../../testdata/greenplum/requestscripts/principal-units/http.json) · [Подстановки](../../testdata/greenplum/requestscripts/principal-units/templates.json)
+
+## Глобальные переменные скрипта
+
+Ranger хранит глобальные переменные скрипта в Java Bindings. В условии `var x; typeof x === 'string'` результат равен `true`. Чтение `x` даёт строку `'undefined'`. Внутри `function f(){var x; return typeof x}` вызов `f()` возвращает `'undefined'` как результат оператора `typeof` над локальным значением. После `var who=ctx.getUser()` выражение `who.equalsIgnoreCase('ALICE')` разрешает доступ пользователю `alice` в проверенной политике.
+
+Если штатный код сравнивает через `===` объекты двух разных Java-полей с одинаковым текстом, PDP может сообщить об отсутствии информации об идентичности этих объектов. Для проверки самого имени используйте `ctx.getUser().equals('alice')` или `String(ctx.getUser()) === 'alice'`. Из 50 публичных сценариев 49 воспроизвели решение Ranger, один закрепляет эту диагностику. [Условия и решения](../../testdata/greenplum/requestscripts/jsr223-policies.json) · [Последовательности фрагментов](../../testdata/greenplum/requestscripts/jsr223-bindings.json)
 
 ## Политики до первой выгрузки тегов
 

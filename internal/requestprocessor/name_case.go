@@ -1,6 +1,7 @@
 package requestprocessor
 
 import (
+	"github.com/mmarti42/port/internal/jtext"
 	"strings"
 	"sync"
 
@@ -29,6 +30,22 @@ type caseSets struct {
 // contextual casing to capital sigma. Other root mappings use the character
 // itself, including expansions such as sharp S and dotted capital I.
 func javaNameCase(value string, upper bool) string {
+	if jtext.HasUnpaired(value) {
+		// A surrogate code unit is uncased and a word boundary for JDK17.
+		var b strings.Builder
+		start := 0
+		for i := 0; i < len(value); {
+			cp, n := jtext.CodePoint(value[i:])
+			if cp >= 0xd800 && cp <= 0xdfff {
+				b.WriteString(javaNameCase(value[start:i], upper))
+				b.WriteString(value[i : i+n])
+				start = i + n
+			}
+			i += n
+		}
+		b.WriteString(javaNameCase(value[start:], upper))
+		return b.String()
+	}
 	ascii := true
 	for i := 0; i < len(value); i++ {
 		if value[i] >= 0x80 {

@@ -3,6 +3,7 @@ package model
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/mmarti42/port/internal/jtext"
 	"maps"
 	"slices"
 	"strconv"
@@ -21,6 +22,12 @@ type userStoreDisplay struct {
 }
 
 func (s *RangerUserStore) UnmarshalJSON(raw []byte) error {
+	original := raw
+	var err error
+	raw, err = jtext.ShieldJSON(raw)
+	if err != nil {
+		return err
+	}
 	type plain RangerUserStore
 	var doc plain
 	if err := json.Unmarshal(raw, &doc); err != nil {
@@ -41,6 +48,9 @@ func (s *RangerUserStore) UnmarshalJSON(raw []byte) error {
 	display.defaultVersion = !found
 	*s = RangerUserStore(doc)
 	s.display = display
+	if !bytes.Equal(original, raw) {
+		*s = s.projectNames(jtext.Unshield)
+	}
 	return nil
 }
 
@@ -131,6 +141,14 @@ func (s RangerUserStore) CacheJSON() ([]byte, error) {
 }
 
 func (s RangerUserStore) marshal(cache bool) ([]byte, error) {
+	safe := s.projectNames(jtext.Shield)
+	raw, err := safe.marshalProjected(cache)
+	if err != nil {
+		return nil, err
+	}
+	return jtext.UnshieldJSON(raw)
+}
+func (s RangerUserStore) marshalProjected(cache bool) ([]byte, error) {
 	type plain RangerUserStore
 	encoded, err := json.Marshal(plain(s))
 	if err != nil || s.display == nil && !cache {

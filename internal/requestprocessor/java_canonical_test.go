@@ -4,6 +4,7 @@ import (
 	"compress/gzip"
 	"encoding/json"
 	"errors"
+	"github.com/mmarti42/port/internal/jtext"
 	"os"
 	"slices"
 	"strings"
@@ -111,18 +112,18 @@ func TestCanonicalOracle(t *testing.T) {
 		if len(tc.Positions) > 0 {
 			firstEnd = tc.Positions[0]
 		}
-		firstBoundary := crossesPair(0, firstEnd) || tc.FirstUnpaired
+		firstBoundary := crossesPair(0, firstEnd)
 		start := 0
 		mappedBoundary := false
 		for i := 0; i < len(tc.Positions); i += 2 {
 			mappedBoundary = mappedBoundary || crossesPair(start, tc.Positions[i])
 			start = tc.Positions[i+1]
 		}
-		mappedBoundary = mappedBoundary || crossesPair(start, len(units)) || tc.Unpaired
+		mappedBoundary = mappedBoundary || crossesPair(start, len(units))
 		if tc.Unpaired {
 			unpaired++
 		}
-		mappingOK := mapErr == nil && slices.Equal(utf16.Encode([]rune(mapped)), tc.Mapped)
+		mappingOK := mapErr == nil && slices.Equal(jtext.Units(mapped), tc.Mapped)
 		if mappedBoundary {
 			searchBoundaries++
 			mappingOK = errors.Is(mapErr, ErrUnsupportedRegex)
@@ -160,8 +161,8 @@ func TestCanonicalOracle(t *testing.T) {
 			}
 		}
 	}
-	t.Logf("%d whole matches; %d focused cases, %d compile boundaries, %d search boundaries (including %d unpaired outputs), %d mismatches", len(corpus.Whole)*len(corpus.Masks), len(corpus.Cases), compileBoundaries, searchBoundaries, unpaired, failures)
-	if failures != 0 || len(corpus.Cases) != 4872 || compileBoundaries != 0 || searchBoundaries != 130 || unpaired != 105 {
+	t.Logf("%d whole matches; %d focused cases, %d compile boundaries, %d search boundaries (plus %d exact unpaired outputs), %d mismatches", len(corpus.Whole)*len(corpus.Masks), len(corpus.Cases), compileBoundaries, searchBoundaries, unpaired, failures)
+	if failures != 0 || len(corpus.Cases) != 4872 || compileBoundaries != 0 || searchBoundaries != 25 || unpaired != 105 {
 		t.Fail()
 	}
 }

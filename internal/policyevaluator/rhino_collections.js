@@ -1,7 +1,16 @@
-// Collection algorithms exposed by NativeSet and NativeMap in Rhino 1.9.1.
+// Methods exposed by NativeString, NativeSet and NativeMap in Rhino 1.9.1.
 // The closures retain the built-ins used by Rhino's internal collection slots.
-(function (install, keyMode, unsupported) {
+(function (install, keyMode, unsupported, equalFold) {
     "use strict";
+    install(String.prototype, "equals", 1, function (value) {
+        return `${this}` === `${value}`;
+    });
+    install(String.prototype, "equalsIgnoreCase", 1, function (value) {
+        return equalFold(`${this}`, `${value}`);
+    });
+    install(String, "equalsIgnoreCase", 2, function (receiver, value) {
+        return equalFold(`${arguments.length ? receiver : this}`, `${value}`);
+    });
     const apply = Reflect.apply, SetCtor = Set, MapCtor = Map, iterator = Symbol.iterator;
     const sp = Set.prototype, mp = Map.prototype;
     const size = Object.getOwnPropertyDescriptor(sp, "size").get;

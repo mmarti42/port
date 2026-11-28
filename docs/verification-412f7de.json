@@ -1,0 +1,75 @@
+{
+  "date": "2026-11-28",
+  "sourceTree": "412f7de4602cbd8023ed343d5385607001922368",
+  "parentCommit": "582d859f100d19de7417334214631c17e117c097",
+  "apacheCommit": "0aad6958efb0bd40b1fcac28a7cab2837e80e20e",
+  "execution": "Docker on a git archive of the source tree, documentation added after runtime verification",
+  "requestProcessor": {
+    "javaRegexCorpusCases": 315056,
+    "javaRegexCorpusExact": 315056,
+    "identityHTTPJava": 265,
+    "matchingGoResponsesOnInstallAndCacheRestore": 530,
+    "scope": "Principal mapping, role and group membership, ownership, request paths and selected policies on the committed fixtures",
+    "fixtureDirectory": "testdata/greenplum/requestprocessor/utf16_principals"
+  },
+  "scriptPrincipal": {
+    "javaHTTP": 156,
+    "matchingGoResponsesOnInstallAndCacheRestore": 312,
+    "matchingUTF16TemplateResults": 42,
+    "fixtureDirectory": "testdata/greenplum/requestscripts/principal-units"
+  },
+  "jsr223": {
+    "publicPolicyCases": 50,
+    "matchingPolicyDecisions": 49,
+    "independentJavaStringIdentityDiagnostics": 1,
+    "resolverObservations": 170,
+    "requestScopes": 134,
+    "fixtures": ["testdata/greenplum/requestscripts/jsr223-policies.json", "testdata/greenplum/requestscripts/jsr223-bindings.json"]
+  },
+  "alternativeEngineProbe": {
+    "engine": "upstream QuickJS 2026-06-04, stock C API JS_Eval with JS_EVAL_TYPE_GLOBAL and a fresh JSContext per case, in Docker",
+    "quickjsArchiveSHA256": "b376e839b322978313d929fd20663b11ba58b75df5a46c126dd19ea2fa70ad2a",
+    "policyFixture": "testdata/greenplum/requestscripts/eval-declarations.json",
+    "case": "strict source modifies Rhino caller",
+    "rangerRhino": true,
+    "stockQuickJS": false,
+    "globalVarTypeInRanger": "string",
+    "globalVarTypeInQuickJS": "undefined",
+    "scope": "Engine comparison on a known difference. Native C engine not integrated in the Go service."
+  },
+  "releaseChecks": {
+    "parity": {"matchingDecisions": 1934, "matchingTagAssignments": 10, "matchingACLsAndPermissions": 29, "matchingEmbeddedResponses": 172},
+    "goRace": "PASS",
+    "goVet": "PASS",
+    "offlineGojaProvenance": "PASS",
+    "kerberos": "PASS: disposable MIT KDC, actual inbound and outbound SPNEGO",
+    "rangerAdmin": "PASS: gpdb_dev snapshot versions policies=9, roles=1, tags=3, userStore=1; alice select and insert allowed by policy 41",
+    "productionHTTP": "PASS: mitgss binary; select ALLOW, insert DENY, combined DENY, policy 101 version 7",
+    "standaloneGo": "PASS: network_mode=none, GOPROXY=off, go test -count=1 ./cmd/... ./internal/...; check-access select and insert returned ALLOW and DENY on policy 101/7",
+    "standaloneParity": "PASS: prebuilt Java/Go parity image, network_mode=none; identical counts to connected execution",
+    "documentation": "PASS: 12 Markdown files, 326 links, seven external targets, zero failures on retry; UTF-16 CLI examples selected policies 57100 and -1"
+  },
+  "audit": {
+    "entry": "POST /authz/v1/authorize on the actual ranger-pdp binary, JSONL file inspected after each request",
+    "user": "alice",
+    "resource": "analytics/public/orders",
+    "policyId": 101,
+    "policyVersion": 7,
+    "cases": [
+      {"permissions": ["select"], "decision": "ALLOW", "eventAction": "select", "eventResult": 1},
+      {"permissions": ["insert"], "decision": "DENY", "eventAction": "insert", "eventResult": 0},
+      {"permissions": ["select", "insert"], "decision": "DENY", "eventAction": "insert", "eventResult": 0}
+    ],
+    "eventsAppended": 3,
+    "eventAccessWithoutRequestAction": null,
+    "writeFailure": "/dev/full: three write failures logged, all three HTTP decisions preserved",
+    "scope": "Local JSONL; external sink delivery is outside this check"
+  },
+  "boundaries": [
+    "Independent corpora are counted separately.",
+    "An explicit Go compatibility diagnostic remains distinct from a matching Ranger decision.",
+    "JVM-specific locales, some regex on inputs already containing unpaired units and further direct eval forms remain open.",
+    "An initial tag endpoint 403/500 without a loaded snapshot and implicit UserStore selection have known differences.",
+    "The user's GP6 SQL extension is a separate integration deliverable."
+  ]
+}

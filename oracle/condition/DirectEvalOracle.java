@@ -40,6 +40,11 @@ public class DirectEvalOracle {
     verify("eval-declarations.json");
   }
 
+  @Test
+  public void globalScriptBindings() throws Exception {
+    verify("jsr223-policies.json");
+  }
+
   private void verify(String filename) throws Exception {
     var json = new ObjectMapper();
     var cases = json.readTree(Path.of("/fixtures/requestscripts", filename).toFile());

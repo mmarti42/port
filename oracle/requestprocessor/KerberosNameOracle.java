@@ -35,6 +35,12 @@ public final class KerberosNameOracle {
         JsonNode cases = new ObjectMapper().readTree(Path.of("/fixtures/kerberos/names.json").toFile());
         assertEquals("PDP.TEST", KerberosName.getDefaultRealm());
         assertEquals(java.nio.file.Files.readString(Path.of("/fixtures/kerberos/lower.sha256")).trim(),lowerDigests());
+        for (String suffix : java.util.List.of("g", "g/L")) {
+            KerberosName.setRules("RULE:[1:$1]s//X/" + suffix + " DEFAULT");
+            char c = suffix.equals("g") ? 'X' : 'x';
+            String mapped = new KerberosName("😀@PDP.TEST").getShortName();
+            assertEquals(new String(new char[]{c, 0xd83d, c, 0xde00, c}), mapped);
+        }
         for (JsonNode row : cases) {
             String rules = StringUtils.defaultIfBlank(row.path("rules").asText(), "DEFAULT").trim();
             if (row.path("invalid").asBoolean()) {

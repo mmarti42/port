@@ -633,6 +633,9 @@ func (*ClassStaticBlock) _classElement() {}
 // ==== //
 
 type Program struct {
+	// GlobalBindings enables the JSR-223 top-level declaration rules. A caller
+	// evaluating an ordinary ECMAScript program leaves it false.
+	GlobalBindings bool
 	// PreserveStatementResult selects Rhino's last executed expression statement
 	// as the script result, including expressions inside loops and finally blocks.
 	PreserveStatementResult bool

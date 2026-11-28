@@ -2,7 +2,9 @@ package kerberos
 
 import (
 	"encoding/json"
+	"github.com/mmarti42/port/internal/jtext"
 	"os"
+	"slices"
 	"testing"
 )
 
@@ -39,11 +41,17 @@ func TestNameRulesReportRegexCompatibilityErrors(t *testing.T) {
 	if _, err := NewNameRules(`RULE:[1:$1]s/(?<=\X)X/x/`, "PDP.TEST"); err == nil {
 		t.Fatal("published unsupported grapheme lookbehind")
 	}
-	r, err := NewNameRules("RULE:[1:$1]s//x/g DEFAULT", "PDP.TEST")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if name, err := r.Map("😀@PDP.TEST"); err == nil || name != "" {
-		t.Fatalf("expected explicit UTF-16 substitution diagnostic, got %q, %v", name, err)
+	for _, tc := range []struct {
+		rule  string
+		first uint16
+	}{{"RULE:[1:$1]s//X/g DEFAULT", 'X'}, {"RULE:[1:$1]s//X/g/L DEFAULT", 'x'}} {
+		r, err := NewNameRules(tc.rule, "PDP.TEST")
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := r.Map("😀@PDP.TEST")
+		if err != nil || !slices.Equal(jtext.Units(got), []uint16{tc.first, 0xd83d, tc.first, 0xde00, tc.first}) {
+			t.Fatalf("%s: %x, %v", tc.rule, jtext.Units(got), err)
+		}
 	}
 }

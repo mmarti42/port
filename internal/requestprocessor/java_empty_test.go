@@ -3,11 +3,10 @@ package requestprocessor
 import (
 	"compress/gzip"
 	"encoding/json"
-	"errors"
+	"github.com/mmarti42/port/internal/jtext"
 	"os"
 	"slices"
 	"testing"
-	"unicode/utf16"
 )
 
 func TestUTF16AssertionOffsets(t *testing.T) {
@@ -51,15 +50,13 @@ func TestUTF16AssertionOffsets(t *testing.T) {
 		unchanged, emptyErr := find.Replace(tc.Input, "$0", true)
 		matched, wholeErr := whole.Matches(tc.Input)
 		capture, found, findErr := find.Find(tc.Input)
-		goodReplacement := replaceErr == nil && slices.Equal(utf16.Encode([]rune(got)), tc.Mapped)
+		goodReplacement := replaceErr == nil && slices.Equal(jtext.Units(got), tc.Mapped)
 		if tc.Unpaired {
 			diagnostics++
-			goodReplacement = errors.Is(replaceErr, ErrUnsupportedRegex)
 		}
-		goodFirst := firstErr == nil && slices.Equal(utf16.Encode([]rune(first)), tc.First)
+		goodFirst := firstErr == nil && slices.Equal(jtext.Units(first), tc.First)
 		if tc.FirstUnpaired {
 			firstDiagnostics++
-			goodFirst = errors.Is(firstErr, ErrUnsupportedRegex)
 		}
 		if err != nil || !slices.Equal(positions, tc.Positions) || matched != tc.Whole || wholeErr != nil || found != (len(tc.Positions) > 0) || capture != "" || findErr != nil || !goodReplacement || !goodFirst || emptyErr != nil || unchanged != tc.Input {
 			failures++
@@ -68,7 +65,7 @@ func TestUTF16AssertionOffsets(t *testing.T) {
 			}
 		}
 	}
-	t.Logf("%d Java observations, %d unrepresentable global replacements, %d unrepresentable first replacements, %d mismatches", len(cases), diagnostics, firstDiagnostics, failures)
+	t.Logf("%d Java observations, %d unpaired global replacements, %d unpaired first replacements, %d mismatches", len(cases), diagnostics, firstDiagnostics, failures)
 	if len(cases) != 7714 || diagnostics != 1686 || firstDiagnostics != 192 || failures != 0 {
 		t.Fail()
 	}

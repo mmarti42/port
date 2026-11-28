@@ -5,10 +5,10 @@ import (
 	"compress/gzip"
 	"encoding/json"
 	"errors"
+	"github.com/mmarti42/port/internal/jtext"
 	"os"
 	"slices"
 	"testing"
-	"unicode/utf16"
 )
 
 // Expected values are UTF-16 code units emitted by the actual Ranger RegEx,
@@ -35,7 +35,7 @@ func TestGeneratedJavaPatternCorpus(t *testing.T) {
 	if err = json.NewDecoder(reader).Decode(&fixture); err != nil {
 		t.Fatal(err)
 	}
-	if len(fixture.Cases) != 315056 || fixture.Counts["matched"] != 315031 || fixture.Counts["unsupported"] != 25 {
+	if len(fixture.Cases) != 315056 || fixture.Counts["matched"] != 315056 || fixture.Counts["unsupported"] != 0 {
 		t.Fatal("generated corpus coverage changed; regenerate and review explicit compatibility counts")
 	}
 	cache := make(map[[2]string]*mapper)
@@ -70,11 +70,11 @@ func TestGeneratedJavaPatternCorpus(t *testing.T) {
 		if tc.CompatibilityBoundary != "" {
 			t.Fatalf("compatibility boundary silently accepted %q %q: %s", tc.Pattern, tc.Input, tc.CompatibilityBoundary)
 		}
-		if err != nil || !slices.Equal(utf16.Encode([]rune(got)), tc.ExpectedUTF16) {
+		if err != nil || !slices.Equal(jtext.Units(got), tc.ExpectedUTF16) {
 			failed++
 			mismatchPatterns[tc.Pattern]++
 			if failed <= 30 {
-				t.Errorf("pattern=%q replacement=%q input=%q: got %q (%v), err %v; Java UTF16 %v", tc.Pattern, tc.Replacement, tc.Input, got, utf16.Encode([]rune(got)), err, tc.ExpectedUTF16)
+				t.Errorf("pattern=%q replacement=%q input=%q: got %q (%v), err %v; Java UTF16 %v", tc.Pattern, tc.Replacement, tc.Input, got, jtext.Units(got), err, tc.ExpectedUTF16)
 			}
 		} else {
 			passed++

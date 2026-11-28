@@ -3,7 +3,7 @@ package requestprocessor
 import (
 	"compress/gzip"
 	"encoding/json"
-	"errors"
+	"github.com/mmarti42/port/internal/jtext"
 	"os"
 	"reflect"
 	"slices"
@@ -41,12 +41,7 @@ func TestJavaSurrogateAtomsAndChains(t *testing.T) {
 		t.Fatal(err)
 	}
 	matchedOutput := func(value string, e error, expected []uint16) bool {
-		_, orphan := checkedUTF16(expected)
-		if orphan != nil {
-			var actual *unpairedResult
-			return errors.As(e, &actual) && slices.Equal(actual.units, expected)
-		}
-		return e == nil && slices.Equal(expected, utf16.Encode([]rune(value)))
+		return e == nil && slices.Equal(jtext.Units(value), expected)
 	}
 	var current string
 	var find, whole *JavaPattern
@@ -103,7 +98,7 @@ func TestJavaSurrogateAtomsAndChains(t *testing.T) {
 			if bad[current] == 1 {
 				t.Errorf("pattern %s %q: got %q (%v) whole=%v, offsets %v, expected %x whole=%v offsets %v", current, r.Input, value, e, yes, hits, r.Output, r.Whole, r.Hits)
 			}
-		} else if _, e := checkedUTF16(r.Output); e != nil {
+		} else if jtext.HasUnpaired(jtext.FromUnits(r.Output)) {
 			orphans++
 		} else {
 			exact++
@@ -135,7 +130,7 @@ func TestJavaSurrogateAtomsAndChains(t *testing.T) {
 			if bad[key] == 1 {
 				t.Errorf("chain %v %q: %q (%v) wanted %x", prev, r.Input, got, e, r.Output)
 			}
-		} else if _, e := checkedUTF16(r.Output); e != nil {
+		} else if jtext.HasUnpaired(jtext.FromUnits(r.Output)) {
 			chainOrphans++
 		} else {
 			chainExact++

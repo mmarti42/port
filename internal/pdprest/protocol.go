@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/mmarti42/port/internal/jtext"
 	"html"
 	"io"
 	"math"
@@ -282,6 +283,23 @@ func decodeEntity[T any](w http.ResponseWriter, request *http.Request) (*T, stri
 		parseFailure(w, fmt.Errorf("invalid UTF-8 JSON input"))
 		return nil, "", false
 	}
+	// Keep the original entity for opaque requestId and the normalized entity
+	// for Jackson-style scalar coercions. Escaping names prevents loss through
+	// the intermediate encoding/json map.
+	original := body
+	prefix := int64(len(body))
+	if bytes.Contains(body, []byte("\\u")) || bytes.Contains(body, []byte("\ufdd0")) {
+		scan := json.NewDecoder(bytes.NewReader(body))
+		var first json.RawMessage
+		if err := scan.Decode(&first); err == nil {
+			prefix = scan.InputOffset()
+			body, err = jtext.ShieldJSON(first)
+			if err != nil {
+				parseFailure(w, err)
+				return nil, "", false
+			}
+		}
+	}
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.UseNumber()
 	var wire any
@@ -300,13 +318,18 @@ func decodeEntity[T any](w http.ResponseWriter, request *http.Request) (*T, stri
 		return nil, "", false
 	}
 	normalizeWire(object)
-	id, err := opaqueRequestID(object, body[:decoder.InputOffset()])
+	id, err := opaqueRequestID(object, original[:prefix])
 	if err != nil {
 		parseFailure(w, err)
 		return nil, "", false
 	}
 	bindNullableWire(request, object, id)
 	data, err := json.Marshal(object)
+	if err != nil {
+		parseFailure(w, err)
+		return nil, "", false
+	}
+	data, err = jtext.UnshieldJSON(data)
 	if err != nil {
 		parseFailure(w, err)
 		return nil, "", false

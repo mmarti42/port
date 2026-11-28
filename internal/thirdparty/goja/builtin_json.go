@@ -17,8 +17,36 @@ import (
 
 const hex = "0123456789abcdef"
 
+// SetJSONParseStringCodec installs an optional reversible string projection
+// for encoding/json, whose ordinary decoder replaces unpaired UTF-16 units.
+// JSON structure, parsing errors, data property creation and the reviver
+// remain under the native JSON.parse implementation. Nil restores the default.
+func (r *Runtime) SetJSONParseStringCodec(codec func(String) (string, func(string) String)) {
+	r.jsonStringCodec = codec
+}
+
+type jsonTokenDecoder struct {
+	*json.Decoder
+	restore func(string) String
+}
+
+func (d *jsonTokenDecoder) text(s string) String {
+	if d.restore != nil {
+		return d.restore(s)
+	}
+	return newStringValue(s)
+}
+
 func (r *Runtime) builtinJSON_parse(call FunctionCall) Value {
-	d := json.NewDecoder(strings.NewReader(call.Argument(0).toString().String()))
+	source := call.Argument(0).toString()
+	var raw string
+	var restore func(string) String
+	if r.jsonStringCodec == nil {
+		raw = source.String()
+	} else {
+		raw, restore = r.jsonStringCodec(source)
+	}
+	d := &jsonTokenDecoder{json.NewDecoder(strings.NewReader(raw)), restore}
 
 	value, err := r.builtinJSON_decodeValue(d)
 	if errors.Is(err, io.EOF) {
@@ -47,7 +75,7 @@ func (r *Runtime) builtinJSON_parse(call FunctionCall) Value {
 	return value
 }
 
-func (r *Runtime) builtinJSON_decodeToken(d *json.Decoder, tok json.Token) (Value, error) {
+func (r *Runtime) builtinJSON_decodeToken(d *jsonTokenDecoder, tok json.Token) (Value, error) {
 	switch tok := tok.(type) {
 	case json.Delim:
 		switch tok {
@@ -59,7 +87,7 @@ func (r *Runtime) builtinJSON_decodeToken(d *json.Decoder, tok json.Token) (Valu
 	case nil:
 		return _null, nil
 	case string:
-		return newStringValue(tok), nil
+		return d.text(tok), nil
 	case float64:
 		return floatToValue(tok), nil
 	case bool:
@@ -71,7 +99,7 @@ func (r *Runtime) builtinJSON_decodeToken(d *json.Decoder, tok json.Token) (Valu
 	return nil, fmt.Errorf("Unexpected token (%T): %v", tok, tok)
 }
 
-func (r *Runtime) builtinJSON_decodeValue(d *json.Decoder) (Value, error) {
+func (r *Runtime) builtinJSON_decodeValue(d *jsonTokenDecoder) (Value, error) {
 	tok, err := d.Token()
 	if err != nil {
 		return nil, err
@@ -79,7 +107,7 @@ func (r *Runtime) builtinJSON_decodeValue(d *json.Decoder) (Value, error) {
 	return r.builtinJSON_decodeToken(d, tok)
 }
 
-func (r *Runtime) builtinJSON_decodeObject(d *json.Decoder) (*Object, error) {
+func (r *Runtime) builtinJSON_decodeObject(d *jsonTokenDecoder) (*Object, error) {
 	object := r.NewObject()
 	for {
 		key, end, err := r.builtinJSON_decodeObjectKey(d)
@@ -94,12 +122,12 @@ func (r *Runtime) builtinJSON_decodeObject(d *json.Decoder) (*Object, error) {
 			return nil, err
 		}
 
-		object.self._putProp(unistring.NewFromString(key), value, true, true, true)
+		object.self._putProp(key, value, true, true, true)
 	}
 	return object, nil
 }
 
-func (r *Runtime) builtinJSON_decodeObjectKey(d *json.Decoder) (string, bool, error) {
+func (r *Runtime) builtinJSON_decodeObjectKey(d *jsonTokenDecoder) (unistring.String, bool, error) {
 	tok, err := d.Token()
 	if err != nil {
 		return "", false, err
@@ -110,13 +138,13 @@ func (r *Runtime) builtinJSON_decodeObjectKey(d *json.Decoder) (string, bool, er
 			return "", true, nil
 		}
 	case string:
-		return tok, false, nil
+		return d.text(tok).string(), false, nil
 	}
 
 	return "", false, fmt.Errorf("Unexpected token (%T): %v", tok, tok)
 }
 
-func (r *Runtime) builtinJSON_decodeArray(d *json.Decoder) (*Object, error) {
+func (r *Runtime) builtinJSON_decodeArray(d *jsonTokenDecoder) (*Object, error) {
 	var arrayValue []Value
 	for {
 		tok, err := d.Token()

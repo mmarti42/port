@@ -1,0 +1,10 @@
+services:
+  dev:
+    network_mode: none
+    environment:
+      GOPROXY: "off"
+  parity:
+    network_mode: none
+    hostname: pdp-standalone
+    extra_hosts:
+      - "pdp-standalone=127.0.0.1"

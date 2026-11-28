@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/mmarti42/port/internal/jtext"
 	"maps"
 	"strings"
 	"time"
@@ -31,15 +32,40 @@ func (u *User) UnmarshalJSON(data []byte) error {
 	type wire User
 	var decoded struct {
 		wire
-		Groups []*string `json:"groups"`
+		Name       jtext.String    `json:"name"`
+		Roles      jtext.Names     `json:"roles"`
+		Attributes json.RawMessage `json:"attributes"`
+		Groups     []*jtext.String `json:"groups"`
 	}
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
 	}
 	*u = User(decoded.wire)
+	u.Name, u.Roles = string(decoded.Name), decoded.Roles
 	u.Groups, u.nullGroupAt = model.DecodeGroupNames(decoded.Groups)
 	u.nullGroup = u.nullGroupAt >= 0
-	return nil
+	var err error
+	u.Attributes, err = model.JavaValueMap(decoded.Attributes, false)
+	return err
+}
+
+func (u User) MarshalJSON() ([]byte, error) {
+	type plain User
+	var attrs json.RawMessage
+	if len(u.Attributes) > 0 {
+		b, err := model.MarshalJavaValue(u.Attributes)
+		if err != nil {
+			return nil, err
+		}
+		attrs = b
+	}
+	return json.Marshal(struct {
+		plain
+		Name       jtext.String    `json:"name"`
+		Groups     jtext.Names     `json:"groups,omitempty"`
+		Roles      jtext.Names     `json:"roles,omitempty"`
+		Attributes json.RawMessage `json:"attributes,omitempty"`
+	}{plain(u), jtext.String(u.Name), u.Groups, u.Roles, attrs})
 }
 
 type Resource struct {
@@ -52,6 +78,8 @@ type Resource struct {
 func (r *Resource) UnmarshalJSON(data []byte) error {
 	type plain Resource
 	var wire struct {
+		Name     jtext.String `json:"name"`
+		Children jtext.Names  `json:"subResources"`
 		plain
 		Attributes json.RawMessage `json:"attributes"`
 	}
@@ -63,8 +91,27 @@ func (r *Resource) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	*r = Resource(wire.plain)
+	r.Name, r.SubResources = string(wire.Name), wire.Children
 	r.Attributes = attrs
 	return nil
+}
+
+func (r Resource) MarshalJSON() ([]byte, error) {
+	type plain Resource
+	var attrs json.RawMessage
+	if len(r.Attributes) > 0 {
+		b, err := model.MarshalJavaValue(r.Attributes)
+		if err != nil {
+			return nil, err
+		}
+		attrs = b
+	}
+	return json.Marshal(struct {
+		plain
+		Name       jtext.String    `json:"name"`
+		Children   jtext.Names     `json:"subResources,omitempty"`
+		Attributes json.RawMessage `json:"attributes,omitempty"`
+	}{plain(r), jtext.String(r.Name), r.SubResources, attrs})
 }
 
 type Access struct {

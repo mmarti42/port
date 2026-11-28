@@ -70,13 +70,13 @@ func bindRangerMacros(c *scriptContext, r model.AccessRequest, user map[string]s
 					if len(args) == 0 {
 						panic(c.vm.NewTypeError("%s requires an attribute name", base))
 					}
-					values = lookup(args[0].String())
+					values = lookup(scriptText(args[0]))
 					args = args[1:]
 				}
 				if strings.HasPrefix(variant, "Csv") {
 					args = nil
 				}
-				return c.vm.ToValue(formatScriptCSV(values, args, strings.HasSuffix(variant, "Q")))
+				return vmText(c.vm, formatScriptCSV(values, args, strings.HasSuffix(variant, "Q")))
 			})
 		}
 	}
@@ -156,7 +156,7 @@ func formatScriptCSV(values []string, args []goja.Value, quoted bool) string {
 		if goja.IsNull(args[i]) {
 			return null
 		}
-		return args[i].String()
+		return scriptText(args[i])
 	}
 	sep := arg(1, ",", "")
 	open, close := "", ""
@@ -177,7 +177,7 @@ func formatScriptCSV(values []string, args []goja.Value, quoted bool) string {
 		return b.String()
 	}
 	if len(args) > 0 && !goja.IsNull(args[0]) {
-		return open + args[0].String() + close
+		return open + scriptText(args[0]) + close
 	}
 	return ""
 }

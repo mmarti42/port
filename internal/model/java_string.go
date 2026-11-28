@@ -2,6 +2,8 @@ package model
 
 import (
 	"cmp"
+	"github.com/mmarti42/port/internal/jtext"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -22,6 +24,9 @@ func JavaTrim(s string) string {
 // CompareJavaStrings orders valid UTF-8 names as Java String.compareTo orders
 // UTF-16 code units. A surrogate pair sorts before the high BMP characters.
 func CompareJavaStrings(a, b string) int {
+	if !utf8.ValidString(a) || !utf8.ValidString(b) {
+		return slices.Compare(jtext.Units(a), jtext.Units(b))
+	}
 	for len(a) > 0 && len(b) > 0 {
 		x, n := utf8.DecodeRuneInString(a)
 		y, m := utf8.DecodeRuneInString(b)

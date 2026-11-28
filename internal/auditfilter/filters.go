@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/mmarti42/port/internal/jtext"
 	"slices"
 	"strings"
 
@@ -19,9 +20,9 @@ type filter struct {
 	Resources    map[string]model.PolicyResource `json:"resources"`
 	AccessTypes  []string                        `json:"accessTypes"`
 	Actions      []string                        `json:"actions"`
-	Users        []string                        `json:"users"`
-	Groups       []string                        `json:"groups"`
-	Roles        []string                        `json:"roles"`
+	Users        jtext.Names                     `json:"users"`
+	Groups       jtext.Names                     `json:"groups"`
+	Roles        jtext.Names                     `json:"roles"`
 	IsAudited    *bool                           `json:"isAudited"`
 	matcher      *policyevaluator.RangerDefaultPolicyEvaluator
 }

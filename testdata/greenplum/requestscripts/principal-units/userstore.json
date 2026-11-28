@@ -1,0 +1,7 @@
+{
+  "serviceName": "gpdb_dev",
+  "userStoreVersion": 1,
+  "userAttrMapping": {"fixture-user": {"department": "test"}},
+  "groupAttrMapping": {"fixture-group": {"department": "test"}},
+  "userGroupMapping": {}
+}

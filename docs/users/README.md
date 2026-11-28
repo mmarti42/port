@@ -10,6 +10,15 @@ docker compose run --rm dev
 
 Успешный прогон заканчивается кодом 0 и строками `ok` для пакетов. Подробная сравнительная проверка с Java описана в [агентском комплекте](../agents/verification.md).
 
+Для автономной проверки достаточно локальной копии репозитория и Docker. Работающие Greenplum и Ranger Admin нужны только для интеграции. Первая сборка получает образы и зависимости. Если образы уже собраны и кеш модулей Go заполнен предыдущим запуском на той же машине, тесты можно повторить с отключённой сетью. Контейнер использует loopback для своих HTTP-тестов. [Конфигурация автономного запуска](../examples/compose.offline.yaml)
+
+```sh
+docker compose -f compose.yaml -f docs/examples/compose.offline.yaml run --rm --pull never dev
+docker compose -f compose.yaml -f docs/examples/compose.offline.yaml --profile verification run --rm --no-deps --pull never parity
+```
+
+Для второй команды заранее соберите образ через `docker compose --profile verification build parity`. Внутри него Java и Go получают одни и те же тестовые данные.
+
 ## Получить разрешение и запрет
 
 Следующие команды используют контейнер Go и готовые файлы запросов.

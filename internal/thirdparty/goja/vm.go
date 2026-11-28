@@ -802,6 +802,9 @@ func (vm *vm) handleThrow(arg interface{}) *Exception {
 	ex := vm.exceptionFromValue(arg)
 	for len(vm.tryStack) > 0 {
 		tf := &vm.tryStack[len(vm.tryStack)-1]
+		if ex != nil && ex.skipCatch && tf.catchPos >= 0 {
+			tf.catchPos = -1
+		}
 		if tf.catchPos == -1 && tf.finallyPos == -1 || ex == nil && tf.catchPos != tryPanicMarker {
 			tf.exception = nil
 			vm.popTryFrame()
@@ -4299,13 +4302,23 @@ func (b *bindGlobal) exec(vm *vm) {
 	vm.checkBindLexGlobal(b.lets)
 	vm.checkBindLexGlobal(b.consts)
 	vm.checkBindVarsGlobal(b.vars)
+	if vm.r.bindingNames != nil && vm.prg.globalBindings {
+		for _, name := range b.vars {
+			vm.r.bindingNames[name] = true
+		}
+		for _, name := range b.funcs {
+			vm.r.bindingNames[name] = true
+		}
+	}
 
 	s := &vm.r.global.stash
 	for _, name := range b.lets {
 		s.createLexBinding(name, false)
 	}
-	for _, name := range b.consts {
-		s.createLexBinding(name, true)
+	if !vm.prg.globalBindings {
+		for _, name := range b.consts {
+			s.createLexBinding(name, true)
+		}
 	}
 	vm.createGlobalFuncBindings(b.funcs, b.deletable)
 	vm.createGlobalVarBindings(b.vars, b.deletable)
@@ -4784,6 +4797,14 @@ func (leaveFinally) exec(vm *vm) {
 }
 
 type _throw struct{}
+
+type failBindingConst struct{}
+
+func (failBindingConst) exec(vm *vm) {
+	// Rhino raises a Java NullPointerException outside JavaScript catch
+	// clauses. It still executes intervening JavaScript finally clauses.
+	vm.throw(&Exception{val: _null, skipCatch: true})
+}
 
 var throw _throw
 

@@ -63,6 +63,9 @@ var intrinsicMembers = sync.OnceValue(func() map[string]map[string]bool {
 })
 
 func checkStandardMember(name, key string) error {
+	if name == "String" && key == "equalsIgnoreCase" {
+		return nil
+	}
 	if name == "Map" && key == "groupBy" {
 		return nil
 	}

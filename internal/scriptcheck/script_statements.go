@@ -37,6 +37,15 @@ func (s *scriptScope) lookup(name string) (valueKind, bool) {
 	return void, false
 }
 
+func (s *scriptScope) storedKind(kind valueKind) valueKind {
+	if s.parent == nil && kind == hostText {
+		// Rhino reads a Java String from script-level JSR-223 Bindings as
+		// a primitive JS string. A function-local variable keeps its wrapper.
+		return text
+	}
+	return kind
+}
+
 func (c scriptCheck) child() scriptCheck {
 	c.scope = newScriptScope(c.scope)
 	return c
@@ -133,7 +142,7 @@ func (c scriptCheck) assignment(a *ast.AssignExpression) (valueKind, error) {
 	case token.ASSIGN:
 		// Both branches can assign to the same outer variable. Retain a
 		// conservative type for references following the conditional.
-		kind, err := joined(left, right)
+		kind, err := joined(left, owner.storedKind(right))
 		if err != nil {
 			return void, err
 		}
@@ -199,7 +208,7 @@ func (c scriptCheck) declare(target ast.BindingTarget, kind valueKind, varScoped
 	if varScoped {
 		scope.markVar(name)
 	}
-	scope.vars[name] = kind
+	scope.vars[name] = scope.storedKind(kind)
 	return nil
 }
 

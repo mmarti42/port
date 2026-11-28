@@ -1,8 +1,6 @@
 package policyevaluator
 
 import (
-	"encoding/json"
-	"fmt"
 	"maps"
 	"regexp"
 	"slices"
@@ -27,7 +25,7 @@ func userAttributeBindings(ctx *scriptContext, r model.AccessRequest, needsJSON 
 	}
 	sortedNames := func(names []string) []string {
 		result := append([]string{}, names...)
-		slices.Sort(result)
+		slices.SortFunc(result, model.CompareJavaStrings)
 		return slices.Compact(result)
 	}
 	user := named(r.User, users[r.User])
@@ -134,22 +132,8 @@ func userAttributeBindings(ctx *scriptContext, r model.AccessRequest, needsJSON 
 		req["accessTime"] = r.AccessTime.UnixMilli()
 	}
 	values := map[string]any{"request": req, "tags": tags, "tagNames": tagList, "tag": currentTag}
-	// The Java prelude uses JSON.parse, producing actual JavaScript arrays and
-	// objects without exposing the mutable attribute maps held by the context.
-	wire, err := json.Marshal(values)
-	if err != nil {
-		return nil, err
-	}
 	jsonObject := ctx.vm.Get("JSON").ToObject(ctx.vm)
-	parse, ok := goja.AssertFunction(jsonObject.Get("parse"))
-	if !ok {
-		return nil, fmt.Errorf("JavaScript JSON.parse is unavailable")
-	}
-	result, err := parse(jsonObject, ctx.vm.ToValue(string(wire)))
-	if err != nil {
-		return nil, err
-	}
-	obj := result.ToObject(ctx.vm)
+	obj := scriptJSONObject(ctx.vm, values)
 	bindings["_ctx"], bindings["J"] = obj, jsonObject.Get("stringify")
 	for name, key := range map[string]string{"REQ": "request", "TAGS": "tags", "TAGNAMES": "tagNames", "TAG": "tag"} {
 		bindings[name] = obj.Get(key)

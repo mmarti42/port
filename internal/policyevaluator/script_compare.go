@@ -9,10 +9,12 @@ import (
 	"github.com/dop251/goja/parser"
 	"github.com/dop251/goja/token"
 	"github.com/dop251/goja/unistring"
+	"github.com/mmarti42/port/internal/scriptcheck"
 )
 
 // This synthetic binding is not a legal JavaScript identifier.
 const hostEqualityBinding = "\x00RangerHostEquality"
+const hostIdentityBinding = "\x00RangerHostIdentity"
 const localReceiverBinding = "\x00RangerLocalReceiver"
 
 // Rhino's Java wrappers compare Java strings by contents for == and by
@@ -25,6 +27,7 @@ func compileHostComparisons(name, source string) (*goja.Program, error) {
 		return nil, err
 	}
 	if !strings.Contains(source, "==") && !strings.Contains(source, "!=") && !strings.Contains(source, "this") {
+		program.GlobalBindings = true
 		program.PreserveStatementResult = true
 		return goja.CompileAST(program, false)
 	}
@@ -33,6 +36,7 @@ func compileHostComparisons(name, source string) (*goja.Program, error) {
 
 // This traversal also reaches the checked AST attached to a literal eval.
 func compileRangerAST(program *ast.Program) (*goja.Program, error) {
+	program.GlobalBindings = true
 	prepareRangerAST(program)
 	return goja.CompileAST(program, false)
 }
@@ -86,13 +90,24 @@ func prepareRangerAST(program *ast.Program) {
 				return
 			}
 			n, ok := v.Addr().Interface().(*ast.BinaryExpression)
-			if !ok || n.Operator != token.EQUAL && n.Operator != token.NOT_EQUAL {
+			if !ok {
+				return
+			}
+			binding := hostEqualityBinding
+			switch n.Operator {
+			case token.STRICT_EQUAL, token.STRICT_NOT_EQUAL:
+				if !scriptcheck.RuntimeStringIdentity(n) {
+					return
+				}
+				binding = hostIdentityBinding
+			case token.EQUAL, token.NOT_EQUAL:
+			default:
 				return
 			}
 			start, end := n.Left.Idx0(), n.Right.Idx1()
-			n.Left = &ast.CallExpression{Callee: &ast.Identifier{Name: unistring.NewFromString(hostEqualityBinding), Idx: start}, ArgumentList: []ast.Expression{n.Left, n.Right}, LeftParenthesis: start, RightParenthesis: end}
+			n.Left = &ast.CallExpression{Callee: &ast.Identifier{Name: unistring.NewFromString(binding), Idx: start}, ArgumentList: []ast.Expression{n.Left, n.Right}, LeftParenthesis: start, RightParenthesis: end}
 			n.Right = &ast.BooleanLiteral{Idx: end, Literal: "true", Value: true}
-			if n.Operator == token.NOT_EQUAL {
+			if n.Operator == token.NOT_EQUAL || n.Operator == token.STRICT_NOT_EQUAL {
 				n.Operator = token.STRICT_NOT_EQUAL
 			} else {
 				n.Operator = token.STRICT_EQUAL

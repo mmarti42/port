@@ -1,0 +1,8 @@
+{
+  "names": [[110,55296], [110,55297], [110,56320], [110,65533], [110,55296,56320], [110,65]],
+  "templates": [
+    "${{ctx.getUser()}}", "${{String(ctx.getUser())}}", "${{REQ.user}}",
+    "${{UGNAMES[0]}}", "${{URNAMES[0]}}", "${{GET_UG_NAMES()}}",
+    "${{JSON.parse(JSON.stringify(REQ.user))}}"
+  ]
+}

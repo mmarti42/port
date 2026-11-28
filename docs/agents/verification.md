@@ -164,3 +164,19 @@ docker compose --profile verification run --rm --build --entrypoint sh parity -e
 ```
 
 Покрытие Go учитывается при сравнении одинаковых входов и результатов. Для ACL отдельно указаны области поиска, доступные только через Java API. Сверка 39 производных ACL-запросов и обработка отсутствующего JavaScript-имени продолжаются.
+
+## Имена UTF-16 и Bindings в скриптах
+
+Из корня проекта следующие команды воспроизводят основной корпус Ranger RegEx, HTTP-ответы по одним и тем же политикам, подстановки и JSR-223.
+
+```sh
+docker compose run --rm dev go test ./internal/requestprocessor -run TestGeneratedJavaPatternCorpus -count=1
+docker compose run --rm dev go test ./internal/pdprest -run 'TestGreenplum(UTF16PrincipalHTTP|ScriptPrincipalUnits)' -count=1
+docker compose run --rm dev go test ./internal/policyevaluator -run 'Test(ScriptPrincipalTemplateUnits|ScriptJSONPreservesUTF16|RangerScriptBindings|DefaultGojaBindings)' -count=1
+docker compose run --rm dev go test ./internal/policystore -run TestGreenplumGlobalScriptBindings -count=1
+docker compose --profile verification run --build --rm parity
+```
+
+В `EmbeddedHttpOracle` запросы идут через настоящий Jersey и RangerEmbeddedAuthorizer. У 265 запросов с именами субъектов и 156 запросов со скриптами сравниваются HTTP-статус, тип и полное содержимое JSON. Go повторяет каждый запрос после установки и ещё раз после восстановления кеша. У 42 подстановок Java-эталон проверяет кодовые единицы результата до UTF-8-сериализации. Для JSR-223 сохранены 170 значений в 134 последовательностях. В публичном корпусе 49 решений из 50 совпали. При неизвестной идентичности двух Java-строк отдельный тест требует ошибку Go. [HTTP-эталон](../../oracle/pdp/wire/EmbeddedHttpOracle.java) · [Эталон подстановок](../../oracle/pdp/wire/PrincipalTemplateOracle.java) · [Эталон Bindings](../../oracle/condition/ScriptBindingsOracle.java)
+
+Отдельного исследования требует получение UserStore при неявно выбранном источнике. Для него нужны независимые наблюдения за Java при холодном старте, обновлении и чтении кеша. Опубликованные проверки UserStore относятся к конкретным источникам и конфигурациям в соответствующих fixtures. Дальнейшие формы `eval` перенесены в следующую итерацию. Покрытие аудита проверяется отдельно. [Текущие границы](../users/policies.md#прямой-eval-со-строкой-из-запроса)

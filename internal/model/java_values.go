@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/mmarti42/port/internal/jtext"
 	"maps"
 	"math"
 	"math/big"
@@ -20,7 +21,11 @@ func JavaValueMap(raw json.RawMessage, gson bool) (map[string]any, error) {
 	if len(raw) == 0 {
 		return nil, nil
 	}
-	d := json.NewDecoder(bytes.NewReader(raw))
+	safe, err := jtext.ShieldJSON(raw)
+	if err != nil {
+		return nil, err
+	}
+	d := json.NewDecoder(bytes.NewReader(safe))
 	d.UseNumber()
 	value, err := readJavaValue(d, gson)
 	if err != nil || value == nil {
@@ -49,10 +54,13 @@ func (v javaObjectValue) MarshalJSON() ([]byte, error) {
 		if i != 0 {
 			b.WriteByte(',')
 		}
-		key, _ := json.Marshal(k)
+		key, err := jtext.Quote(k)
+		if err != nil {
+			return nil, err
+		}
 		b.Write(key)
 		b.WriteByte(':')
-		value, err := json.Marshal(v.fields[k])
+		value, err := MarshalJavaValue(v.fields[k])
 		if err != nil {
 			return nil, err
 		}
@@ -60,6 +68,42 @@ func (v javaObjectValue) MarshalJSON() ([]byte, error) {
 	}
 	b.WriteByte('}')
 	return b.Bytes(), nil
+}
+
+// MarshalJavaValue preserves untyped Java strings on resource-descriptor echoes.
+func MarshalJavaValue(v any) ([]byte, error) {
+	switch value := v.(type) {
+	case string:
+		return jtext.Quote(value)
+	case map[string]any:
+		if value == nil {
+			return []byte("null"), nil
+		}
+		fields := make(map[string]json.RawMessage, len(value))
+		for k, element := range value {
+			raw, err := MarshalJavaValue(element)
+			if err != nil {
+				return nil, err
+			}
+			fields[k] = raw
+		}
+		return jtext.ObjectKeys(fields)
+	case []any:
+		if value == nil {
+			return []byte("null"), nil
+		}
+		items := make([]json.RawMessage, len(value))
+		for i, element := range value {
+			raw, err := MarshalJavaValue(element)
+			if err != nil {
+				return nil, err
+			}
+			items[i] = raw
+		}
+		return json.Marshal(items)
+	default:
+		return json.Marshal(value)
+	}
 }
 
 func readJavaValue(d *json.Decoder, gson bool) (any, error) {
@@ -90,7 +134,7 @@ func readJavaValue(d *json.Decoder, gson bool) (any, error) {
 			if err != nil {
 				return nil, err
 			}
-			k := key.(string)
+			k := jtext.Unshield(key.(string))
 			value, err := readJavaValue(d, gson)
 			if err != nil {
 				return nil, err
@@ -102,6 +146,8 @@ func readJavaValue(d *json.Decoder, gson bool) (any, error) {
 		}
 		_, err = d.Token()
 		return obj, err
+	case string:
+		return jtext.Unshield(v), nil
 	case json.Number:
 		number := v.String()
 		if !gson && !strings.ContainsAny(number, ".eE") {

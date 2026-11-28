@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"github.com/mmarti42/port/internal/jtext"
 	"net/http"
 	"strings"
 	"unicode/utf8"
@@ -21,7 +22,7 @@ func opaqueRequestID(object map[string]any, entity []byte) (json.RawMessage, err
 		return nil, nil
 	}
 	text, _ := value.(string)
-	preserve := strings.ContainsRune(text, utf8.RuneError)
+	preserve := strings.ContainsRune(text, utf8.RuneError) || jtext.HasUnpaired(jtext.Unshield(text))
 	decoder := json.NewDecoder(bytes.NewReader(entity))
 	if _, err := decoder.Token(); err != nil {
 		return nil, err

@@ -93,7 +93,19 @@ func (o *templatedObject) getStr(name unistring.String, receiver Value) Value {
 	if ownProp == nil {
 		o.materialiseProto()
 	}
-	return o.getStrWithOwnProp(ownProp, name, receiver)
+	value := o.getStrWithOwnProp(ownProp, name, receiver)
+	r := o.val.runtime
+	if o.val == r.globalObject && ownProp != nil && r.bindingNames[name] {
+		if IsUndefined(value) {
+			return asciiString("undefined")
+		}
+		if obj, ok := value.(*Object); ok {
+			if inner := obj.HostBindingValue(); inner != nil {
+				return inner
+			}
+		}
+	}
+	return value
 }
 
 func (o *templatedObject) getSym(s *Symbol, receiver Value) Value {

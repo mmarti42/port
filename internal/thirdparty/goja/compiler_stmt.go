@@ -386,7 +386,7 @@ func (c *compiler) compileForInto(into ast.ForInto, needResult bool) (enter *ent
 		case *ast.Identifier:
 			b := c.createLexicalIdBinding(target.Name, into.IsConst, int(into.Idx)-1)
 			c.emit(enumGet)
-			b.emitInitP()
+			c.initDeclaredLexical(b)
 		case ast.Pattern:
 			c.createLexicalBinding(target, into.IsConst)
 			c.emit(enumGet)
@@ -803,6 +803,16 @@ func (c *compiler) emitLexicalAssign(name unistring.String, offset int, init com
 			c.throwSyntaxError(offset, "Missing initializer in const declaration")
 		}
 		c.emit(loadUndef)
+	}
+	c.initDeclaredLexical(b)
+}
+
+func (c *compiler) initDeclaredLexical(b *binding) {
+	// BindingsObject cannot publish a const property in an outer Rhino
+	// script. The initializer has already run, including its side effects.
+	if c.p.globalBindings && b.isConst {
+		c.emit(failBindingConst{})
+		return
 	}
 	b.emitInitP()
 }

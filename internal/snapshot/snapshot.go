@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/mmarti42/port/internal/jtext"
 	"io"
 	"strings"
 
@@ -35,20 +36,20 @@ type ServicePolicies struct {
 	AuditMode        *string                      `json:"auditMode"`
 	TagPolicies      *TagPolicies                 `json:"tagPolicies"`
 	SecurityZones    map[string]*SecurityZoneInfo `json:"securityZones"`
-	ServiceConfig    map[string]*string           `json:"serviceConfig"`
+	ServiceConfig    serviceConfig                `json:"serviceConfig"`
 }
 
 // TagPolicies is the separate tag-service policy bundle inside ServicePolicies.
 type TagPolicies struct {
 	Source           `json:"-"`
-	ServiceName      string             `json:"serviceName"`
-	ServiceID        *int64             `json:"serviceId"`
-	PolicyVersion    *int64             `json:"policyVersion"`
-	PolicyUpdateTime *Date              `json:"policyUpdateTime"`
-	ServiceDef       *ServiceDef        `json:"serviceDef"`
-	Policies         []Policy           `json:"policies"`
-	AuditMode        *string            `json:"auditMode"`
-	ServiceConfig    map[string]*string `json:"serviceConfig"`
+	ServiceName      string        `json:"serviceName"`
+	ServiceID        *int64        `json:"serviceId"`
+	PolicyVersion    *int64        `json:"policyVersion"`
+	PolicyUpdateTime *Date         `json:"policyUpdateTime"`
+	ServiceDef       *ServiceDef   `json:"serviceDef"`
+	Policies         []Policy      `json:"policies"`
+	AuditMode        *string       `json:"auditMode"`
+	ServiceConfig    serviceConfig `json:"serviceConfig"`
 }
 
 // SecurityZoneInfo keeps zone resource selectors separate from policy resource
@@ -156,8 +157,12 @@ func (t *TagPolicies) UnmarshalJSON(data []byte) error {
 
 func (z *SecurityZoneInfo) UnmarshalJSON(data []byte) error {
 	type wire SecurityZoneInfo
-	var decoded wire
-	source, err := decodeObject(data, &decoded)
+	var wrapper struct {
+		wire
+		Selectors []map[string]jtext.Names `json:"resources"`
+	}
+	decoded := &wrapper.wire
+	source, err := decodeObject(data, &wrapper)
 	if err != nil {
 		return fmt.Errorf("security zone: %w", err)
 	}
@@ -165,7 +170,17 @@ func (z *SecurityZoneInfo) UnmarshalJSON(data []byte) error {
 		return fmt.Errorf("security zone %q: %w", decoded.ZoneName, err)
 	}
 	decoded.Source = source
-	*z = SecurityZoneInfo(decoded)
+	if wrapper.Selectors != nil {
+		decoded.Resources = make([]map[string][]string, len(wrapper.Selectors))
+		for i, selector := range wrapper.Selectors {
+			values := make(map[string][]string, len(selector))
+			for k, v := range selector {
+				values[k] = v
+			}
+			decoded.Resources[i] = values
+		}
+	}
+	*z = SecurityZoneInfo(*decoded)
 	return nil
 }
 

@@ -3,6 +3,7 @@ package policystore
 import (
 	"errors"
 	"fmt"
+	"github.com/mmarti42/port/internal/jtext"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -54,7 +55,10 @@ func (v View) Resource(name string) (model.AccessResource, error) {
 	var part strings.Builder
 	n := 0
 	escaped := false
-	for _, r := range value {
+	for i := 0; i < len(value); {
+		start := i
+		r, nbytes := jtext.CodePoint(value[i:])
+		i += nbytes
 		if !escaped && r == '\\' {
 			escaped = true
 			continue
@@ -65,7 +69,7 @@ func (v View) Resource(name string) (model.AccessResource, error) {
 			n++
 			continue
 		}
-		part.WriteRune(r)
+		part.WriteString(value[start:i])
 		escaped = false
 	}
 	if n != len(path)-1 {

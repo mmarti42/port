@@ -2,7 +2,7 @@ package model
 
 // DecodeGroupNames keeps the Java Set's null member distinct from a real
 // empty group name. Neither a policy nor a role named "" should match null.
-func DecodeGroupNames(raw []*string) (names []string, nullAt int) {
+func DecodeGroupNames[T ~string](raw []*T) (names []string, nullAt int) {
 	if raw == nil {
 		return nil, -1
 	}
@@ -15,7 +15,7 @@ func DecodeGroupNames(raw []*string) (names []string, nullAt int) {
 			}
 			continue
 		}
-		names = append(names, *name)
+		names = append(names, string(*name))
 	}
 	if nullAt >= 0 {
 		return orderNullableGroups(names, nullAt, 16)

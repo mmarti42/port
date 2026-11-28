@@ -2,8 +2,8 @@ package model
 
 import (
 	"cmp"
+	"github.com/mmarti42/port/internal/jtext"
 	"slices"
-	"unicode/utf16"
 )
 
 // Ranger iterates Java HashMap option keys and HashSet role names. Traversal
@@ -47,7 +47,7 @@ func javaHashMapOrder(names []string, initialSize, nullAt int) int {
 	table := make([]bucket, capacity)
 	for i, name := range names {
 		var h uint32
-		for _, unit := range utf16.Encode([]rune(name)) {
+		for _, unit := range jtext.Units(name) {
 			h = h*31 + uint32(unit)
 		}
 		node := &entry{name: name, hash: int32(h ^ (h >> 16)), null: i == nullAt}

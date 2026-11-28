@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/mmarti42/port/internal/jtext"
 	"io"
 	"net/http"
 	"net/url"
@@ -104,11 +105,14 @@ func (r *Retriever) fromURL(ctx context.Context, endpoint, confPath string) (att
 	var body map[string]map[string][]*string
 	if value := doc["body"]; len(value) == 0 || bytes.Equal(value, []byte("null")) {
 		return nil, errors.New("attribute response missing body")
-	} else if err := json.Unmarshal(value, &body); err != nil {
+	} else if safe, err := jtext.ShieldJSON(value); err != nil {
+		return nil, err
+	} else if err := json.Unmarshal(safe, &body); err != nil {
 		return nil, fmt.Errorf("invalid attribute body: %w", err)
 	}
 	rows := make(attributes, len(body))
-	for user, attrs := range body {
+	for key, attrs := range body {
+		user := jtext.Unshield(key)
 		if attrs == nil {
 			return nil, fmt.Errorf("null attributes for user %q", user)
 		}
@@ -121,10 +125,10 @@ func (r *Retriever) fromURL(ctx context.Context, endpoint, confPath string) (att
 			for i, v := range values {
 				parts[i] = "null"
 				if v != nil {
-					parts[i] = *v
+					parts[i] = jtext.Unshield(*v)
 				}
 			}
-			rows[user][name] = strings.Join(parts, ",")
+			rows[user][jtext.Unshield(name)] = strings.Join(parts, ",")
 		}
 	}
 	return rows, nil
