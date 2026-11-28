@@ -76,11 +76,9 @@ func CompileTransform(p model.Policy, s *ServiceSchema) (*TransformPolicy, error
 			}
 		}
 		if info := it.RowFilterInfo; p.PolicyType == model.RowFilter && info != nil && info.FilterExpr != nil {
-			if strings.Contains(*info.FilterExpr, "[[") && strings.Contains(*info.FilterExpr, "]]") {
-				return nil, fmt.Errorf("double-bracket row filter syntax in policy %d is unsupported", p.ID)
-			}
 			out = &transformOutput{}
-			out.filter, err = compileOptionalTemplate(info.FilterExpr)
+			filter := ExpandRowFilter(*info.FilterExpr)
+			out.filter, err = compileOptionalTemplate(&filter)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("transform policy %d: %w", p.ID, err)

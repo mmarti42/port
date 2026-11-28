@@ -3,6 +3,7 @@
 package policystore
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 	"github.com/mmarti42/port/internal/audit"
 	"github.com/mmarti42/port/internal/auditfilter"
 	"github.com/mmarti42/port/internal/model"
+	"github.com/mmarti42/port/internal/policyevaluator"
 	"github.com/mmarti42/port/internal/resourceacl"
 	"github.com/mmarti42/port/internal/snapshot"
 	"github.com/mmarti42/port/internal/tagenricher"
@@ -32,19 +34,22 @@ type Store struct {
 }
 
 type generation struct {
-	cached          cachedDocuments
-	options         Options
-	zones           *zoneRepositories
-	acls            map[string]*resourceacl.Repository
-	policyVersion   *int64
-	roles           *model.RoleIndex
-	roleVersion     *int64
-	policySource    *snapshot.ServicePolicies
-	tagSource       *model.ServiceTags
-	userSource      *model.RangerUserStore
-	enricher        *tagenricher.Enricher
-	audit, tagAudit auditfilter.Filters
-	auditExclusions audit.Exclusions
+	resourceTemplates map[string][]string
+	rawTags           []byte
+	superPrincipals   model.SuperPrincipals
+	cached            cachedDocuments
+	options           Options
+	zones             *zoneRepositories
+	acls              map[string]*resourceacl.Repository
+	policyVersion     *int64
+	roles             *model.RoleIndex
+	roleVersion       *int64
+	policySource      *snapshot.ServicePolicies
+	tagSource         *model.ServiceTags
+	userSource        *model.RangerUserStore
+	enricher          *tagenricher.Enricher
+	audit, tagAudit   auditfilter.Filters
+	auditExclusions   audit.Exclusions
 }
 
 func New(serviceName string) (*Store, error) {
@@ -53,6 +58,8 @@ func New(serviceName string) (*Store, error) {
 
 // Options correspond to the plugin flags .use.rangerGroups and .use.only.rangerGroups.
 type Options struct {
+	FallbackSupported                                        bool
+	SuperUsers, SuperGroups                                  []string
 	Audit                                                    audit.Sink
 	AuditAppType                                             string
 	AuditExcludeUsers, AuditExcludeGroups, AuditExcludeRoles []string
@@ -65,6 +72,8 @@ func NewWithOptions(serviceName string, options Options) (*Store, error) {
 		return nil, errors.New("expected a Greenplum service name")
 	}
 	options.AuditExcludeUsers = slices.Clone(options.AuditExcludeUsers)
+	options.SuperUsers = slices.Clone(options.SuperUsers)
+	options.SuperGroups = slices.Clone(options.SuperGroups)
 	options.AuditExcludeGroups = slices.Clone(options.AuditExcludeGroups)
 	options.AuditExcludeRoles = slices.Clone(options.AuditExcludeRoles)
 	return &Store{service: serviceName, options: options}, nil
@@ -88,12 +97,53 @@ func (s *Store) InstallDocuments(input Documents) error {
 	return s.installLocked(input, false)
 }
 
+var ErrGenerationChanged = errors.New("policy store changed during Ranger Admin download")
+
+// InstallUpdate ensures conditional Downloads referring to an old generation
+// cannot overwrite a concurrent install. Deltas are expanded before publication.
+func (s *Store) InstallUpdate(base View, input Documents) error {
+	s.writer.Lock()
+	defer s.writer.Unlock()
+	if base.state != s.active.Load() {
+		return ErrGenerationChanged
+	}
+	if input.Tags != nil {
+		var header struct{ IsDelta bool }
+		if err := json.Unmarshal(input.Tags, &header); err != nil {
+			return err
+		}
+		if header.IsDelta {
+			if base.state == nil {
+				return ErrNotReady
+			}
+			full, err := snapshot.ApplyTagDelta(base.state.rawTags, input.Tags)
+			if err != nil {
+				return err
+			}
+			input.Tags = full
+		}
+	}
+	err := s.installLocked(input, false)
+	if !errors.Is(err, snapshot.ErrPolicyDeltas) {
+		return err
+	}
+	if base.state == nil {
+		return ErrNotReady
+	}
+	input.Policies, err = snapshot.ApplyPolicyDelta(base.state.policySource, input.Policies)
+	if err != nil {
+		return err
+	}
+	return s.installLocked(input, false)
+}
+
 func (s *Store) installLocked(input Documents, restoring bool) error {
 	next := &generation{options: s.options}
 	previous := s.active.Load()
 	if previous != nil {
 		next.roles, next.roleVersion = previous.roles, previous.roleVersion
 		next.tagSource = previous.tagSource
+		next.rawTags = previous.rawTags
 		next.userSource = previous.userSource
 	}
 	var err error
@@ -113,6 +163,7 @@ func (s *Store) installLocked(input Documents, restoring bool) error {
 	}
 	next.policySource, next.policyVersion = doc, doc.PolicyVersion
 	next.auditExclusions = audit.NewExclusions(doc.ServiceConfig, s.options.AuditExcludeUsers, s.options.AuditExcludeGroups, s.options.AuditExcludeRoles)
+	next.superPrincipals = model.NewSuperPrincipals(doc.ServiceConfig, s.options.SuperUsers, s.options.SuperGroups)
 	if previous != nil {
 		if err := checkVersion("policy", doc.PolicyVersion, previous.policyVersion); err != nil {
 			return err
@@ -148,6 +199,7 @@ func (s *Store) installLocked(input Documents, restoring bool) error {
 			}
 		}
 		next.tagSource = tags
+		next.rawTags = bytes.Clone(input.Tags)
 	}
 	if input.UserStore != nil {
 		users, err := model.ParseRangerUserStore(input.UserStore)
@@ -206,6 +258,7 @@ func (s *Store) installLocked(input Documents, restoring bool) error {
 	if next.tagSource == nil && (needsTags || next.tagAudit.HasFilters()) {
 		return errors.New("a full ServiceTags snapshot is required for tagPolicies on initial load")
 	}
+	next.resourceTemplates = buildResourceTemplates(def)
 	if s.options.CacheFile != "" {
 		if previous != nil {
 			next.cached = previous.cached
@@ -276,7 +329,7 @@ func (s *Store) validateSnapshot(doc *snapshot.ServicePolicies) error {
 func validateServiceConfig(config map[string]*string) error {
 	for key, value := range config {
 		switch key {
-		case "policy.download.auth.users", "ranger.plugins.conf.mapping.regex.separator", auditfilter.ConfigKey, audit.ExcludeUsers, audit.ExcludeGroups, audit.ExcludeRoles:
+		case "policy.download.auth.users", "ranger.plugins.conf.mapping.regex.separator", auditfilter.ConfigKey, audit.ExcludeUsers, audit.ExcludeGroups, audit.ExcludeRoles, model.SuperUsersConfig, model.SuperGroupsConfig:
 			continue
 		case "ranger.plugins.conf.ldap.username.caseconversion", "ranger.plugins.conf.ldap.groupname.caseconversion":
 			if value == nil || *value == "none" {
@@ -328,11 +381,6 @@ func validatePolicy(p snapshot.Policy, haveRoles bool, service string, def model
 		if err := validateResourceExpressions(fields, resourceDef, haveRoles); err != nil {
 			return err
 		}
-		for key, resource := range fields {
-			if resource.IsRecursive {
-				return fmt.Errorf("recursive resource %q is unsupported", key)
-			}
-		}
 	}
 	if err := validateConditions(p.Conditions, haveRoles, def); err != nil {
 		return err
@@ -351,7 +399,11 @@ func validatePolicy(p snapshot.Policy, haveRoles bool, service string, def model
 			}
 			for _, v := range values {
 				if v != nil {
-					if err := validateRequestExpressions(*v, haveRoles); err != nil {
+					expression := *v
+					if p.PolicyType == model.RowFilter {
+						expression = policyevaluator.ExpandRowFilter(expression)
+					}
+					if err := validateRequestExpressions(expression, haveRoles); err != nil {
 						return err
 					}
 				}
@@ -382,6 +434,7 @@ func (s *Store) Evaluate(req model.AccessRequest) (model.AccessResult, error) {
 // checks in a compound request, including checks on different subresources.
 type View struct {
 	auditGroup     *audit.Group
+	skipAudit      bool
 	state          *generation
 	delegatedRoles []string
 }
@@ -402,6 +455,19 @@ func (s *Store) Ready() bool { return s.active.Load() != nil }
 func (s *Store) Uninstall() error {
 	s.writer.Lock()
 	defer s.writer.Unlock()
+	return s.uninstallLocked()
+}
+
+func (s *Store) UninstallIfCurrent(base View) error {
+	s.writer.Lock()
+	defer s.writer.Unlock()
+	if base.state != s.active.Load() {
+		return ErrGenerationChanged
+	}
+	return s.uninstallLocked()
+}
+
+func (s *Store) uninstallLocked() error {
 	s.active.Store(nil)
 	if s.options.CacheFile != "" {
 		return saveCache(s.options.CacheFile, s.service, cachedDocuments{})
@@ -414,8 +480,12 @@ func (s *Store) Uninstall() error {
 type Versions struct{ Policies, Roles, Tags, UserStore int64 }
 
 func (s *Store) Versions() Versions {
+	return s.View().Versions()
+}
+
+func (view View) Versions() Versions {
 	v := Versions{-1, -1, -1, -1}
-	if g := s.active.Load(); g != nil {
+	if g := view.state; g != nil {
 		if g.policyVersion != nil {
 			v.Policies = *g.policyVersion
 		}
@@ -494,6 +564,8 @@ func (v View) prepare(req model.AccessRequest) (model.AccessRequest, error) {
 			req.UserGroups = slices.Compact(combined)
 		}
 	}
+	req.SuperUser = state.superPrincipals.Contains(req.User, req.UserGroups)
+	req.FallbackSupported = state.options.FallbackSupported
 	if len(v.delegatedRoles) > 0 {
 		req.UserRoles = v.delegatedRoles
 	} else if state.roles != nil {

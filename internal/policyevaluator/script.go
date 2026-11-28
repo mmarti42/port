@@ -19,14 +19,23 @@ type scriptCondition struct {
 	needsJSON bool
 	invert    bool
 }
-type conditions []scriptCondition
+type conditionMatcher func(model.AccessRequest) (bool, error)
+type conditions []conditionMatcher
 
 func compileConditions(raw []model.Condition, s *ServiceSchema) (conditions, error) {
 	var result conditions
 	for _, c := range raw {
 		def, ok := s.conditions[c.Type]
 		if !ok {
-			return nil, fmt.Errorf("undeclared script condition %q", c.Type)
+			return nil, fmt.Errorf("undeclared condition %q", c.Type)
+		}
+		if IsStandardCondition(def.Evaluator) {
+			m, err := compileStandardCondition(def, c.Values)
+			if err != nil {
+				return nil, fmt.Errorf("condition %s: %w", c.Type, err)
+			}
+			result = append(result, m)
+			continue
 		}
 		if len(c.Values) == 0 || strings.TrimSpace(c.Values[0]) == "" {
 			continue
@@ -37,19 +46,39 @@ func compileConditions(raw []model.Condition, s *ServiceSchema) (conditions, err
 			reverse = strings.EqualFold(source, "no") || strings.EqualFold(source, "false")
 			source = def.EvaluatorOptions["scriptTemplate"]
 		}
-		program, err := goja.Compile(c.Type, source, false)
+		program, err := compileScript(c.Type, source)
 		if err != nil {
 			return nil, fmt.Errorf("compile %s: %w", c.Type, err)
 		}
-		result = append(result, scriptCondition{program: program, needsJSON: jsonVariables.MatchString(source), invert: reverse})
+		script := scriptCondition{program: program, needsJSON: jsonVariables.MatchString(source), invert: reverse}
+		if value := def.EvaluatorOptions["enableJsonCtx"]; value != "" {
+			script.needsJSON = strings.EqualFold(value, "true")
+		}
+		result = append(result, func(r model.AccessRequest) (bool, error) {
+			got, err := runScript(script, r)
+			return got != script.invert, err
+		})
 	}
 	return result, nil
 }
 
+// Java installs its array extension only when the script uses the method.
+func compileScript(name, source string) (*goja.Program, error) {
+	source = PrepareScript(source)
+	if strings.Contains(source, ".intersects(") {
+		source = `Object.defineProperty(Array.prototype, 'intersects', {
+		  value: function(other) {
+		    return other != null && this.some(function(value) { return other.indexOf(value) !== -1; });
+		  }
+		});` + source
+	}
+	return goja.Compile(name, source, false)
+}
+
 func (c conditions) match(r model.AccessRequest) (bool, error) {
-	for _, script := range c {
-		matched, err := runScript(script, r)
-		if err != nil || matched == script.invert {
+	for _, test := range c {
+		matched, err := test(r)
+		if err != nil || !matched {
 			return false, err
 		}
 	}
@@ -117,7 +146,7 @@ func runProgram(program *goja.Program, request model.AccessRequest, needsJSON bo
 	if err != nil {
 		return nil, false, err
 	}
-	globals["ctx"], globals["IS_IN_ROLE"], globals["IS_IN_GROUP"] = vm.NewDynamicObject(ctx), inRole, inGroup
+	globals["ctx"] = vm.NewDynamicObject(ctx)
 	for name, value := range globals {
 		if err := vm.Set(name, value); err != nil {
 			return nil, false, err

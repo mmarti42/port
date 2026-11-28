@@ -15,6 +15,7 @@ import (
 // Refresher serializes refresh attempts. The store continues serving its last
 // accepted generation while independent Admin endpoints are being queried.
 type Refresher struct {
+	deltas    DeltaOptions
 	client    *adminclient.Client
 	store     *policystore.Store
 	mu        sync.Mutex
@@ -23,6 +24,14 @@ type Refresher struct {
 
 func New(client *adminclient.Client, store *policystore.Store) *Refresher {
 	return &Refresher{client: client, store: store}
+}
+
+type DeltaOptions struct{ Policies, Tags bool }
+
+// NewWithDeltas selects incremental protocols for conditional downloads.
+// Full snapshots remain the bootstrap and recovery path.
+func NewWithDeltas(client *adminclient.Client, store *policystore.Store, opts DeltaOptions) *Refresher {
+	return &Refresher{client: client, store: store, deltas: opts}
 }
 
 func fetch[T any](call func(context.Context, int64, int64) (adminclient.Result[T], error), ctx context.Context, version, activated int64, output *[]byte) error {
@@ -38,21 +47,30 @@ func fetch[T any](call func(context.Context, int64, int64) (adminclient.Result[T
 func (r *Refresher) Refresh(ctx context.Context) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	versions := r.store.Versions()
+	base := r.store.View()
+	versions := base.Versions()
 	var docs policystore.Documents
 	var errs [4]error
 	var wg sync.WaitGroup
 	wg.Go(func() {
-		errs[0] = fetch(r.client.Policies, ctx, versions.Policies, r.activated.Policies, &docs.Policies)
+		if r.deltas.Policies {
+			errs[0] = fetch(r.client.PolicyChanges, ctx, versions.Policies, r.activated.Policies, &docs.Policies)
+		} else {
+			errs[0] = fetch(r.client.Policies, ctx, versions.Policies, r.activated.Policies, &docs.Policies)
+		}
 	})
 	wg.Go(func() { errs[1] = fetch(r.client.Roles, ctx, versions.Roles, r.activated.Roles, &docs.Roles) })
-	wg.Go(func() { errs[2] = fetch(r.client.Tags, ctx, versions.Tags, r.activated.Tags, &docs.Tags) })
+	tags := r.client.Tags
+	if r.deltas.Tags {
+		tags = r.client.TagChanges
+	}
+	wg.Go(func() { errs[2] = fetch(tags, ctx, versions.Tags, r.activated.Tags, &docs.Tags) })
 	wg.Go(func() {
 		errs[3] = fetch(r.client.UserStore, ctx, versions.UserStore, r.activated.UserStore, &docs.UserStore)
 	})
 	wg.Wait()
 	if errors.Is(errs[0], adminclient.ErrServiceNotFound) {
-		errs[0] = errors.Join(errs[0], r.store.Uninstall())
+		errs[0] = errors.Join(errs[0], r.store.UninstallIfCurrent(base))
 		r.activated = policystore.Versions{}
 	}
 	for i, err := range errs {
@@ -66,8 +84,33 @@ func (r *Refresher) Refresh(ctx context.Context) error {
 		}
 		return nil
 	}
-	if err := r.store.InstallDocuments(docs); err != nil {
-		return err
+	if err := r.store.InstallUpdate(base, docs); err != nil {
+		replacePolicies := r.deltas.Policies && docs.Policies != nil && versions.Policies >= 0
+		replaceTags := r.deltas.Tags && docs.Tags != nil && versions.Tags >= 0
+		if (!replacePolicies && !replaceTags) || errors.Is(err, policystore.ErrGenerationChanged) {
+			return err
+		}
+		if replacePolicies {
+			full, downloadErr := r.client.Policies(ctx, -1, 0)
+			if errors.Is(downloadErr, adminclient.ErrServiceNotFound) {
+				r.activated = policystore.Versions{}
+				return errors.Join(downloadErr, r.store.UninstallIfCurrent(base))
+			}
+			if downloadErr != nil || full.Document == nil {
+				return errors.Join(err, downloadErr)
+			}
+			docs.Policies = full.RawJSON
+		}
+		if replaceTags {
+			full, downloadErr := r.client.Tags(ctx, -1, 0)
+			if downloadErr != nil || full.Document == nil {
+				return errors.Join(err, downloadErr)
+			}
+			docs.Tags = full.RawJSON
+		}
+		if retryErr := r.store.InstallUpdate(base, docs); retryErr != nil {
+			return errors.Join(err, retryErr)
+		}
 	}
 	now := time.Now().UnixMilli()
 	if docs.Policies != nil {

@@ -7,6 +7,7 @@ import (
 	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/policyengine"
 	"github.com/mmarti42/port/internal/policystore"
+	"github.com/mmarti42/port/internal/tagenricher"
 	"github.com/mmarti42/port/internal/transformpolicy"
 )
 
@@ -18,12 +19,19 @@ func fixtureEvaluator(document []byte, input suite) (replay, error) {
 	if input.ServiceDef.Name == "greenplum" && input.ServiceName != "" {
 		return greenplumEvaluator(document, input)
 	}
+	if len(input.ServiceConfig) > 0 || input.TagPolicyInfo != nil && input.ServiceDef.Name == "hive" {
+		return apacheConfiguredEvaluator(document, input)
+	}
 	var access *policyengine.RangerPolicyEngine
 	var transforms *transformpolicy.Engine
 	var err error
 	for _, test := range input.Tests {
 		if test.Result != nil && access == nil {
-			access, err = policyengine.New(input.ServiceDef, input.Policies, input.UserRoles, input.GroupRoles)
+			if info := input.TagPolicyInfo; info != nil {
+				access, err = policyengine.NewWithTags(input.ServiceDef, input.Policies, input.UserRoles, input.GroupRoles, info.ServiceDef, info.TagPolicies)
+			} else {
+				access, err = policyengine.New(input.ServiceDef, input.Policies, input.UserRoles, input.GroupRoles)
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -48,7 +56,27 @@ func fixtureEvaluator(document []byte, input suite) (replay, error) {
 		if kind != 0 {
 			return transforms.Evaluate(req, kind)
 		}
-		result, err := access.Evaluate(req)
+		var tags []model.TagForEval
+		if source, ok := req.Context["TAGS"].(string); ok {
+			// Tests with manually supplied timed tags feed the original tag
+			// objects (including their options) to Ranger. Use the production
+			// tag enricher to apply schedules in the case's time zone.
+			doc, err := fixtureTagDocument(input.ServiceName, req, source)
+			if err != nil {
+				return model.TransformResult{}, err
+			}
+			def := input.ServiceDef
+			def.Resources = []model.ResourceDef{{Name: "path"}}
+			enricher, err := tagenricher.New(def, &doc)
+			if err != nil {
+				return model.TransformResult{}, err
+			}
+			tags, err = enricher.Enrich(req)
+			if err != nil {
+				return model.TransformResult{}, err
+			}
+		}
+		result, err := access.EvaluateWithTags(req, tags)
 		return model.TransformResult{AccessResult: result}, err
 	}, nil
 }
@@ -59,7 +87,7 @@ func greenplumEvaluator(document []byte, input suite) (replay, error) {
 		if err != nil {
 			return nil, err
 		}
-		err = store.InstallDocuments(policystore.Documents{Policies: document, Tags: tags})
+		err = store.InstallDocuments(policystore.Documents{Policies: document, Tags: tags, Roles: input.Roles})
 		return store, err
 	}
 	store, err := newStore(input.ServiceTags)

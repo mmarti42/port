@@ -18,7 +18,7 @@ func compileWildcardResources(fields map[string]model.PolicyResource, schema *Se
 		for i, v := range values {
 			v = expressionPattern.ReplaceAllString(v, "*")
 			if def.replaceTokens {
-				v = replaceResourceTokens(v, model.AccessRequest{}, true)
+				v = def.delimiters.replace(v, model.AccessRequest{}, true)
 			}
 			values[i] = v
 		}

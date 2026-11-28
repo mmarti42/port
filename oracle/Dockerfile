@@ -10,21 +10,29 @@ ADD --checksum=sha256:12dbb224cea124a5d32968722e8eb161c967bf15f3c9a795d1b05592b1
 COPY logback-test.xml resources/
 COPY TestPolicyEngine.java TestTagEnricher.java TagsOracle.java Oracle.java capture.awk ./
 COPY embedded/ embedded/
+COPY condition/ condition/
 COPY PermissionsOracle.java ./
+COPY AuthorizationOracle.java ./
+COPY GeneratedCorpus.java ./
+ADD --checksum=sha256:b016ef6b1c3454d6d7c2c88ce081dabf289699686af6622d6e4e2e1b54b4a2fc https://repo.maven.apache.org/maven2/org/junit/platform/junit-platform-console-standalone/1.11.4/junit-platform-console-standalone-1.11.4.jar jupiter.jar
 # The release test is compiled unchanged. Its companion adds an observation
 # after the built-in ACCESS assertions so the Go runner gets the actual results.
 RUN echo '837d01a58e88dd126622aa9ab64909fda31b0ff42db945ce8d4e9d4437756b09  TestPolicyEngine.java' | sha256sum -c - \
     && echo '9993af0a5c2c7d6703d1286817d9869dd32b72924c98496c875173edf16f7d3f  TestTagEnricher.java' | sha256sum -c - \
     && awk -f capture.awk TestPolicyEngine.java > ObservedPolicyEngineTest.java \
-    && mkdir -p classes resources \
+    && mkdir -p classes resources extra \
+    && ln -s /fixtures/policyengine extra/policyengine \
     && ln -s /fixtures resources/policyengine \
     && ln -s /fixtures/contextenricher resources/contextenricher \
+    && ln -s /fixtures/test_hive resources/test_hive \
     && echo 'd52797631afc67155cf81d9d44011946f6b21320e4b719308bef0f3b296570ef  embedded/RangerAuthzPlugin.java' | sha256sum -c - \
     && echo '9690ed395b3a9754beedd43fdcdd856e0fd2fe141275270d71b986adc6105635  embedded/RangerAuthzAuditHandler.java' | sha256sum -c - \
     && echo 'dfa7c538fc7119bcb54e57aae916510631743b4e4dfc11bf2b17a89f45ce1bf0  embedded/RangerEmbeddedAuthorizer.java' | sha256sum -c - \
     && echo '15807b7c37ea9ecd32c5b243750e79d3d8537af559e665553895e851ee5af696  embedded/RangerAuthzConfig.java' | sha256sum -c - \
     && echo 'cb5c61eda540c6b2f68d5faeec8567ccb28bc8f9ca0ab3b4b2dffbc420087686  embedded/RangerEmbeddedAuthzErrorCode.java' | sha256sum -c - \
-    && javac -encoding UTF-8 -proc:none -cp 'lib/*' -d classes TestPolicyEngine.java ObservedPolicyEngineTest.java TestTagEnricher.java Oracle.java TagsOracle.java embedded/*.java PermissionsOracle.java
+    && echo 'd376dd983fb4bc93528b4b094889a8adb569f15ab0a45bc3156981e1b4ba2e2e  embedded/TestEmbeddedAuthorizer.java' | sha256sum -c - \
+    && echo '8fffe4760b9f6380126e94b5fa46521e23ebaba8e5c48f0c308bbe3bd58443d0  condition/RangerSimpleMatcher.java' | sha256sum -c - \
+    && javac -encoding UTF-8 -proc:none -cp 'lib/*:jupiter.jar' -d classes TestPolicyEngine.java ObservedPolicyEngineTest.java TestTagEnricher.java Oracle.java TagsOracle.java GeneratedCorpus.java embedded/*.java condition/*.java PermissionsOracle.java AuthorizationOracle.java
 COPY --chmod=0755 ranger-oracle /usr/local/bin/ranger-oracle
 COPY upstream-fixtures.sha256 /oracle/
 ENTRYPOINT ["ranger-oracle"]

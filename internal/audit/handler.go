@@ -33,7 +33,7 @@ func (s *jsonSink) WriteAudit(e Event) error {
 // Group belongs to one authorize or authorizeMulti invocation. A determined,
 // audited denial replaces all earlier candidates and suppresses subsequent ones.
 type Group struct {
-	mu sync.Mutex
+	mu             sync.Mutex
 	sink           Sink
 	uuid           string
 	seq            int64
@@ -49,7 +49,9 @@ func NewGroup(sink Sink) *Group {
 	return &Group{sink: sink, uuid: fmt.Sprintf("%x-%x-%x-%x-%x", id[:4], id[4:6], id[6:8], id[8:10], id[10:])}
 }
 func (g *Group) Accepting() bool {
-	if g==nil{return false}
+	if g == nil {
+		return false
+	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return !g.denied && !g.closed
@@ -70,15 +72,17 @@ func (g *Group) Process(e Event, determined bool) {
 	g.events = append(g.events, e)
 }
 func (g *Group) Close() {
-	if g==nil{return}
+	if g == nil {
+		return
+	}
 	g.mu.Lock()
 	if g.closed {
 		g.mu.Unlock()
 		return
 	}
 	g.closed = true
-	events,seq:=g.events,g.seq
-	g.events=nil
+	events, seq := g.events, g.seq
+	g.events = nil
 	g.mu.Unlock()
 	for _, e := range events {
 		// RangerDefaultAuditHandler.populateDefaults runs once at creation

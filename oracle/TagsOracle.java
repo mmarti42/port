@@ -71,11 +71,15 @@ public final class TagsOracle {
     }
 
     private static void runServiceSuite(String suite) throws Exception {
+        runServiceSuite(suite,fixture(suite));
+    }
+
+    static void runServiceSuite(String suite, JsonObject fixture) throws Exception {
         TestPolicyEngine.setUpBeforeClass();
-        JsonObject fixture = fixture(suite);
         ServicePolicies policies = json.fromJson(fixture, ServicePolicies.class);
         RangerPluginConfig config = new RangerPluginConfig("greenplum", policies.getServiceName(), "greenplum", null, null, null);
-        RangerPolicyEngine engine = new RangerPolicyEngineImpl(policies, new RangerPluginContext(config), new RangerRoles());
+        RangerRoles roles = fixture.has("roles") ? json.fromJson(fixture.get("roles"),RangerRoles.class) : new RangerRoles();
+        RangerPolicyEngine engine = new RangerPolicyEngineImpl(policies, new RangerPluginContext(config), roles);
         ServiceTags emptyDoc = new ServiceTags();
         emptyDoc.setServiceName(policies.getServiceName());
         ServiceTags tagDoc = fixture.has("serviceTags") ? json.fromJson(fixture.get("serviceTags"), ServiceTags.class) : emptyDoc;

@@ -90,23 +90,7 @@ func compareACLs(manifest, observations string, out io.Writer) error {
 			}{
 				{"RangerResourceACLs", raw, want.ACLs}, {"RangerResourcePermissions", wire, want.Permissions},
 			} {
-				var object any
-				if err := json.Unmarshal(field.expected, &object); err != nil {
-					return err
-				}
-				expected, err := json.Marshal(object)
-				if err != nil {
-					return err
-				}
-				b, err := json.Marshal(field.actual)
-				if err != nil {
-					return err
-				}
-				var goObject any
-				if err := json.Unmarshal(b, &goObject); err != nil {
-					return err
-				}
-				actual, err := json.Marshal(goObject)
+				actual, expected, err := comparisonJSON(field.actual, field.expected)
 				if err != nil {
 					return err
 				}

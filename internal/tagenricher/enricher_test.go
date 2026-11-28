@@ -333,15 +333,16 @@ func TestNoResourcesAndErrors(t *testing.T) {
 	}
 	badDef := greenplumDef()
 	badDef.Resources[2].Matcher = "custom.Matcher"
-	if _, err := New(badDef, nil); err == nil {
+	active := &model.ServiceTags{ServiceResources: []model.ServiceResource{taggedResource(1, "analytics")}}
+	if _, err := New(badDef, active); err == nil {
 		t.Error("unsupported matcher accepted")
 	}
 	badDef = greenplumDef()
 	badDef.Resources[0].Parent = "table"
-	if _, err := New(badDef, nil); err == nil {
+	if _, err := New(badDef, active); err == nil {
 		t.Error("resource cycle accepted")
 	}
-	badTags := &model.ServiceTags{Tags: map[int64]model.Tag{1: {Type: "BAD", ValidityPeriods: []model.ValiditySchedule{{StartTime: "invalid"}}}}}
+	badTags := &model.ServiceTags{ServiceResources: []model.ServiceResource{taggedResource(1, "analytics")}, Tags: map[int64]model.Tag{1: {Type: "BAD", ValidityPeriods: []model.ValiditySchedule{{StartTime: "invalid"}}}}}
 	if _, err := New(greenplumDef(), badTags); err == nil {
 		t.Error("invalid tag validity accepted")
 	}

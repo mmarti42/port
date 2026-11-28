@@ -1,0 +1,65 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 1,
+  "serviceDef": {
+    "id": 100, "name": "greenplum", "options": {"enableDenyAndExceptionsInPolicies":"true","enableImplicitConditionExpression":"true"},
+    "resources": [
+      {"itemId":1,"name":"database","type":"string","level":10,"mandatory":true,"isValidLeaf":false},
+      {"itemId":2,"name":"schema","type":"string","parent":"database","level":20,"mandatory":true,"isValidLeaf":false},
+      {"itemId":3,"name":"table","type":"string","parent":"schema","level":30,"mandatory":true,"isValidLeaf":true,"accessTypeRestrictions":["select"],"matcherOptions":{"quotedCaseSensitive":"true","quoteChars":"\"`","tokenDelimiterStart":"[","tokenDelimiterEnd":"]","tokenDelimiterPrefix":"gp:","tokenDelimiterEscape":"!"}},
+      {"itemId":4,"name":"uri","type":"string","level":10,"mandatory":true,"isValidLeaf":true,"recursiveSupported":true,"matcher":"org.apache.ranger.plugin.resourcematcher.RangerURLResourceMatcher","matcherOptions":{"ignoreCase":"false"}},
+      {"itemId":5,"name":"path","type":"string","level":10,"mandatory":true,"isValidLeaf":true,"recursiveSupported":true,"matcher":"org.apache.ranger.plugin.resourcematcher.RangerPathResourceMatcher","matcherOptions":{"pathSeparatorChar":".","ignoreCase":"false"}}
+    ],
+    "accessTypes": [
+      {"name":"select"},
+      {"name":"update"},
+      {"name":"alpha","impliedGrants":["beta"]},
+      {"name":"beta","impliedGrants":["select","alpha"]},
+      {"name":"x","impliedGrants":["z"]},
+      {"name":"z","impliedGrants":["update"]}
+    ]
+  },
+  "policies": [
+    {"id":701,"version":1,"name":"quote_exact","isAuditEnabled":true,"resources":{"database":{"values":["db"]},"schema":{"values":["public"]},"table":{"values":["\"MixedCase\""],"isRecursive":false}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}]}]},
+    {"id":702,"version":1,"name":"quote_prefix","isAuditEnabled":true,"resources":{"database":{"values":["db"]},"schema":{"values":["public"]},"table":{"values":["`Ab*"],"isRecursive":false}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}]}]},
+    {"id":703,"version":1,"name":"quote_wild","isAuditEnabled":true,"resources":{"database":{"values":["db"]},"schema":{"values":["public"]},"table":{"values":["\"Q*_?"],"isRecursive":false}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}]}]},
+    {"id":704,"version":1,"name":"plain","isAuditEnabled":true,"resources":{"database":{"values":["db"]},"schema":{"values":["public"]},"table":{"values":["Plain"],"isRecursive":true}},"policyItems":[{"users":["alice"],"accesses":[{"type":"update","isAllowed":true}]}]},
+    {"id":705,"version":1,"name":"owner_token","isAuditEnabled":true,"resources":{"database":{"values":["db"]},"schema":{"values":["public"]},"table":{"values":["owner_[gp:USER]"],"isRecursive":false}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}]}]},
+    {"id":706,"version":1,"name":"context_token","isAuditEnabled":true,"resources":{"database":{"values":["db"]},"schema":{"values":["public"]},"table":{"values":["region_[gp:region]"],"isRecursive":false}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}]}]},
+    {"id":707,"version":1,"name":"unprefixed","isAuditEnabled":true,"resources":{"database":{"values":["db"]},"schema":{"values":["public"]},"table":{"values":["literal_[USER]"],"isRecursive":false}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}]}]},
+    {"id":708,"version":1,"name":"escape","isAuditEnabled":true,"resources":{"database":{"values":["db"]},"schema":{"values":["public"]},"table":{"values":["escape_![gp:USER]"],"isRecursive":false}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}]}]},
+    {"id":709,"version":1,"name":"recursive_literal","isAuditEnabled":true,"resources":{"uri":{"values":["gpfdist://etl:8081/sales"],"isRecursive":true}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}]}]},
+    {"id":710,"version":1,"name":"recursive_wild","isAuditEnabled":true,"resources":{"uri":{"values":["pxf://Data*/part_??"],"isRecursive":true}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}]}]},
+    {"id":711,"version":1,"name":"path_separator","isAuditEnabled":true,"resources":{"path":{"values":["warehouse.stage"],"isRecursive":true}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}]}]},
+    {"id":712,"version":1,"name":"grant_cycle","isAuditEnabled":true,"resources":{"database":{"values":["db"]},"schema":{"values":["public"]},"table":{"values":["cycle"],"isRecursive":false}},"policyItems":[{"users":["alice"],"accesses":[{"type":"alpha","isAllowed":true}]}]},
+    {"id":713,"version":1,"name":"grant_chain","isAuditEnabled":true,"resources":{"database":{"values":["db"]},"schema":{"values":["public"]},"table":{"values":["chain"],"isRecursive":false}},"policyItems":[{"users":["alice"],"accesses":[{"type":"x","isAllowed":true}]}]}
+  ],
+  "tests": [
+    {"name":"quote_exact \"MixedCase\" select","request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"db","schema":"public","table":"\"MixedCase\""}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"quote_exact \"mixedcase\" select","request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"db","schema":"public","table":"\"mixedcase\""}}},"result":{"isAllowed":false,"isAudited":false}},
+    {"name":"quote_prefix `Abcd select","request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"db","schema":"public","table":"`Abcd"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"quote_prefix `abcd select","request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"db","schema":"public","table":"`abcd"}}},"result":{"isAllowed":false,"isAudited":false}},
+    {"name":"quote_wild \"Qtest_A select","request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"db","schema":"public","table":"\"Qtest_A"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"quote_wild \"qtest_A select","request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"db","schema":"public","table":"\"qtest_A"}}},"result":{"isAllowed":false,"isAudited":false}},
+    {"name":"plain pLAin update","request":{"user":"alice","accessType":"update","resource":{"elements":{"database":"db","schema":"public","table":"pLAin"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"owner_token owner_alice select","request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"db","schema":"public","table":"owner_alice"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"owner_token owner_other select","request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"db","schema":"public","table":"owner_other"}}},"result":{"isAllowed":false,"isAudited":false}},
+    {"name":"context_token region_us select","request":{"user":"alice","accessType":"select","context":{"token:region":"us"},"resource":{"elements":{"database":"db","schema":"public","table":"region_us"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"context_token region_eu select","request":{"user":"alice","accessType":"select","context":{"token:region":"us"},"resource":{"elements":{"database":"db","schema":"public","table":"region_eu"}}},"result":{"isAllowed":false,"isAudited":false}},
+    {"name":"unprefixed literal_[USER] select","request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"db","schema":"public","table":"literal_[USER]"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"unprefixed literal_alice select","request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"db","schema":"public","table":"literal_alice"}}},"result":{"isAllowed":false,"isAudited":false}},
+    {"name":"escape escape_[gp:USER] select","request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"db","schema":"public","table":"escape_[gp:USER]"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"escape escape_alice select","request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"db","schema":"public","table":"escape_alice"}}},"result":{"isAllowed":false,"isAudited":false}},
+    {"name":"recursive_literal gpfdist://etl:8081/sales/2026/part1 select","request":{"user":"alice","accessType":"select","resource":{"elements":{"uri":"gpfdist://etl:8081/sales/2026/part1"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"recursive_literal gpfdist://etl:8081/salesforce/file select","request":{"user":"alice","accessType":"select","resource":{"elements":{"uri":"gpfdist://etl:8081/salesforce/file"}}},"result":{"isAllowed":false,"isAudited":false}},
+    {"name":"recursive_wild pxf://DataA/part_01/detail.csv select","request":{"user":"alice","accessType":"select","resource":{"elements":{"uri":"pxf://DataA/part_01/detail.csv"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"recursive_wild pxf://DataA/part_000/detail.csv select","request":{"user":"alice","accessType":"select","resource":{"elements":{"uri":"pxf://DataA/part_000/detail.csv"}}},"result":{"isAllowed":false,"isAudited":false}},
+    {"name":"recursive_wild pxf:///DataA/part_01 select","request":{"user":"alice","accessType":"select","resource":{"elements":{"uri":"pxf:///DataA/part_01"}}},"result":{"isAllowed":false,"isAudited":false}},
+    {"name":"recursive_wild pxf://dataA/part_01 select","request":{"user":"alice","accessType":"select","resource":{"elements":{"uri":"pxf://dataA/part_01"}}},"result":{"isAllowed":false,"isAudited":false}},
+    {"name":"path_separator warehouse.stage.file select","request":{"user":"alice","accessType":"select","resource":{"elements":{"path":"warehouse.stage.file"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"path_separator warehouse.stage_sub.file select","request":{"user":"alice","accessType":"select","resource":{"elements":{"path":"warehouse.stage_sub.file"}}},"result":{"isAllowed":false,"isAudited":false}},
+    {"name":"grant_cycle cycle beta","request":{"user":"alice","accessType":"beta","resource":{"elements":{"database":"db","schema":"public","table":"cycle"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"grant_cycle cycle alpha","request":{"user":"alice","accessType":"alpha","resource":{"elements":{"database":"db","schema":"public","table":"cycle"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"grant_chain chain z","request":{"user":"alice","accessType":"z","resource":{"elements":{"database":"db","schema":"public","table":"chain"}}},"result":{"isAllowed":true,"isAudited":true}}
+  ]
+}

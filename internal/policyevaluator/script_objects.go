@@ -1,0 +1,196 @@
+package policyevaluator
+
+import (
+	"cmp"
+	"maps"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/dop251/goja"
+	"github.com/mmarti42/port/internal/model"
+)
+
+// Java collection methods used by Ranger scripts. Every object belongs to a
+// single request VM, including the arrays returned by toArray or map.keySet.
+func scriptList(vm *goja.Runtime, values []any) *goja.Object {
+	array := vm.NewArray(values...)
+	method := func(name string, fn any) {
+		_ = array.DefineDataProperty(name, vm.ToValue(fn), goja.FLAG_FALSE, goja.FLAG_FALSE, goja.FLAG_FALSE)
+	}
+	method("size", func() int { return len(values) })
+	method("isEmpty", func() bool { return len(values) == 0 })
+	method("contains", func(value goja.Value) bool {
+		return slices.ContainsFunc(values, func(v any) bool { return vm.ToValue(v).StrictEquals(value) })
+	})
+	method("get", func(i int) goja.Value {
+		if i < 0 || i >= len(values) {
+			panic(vm.NewTypeError("index outside Java list"))
+		}
+		return vm.ToValue(values[i])
+	})
+	method("toArray", func() *goja.Object { return vm.NewArray(values...) })
+	return array
+}
+
+func stringCollection(vm *goja.Runtime, values []string) *goja.Object {
+	items := make([]any, len(values))
+	for i, v := range values {
+		items[i] = v
+	}
+	return scriptList(vm, items)
+}
+
+func scriptMap(vm *goja.Runtime, values map[string]string) *goja.Object {
+	object := vm.NewObject()
+	for k, v := range values {
+		_ = object.Set(k, v)
+	}
+	method := func(name string, fn any) {
+		_ = object.DefineDataProperty(name, vm.ToValue(fn), goja.FLAG_FALSE, goja.FLAG_FALSE, goja.FLAG_FALSE)
+	}
+	method("get", func(k string) goja.Value {
+		if v, ok := values[k]; ok {
+			return vm.ToValue(v)
+		}
+		return goja.Null()
+	})
+	method("containsKey", func(k string) bool { _, ok := values[k]; return ok })
+	method("size", func() int { return len(values) })
+	method("isEmpty", func() bool { return len(values) == 0 })
+	method("keySet", func() *goja.Object { return stringCollection(vm, slices.Sorted(maps.Keys(values))) })
+	return object
+}
+
+func scriptDate(vm *goja.Runtime, at time.Time) *goja.Object {
+	o := vm.NewObject()
+	getTime := func(v goja.Value) int64 {
+		if goja.IsNull(v) || goja.IsUndefined(v) {
+			panic(vm.NewTypeError("expected a Java date"))
+		}
+		fn, ok := goja.AssertFunction(v.ToObject(vm).Get("getTime"))
+		if !ok {
+			panic(vm.NewTypeError("expected a Java date"))
+		}
+		millis, err := fn(v)
+		if err != nil {
+			panic(err)
+		}
+		return millis.ToInteger()
+	}
+	t := at.UnixMilli()
+	_ = o.Set("getTime", func() int64 { return t })
+	_ = o.Set("before", func(v goja.Value) bool { return t < getTime(v) })
+	_ = o.Set("after", func(v goja.Value) bool { return t > getTime(v) })
+	_ = o.Set("equals", func(v goja.Value) bool { return !goja.IsNull(v) && !goja.IsUndefined(v) && t == getTime(v) })
+	_ = o.Set("compareTo", func(v goja.Value) int { return cmp.Compare(t, getTime(v)) })
+	return o
+}
+
+func bindScriptObjects(c *scriptContext, r model.AccessRequest, globals map[string]any, groups, roles, tagNames []string, init func()) {
+	vm := c.vm
+	bind := func(name string, fn any) { c.methods[name] = vm.ToValue(fn) }
+	bind("getResource", func() goja.Value {
+		if r.ContextResource == "" {
+			return goja.Null()
+		}
+		return vm.ToValue(r.ContextResource)
+	})
+	bind("getResourceZone", func() string {
+		if len(r.ResourceZones) == 1 {
+			return r.ResourceZones[0]
+		}
+		return ""
+	})
+	bind("getResourceZones", func() *goja.Object { return stringCollection(vm, r.ResourceZones) })
+	bind("getUserGroups", func() *goja.Object { return stringCollection(vm, groups) })
+	bind("getUserRoles", func() *goja.Object { return stringCollection(vm, roles) })
+	bind("getAllTagTypes", func() *goja.Object { init(); return stringCollection(vm, tagNames) })
+	bind("getAccessTime", func() *goja.Object {
+		at := time.Now()
+		if r.AccessTime != nil {
+			at = r.AccessTime.Time
+		}
+		return scriptDate(vm, at)
+	})
+	asDate := func(text string) goja.Value {
+		if at, ok := parseTagDate(text); ok {
+			return scriptDate(vm, at)
+		}
+		return goja.Null()
+	}
+	bind("getAsDate", asDate)
+	var tag goja.Value = goja.Null()
+	var attrs map[string]string
+	if t := r.CurrentTag; t != nil {
+		attrs = t.Attributes
+		o := vm.NewObject()
+		_ = o.Set("getType", func() string { return t.Type })
+		_ = o.Set("getAttributes", func() *goja.Object { return scriptMap(vm, attrs) })
+		_ = o.Set("getMatchType", func() string { return t.MatchType })
+		_ = o.Set("type", t.Type)
+		_ = o.Set("attributes", scriptMap(vm, attrs))
+		tag = o
+	}
+	globals["tag"], globals["tagAttr"] = tag, scriptMap(vm, attrs)
+	bind("getCurrentTag", func() goja.Value { return tag })
+	forType := func(kind string) []map[string]string {
+		if strings.TrimSpace(kind) == "" || len(r.Tags) == 0 {
+			return nil
+		}
+		all := []map[string]string{}
+		for _, t := range r.Tags {
+			if t.Type == kind && len(t.Attributes) > 0 {
+				all = append(all, t.Attributes)
+			}
+		}
+		return all
+	}
+	bind("getTagAttributes", func(kind string) goja.Value {
+		if all := forType(kind); len(all) > 0 {
+			return scriptMap(vm, all[0])
+		}
+		return goja.Null()
+	})
+	bind("getTagAttributesForAllMatchingTags", func(kind string) goja.Value {
+		all := forType(kind)
+		if all == nil {
+			return goja.Null()
+		}
+		items := make([]any, len(all))
+		for i, a := range all {
+			items[i] = scriptMap(vm, a)
+		}
+		return scriptList(vm, items)
+	})
+	bind("getAttributeNames", func(kind string) goja.Value {
+		if all := forType(kind); len(all) > 0 {
+			return stringCollection(vm, slices.Sorted(maps.Keys(all[0])))
+		}
+		return goja.Null()
+	})
+	bind("getTagAttributeAsDate", func(kind, attr string) goja.Value {
+		if all := forType(kind); len(all) > 0 {
+			return asDate(all[0][attr])
+		}
+		return goja.Null()
+	})
+	bind("getAttributeValueForAllMatchingTags", func(call goja.FunctionCall) goja.Value {
+		kind, attr := call.Argument(0), call.Argument(1)
+		if goja.IsNull(kind) || goja.IsNull(attr) || strings.TrimSpace(attr.String()) == "" {
+			return goja.Null()
+		}
+		all := forType(kind.String())
+		if all == nil {
+			return goja.Null()
+		}
+		var values []string
+		for _, a := range all {
+			if v, ok := a[attr.String()]; ok {
+				values = append(values, v)
+			}
+		}
+		slices.Sort(values)
+		return stringCollection(vm, values)
+	})
+}

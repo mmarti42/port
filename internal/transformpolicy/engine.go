@@ -2,6 +2,7 @@
 package transformpolicy
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -99,9 +100,6 @@ func (e *Engine) EvaluateWithTags(r model.AccessRequest, policyType int, tags []
 	if policyType != model.DataMask && policyType != model.RowFilter {
 		return model.TransformResult{}, fmt.Errorf("unsupported transform policy type %d", policyType)
 	}
-	if r.IsAny() {
-		return model.TransformResult{}, fmt.Errorf("transform policies require one concrete access type")
-	}
 	if err := e.schema.ValidateRequest(r); err != nil {
 		return model.TransformResult{}, err
 	}
@@ -124,7 +122,7 @@ func (e *Engine) EvaluateWithTags(r model.AccessRequest, policyType int, tags []
 		}
 		return result, nil
 	}
-	tagSelected := result.IsAllowed
+	tagSelected := result.IsAllowed || result.IsAccessDetermined && r.AccessType == model.SuperUserAccess
 	final := false
 	for _, p := range e.policies[policyType] {
 		if !p.IsApplicable(at) {
@@ -142,7 +140,7 @@ func (e *Engine) EvaluateWithTags(r model.AccessRequest, policyType int, tags []
 		}
 		result.IsAudited = result.IsAudited || p.Audit
 		if !final {
-			got, err := p.MatchItem(r)
+			got, err := e.matchItem(p, r)
 			if err != nil {
 				return model.TransformResult{}, err
 			}
@@ -158,7 +156,7 @@ func (e *Engine) EvaluateWithTags(r model.AccessRequest, policyType int, tags []
 			break
 		}
 	}
-	result.IsAccessDetermined = true
+	result.IsAccessDetermined = result.IsAccessDetermined || result.IsAllowed || !r.FallbackSupported
 	return result, nil
 }
 
@@ -187,57 +185,108 @@ func NewWithTags(def model.ServiceDef, policies []model.Policy, userRoles, group
 }
 
 func (e *Engine) evaluateTags(r *model.AccessRequest, kind int, at time.Time) (model.TransformResult, int, error) {
-	result := model.TransformResult{AccessResult: model.AccessResult{PolicyID: -1}}
-	priority := 0
+	initial, priority := r.InitialResult()
+	result := model.TransformResult{AccessResult: initial}
 	if e.tagPolicies != nil && len(r.Tags) > 0 {
 		r.CurrentTag = &r.Tags[len(r.Tags)-1]
+		r.ContextResource = e.schema.ResourceString(r.Resource)
 	}
-	for _, p := range e.tagPolicies[kind] {
-		if !p.IsApplicable(at) {
+	type candidate struct {
+		tag    *model.TagForEval
+		policy *policyevaluator.TransformPolicy
+	}
+	var candidates []candidate
+	for i := range r.Tags {
+		tag := &r.Tags[i]
+		tr := policyengine.TagRequest(*r, tag)
+		for _, p := range e.tagPolicies[kind] {
+			if !p.IsApplicable(at) {
+				continue
+			}
+			match, err := p.ResourceMatch(tr)
+			if err != nil {
+				return model.TransformResult{}, 0, err
+			}
+			if match != policyevaluator.None {
+				candidates = append(candidates, candidate{tag, p})
+			}
+		}
+	}
+	slices.SortStableFunc(candidates, func(a, b candidate) int {
+		if kind == model.DataMask {
+			if v := cmp.Compare(tagMatchRank(a.tag.MatchType), tagMatchRank(b.tag.MatchType)); v != 0 {
+				return v
+			}
+		}
+		return policyevaluator.CompareTransform(a.policy, b.policy)
+	})
+	for _, c := range candidates {
+		if result.IsAccessDetermined && result.IsAudited {
+			break
+		}
+		p, tag := c.policy, c.tag
+		r.CurrentTag = tag
+		tr := policyengine.TagRequest(*r, tag)
+		scope, err := policyengine.TagScope(*r, *tag)
+		if err != nil {
+			return model.TransformResult{}, 0, err
+		}
+		if scope == policyevaluator.None {
 			continue
 		}
-		for i := range r.Tags {
-			if result.IsAllowed && result.IsAudited {
-				return result, priority, nil
-			}
-			tag := &r.Tags[i]
-			tr := policyengine.TagRequest(*r, tag)
-			candidate, err := p.ResourceMatch(tr)
-			if err != nil {
-				return model.TransformResult{}, 0, err
-			}
-			if candidate == policyevaluator.None {
-				continue
-			}
-			r.CurrentTag = tag
-			scope, err := policyengine.TagScope(*r, *tag)
-			if err != nil {
-				return model.TransformResult{}, 0, err
-			}
-			if scope == policyevaluator.None {
-				continue
-			}
-			match, err := p.Applies(tr)
-			if err != nil {
-				return model.TransformResult{}, 0, err
-			}
-			if match == policyevaluator.None {
-				continue
-			}
-			result.IsAudited = result.IsAudited || p.Audit
-			if result.IsAllowed {
-				continue
-			}
-			got, err := p.MatchItem(tr)
-			if err != nil {
-				return model.TransformResult{}, 0, err
-			}
-			if got != nil {
-				got.IsAudited = result.IsAudited
-				result = *got
-				priority = p.Priority
-			}
+		match, err := p.Applies(tr)
+		if err != nil {
+			return model.TransformResult{}, 0, err
+		}
+		if match == policyevaluator.None {
+			continue
+		}
+		result.IsAudited = result.IsAudited || p.Audit
+		if result.IsAccessDetermined {
+			continue
+		}
+		got, err := e.matchItem(p, tr)
+		if err != nil {
+			return model.TransformResult{}, 0, err
+		}
+		if got != nil {
+			got.IsAudited = result.IsAudited
+			result = *got
+			priority = p.Priority
 		}
 	}
 	return result, priority, nil
+}
+
+// RangerPolicyResourceMatcher.MatchTypeComparator ranks the tag's relationship
+// to the requested resource before policy name or priority for DATAMASK.
+func tagMatchRank(match string) int {
+	switch match {
+	case "SELF":
+		return 0
+	case "SELF_AND_ALL_DESCENDANTS":
+		return 1
+	case "ANCESTOR":
+		return 2
+	case "DESCENDANT":
+		return 3
+	case "NONE":
+		return 4
+	default:
+		return 5
+	}
+}
+
+func (e *Engine) matchItem(policy *policyevaluator.TransformPolicy, r model.AccessRequest) (*model.TransformResult, error) {
+	if !r.IsAny() {
+		return policy.MatchItem(r)
+	}
+	for _, access := range e.schema.AccessTypes() {
+		r.AccessType = access
+		got, err := policy.MatchItem(r)
+		if err != nil || got != nil {
+			return got, err
+		}
+	}
+	return nil, nil
 }

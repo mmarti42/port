@@ -34,6 +34,10 @@ func run(ctx context.Context, args []string) error {
 	peers := flags.String("trusted-proxy", "127.0.0.1/32,::1/128", "comma-separated trusted proxy IP prefixes")
 	inPrincipal := flags.String("http-principal", "", "HTTP service principal for inbound Kerberos (replaces header authentication)")
 	inKeytab := flags.String("http-keytab", "", "HTTP service keytab for inbound Kerberos")
+	methodList := flags.String("authn", "", "ordered authentication methods: header,jwt,kerberos (default: configured credentials or header)")
+	jwks := flags.String("jwt-jwks", "", "trusted JWT signing key set URL")
+	jwtKey := flags.String("jwt-public-key", "", "RSA verification key PEM file")
+	audiences := flags.String("jwt-audiences", "", "accepted JWT audiences, comma-separated")
 	delegates := flags.String("delegates", "", "comma-separated users allowed to delegate for this service")
 	policies := flags.String("policies", "", "local ServicePolicies file")
 	roles := flags.String("roles", "", "local RangerRoles file")
@@ -51,10 +55,15 @@ func run(ctx context.Context, args []string) error {
 	spn := flags.String("admin-spn", "", "Ranger Admin service principal (default HTTP/hostname)")
 	krb5 := flags.String("krb5-config", "/etc/krb5.conf", "Kerberos configuration file")
 	interval := flags.Duration("refresh", 30*time.Second, "time between Admin refreshes")
+	policyDeltas := flags.Bool("policy-deltas", false, "negotiate incremental Admin policies after the initial full download")
+	tagDeltas := flags.Bool("tag-deltas", false, "negotiate incremental tag assignments after the initial full download")
 	auditFile := flags.String("audit-file", "", "append Ranger audit events as JSON lines (- for stdout)")
 	exUsers := flags.String("audit-exclude-users", "", "comma-separated audit exclusion users")
 	exGroups := flags.String("audit-exclude-groups", "", "comma-separated audit exclusion groups")
 	exRoles := flags.String("audit-exclude-roles", "", "comma-separated audit exclusion roles")
+	su := flags.String("super-users", "", "comma-separated Ranger plugin superusers")
+	sg := flags.String("super-groups", "", "comma-separated Ranger plugin supergroups")
+	fallback := flags.Bool("fallback-supported", false, "return NOT_DETERMINED for unmatched access in a nonempty policy repository")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -64,31 +73,60 @@ func run(ctx context.Context, args []string) error {
 	if (*cert == "") != (*key == "") || *interval <= 0 {
 		return errors.New("TLS requires both certificate and key, and refresh must be positive")
 	}
-	var resolve pdprest.Caller
 	var acceptor *kerberos.Acceptor
 	var err error
+	var available []string
+	methods := map[string]pdprest.Method{}
+	if *jwks != "" || *jwtKey != "" {
+		v, err := pdprest.NewJWTVerifier(*jwks, *jwtKey, names(*audiences))
+		if err != nil {
+			return err
+		}
+		methods["jwt"] = pdprest.JWTMethod(v)
+		available = append(available, "jwt")
+	}
 	if *inPrincipal != "" || *inKeytab != "" {
 		acceptor, err = kerberos.NewAcceptor(*inPrincipal, *inKeytab)
 		if err != nil {
 			return err
 		}
 		defer acceptor.Close()
-		resolve = pdprest.AuthenticatedCaller
-	} else {
-		var networks []netip.Prefix
-		for _, item := range strings.Split(*peers, ",") {
-			p, err := netip.ParsePrefix(strings.TrimSpace(item))
-			if err != nil {
-				return fmt.Errorf("trusted proxy: %w", err)
-			}
-			networks = append(networks, p)
-		}
-		resolve, err = pdprest.HeaderCaller(*header, networks)
-		if err != nil {
-			return err
+		methods["kerberos"] = pdprest.KerberosMethod(acceptor.Accept)
+		available = append(available, "kerberos")
+	}
+	order := names(*methodList)
+	if len(order) == 0 {
+		order = available
+		if len(order) == 0 {
+			order = []string{"header"}
 		}
 	}
+	var enabled []pdprest.Method
+	for _, name := range order {
+		if name == "header" {
+			var networks []netip.Prefix
+			for _, item := range strings.Split(*peers, ",") {
+				p, err := netip.ParsePrefix(strings.TrimSpace(item))
+				if err != nil {
+					return fmt.Errorf("trusted proxy: %w", err)
+				}
+				networks = append(networks, p)
+			}
+			resolve, err := pdprest.HeaderCaller(*header, networks)
+			if err != nil {
+				return err
+			}
+			methods["header"] = pdprest.HeaderMethod(resolve)
+		}
+		m, ok := methods[name]
+		if !ok {
+			return fmt.Errorf("authentication method %q is unknown or lacks credentials", name)
+		}
+		enabled = append(enabled, m)
+	}
 	options := policystore.Options{UseRangerGroups: *rangerGroups, UseOnlyRangerGroups: *onlyGroups, CacheFile: *cache, AuditExcludeUsers: names(*exUsers), AuditExcludeGroups: names(*exGroups), AuditExcludeRoles: names(*exRoles)}
+	options.SuperUsers, options.SuperGroups = names(*su), names(*sg)
+	options.FallbackSupported = *fallback
 	if *auditFile != "" {
 		f := os.Stdout
 		if *auditFile != "-" {
@@ -118,14 +156,11 @@ func run(ctx context.Context, args []string) error {
 	if *admin == "" && !store.Ready() {
 		return policystore.ErrNotReady
 	}
-	handler, err := pdprest.New(store, *service, resolve, map[string][]string{*service: names(*delegates)})
+	handler, err := pdprest.New(store, *service, pdprest.AuthenticatedCaller, map[string][]string{*service: names(*delegates)})
 	if err != nil {
 		return err
 	}
-	server := &http.Server{Addr: *listen, Handler: handler, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 60 * time.Second}
-	if acceptor != nil {
-		server.Handler = pdprest.Negotiate(handler, acceptor.Accept)
-	}
+	server := &http.Server{Addr: *listen, Handler: pdprest.Authenticate(handler, enabled...), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 60 * time.Second}
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	if *admin != "" {
@@ -142,7 +177,7 @@ func run(ctx context.Context, args []string) error {
 			tr.Close()
 			return err
 		}
-		r := refresher.New(client, store)
+		r := refresher.NewWithDeltas(client, store, refresher.DeltaOptions{Policies: *policyDeltas, Tags: *tagDeltas})
 		done := make(chan struct{})
 		go func() {
 			defer close(done)

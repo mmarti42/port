@@ -200,13 +200,16 @@ func authorize(v policystore.View, id string, user *User, access Access, ctx *Co
 		owner := fmt.Sprint(raw)
 		resource.OwnerUser = &owner
 	}
-	req := model.AccessRequest{User: user.Name, UserGroups: user.Groups, Action: access.Action, AccessTime: &model.AccessTime{Time: time.UnixMilli(at)}, Resource: resource}
+	req := model.AccessRequest{FromResourceTemplate: true, User: user.Name, UserGroups: user.Groups, Action: access.Action, AccessTime: &model.AccessTime{Time: time.UnixMilli(at)}, Resource: resource}
 	req.ClientIPAddress, req.ForwardedIPAddresses, req.Context = ctx.ClientIPAddress, ctx.ForwardedIPAddresses, ctx.AdditionalInfo
 	if val := ctx.AdditionalInfo["clientType"]; val != nil {
 		req.ClientType = fmt.Sprint(val)
 	}
 	if val := ctx.AdditionalInfo["clusterName"]; val != nil {
 		req.ClusterName = fmt.Sprint(val)
+	}
+	if val := ctx.AdditionalInfo["clusterType"]; val != nil {
+		req.ClusterType = fmt.Sprint(val)
 	}
 	if data, ok := ctx.AdditionalInfo["requestData"]; ok && data != nil {
 		req.RequestData = fmt.Sprint(data)

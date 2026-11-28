@@ -3,9 +3,7 @@ package policystore
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
-	"unicode"
 
 	"github.com/dop251/goja/ast"
 	"github.com/dop251/goja/parser"
@@ -17,6 +15,7 @@ import (
 // validateConditions checks every branch before publication. Testing for an
 // unimplemented JavaScript global with typeof can otherwise silently grant.
 func validateConditions(conditions []model.Condition, haveRoles bool, def model.ServiceDef) error {
+nextCondition:
 	for _, condition := range conditions {
 		// RangerScriptConditionEvaluator reads the first value only.
 		if len(condition.Values) == 0 || strings.TrimSpace(condition.Values[0]) == "" {
@@ -24,6 +23,9 @@ func validateConditions(conditions []model.Condition, haveRoles bool, def model.
 		}
 		source := condition.Values[0]
 		for _, decl := range def.PolicyConditions {
+			if decl.Name == condition.Type && policyevaluator.IsStandardCondition(decl.Evaluator) {
+				continue nextCondition
+			}
 			if decl.Name == condition.Type && decl.Evaluator == "org.apache.ranger.plugin.conditionevaluator.RangerScriptTemplateConditionEvaluator" {
 				source = decl.EvaluatorOptions["scriptTemplate"]
 				break
@@ -61,13 +63,8 @@ func validateResourceExpressions(resources map[string]model.PolicyResource, def 
 }
 
 func validateProgram(source string, haveRoles, condition bool) error {
-	check := scriptCheck{source: source, haveRoles: haveRoles}
-	// JavaScriptEdits rewrites [[...]] in raw source, even inside a quoted
-	// group name. Goja alone would evaluate a different condition.
-	if strings.Contains(check.source, "[[") && strings.Contains(check.source, "]]") {
-		return errors.New("Ranger double-bracket expansion is unsupported")
-	}
-	program, err := parser.ParseFile(nil, "", check.source, 0, parser.WithDisableSourceMaps)
+	check := scriptCheck{haveRoles: haveRoles}
+	program, err := parser.ParseFile(nil, "", policyevaluator.PrepareScript(source), 0, parser.WithDisableSourceMaps)
 	if err != nil {
 		return err
 	}
@@ -94,7 +91,6 @@ func validateProgram(source string, haveRoles, condition bool) error {
 }
 
 type scriptCheck struct {
-	source    string
 	haveRoles bool
 }
 
@@ -111,6 +107,15 @@ const (
 	groupAggregate
 	multiValueMap
 	textList
+	null
+	requestContext
+	requestFields
+	javaMap
+	javaTagsList
+	javaList
+	javaSet
+	javaDate
+	javaTag
 )
 
 func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
@@ -119,15 +124,34 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 		return boolean, nil
 	case *ast.NumberLiteral:
 		return number, nil
+	case *ast.NullLiteral:
+		return null, nil
+	case *ast.ArrayLiteral:
+		for _, item := range node.Value {
+			if err := c.expect(item, text); err != nil {
+				return void, err
+			}
+		}
+		return textList, nil
 	case *ast.Identifier:
 		switch node.Name.String() {
-		case "USER":
+		case "tag":
+			return javaTag, nil
+		case "tagAttr":
+			return javaMap, nil
+		case "undefined":
+			return null, nil
+		case "_ctx":
+			return requestContext, nil
+		case "REQ":
+			return requestFields, nil
+		case "USER", "RES", "TAG":
 			return attributeMap, nil
-		case "UG":
+		case "UG", "TAGS":
 			return groupMap, nil
 		case "UGA":
 			return groupAggregate, nil
-		case "UGNAMES":
+		case "UGNAMES", "TAGNAMES":
 			return textList, nil
 		case "URNAMES":
 			if !c.haveRoles {
@@ -150,22 +174,20 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 		}
 		return void, errors.New("expected a literal attribute name or array index")
 	case *ast.StringLiteral:
-		// Ranger's MacroProcessor also substitutes names inside quoted text.
-		for _, word := range strings.FieldsFunc(node.Literal, func(r rune) bool {
-			return r != '_' && !unicode.IsLetter(r) && !unicode.IsDigit(r)
-		}) {
-			if slices.Contains(rangerMacros, word) {
-				return void, fmt.Errorf("Ranger macro %s inside a string literal is unsupported", word)
-			}
-		}
 		return text, nil
 	case *ast.CallExpression:
 		return c.call(node)
 	case *ast.UnaryExpression:
-		if node.Operator != token.NOT {
-			return void, fmt.Errorf("unsupported unary operator %s", node.Operator)
+		switch node.Operator {
+		case token.NOT:
+			return boolean, c.expect(node.Operand, boolean)
+		case token.MINUS, token.PLUS:
+			return number, c.expect(node.Operand, number)
+		case token.TYPEOF:
+			_, err := c.expression(node.Operand)
+			return text, err
 		}
-		return boolean, c.expect(node.Operand, boolean)
+		return void, fmt.Errorf("unsupported unary operator %s", node.Operator)
 	case *ast.BinaryExpression:
 		switch node.Operator {
 		case token.LOGICAL_AND, token.LOGICAL_OR:
@@ -190,14 +212,19 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 			if (left == hostText || right == hostText) && (node.Operator == token.STRICT_EQUAL || node.Operator == token.STRICT_NOT_EQUAL) {
 				return void, errors.New("strict string comparison is unsupported")
 			}
-			if left == hostText {
-				left = text
+			if right == void {
+				return void, errors.New("cannot compare a void result")
 			}
-			if right == hostText {
-				right = text
-			}
-			if left != right || left != boolean && left != text && left != number {
-				return void, errors.New("unsupported comparison")
+			return boolean, nil
+		case token.LESS, token.LESS_OR_EQUAL, token.GREATER, token.GREATER_OR_EQUAL:
+			for _, operand := range []ast.Expression{node.Left, node.Right} {
+				k, err := c.expression(operand)
+				if err != nil {
+					return void, err
+				}
+				if k != text && k != number {
+					return void, errors.New("expected a numeric or text operand")
+				}
 			}
 			return boolean, nil
 		case token.PLUS:
@@ -223,6 +250,46 @@ func (c scriptCheck) property(left ast.Expression, key string) (valueKind, error
 		return void, err
 	}
 	switch parent {
+	case javaTag:
+		switch key {
+		case "type":
+			return hostText, nil
+		case "attributes":
+			return javaMap, nil
+		}
+	case javaMap:
+		return hostText, nil
+	case requestContext:
+		switch key {
+		case "request":
+			return requestFields, nil
+		case "tags":
+			return groupMap, nil
+		case "tagNames":
+			return textList, nil
+		case "tag":
+			return attributeMap, nil
+		}
+	case requestFields:
+		switch key {
+		case "accessTime":
+			return number, nil
+		case "userGroups", "forwardedAddresses":
+			return textList, nil
+		case "userRoles":
+			if !c.haveRoles {
+				return void, errors.New("a role snapshot is required for role membership")
+			}
+			return textList, nil
+		case "resource", "userAttributes":
+			return attributeMap, nil
+		case "userGroupAttributes":
+			return groupMap, nil
+		case "uga":
+			return groupAggregate, nil
+		case "accessType", "action", "clientIPAddress", "clientType", "clusterName", "clusterType", "remoteIPAddress", "requestData", "resourceMatchingScope", "user":
+			return text, nil
+		}
 	case attributeMap:
 		return text, nil
 	case groupMap:
@@ -236,7 +303,7 @@ func (c scriptCheck) property(left ast.Expression, key string) (valueKind, error
 		case "mVal":
 			return multiValueMap, nil
 		}
-	case textList:
+	case textList, text:
 		if key == "length" {
 			return number, nil
 		}
@@ -256,95 +323,218 @@ func (c scriptCheck) expect(expr ast.Expression, want valueKind) error {
 }
 
 func (c scriptCheck) call(call *ast.CallExpression) (valueKind, error) {
-	var method string
-	switch callee := call.Callee.(type) {
-	case *ast.Identifier:
-		// Ranger expands macros by their literal spelling before JavaScript
-		// parsing; an escaped JS identifier is not the same macro.
-		name := callee.Name.String()
-		start := int(callee.Idx0()) - 1
-		if !strings.HasPrefix(c.source[start:], name) {
-			return void, errors.New("escaped macro name is unsupported")
+	args := call.ArgumentList
+	if f, ok := call.Callee.(*ast.Identifier); ok {
+		if f.Name.String() == "J" && len(args) == 1 {
+			_, err := c.expression(args[0])
+			return text, err
 		}
-		switch name {
-		case "IS_IN_ROLE":
-			method = "isInRole"
-		case "IS_IN_GROUP":
-			method = "isInGroup"
-		case "HAS_USER_ATTR":
-			method = "hasUserAttr"
-		case "HAS_UG_ATTR":
-			method = "hasUgAttr"
-		default:
-			return void, fmt.Errorf("unsupported function %q", name)
-		}
-	case *ast.DotExpression:
-		root, ok := callee.Left.(*ast.Identifier)
-		method = callee.Identifier.Name.String()
-		if !ok || root.Name.String() != "ctx" {
-			if err := c.expect(callee.Left, textList); err != nil {
-				return void, err
-			}
-			if len(call.ArgumentList) == 1 && (method == "includes" || method == "join") {
-				if err := c.expect(call.ArgumentList[0], text); err != nil {
-					return void, err
-				}
-				if method == "join" {
-					return text, nil
-				}
-				return boolean, nil
-			}
-			return void, fmt.Errorf("unsupported list method %q", method)
-		}
-	default:
+		return void, fmt.Errorf("unsupported function %q", f.Name.String())
+	}
+	callee, ok := call.Callee.(*ast.DotExpression)
+	if !ok {
 		return void, errors.New("indirect function calls are unsupported")
 	}
-	args := call.ArgumentList
-	switch method {
-	case "isAccessedAfter", "isAccessedBefore", "getAttributeValue":
-		if len(args) == 1 || len(args) == 2 {
-			for _, arg := range args {
-				if err := c.expect(arg, text); err != nil {
+	method := callee.Identifier.Name.String()
+	if root, ok := callee.Left.(*ast.Identifier); ok {
+		switch root.Name.String() {
+		case "ctx":
+			return c.hostCall(method, args)
+		case "Object", "Array":
+			if len(args) == 1 {
+				kind, err := c.expression(args[0])
+				if err != nil {
 					return void, err
 				}
+				if root.Name.String() == "Array" && method == "isArray" {
+					return boolean, nil
+				}
+				if root.Name.String() == "Object" && method == "keys" && (kind == attributeMap || kind == groupMap || kind == groupAggregate || kind == multiValueMap || kind == textList) {
+					return textList, nil
+				}
 			}
-			if method == "getAttributeValue" {
+			return void, fmt.Errorf("unsupported %s.%s call", root.Name.String(), method)
+		}
+	}
+	kind, err := c.expression(callee.Left)
+	if err != nil {
+		return void, err
+	}
+	if kind == javaMap || kind == javaList || kind == javaTagsList || kind == javaSet || kind == javaDate || kind == javaTag {
+		return c.javaCall(kind, method, args)
+	}
+	if len(args) == 1 {
+		arg, err := c.expression(args[0])
+		if err != nil {
+			return void, err
+		}
+		switch method {
+		case "includes":
+			if kind == textList || kind == text {
+				return boolean, nil
+			}
+		case "indexOf":
+			if kind == textList || kind == text {
+				return number, nil
+			}
+		case "intersects":
+			if kind == textList && (arg == textList || arg == null) {
+				return boolean, nil
+			}
+		case "join":
+			if kind == textList && arg == text {
+				return text, nil
+			}
+		case "split":
+			if kind == text && arg == text {
+				return textList, nil
+			}
+		}
+	}
+	return void, fmt.Errorf("unsupported method %q or argument type", method)
+}
+
+func (c scriptCheck) javaCall(kind valueKind, method string, args []ast.Expression) (valueKind, error) {
+	if len(args) == 0 {
+		switch kind {
+		case javaList, javaTagsList, javaMap, javaSet:
+			switch method {
+			case "size":
+				return number, nil
+			case "isEmpty":
+				return boolean, nil
+			}
+			if kind == javaMap && method == "keySet" {
+				return javaSet, nil
+			}
+			if kind != javaMap && method == "toArray" {
+				if kind == javaTagsList {
+					return void, errors.New("tag maps require explicit list indexing")
+				}
+				return textList, nil
+			}
+		case javaTag:
+			switch method {
+			case "getType", "getMatchType":
 				return hostText, nil
+			case "getAttributes":
+				return javaMap, nil
 			}
-			return boolean, nil
-		}
-	case "getUser", "getResult":
-		if len(args) == 0 {
-			if method == "getUser" {
-				return hostText, nil
+		case javaDate:
+			if method == "getTime" {
+				return number, nil
 			}
-			return boolean, nil
 		}
-	case "isInRole", "isInGroup", "hasUserAttr", "hasUgAttr":
-		if method == "isInRole" && !c.haveRoles {
-			return void, errors.New("a role snapshot is required for role membership")
+	}
+	if len(args) == 1 {
+		arg := args[0]
+		switch kind {
+		case javaDate:
+			switch method {
+			case "before", "after", "equals":
+				return boolean, c.expect(arg, javaDate)
+			case "compareTo":
+				return number, c.expect(arg, javaDate)
+			}
+		case javaList, javaSet:
+			if method == "contains" {
+				return boolean, c.expect(arg, text)
+			}
+			if method == "get" && kind == javaList {
+				return hostText, c.expect(arg, number)
+			}
+		case javaTagsList:
+			if method == "get" {
+				return javaMap, c.expect(arg, number)
+			}
+		case javaMap:
+			switch method {
+			case "get":
+				return hostText, c.expect(arg, text)
+			case "containsKey":
+				return boolean, c.expect(arg, text)
+			}
 		}
-		if len(args) == 1 {
-			return boolean, c.expect(args[0], text)
-		}
+	}
+	return void, fmt.Errorf("unsupported Java method %q or arguments", method)
+}
+
+// Ranger scalar host methods have a fixed arity except for its family of
+// CSV formatting methods, which expose the release's Object... parameters.
+func (c scriptCheck) hostCall(method string, args []ast.Expression) (valueKind, error) {
+	if !c.haveRoles && (method == "isInRole" || method == "isInAnyRole" || method == "getUserRoles" || strings.HasPrefix(method, "urNames")) {
+		return void, errors.New("a role snapshot is required for role membership")
+	}
+	result, min, max := boolean, 0, 0
+	switch method {
+	case "isAccessedAfter", "isAccessedBefore", "isAccessTimeAfter", "isAccessTimeBefore":
+		min, max = 1, 2
+	case "isAccessTimeBetween":
+		min, max = 2, 3
+	case "isInGroup", "isInRole", "hasUserAttr", "hasUgAttr", "hasTag", "hasTagAttr":
+		min, max = 1, 1
+	case "hasAnyTag", "isInAnyGroup", "isInAnyRole", "isAccessTypeAny", "isAccessTypeDelegatedAdmin", "getResult":
+	case "getUser", "getClientIPAddress", "getClientType", "getAction", "getSessionId", "getRequestData", "getCurrentTagType", "getResource", "getResourceZone":
+		result = hostText
+	case "getUserRoles", "getUserGroups", "getResourceZones", "getAllTagTypes":
+		result = javaSet
+	case "getAccessTime":
+		result = javaDate
+	case "getAsDate":
+		result, min, max = javaDate, 1, 1
+	case "getTagAttributeAsDate":
+		result, min, max = javaDate, 2, 2
+	case "getCurrentTag":
+		result = javaTag
+	case "getTagAttributes":
+		result, min, max = javaMap, 1, 1
+	case "getTagAttributesForAllMatchingTags":
+		result, min, max = javaTagsList, 1, 1
+	case "getAttributeValueForAllMatchingTags":
+		result, min, max = javaList, 2, 2
+	case "getAttributeNames":
+		result, min, max = javaSet, 1, 1
+	case "getRequestContextAttribute":
+		result, min, max = hostText, 1, 1
+	case "getAttributeValue":
+		result, min, max = hostText, 1, 2
 	case "setResult":
 		if len(args) == 1 {
 			return void, c.expect(args[0], boolean)
 		}
+		return void, errors.New("expected one boolean argument to ctx.setResult")
 	default:
-		return void, fmt.Errorf("unsupported ctx method %q", method)
+		base := strings.TrimSuffix(method, "Q")
+		legacy := strings.HasSuffix(base, "Csv")
+		base = strings.TrimSuffix(base, "Csv")
+		switch base {
+		case "tagNames", "tagAttrNames", "ugNames", "ugAttrNames", "urNames", "userAttrNames":
+		case "tagAttr", "ugAttr":
+			min = 1
+		case "userAttr":
+			if legacy {
+				return void, fmt.Errorf("unsupported ctx method %q", method)
+			}
+			min = 1
+		default:
+			return void, fmt.Errorf("unsupported ctx method %q", method)
+		}
+		result, max = hostText, -1
+		if legacy {
+			max = min
+		}
 	}
-	return void, fmt.Errorf("unsupported number of arguments to ctx.%s", method)
+	if len(args) < min || max >= 0 && len(args) > max {
+		return void, fmt.Errorf("unsupported number of arguments to ctx.%s", method)
+	}
+	for _, expr := range args {
+		k, err := c.expression(expr)
+		if err != nil {
+			return void, err
+		}
+		if k != text && k != hostText && k != null {
+			return void, fmt.Errorf("expected a string or null argument to ctx.%s", method)
+		}
+	}
+	return result, nil
 }
-
-// RangerRequestScriptEvaluator.getMacrosMap in Apache Ranger 2.9.0.
-var rangerMacros = strings.Fields(`
-	GET_TAG_NAMES GET_TAG_NAMES_Q GET_TAG_ATTR_NAMES GET_TAG_ATTR_NAMES_Q GET_TAG_ATTR GET_TAG_ATTR_Q
-	GET_UG_NAMES GET_UG_NAMES_Q GET_UG_ATTR_NAMES GET_UG_ATTR_NAMES_Q GET_UG_ATTR GET_UG_ATTR_Q
-	GET_UR_NAMES GET_UR_NAMES_Q GET_USER_ATTR_NAMES GET_USER_ATTR_NAMES_Q GET_USER_ATTR GET_USER_ATTR_Q
-	GET_TAG_ATTR_CSV GET_TAG_ATTR_Q_CSV GET_UG_ATTR_CSV GET_UG_ATTR_Q_CSV
-	TAG_ATTR_NAMES_CSV TAG_ATTR_NAMES_Q_CSV TAG_NAMES_CSV TAG_NAMES_Q_CSV UG_ATTR_NAMES_CSV UG_ATTR_NAMES_Q_CSV
-	UG_NAMES_CSV UG_NAMES_Q_CSV UR_NAMES_CSV UR_NAMES_Q_CSV USER_ATTR_NAMES_CSV USER_ATTR_NAMES_Q_CSV
-	HAS_TAG HAS_ANY_TAG HAS_NO_TAG HAS_USER_ATTR HAS_UG_ATTR HAS_TAG_ATTR
-	IS_IN_GROUP IS_IN_ROLE IS_IN_ANY_GROUP IS_IN_ANY_ROLE IS_NOT_IN_ANY_GROUP IS_NOT_IN_ANY_ROLE
-	IS_ACCESS_TIME_AFTER IS_ACCESS_TIME_BEFORE IS_ACCESS_TIME_BETWEEN`)

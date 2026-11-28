@@ -41,7 +41,7 @@ func GetResourcePermissions(v policystore.View, service string, input ResourcePe
 	if ctx.AccessTime > 0 {
 		at = time.UnixMilli(ctx.AccessTime)
 	}
-	req := model.AccessRequest{Resource: resource, AccessTime: &model.AccessTime{Time: at}, ClientIPAddress: ctx.ClientIPAddress, ForwardedIPAddresses: ctx.ForwardedIPAddresses, Context: ctx.AdditionalInfo}
+	req := model.AccessRequest{FromResourceTemplate: true, Resource: resource, AccessTime: &model.AccessTime{Time: at}, ClientIPAddress: ctx.ClientIPAddress, ForwardedIPAddresses: ctx.ForwardedIPAddresses, Context: ctx.AdditionalInfo}
 	acls, err := v.GetResourceACLs(req)
 	if err != nil {
 		return ResourcePermissions{}, err

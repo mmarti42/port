@@ -113,7 +113,7 @@ func (e *RangerPolicyEngine) EvaluateWithTags(request model.AccessRequest, tags 
 	}
 	// With a non-empty resource repository and fallback disabled, an
 	// unmatched request becomes a determined denial with policy ID -1.
-	result.IsAccessDetermined = true
+	result.IsAccessDetermined = result.IsAccessDetermined || result.IsAllowed || deniedByTag || !request.FallbackSupported
 	return result, nil
 }
 

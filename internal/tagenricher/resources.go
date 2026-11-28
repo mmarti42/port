@@ -31,7 +31,7 @@ func newResourceSchema(def model.ServiceDef) (*resourceSchema, error) {
 		}
 		for option := range resource.MatcherOptions {
 			switch option {
-			case "wildCard", "ignoreCase", "quotedCaseSensitive", "quoteChars", "replaceTokens", "replaceReqExpressions":
+			case "wildCard", "ignoreCase", "quotedCaseSensitive", "quoteChars", "replaceTokens", "replaceReqExpressions", "tokenDelimiterStart", "tokenDelimiterEnd", "tokenDelimiterEscape", "tokenDelimiterPrefix", "pathSeparatorChar":
 			default:
 				return nil, fmt.Errorf("unsupported tag matcher option %q on %s", option, resource.Name)
 			}
@@ -94,6 +94,13 @@ func compileElement(def model.ResourceDef, resource model.PolicyResource) (eleme
 		}
 		if replaceTokens && strings.ContainsAny(value, "{}") {
 			return matcher, fmt.Errorf("dynamic tagged resource values require request token expansion: %q", value)
+		}
+		if replaceTokens {
+			for _, option := range []string{"tokenDelimiterStart", "tokenDelimiterEnd"} {
+				if delimiter := def.MatcherOptions[option]; delimiter != "" && strings.ContainsAny(value, delimiter) {
+					return matcher, fmt.Errorf("dynamic tagged resource values require custom-delimiter expansion: %q", value)
+				}
+			}
 		}
 		if boolOption("replaceReqExpressions", true) && (strings.Contains(value, "${{") || strings.Contains(value, "[[")) {
 			return matcher, fmt.Errorf("dynamic tagged resource values require request expression expansion: %q", value)

@@ -8,7 +8,7 @@
       {"itemId":2,"name":"schema","type":"string","parent":"database","level":20,"mandatory":true,"isValidLeaf":false},
       {"itemId":3,"name":"table","type":"string","parent":"schema","level":30,"mandatory":true,"isValidLeaf":true}
     ],
-    "accessTypes":[{"itemId":1,"name":"select"},{"itemId":2,"name":"write","impliedGrants":["select"]},{"itemId":3,"name":"delete"}],
+    "accessTypes":[{"itemId":1,"name":"select"},{"itemId":2,"name":"write","impliedGrants":["select"]},{"itemId":3,"name":"delete"},{"itemId":4,"name":"manage","impliedGrants":["write"]}],
     "policyConditions":[{"itemId":1,"name":"expression","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator"}]
   },
   "policies":[
@@ -35,6 +35,8 @@
       "policyItems":[{"users":["inspect"],"accesses":[{"type":"select"}]}]},
     {"id":509,"version":6,"name":"policy condition","conditions":[{"type":"expression","values":["IS_IN_GROUP('staff')"]}],
       "resources":{"database":{"values":["lab"]},"schema":{"values":["acl"]},"table":{"values":["condition"]}},
-      "policyItems":[{"users":["reader"],"accesses":[{"type":"select"}]}]}
+      "policyItems":[{"users":["reader"],"accesses":[{"type":"select"}]}]},
+    {"id":510,"version":1,"name":"one step implied grants for ACL","resources":{"database":{"values":["lab"]},"schema":{"values":["acl"]},"table":{"values":["nested"]}},
+      "policyItems":[{"users":["manager"],"accesses":[{"type":"manage"}]},{"users":["disabled_access_field"],"accesses":[{"type":"delete","isAllowed":false}]}]}
   ]
 }

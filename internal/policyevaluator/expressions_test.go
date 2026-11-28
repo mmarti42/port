@@ -52,6 +52,21 @@ func TestResourceSubstitutionPreservesMatcherClass(t *testing.T) {
 	}
 }
 
+func TestExpandedResourceTemplateWithGapOrUnknownKey(t *testing.T) {
+	schema,err:=NewServiceSchema(model.ServiceDef{Resources:[]model.ResourceDef{{Name:"database"},{Name:"table",Parent:"database"}}, AccessTypes:[]model.AccessTypeDef{{Name:"select"}}})
+	if err!=nil{t.Fatal(err)}
+	policy,err:=Compile(model.Policy{Resources:map[string]model.PolicyResource{"database":{Values:[]string{"*"}},"table":{Values:[]string{"orders"}}}},schema)
+	if err!=nil{t.Fatal(err)}
+	for _,fields:=range []map[string]string{{"table":"orders"},{"table.database":"orders"},{"database":"warehouse","extra":"x"}}{
+		req:=model.AccessRequest{Resource:model.AccessResource{Elements:fields},AccessType:"select"}
+		if err=schema.ValidateRequest(req);err==nil{t.Fatalf("offline validation accepted %+v",fields)}
+		req.FromResourceTemplate=true
+		if err=schema.ValidateRequest(req);err!=nil{t.Fatal(err)}
+		got,err:=policy.Applies(req)
+		if err!=nil || got!=None{t.Fatalf("%v: match %d, %v",fields,got,err)}
+	}
+}
+
 func TestACLDynamicCandidatePersistsAcrossAdditionalResources(t *testing.T) {
 	schema, err := NewServiceSchema(model.ServiceDef{Resources: []model.ResourceDef{{Name: "table", MatcherOptions: model.StringOptions{"wildCard": "false"}}}})
 	if err != nil {

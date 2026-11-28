@@ -1,0 +1,52 @@
+{
+  "serviceName": "gpdb_dev", "serviceId": 100, "policyVersion": 42,
+  "serviceDef": {
+    "id": 100, "name": "greenplum", "updateTime":"2025-05-20T00:00:00Z",
+    "resources": [
+      {"itemId":1,"name":"database","level":10,"isValidLeaf":false,"mandatory":true},
+      {"itemId":2,"name":"schema","parent":"database","level":20,"isValidLeaf":false,"mandatory":true},
+      {"itemId":3,"name":"table","parent":"schema","level":30,"isValidLeaf":true,"mandatory":true},
+      {"itemId":4,"name":"column","parent":"table","level":40,"isValidLeaf":true,"mandatory":true}
+    ],
+    "accessTypes":[{"itemId":1,"name":"select"}],
+    "dataMaskDef":{"resources":[{"name":"database"},{"name":"schema"},{"name":"table"},{"name":"column"}],"accessTypes":[{"name":"select"}],"maskTypes":[{"itemId":1,"name":"MASK_CUSTOM"}]},
+    "rowFilterDef":{"resources":[{"name":"database"},{"name":"schema"},{"name":"table"}],"accessTypes":[{"name":"select"}]}
+  },
+  "policies":[
+    {"id":1001,"version":40,"name":"unrestricted reader","resources":{"database":{"values":["demo"]},"schema":{"values":["*"]},"table":{"values":["orders"]},"column":{"values":["*"]}},
+     "policyItems":[{"users":["reporter"],"accesses":[{"type":"select"}]}]}
+  ],
+  "securityZones":{
+    "east":{"zoneName":"east","containsAssociatedTagService":true,"resources":[{"database":["demo"],"schema":["east"]}],
+      "policies":[{"id":1002,"version":21,"zoneName":"east","name":"east reader","resources":{"database":{"values":["demo"]},"schema":{"values":["east"]},"table":{"values":["orders"]},"column":{"values":["*"]}},
+        "policyItems":[{"users":["reporter"],"accesses":[{"type":"select"}]}]}]},
+    "west":{"zoneName":"west","containsAssociatedTagService":false,"resources":[{"database":["demo"],"schema":["west"]}],
+      "policies":[
+        {"id":1003,"version":22,"zoneName":"west","name":"west reader","resources":{"database":{"values":["demo"]},"schema":{"values":["west"]},"table":{"values":["orders"]},"column":{"values":["*"]}},
+         "policyItems":[{"users":["reporter"],"accesses":[{"type":"select"}]}]},
+        {"id":1103,"version":23,"zoneName":"west","name":"west resource filter","policyType":2,"policyPriority":1,
+         "resources":{"database":{"values":["demo"]},"schema":{"values":["west"]},"table":{"values":["orders"]}},
+         "rowFilterPolicyItems":[{"users":["reporter"],"accesses":[{"type":"select"}],"rowFilterInfo":{"filterExpr":"region = 'west'"}}]}
+      ]}
+  },
+  "tagPolicies":{
+    "serviceName":"dev_tags","serviceId":200,"policyVersion":5,
+    "serviceDef":{"id":200,"name":"tag","updateTime":"2025-05-20T00:00:00Z",
+      "resources":[{"itemId":1,"name":"tag","type":"string","level":1,"mandatory":true}],"accessTypes":[{"itemId":1,"name":"greenplum:select"}],
+      "dataMaskDef":{"resources":[{"name":"tag"}],"accessTypes":[{"name":"greenplum:select"}],"maskTypes":[{"itemId":1,"name":"greenplum:MASK_CUSTOM"}]},
+      "rowFilterDef":{"resources":[{"name":"tag"}],"accessTypes":[{"name":"greenplum:select"}]}},
+    "policies":[
+      {"id":1201,"version":1,"name":"default tag mask","policyType":1,"resources":{"tag":{"values":["PRIVATE"]}},
+       "dataMaskPolicyItems":[{"users":["reporter"],"accesses":[{"type":"greenplum:select"}],"dataMaskInfo":{"dataMaskType":"greenplum:MASK_CUSTOM","valueExpr":"'default'"}}]},
+      {"id":1202,"version":2,"name":"east tag mask","zoneName":"east","policyType":1,"resources":{"tag":{"values":["PRIVATE"]}},
+       "dataMaskPolicyItems":[{"users":["reporter"],"accesses":[{"type":"greenplum:select"}],"dataMaskInfo":{"dataMaskType":"greenplum:MASK_CUSTOM","valueExpr":"'east'"}}]},
+      {"id":1203,"version":3,"name":"default tag row filter","policyType":2,"resources":{"tag":{"values":["PRIVATE"]}},
+       "rowFilterPolicyItems":[{"users":["reporter"],"accesses":[{"type":"greenplum:select"}],"rowFilterInfo":{"filterExpr":"account_status = 'active'"}}]},
+      {"id":1204,"version":4,"name":"east tag row filter","zoneName":"east","policyType":2,"resources":{"tag":{"values":["PRIVATE"]}},
+       "rowFilterPolicyItems":[{"users":["reporter"],"accesses":[{"type":"greenplum:select"}],"rowFilterInfo":{"filterExpr":"region = 'east'"}}]}
+    ]
+  },
+  "serviceTags":{"serviceName":"gpdb_dev","tagVersion":7,"tags":{"1":{"type":"PRIVATE"}},"serviceResources":[
+    {"id":1,"serviceName":"gpdb_dev","resourceElements":{"database":{"values":["demo"]},"schema":{"values":["east","west","unassigned"]},"table":{"values":["orders"]}}}
+  ],"resourceToTagIds":{"1":[1]}}
+}

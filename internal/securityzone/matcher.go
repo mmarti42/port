@@ -29,6 +29,7 @@ type Matcher struct {
 type Selection struct {
 	Primary  []string
 	Fallback []string
+	Matched  []string
 }
 
 // New compiles selectors from the securityZones map. Its map keys, rather than
@@ -120,10 +121,11 @@ func (m *Matcher) Plan(request model.AccessRequest) (Selection, error) {
 	if err != nil {
 		return Selection{}, err
 	}
+	matched := zones
 	if len(zones) == 0 || (len(zones) > 1 && !request.IsAny()) {
 		zones = []string{""}
 	}
-	selection := Selection{Primary: zones}
+	selection := Selection{Primary: zones, Matched: matched}
 	if request.IsAny() && len(request.Resource.Elements) == 0 {
 		selection.Fallback = m.Names()
 	}

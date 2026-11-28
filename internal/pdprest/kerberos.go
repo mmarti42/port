@@ -14,31 +14,85 @@ func AuthenticatedCaller(r *http.Request) string {
 	return caller
 }
 
-// Negotiate verifies a Kerberos ticket and returns the mutual-authentication
-// token to the client. Ranger's default mapping keeps the primary component.
+// Negotiate verifies a Kerberos ticket. Ranger's default name mapping uses the primary component.
 func Negotiate(next http.Handler, accept func([]byte) (string, []byte, error)) http.Handler {
+	return Authenticate(next, KerberosMethod(accept))
+}
+
+// Each method can authenticate, reject its own credentials or skip the request.
+type Method struct {
+	challenge string
+	check     func(*http.Request) (user, reply string, attempted bool)
+}
+
+func HeaderMethod(c Caller) Method {
+	return Method{check: func(r *http.Request) (string, string, bool) { user := c(r); return user, "", user != "" }}
+}
+
+func JWTMethod(v *JWTVerifier) Method {
+	const challenge = `Bearer realm="Ranger PDP"`
+	return Method{challenge: challenge, check: func(r *http.Request) (string, string, bool) {
+		raw, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !ok {
+			return "", "", false
+		}
+		user, err := v.User(r.Context(), raw)
+		if err != nil {
+			return "", challenge + `, error="invalid_token"`, true
+		}
+		return user, "", true
+	}}
+}
+
+func KerberosMethod(accept func([]byte) (string, []byte, error)) Method {
+	return Method{challenge: "Negotiate", check: func(r *http.Request) (string, string, bool) {
+		scheme, encoded, _ := strings.Cut(r.Header.Get("Authorization"), " ")
+		if !strings.EqualFold(scheme, "Negotiate") {
+			return "", "", false
+		}
+		token, err := base64.StdEncoding.DecodeString(strings.TrimSpace(encoded))
+		if err != nil || len(token) == 0 {
+			return "", "Negotiate", true
+		}
+		principal, response, err := accept(token)
+		reply := ""
+		if len(response) > 0 {
+			reply = "Negotiate " + base64.StdEncoding.EncodeToString(response)
+		}
+		if err != nil {
+			if reply == "" {
+				reply = "Negotiate"
+			}
+			return "", reply, true
+		}
+		user, _, _ := strings.Cut(principal, "@")
+		user, _, _ = strings.Cut(user, "/")
+		return user, reply, true
+	}}
+}
+
+func Authenticate(next http.Handler, methods ...Method) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		value := r.Header.Get("Authorization")
-		scheme, encoded, _ := strings.Cut(value, " ")
-		challenge := "Negotiate"
-		if strings.EqualFold(scheme, "Negotiate") {
-			if token, err := base64.StdEncoding.DecodeString(strings.TrimSpace(encoded)); err == nil && len(token) > 0 {
-				principal, reply, err := accept(token)
-				if len(reply) > 0 {
-					challenge += " " + base64.StdEncoding.EncodeToString(reply)
-					w.Header().Set("WWW-Authenticate", challenge)
-				}
-				if err == nil {
-					user, _, _ := strings.Cut(principal, "@")
-					user, _, _ = strings.Cut(user, "/")
-					if user != "" {
-						next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), principalKey{}, user)))
-						return
-					}
-				}
+		for _, m := range methods {
+			user, reply, attempted := m.check(r)
+			if !attempted {
+				continue
+			}
+			if reply != "" {
+				w.Header().Set("WWW-Authenticate", reply)
+			}
+			if user == "" {
+				failure(w, 401, "Authentication required")
+				return
+			}
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), principalKey{}, user)))
+			return
+		}
+		for _, m := range methods {
+			if m.challenge != "" {
+				w.Header().Add("WWW-Authenticate", m.challenge)
 			}
 		}
-		w.Header().Set("WWW-Authenticate", challenge)
 		failure(w, 401, "Authentication required")
 	})
 }

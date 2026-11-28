@@ -5,34 +5,51 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/mmarti42/port/internal/model"
 )
 
+// buildResourceTemplates runs after hierarchy validation. RangerServiceDefHelper
+// joins the path with the configured separator. RangerAuthzPlugin then constructs
+// a new RangerResourceNameParser from that template with the default slash.
+func buildResourceTemplates(def model.ServiceDef) map[string][]string {
+	tree := make(map[string]string, len(def.Resources))
+	for _, d := range def.Resources {
+		tree[d.Name] = d.Parent
+	}
+	sep := "/"
+	if opt := def.Options["rrnResourceSepChar"]; opt != "" {
+		r, _ := utf8.DecodeRuneInString(opt)
+		sep = string(r)
+	}
+	templates := make(map[string][]string, len(tree))
+	for kind := range tree {
+		var path []string
+		for p := kind; p != ""; p = tree[p] {
+			path = append(path, p)
+		}
+		slices.Reverse(path)
+		templates[kind] = strings.Split(strings.Join(path, sep), "/")
+	}
+	return templates
+}
+
 // Resource parses RangerResourceNameParser's type:parent/child form.
 // Escapes apply to one character, and unescaped slashes in the last element
-// belong to its value. The service definition supplies the hierarchy.
+// belong to its value.
 func (v View) Resource(name string) (model.AccessResource, error) {
 	if v.state == nil {
 		return model.AccessResource{}, ErrNotReady
 	}
 	kind, value, ok := strings.Cut(name, ":")
-	def := v.state.policySource.ServiceDef
-	tree := make(map[string]string, len(def.Resources))
-	for _, d := range def.Resources {
-		tree[d.Name] = d.Parent
-	}
-	if _, known := tree[kind]; !known {
+	path, known := v.state.resourceTemplates[kind]
+	if !known {
 		return model.AccessResource{}, fmt.Errorf("%s: resource type not found", kind)
 	}
 	if !ok || strings.TrimSpace(value) == "" {
 		return model.AccessResource{}, errors.New("invalid resource - empty")
 	}
-	var path []string
-	for p := kind; p != ""; p = tree[p] {
-		path = append(path, p)
-	}
-	slices.Reverse(path)
 	elements := make(map[string]string, len(path))
 	var part strings.Builder
 	n := 0

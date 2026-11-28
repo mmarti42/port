@@ -41,14 +41,15 @@ func (o *StringOptions) UnmarshalJSON(data []byte) error {
 
 // ServiceDef corresponds to RangerServiceDef.
 type ServiceDef struct {
-	DataMaskDef      *TransformDef     `json:"dataMaskDef"`
-	RowFilterDef     *TransformDef     `json:"rowFilterDef"`
-	Name             string            `json:"name"`
-	Resources        []ResourceDef     `json:"resources"`
-	AccessTypes      []AccessTypeDef   `json:"accessTypes"`
-	PolicyConditions []ConditionDef    `json:"policyConditions"`
-	ContextEnrichers []json.RawMessage `json:"contextEnrichers"`
-	Options          StringOptions     `json:"options"`
+	DataMaskDef       *TransformDef     `json:"dataMaskDef"`
+	RowFilterDef      *TransformDef     `json:"rowFilterDef"`
+	Name              string            `json:"name"`
+	Resources         []ResourceDef     `json:"resources"`
+	AccessTypes       []AccessTypeDef   `json:"accessTypes"`
+	MarkerAccessTypes []AccessTypeDef   `json:"markerAccessTypes"`
+	PolicyConditions  []ConditionDef    `json:"policyConditions"`
+	ContextEnrichers  []json.RawMessage `json:"contextEnrichers"`
+	Options           StringOptions     `json:"options"`
 }
 type ResourceDef struct {
 	Name                   string        `json:"name"`
@@ -128,13 +129,17 @@ type TagForEval struct {
 }
 type AccessRequest struct {
 	SuperUser               bool             `json:"-"`
+	FallbackSupported       bool             `json:"-"`
 	ClientIPAddress         string           `json:"clientIPAddress,omitempty"`
 	ClientIPSpecified       bool             `json:"-"`
 	RemoteIPAddress         string           `json:"remoteIPAddress,omitempty"`
+	RemoteIPSpecified       bool             `json:"-"`
 	ClientType              string           `json:"clientType,omitempty"`
 	SessionID               string           `json:"sessionId,omitempty"`
 	ClusterName             string           `json:"clusterName,omitempty"`
 	ClusterType             string           `json:"clusterType,omitempty"`
+	ClusterNameSpecified    bool             `json:"-"`
+	ClusterTypeSpecified    bool             `json:"-"`
 	ForwardedIPAddresses    []string         `json:"forwardedAddresses,omitempty"`
 	Context                 map[string]any   `json:"context,omitempty"`
 	UserStore               *RangerUserStore `json:"-"`
@@ -150,6 +155,9 @@ type AccessRequest struct {
 	RequestData             string           `json:"requestData"`
 	ResourceMatchingScope   string           `json:"resourceMatchingScope"`
 	IsDescendantDenyIgnored *bool            `json:"isDescendantDenyIgnored"`
+	ContextResource         string           `json:"-"`
+	ResourceZones           []string         `json:"-"`
+	FromResourceTemplate    bool             `json:"-"`
 }
 
 // AccessTime accepts Ranger's TestPolicyEngine Gson timestamp and RFC3339.
@@ -171,6 +179,9 @@ func (r *AccessRequest) decodeJSON(data []byte, strict bool) error {
 	var decoded struct {
 		wire
 		Address *string `json:"clientIPAddress"`
+		Remote *string `json:"remoteIPAddress"`
+		Cluster *string `json:"clusterName"`
+		ClusterKind *string `json:"clusterType"`
 	}
 	d := json.NewDecoder(bytes.NewReader(data))
 	if strict {
@@ -184,6 +195,9 @@ func (r *AccessRequest) decodeJSON(data []byte, strict bool) error {
 		r.ClientIPAddress = *decoded.Address
 		r.ClientIPSpecified = true
 	}
+	if decoded.Remote!=nil{r.RemoteIPAddress=*decoded.Remote;r.RemoteIPSpecified=true}
+	if decoded.Cluster!=nil{r.ClusterName=*decoded.Cluster;r.ClusterNameSpecified=true}
+	if decoded.ClusterKind!=nil{r.ClusterType=*decoded.ClusterKind;r.ClusterTypeSpecified=true}
 	return nil
 }
 

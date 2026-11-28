@@ -204,10 +204,10 @@ func (e *RangerDefaultPolicyEvaluator) Decide(r model.AccessRequest) (Decision, 
 }
 
 type item struct {
-	accesses             map[string]bool
-	users, groups, roles []string
-	everyone, owner      bool
-	conditions           conditions
+	accesses                       map[string]bool
+	users, groups, roles           []string
+	everyone, owner, delegateAdmin bool
+	conditions                     conditions
 }
 type items []item
 
@@ -221,17 +221,24 @@ func compileItems(raw []model.PolicyItem, s *ServiceSchema) (items, error) {
 		i := item{
 			accesses: map[string]bool{}, users: slices.Clone(it.Users), groups: slices.Clone(it.Groups),
 			roles: slices.Clone(it.Roles), conditions: c, owner: slices.Contains(it.Users, "{OWNER}"),
-			everyone: slices.Contains(it.Groups, "public") || slices.Contains(it.Users, "{USER}"),
+			everyone: slices.Contains(it.Groups, "public") || slices.Contains(it.Users, "{USER}"), delegateAdmin: it.DelegateAdmin,
 		}
 		for _, access := range it.Accesses {
 			name := strings.ToLower(access.Type)
-			implied, ok := s.grants[name]
+			_, ok := s.grants[name]
 			if !ok {
 				return nil, fmt.Errorf("unknown policy access %q", name)
 			}
 			if access.IsAllowed == nil || *access.IsAllowed {
 				i.accesses[name] = true
-				for _, grant := range implied {
+			}
+		}
+		// RangerAbstractPolicyItemEvaluator expands in one pass over the
+		// helper's map. A grant added earlier can imply another later in that pass.
+		for _, key := range s.implyingAccessOrder {
+			name := strings.ToLower(key)
+			if i.accesses[name] {
+				for _, grant := range s.grants[name] {
 					i.accesses[strings.ToLower(grant)] = true
 				}
 			}
@@ -253,7 +260,16 @@ func intersects(a, b []string) bool {
 func (items items) match(r model.AccessRequest) (bool, error) {
 	for _, i := range items {
 		isOwner := i.owner && r.Resource.OwnerUser != nil && *r.Resource.OwnerUser == r.User
-		if i.accesses[r.AccessType] && (i.everyone || isOwner || slices.Contains(i.users, r.User) || intersects(i.groups, r.UserGroups) || intersects(i.roles, r.UserRoles)) {
+		subject := i.everyone || isOwner || slices.Contains(i.users, r.User) || intersects(i.groups, r.UserGroups) || intersects(i.roles, r.UserRoles)
+		if !subject {
+			continue
+		}
+		// RangerDefaultPolicyItemEvaluator checks only delegateAdmin after the
+		// subject match for the reserved administration access.
+		if r.AccessType == "_admin" && i.delegateAdmin {
+			return true, nil
+		}
+		if i.accesses[r.AccessType] {
 			ok, err := i.conditions.match(r)
 			if err != nil || ok {
 				return ok, err

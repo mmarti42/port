@@ -2,9 +2,32 @@ package policystore
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 )
+
+func TestPublishableApacheRequestScripts(t *testing.T) {
+	data, err := os.ReadFile("../../testdata/apache/requestscripts/cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Script   string
+		Expected any
+	}
+	if err = json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range cases {
+		_, condition := tc.Expected.(bool)
+		t.Run(tc.Script, func(t *testing.T) {
+			if err := validateProgram(tc.Script, true, condition); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
 
 func scriptPolicy(script string) []byte {
 	encoded, _ := json.Marshal(script)
@@ -27,6 +50,10 @@ func TestTrustedScriptBindings(t *testing.T) {
 		{"ctx.isInGroup('absent') || ctx.getUser() == 'lab_member'", nil, true},
 		{"ctx.setResult(ctx.isInGroup('lab_group')); ctx.getResult()", nil, true},
 		{"!IS_IN_GROUP('lab_group') === false", nil, true},
+		{"IS_IN_GROUP('HAS_TAG')", nil, false},
+		{"IS_IN_GROUP('[[lab]]')", nil, false},
+		{"IS_IN_ANY_GROUP && HAS_NO_TAG", nil, true},
+		{"UGNAMES.intersects(['lab_group']) && GET_UG_NAMES(null,'|') == 'lab_group'", nil, true},
 	} {
 		t.Run(tc.script, func(t *testing.T) {
 			store, _ := New("gpdb_dev")
@@ -53,8 +80,6 @@ func TestRejectUnimplementedScriptBeforePublication(t *testing.T) {
 		"(0,IS_IN_GROUP)('lab_group')",
 		"eval('true')",
 		"ctx.isInAnyRole()",
-		"IS_IN_GROUP('HAS_TAG')",
-		"IS_IN_GROUP('[[lab]]')",
 		`IS_IN_GR\u004fUP('lab_group')`,
 		"IS_IN_ROLE('leaf')",
 		"ctx.getUser() === 'lab_member'",

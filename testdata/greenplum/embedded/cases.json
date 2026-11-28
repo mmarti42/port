@@ -1,0 +1,46 @@
+[
+  {"snapshot":"test_hive/dev_hive.json","tags":"test_hive/dev_hive_tag.json","apacheExpected":"test_hive/tests_authz.json"},
+  {"snapshot":"greenplum_access.json","cases":[
+    {"requestId":"allowed and denied permissions","user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":["select","insert"]}},
+    {"requestId":"table owner","user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/private/orders","attributes":{"OWNER":"alice"}},"permissions":["select"]}},
+    {"requestId":"one allowed and one denied subresource","user":{"name":"alice"},"access":{"resource":{"name":"schema:analytics/public","subResources":["table:orders","table:missing"]},"permissions":["select","insert"]}},
+    {"requestId":"multi partial","user":{"name":"alice"},"accesses":[{"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]},{"resource":{"name":"table:analytics/public/orders"},"permissions":["insert"]}]},
+    {"requestId":"multi all allowed","user":{"name":"alice","groups":["reporters"]},"accesses":[{"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]},{"resource":{"name":"table:other/reports/report_1"},"permissions":["select"]}]},
+    {"requestId":"multi all denied","user":{"name":"alice"},"accesses":[{"resource":{"name":"table:analytics/public/orders"},"permissions":["insert"]},{"resource":{"name":"table:analytics/public/missing"},"permissions":["select"]}]}
+  ]},
+  {"snapshot":"acl/greenplum_permissions.json","cases":[
+    {"requestId":"multi selected roles","user":{"name":"outside","roles":["analyst"]},"accesses":[{"resource":{"name":"table:lab/acl/basic"},"permissions":["write"]},{"resource":{"name":"table:lab/acl/basic"},"permissions":["select"]}]},
+    {"requestId":"multi group and deny policy","user":{"name":"reader","groups":["staff"]},"accesses":[{"resource":{"name":"table:lab/acl/condition"},"permissions":["select"]},{"resource":{"name":"table:lab/acl/priority"},"permissions":["select"]}]}
+  ]},
+  {"snapshot":"greenplum_transforms.json","additionalPolicies":[
+    {"id":901,"version":8,"name":"allow table and all columns","policyItems":[{"users":["fixture_reader","fixture_clear"],"accesses":[{"type":"select"}]}],"resources":{"database":{"values":["analytics"]},"schema":{"values":["public"]},"table":{"values":["invoices","equal_priority","tag_override"]},"column":{"values":["*"]}}}
+  ],"cases":[
+    {"requestId":"column mask","user":{"name":"fixture_reader"},"access":{"resource":{"name":"column:analytics/public/invoices/account"},"permissions":["select"]}},
+    {"requestId":"row filter","user":{"name":"fixture_reader"},"access":{"resource":{"name":"table:analytics/public/invoices"},"permissions":["select"]}},
+    {"requestId":"mask none","user":{"name":"fixture_clear"},"access":{"resource":{"name":"column:analytics/public/invoices/account"},"permissions":["select"]}},
+    {"requestId":"table filter and column masks","user":{"name":"fixture_reader"},"access":{"resource":{"name":"table:analytics/public/invoices","subResources":["column:account","column:other"]},"permissions":["select"]}},
+    {"requestId":"tag and resource typed policies","user":{"name":"fixture_reader"},"accesses":[{"resource":{"name":"column:analytics/public/equal_priority/account"},"permissions":["select"]},{"resource":{"name":"table:analytics/public/equal_priority"},"permissions":["select"]}]},
+    {"requestId":"missing privileges on masked column","user":{"name":"no_grants"},"access":{"resource":{"name":"column:analytics/public/invoices/account"},"permissions":["select"]}}
+  ]},
+  {"snapshot":"acl/greenplum_permissions.json","fallbackSupported":true,"cases":[
+    {"requestId":"delegate named user","user":{"name":"reader"},"access":{"resource":{"name":"table:lab/acl/basic"},"permissions":["_admin"]}},
+    {"requestId":"delegate group","user":{"name":"staff_user","groups":["staff"]},"access":{"resource":{"name":"table:lab/acl/basic"},"permissions":["_admin","select"]}},
+    {"requestId":"delegate role","user":{"name":"role_user","roles":["analyst"]},"access":{"resource":{"name":"table:lab/acl/basic"},"permissions":["_admin"]}},
+    {"requestId":"delegate resource outside","user":{"name":"reader"},"access":{"resource":{"name":"table:lab/acl/unknown"},"permissions":["_admin"]}},
+    {"requestId":"unmatched fallback","user":{"name":"outsider"},"access":{"resource":{"name":"table:lab/acl/basic"},"permissions":["select"]}},
+    {"requestId":"fallback preserves explicit deny","user":{"name":"reader"},"access":{"resource":{"name":"table:lab/acl/basic"},"permissions":["delete"]}},
+    {"requestId":"mixed fallback batch","user":{"name":"reader"},"accesses":[{"resource":{"name":"table:lab/acl/basic"},"permissions":["_admin"]},{"resource":{"name":"table:lab/acl/unknown"},"permissions":["select"]},{"resource":{"name":"table:lab/acl/basic"},"permissions":["delete"]}]},
+    {"requestId":"undetermined fallback batch","user":{"name":"outsider"},"accesses":[{"resource":{"name":"table:lab/acl/unknown"},"permissions":["select"]},{"resource":{"name":"table:lab/acl/unknown"},"permissions":["_admin"]}]}
+  ]},
+  {"snapshot":"embedded/zoned_transforms.json","cases":[
+    {"requestId":"associated zone mask","user":{"name":"reporter"},"access":{"resource":{"name":"column:demo/east/orders/customer"},"permissions":["select"]}},
+    {"requestId":"associated zone filter and subresource mask","user":{"name":"reporter"},"access":{"resource":{"name":"table:demo/east/orders","subResources":["column:customer"]},"permissions":["select"]}},
+    {"requestId":"unassociated zone inherits default mask","user":{"name":"reporter"},"access":{"resource":{"name":"column:demo/west/orders/customer"},"permissions":["select"]}},
+    {"requestId":"resource filter overrides default tag within zone","user":{"name":"reporter"},"access":{"resource":{"name":"table:demo/west/orders"},"permissions":["select"]}},
+    {"requestId":"default zone filter and mask","user":{"name":"reporter"},"access":{"resource":{"name":"table:demo/unassigned/orders","subResources":["column:customer"]},"permissions":["select"]}},
+    {"requestId":"typed mixed zone batch","user":{"name":"reporter"},"accesses":[{"resource":{"name":"column:demo/east/orders/customer"},"permissions":["select"]},{"resource":{"name":"table:demo/west/orders"},"permissions":["select"]},{"resource":{"name":"table:demo/west/missing"},"permissions":["select"]}]}
+  ]},
+  {"snapshot":"zones/greenplum_zones.json","cases":[
+    {"requestId":"zone dispatch in a batch","user":{"name":"fixture_reader"},"accesses":[{"resource":{"name":"table:analytics/classified/orders"},"permissions":["select"]},{"resource":{"name":"table:archive/public/orders"},"permissions":["select"]}]}
+  ]}
+]

@@ -10,6 +10,26 @@ import (
 	"github.com/mmarti42/port/internal/model"
 )
 
+func TestPlanningViewSuppressesOnlyItsEvents(t *testing.T) {
+	var output bytes.Buffer
+	store, _ := NewWithOptions("gpdb_dev", Options{Audit: audit.NewJSONSink(&output)})
+	if err := store.Install(rolePolicy(1, "outer"), roleDoc(1, "outer")); err != nil {
+		t.Fatal(err)
+	}
+	exec, finish := store.View().BeginAudit()
+	probe, closeProbe := exec.WithoutAudit().BeginAudit()
+	got, err := probe.Evaluate(functionRequest())
+	closeProbe()
+	if err != nil || !got.IsAudited || !got.IsAllowed || output.Len() != 0 {
+		t.Fatalf("probe %+v, audit=%s, err=%v", got, output.Bytes(), err)
+	}
+	got, err = exec.Evaluate(functionRequest())
+	finish()
+	if err != nil || !got.IsAudited || bytes.Count(output.Bytes(), []byte{'\n'}) != 1 {
+		t.Fatalf("execution %+v, audit=%s, err=%v", got, output.Bytes(), err)
+	}
+}
+
 func TestAuditExclusionsAndExplicitFilterOrder(t *testing.T) {
 	original := rolePolicy(1, "outer")
 	var wire map[string]json.RawMessage
@@ -78,5 +98,39 @@ func TestAuditEventCarriesZoneTagsAndSource(t *testing.T) {
 	}
 	if event.Policy != 802 || event.Zone == nil || *event.Zone != "classified" || event.Access == nil || *event.Access != "query" || event.Action == nil || *event.Action != "select" || len(event.Tags) == 0 || event.Resource == nil || *event.Resource != "analytics/classified/orders" {
 		t.Fatalf("%+v", event)
+	}
+}
+
+func TestMaskDeliversAuditBeforeFinalFilter(t *testing.T) {
+	doc, err := os.ReadFile("../../testdata/greenplum/greenplum_transforms.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wire map[string]json.RawMessage
+	if err = json.Unmarshal(doc, &wire); err != nil {
+		t.Fatal(err)
+	}
+	cfg := map[string]string{"ranger.plugin.audit.filters": `[{"isAudited":false}]`}
+	wire["serviceConfig"], err = json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err = json.Marshal(wire)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stream bytes.Buffer
+	store, _ := NewWithOptions("gpdb_dev", Options{Audit: audit.NewJSONSink(&stream)})
+	if err = store.InstallDocuments(Documents{Policies: doc, Tags: wire["serviceTags"]}); err != nil {
+		t.Fatal(err)
+	}
+	r := model.AccessRequest{User: "fixture_reader", AccessType: "select", Resource: model.AccessResource{Elements: map[string]string{"database": "analytics", "schema": "public", "table": "invoices", "column": "account"}}}
+	got, err := store.EvaluateTransform(r, model.DataMask)
+	if err != nil || !got.IsAllowed || got.IsAudited {
+		t.Fatalf("%+v, %v", got, err)
+	}
+	var event audit.Event
+	if err = json.Unmarshal(stream.Bytes(), &event); err != nil || event.Policy != 301 {
+		t.Fatalf("%+v, %v", event, err)
 	}
 }

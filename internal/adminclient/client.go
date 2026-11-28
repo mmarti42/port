@@ -9,6 +9,7 @@ package adminclient
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -45,6 +46,7 @@ type Config struct {
 // Client can be shared between goroutines when its supplied http.Client and
 // authentication transport support concurrent requests.
 type Client struct {
+	requestDeltas      bool
 	baseURL            url.URL
 	serviceName        string
 	httpClient         *http.Client
@@ -118,12 +120,31 @@ func New(config Config) (*Client, error) {
 // Pass lastKnownVersion=-1 and lastActivationTime=0 for an initial download.
 func (c *Client) Policies(ctx context.Context, lastKnownVersion, lastActivationTime int64) (Result[snapshot.ServicePolicies], error) {
 	result, err := download(ctx, c, policyEndpoint, lastKnownVersion, lastActivationTime, snapshot.Parse)
+	return result, c.serviceError(err)
+}
+
+func (c *Client) serviceError(err error) error {
 	var response *HTTPError
 	if errors.As(err, &response) && response.StatusCode == http.StatusNotFound &&
 		strings.HasPrefix(response.Body, `"RANGER_ERROR_SERVICE_NOT_FOUND: ServiceName=`+c.serviceName+`"`) {
-		return result, errors.Join(ErrServiceNotFound, err)
+		return errors.Join(ErrServiceNotFound, err)
 	}
-	return result, err
+	return err
+}
+
+// PolicyChanges negotiates either a full bundle or a delta relative to the
+// supplied version. The installer validates the document against its pinned base.
+func (c *Client) PolicyChanges(ctx context.Context, version, activation int64) (Result[json.RawMessage], error) {
+	negotiated := *c
+	negotiated.requestDeltas = version >= 0
+	result, err := download(ctx, &negotiated, policyEndpoint, version, activation, func(raw []byte) (*json.RawMessage, error) {
+		if !json.Valid(raw) {
+			return nil, errors.New("invalid JSON policy update")
+		}
+		data := json.RawMessage(raw)
+		return &data, nil
+	})
+	return result, c.serviceError(err)
 }
 
 func (c *Client) Roles(ctx context.Context, lastKnownVersion, lastActivationTime int64) (Result[model.RangerRoles], error) {
@@ -139,6 +160,14 @@ func (c *Client) Tags(ctx context.Context, lastKnownVersion, lastActivationTime 
 		return Result[model.ServiceTags]{StatusCode: result.StatusCode}, ErrTagDelta
 	}
 	return result, nil
+}
+
+// TagChanges negotiates the tag delta protocol while bootstrapping with a full
+// snapshot. Replacing a signature changes a tagged resource's matching rules.
+func (c *Client) TagChanges(ctx context.Context, version, activation int64) (Result[model.ServiceTags], error) {
+	negotiated := *c
+	negotiated.requestDeltas = version >= 0
+	return download(ctx, &negotiated, tagEndpoint, version, activation, model.ParseServiceTags)
 }
 
 func (c *Client) UserStore(ctx context.Context, lastKnownVersion, lastActivationTime int64) (Result[model.RangerUserStore], error) {
@@ -239,7 +268,7 @@ func (c *Client) downloadURL(endpoint endpoint, version, activation int64) url.U
 		query.Set("clusterName", c.clusterName)
 	}
 	if endpoint.deltaParam != "" {
-		query.Set(endpoint.deltaParam, "false")
+		query.Set(endpoint.deltaParam, strconv.FormatBool(c.requestDeltas))
 	}
 	result.RawQuery = query.Encode()
 	return result

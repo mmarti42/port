@@ -1,0 +1,29 @@
+{
+  "userStore": {
+    "userAttrMapping": {
+      "test-user": {"state": "CA"},
+      "test-user2": {"partners": "partner-1,partner-2,partner-3", "dept": "ENGG"},
+      "test-user3": {"partners": "partner-3", "dept": "MKTG"}
+    },
+    "groupAttrMapping": {
+      "test-group1": {"dept":"ENGG","site":"10"},
+      "test-group2": {"dept":"PROD","site":"20"},
+      "test-group3": {"dept":"SALES","site":"30"}
+    }
+  },
+  "resource": {"ownerUser":"testUser","elements":{"database":"db1","table":"tbl1","column":"col1"}},
+  "tagSets": {
+    "multiple": [{"type":"PII","attributes":{"type":"email"},"matchType":"SELF"},{"type":"PII","attributes":{"type":"phone"},"matchType":"SELF"},{"type":"PII","attributes":{},"matchType":"SELF"},{"type":"PCI","attributes":{"kind":"pan"},"matchType":"SELF"},{"type":"PCI","attributes":{"kind":"sad"},"matchType":"SELF"},{"type":"PCI","attributes":{},"matchType":"SELF"}],
+    "sensitivity": [{"type":"PII","attributes":{"attr1":"PII_value"},"matchType":"SELF"},{"type":"PCI","attributes":{"attr1":"PCI_value"},"matchType":"SELF"}],
+    "partners": [{"type":"PARTNERS","attributes":{"names":"partner-1,partner-2"},"matchType":"SELF"},{"type":"DEPTS","attributes":{"names":"ENGG,SALES"},"matchType":"SELF"}]
+  },
+  "profiles": {
+    "multiple": {"user":"test-user","userGroups":[],"userRoles":[],"tagSet":"multiple","json":true},
+    "attributes": {"user":"test-user","userGroups":["test-group1","test-group2"],"userRoles":["test-role1","test-role2"],"tagSet":"sensitivity","json":true},
+    "empty": {"user":"test-user","userGroups":[],"userRoles":[],"json":true},
+    "intersects2": {"user":"test-user2","userGroups":["test-group2"],"userRoles":["test-role2"],"tagSet":"partners","json":true},
+    "intersects3": {"user":"test-user3","userGroups":["test-group3"],"userRoles":["test-role3"],"tagSet":"partners","json":true},
+    "intersects4": {"user":"test-user4","userGroups":["test-group4"],"userRoles":["test-role4"],"tagSet":"partners","json":true},
+    "time": {"user":"test-user","userGroups":[],"userRoles":[],"json":false}
+  }
+}

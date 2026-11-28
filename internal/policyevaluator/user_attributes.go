@@ -11,9 +11,9 @@ import (
 	"github.com/mmarti42/port/internal/model"
 )
 
-// userAttributeBindings builds the user section of RangerRequestScriptEvaluator.toJson.
-var jsonVariables = regexp.MustCompile("\\b(_CTX|REQ|RES|TAG|TAGNAMES|TAGS|UGA|UG|UGNAMES|URNAMES|USER)\\b")
+var jsonVariables = regexp.MustCompile("\\b(_ctx|REQ|RES|TAG|TAGNAMES|TAGS|UGA|UG|UGNAMES|URNAMES|USER)\\b")
 
+// userAttributeBindings builds the user section of RangerRequestScriptEvaluator.toJson.
 func userAttributeBindings(ctx *scriptContext, r model.AccessRequest, needsJSON bool, initAttributes func()) (map[string]any, error) {
 	var users, groups map[string]map[string]string
 	if r.UserStore != nil {
@@ -49,14 +49,62 @@ func userAttributeBindings(ctx *scriptContext, r model.AccessRequest, needsJSON 
 	hasUgAttr := func(key string) bool { initAttributes(); _, ok := first[key]; return ok }
 	ctx.methods["hasUserAttr"] = ctx.vm.ToValue(hasUserAttr)
 	ctx.methods["hasUgAttr"] = ctx.vm.ToValue(hasUgAttr)
-	bindings := map[string]any{"HAS_USER_ATTR": hasUserAttr, "HAS_UG_ATTR": hasUgAttr}
+	bindings := map[string]any{}
+	tagNames := map[string]bool{}
+	tags := map[string]map[string]string{}
+	tagMap := func(t model.TagForEval) map[string]string {
+		values := map[string]string{}
+		maps.Copy(values, t.Attributes)
+		values["_type"], values["_matchType"] = t.Type, t.MatchType
+		return values
+	}
+	currentTag := map[string]string{}
+	for _, t := range r.Tags {
+		tagNames[t.Type] = true
+		tags[t.Type] = tagMap(t)
+	}
+	if len(r.Tags) > 0 && r.CurrentTag != nil {
+		currentTag = tagMap(*r.CurrentTag)
+	}
+	roles := sortedNames(r.UserRoles)
+	tagList := slices.Sorted(maps.Keys(tagNames))
+	if tagList == nil {
+		tagList = []string{}
+	}
+	bindRangerMacros(ctx, r, user, groupNames, roles, all, tagList, initAttributes)
+	bindScriptObjects(ctx, r, bindings, groupNames, roles, tagList, initAttributes)
 	if !needsJSON {
 		return bindings, nil
 	}
-	values := map[string]any{
-		"USER": user, "UGNAMES": groupNames, "URNAMES": sortedNames(r.UserRoles),
-		"UG": groupAttributes, "UGA": map[string]any{"sVal": first, "mVal": all},
+	uga := map[string]any{"sVal": first, "mVal": all}
+	resource := map[string]any{}
+	for k, v := range r.Resource.Elements {
+		resource[k] = v
 	}
+	resource["_ownerUser"] = r.Resource.OwnerUser
+	access := r.AccessType
+	if r.IsAny() {
+		access = "_any"
+	}
+	scope := r.ResourceMatchingScope
+	if scope == "" {
+		scope = "SELF"
+	}
+	optional := func(v string) any {
+		if v == "" {
+			return nil
+		}
+		return v
+	}
+	req := map[string]any{"accessType": access, "action": optional(r.Action), "clientIPAddress": optional(r.ClientIPAddress),
+		"clientType": optional(r.ClientType), "clusterName": optional(r.ClusterName), "clusterType": optional(r.ClusterType),
+		"forwardedAddresses": append([]string{}, r.ForwardedIPAddresses...), "remoteIPAddress": optional(r.RemoteIPAddress),
+		"requestData": optional(r.RequestData), "resource": resource, "resourceMatchingScope": scope, "user": r.User,
+		"userGroups": groupNames, "userRoles": roles, "userAttributes": user, "userGroupAttributes": groupAttributes, "uga": uga}
+	if r.AccessTime != nil {
+		req["accessTime"] = r.AccessTime.UnixMilli()
+	}
+	values := map[string]any{"request": req, "tags": tags, "tagNames": tagList, "tag": currentTag}
 	// The Java prelude uses JSON.parse, producing actual JavaScript arrays and
 	// objects without exposing the mutable attribute maps held by the context.
 	wire, err := json.Marshal(values)
@@ -73,8 +121,13 @@ func userAttributeBindings(ctx *scriptContext, r model.AccessRequest, needsJSON 
 		return nil, err
 	}
 	obj := result.ToObject(ctx.vm)
-	for _, key := range obj.Keys() {
-		bindings[key] = obj.Get(key)
+	bindings["_ctx"], bindings["J"] = obj, jsonObject.Get("stringify")
+	for name, key := range map[string]string{"REQ": "request", "TAGS": "tags", "TAGNAMES": "tagNames", "TAG": "tag"} {
+		bindings[name] = obj.Get(key)
+	}
+	request := obj.Get("request").ToObject(ctx.vm)
+	for name, key := range map[string]string{"USER": "userAttributes", "UG": "userGroupAttributes", "UGNAMES": "userGroups", "URNAMES": "userRoles", "RES": "resource", "UGA": "uga"} {
+		bindings[name] = request.Get(key)
 	}
 	return bindings, nil
 }

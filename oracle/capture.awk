@@ -7,6 +7,12 @@
         print "    @Test public void testGreenplumAccess() {"
         print "        runTestsFromResourceFiles(new String[]{\"/policyengine/greenplum_access.json\"});"
         print "    }"
+        print "    @Test public void testGreenplumConditions() {"
+        print "        runTestsFromResourceFiles(new String[]{\"/policyengine/greenplum_conditions.json\"});"
+        print "    }"
+        print "    @Test public void testGreenplumMatchers() {"
+        print "        runTestsFromResourceFiles(new String[]{\"/policyengine/greenplum_matchers.json\"});"
+        print "    }"
         generated++
     }
     if (index($0, "assertEquals(\"isAudited mismatched!")) {

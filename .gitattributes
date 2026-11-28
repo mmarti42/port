@@ -8,3 +8,6 @@ oracle/TestTagEnricher.java -text -whitespace
 testdata/apache/contextenricher/*.json -text -whitespace
 testdata/apache/test_hive/*.json -text -whitespace
 oracle/embedded/*.java -text -whitespace
+oracle/condition/RangerSimpleMatcher.java -text -whitespace
+testdata/apache/test_hive/*.properties -text -whitespace
+testdata/apache/policyengine/*.json -text -whitespace

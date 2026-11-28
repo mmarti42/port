@@ -52,7 +52,17 @@ func compareResult(w io.Writer, k key, wanted expected, ref observation, got mod
 	if wanted.Determined != nil {
 		n += checkField(w, k, "fixture/Java determined", *wanted.Determined, ref.IsAccessDetermined)
 	}
-	if wanted.PolicyID != nil {
+	// Some Apache ACCESS fixtures contain stale policy IDs, including two
+	// contradictory IDs for identical CA requests. Their JUnit asserts
+	// allowed/audited only. Always compare the real Java ID with Go below.
+	compareFixtureID := true
+	if k.Kind == 0 {
+		switch k.Suite {
+		case "test_policyengine_policylevel_conditions.json", "test_policyengine_audit_filter_hive.json", "test_policyengine_resource_hierarchy_tags.json", "test_policyengine_hive_default_policies.json", "test_policyengine_hive.json":
+			compareFixtureID = false
+		}
+	}
+	if wanted.PolicyID != nil && compareFixtureID {
 		n += checkField(w, k, "fixture/Java policyId", *wanted.PolicyID, ref.PolicyID)
 	}
 	if wanted.PolicyVersion != nil {

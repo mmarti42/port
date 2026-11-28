@@ -67,6 +67,7 @@ func NormalizeTagServiceDef(def model.ServiceDef, component string) (model.Servi
 	}
 	def.ContextEnrichers = nil
 	def.AccessTypes = componentAccessTypes(def.AccessTypes, component)
+	def.MarkerAccessTypes = componentAccessTypes(def.MarkerAccessTypes, component)
 	typed := func(src *model.TransformDef) *model.TransformDef {
 		if src == nil {
 			return nil
@@ -186,17 +187,20 @@ func TagScope(r model.AccessRequest, t model.TagForEval) (policyevaluator.MatchT
 // TagRequest mirrors RangerTagAccessRequest, including the original owner.
 func TagRequest(r model.AccessRequest, t *model.TagForEval) model.AccessRequest {
 	r.CurrentTag = t
+	// The RangerTagAccessRequest constructor copies network identity and action;
+	// cluster name/type from the underlying resource request are not copied.
+	r.ClusterName, r.ClusterType = "", ""
 	r.Resource = model.AccessResource{Elements: map[string]string{"tag": t.Type}, OwnerUser: r.Resource.OwnerUser}
 	return r
 }
 
 func (e *RangerPolicyEngine) evaluateTags(r *model.AccessRequest, anyAccess *anyAccessState, at time.Time) (model.AccessResult, int, error) {
-	result := model.AccessResult{PolicyID: -1}
-	priority := 0
+	result, priority := r.InitialResult()
 	// RangerTagAccessRequest shares the original context, first while gathering
 	// candidate evaluators and then while evaluating the selected policy/tag pairs.
 	if e.hasTagRepository && len(r.Tags) > 0 {
 		r.CurrentTag = &r.Tags[len(r.Tags)-1]
+		r.ContextResource = e.schema.ResourceString(r.Resource)
 	}
 	for _, p := range e.tagPolicies {
 		if !p.IsApplicable(at) {

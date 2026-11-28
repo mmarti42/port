@@ -102,6 +102,7 @@ func (z *zoneRepositories) evaluateTransform(request model.AccessRequest, kind i
 		return model.TransformResult{}, "", err
 	}
 	var result model.TransformResult
+	request.ResourceZones = selection.Matched
 	var selected string
 	for _, zone := range selection.Primary {
 		result, err = z.transforms[zone].EvaluateWithTags(request, kind, request.Tags)
@@ -134,6 +135,7 @@ func (z *zoneRepositories) evaluate(request model.AccessRequest, tags []model.Ta
 		return model.AccessResult{}, "", err
 	}
 	var result model.AccessResult
+	request.ResourceZones = selection.Matched
 	var selected string
 	for _, zone := range selection.Primary {
 		result, err = z.repositories[zone].EvaluateWithTags(request, tags)

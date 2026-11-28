@@ -1,0 +1,77 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 4,
+  "serviceDef": {
+    "id": 100, "name": "greenplum",
+    "resources": [
+      {"itemId":1,"name":"database","type":"string","level":10,"mandatory":true,"isValidLeaf":false},
+      {"itemId":2,"name":"schema","type":"string","level":20,"parent":"database","mandatory":true,"isValidLeaf":false},
+      {"itemId":3,"name":"table","type":"string","level":30,"parent":"schema","mandatory":true,"isValidLeaf":true}
+    ],
+    "accessTypes": [
+      {"itemId":1,"name":"select"}
+    ],
+    "policyConditions": [
+      {"itemId":1,"name":"office_network","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerIpMatcher","evaluatorOptions":{}},
+      {"itemId":2,"name":"operation","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerActionMatcher","evaluatorOptions":{}},
+      {"itemId":3,"name":"night_shift","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerTimeOfDayMatcher","evaluatorOptions":{}},
+      {"itemId":4,"name":"application","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerContextAttributeValueInCondition","evaluatorOptions":{"attributeName":"application"}},
+      {"itemId":5,"name":"restricted_application","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerContextAttributeValueNotInCondition","evaluatorOptions":{"attributeName":"application"}},
+      {"itemId":6,"name":"warehouse","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerAccessedFromClusterCondition","evaluatorOptions":{}},
+      {"itemId":7,"name":"exclude_cluster","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerAccessedNotFromClusterCondition","evaluatorOptions":{}},
+      {"itemId":8,"name":"cluster_type","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerAccessedFromClusterTypeCondition","evaluatorOptions":{}},
+      {"itemId":9,"name":"exclude_type","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerAccessedNotFromClusterTypeCondition","evaluatorOptions":{}},
+      {"itemId":10,"name":"any_tag","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerAnyOfExpectedTagsPresentConditionEvaluator","evaluatorOptions":{}},
+      {"itemId":11,"name":"no_tag","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerNoneOfExpectedTagsPresentConditionEvaluator","evaluatorOptions":{}},
+      {"itemId":12,"name":"all_tags","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerTagsAllPresentConditionEvaluator","evaluatorOptions":{}},
+      {"itemId":13,"name":"window","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerValidityScheduleConditionEvaluator","evaluatorOptions":{}}
+    ]
+  },
+  "policies": [
+    {"id":600,"version":4,"name":"office_network","isAuditEnabled":true,"resources":{"database":{"values":["warehouse"]},"schema":{"values":["public"]},"table":{"values":["office_network"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"office_network","values":["10.4.*.*","2001:DB8:*","127.0.0.1"]}]}]},
+    {"id":601,"version":4,"name":"operation","isAuditEnabled":true,"resources":{"database":{"values":["warehouse"]},"schema":{"values":["public"]},"table":{"values":["operation"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"operation","values":["query*","explain"]}]}]},
+    {"id":602,"version":4,"name":"night_shift","isAuditEnabled":true,"resources":{"database":{"values":["warehouse"]},"schema":{"values":["public"]},"table":{"values":["night_shift"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"night_shift","values":["10 pm - 2 am"]}]}]},
+    {"id":603,"version":4,"name":"application","isAuditEnabled":true,"resources":{"database":{"values":["warehouse"]},"schema":{"values":["public"]},"table":{"values":["application"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"application","values":["etl"]}]}]},
+    {"id":604,"version":4,"name":"restricted_application","isAuditEnabled":true,"resources":{"database":{"values":["warehouse"]},"schema":{"values":["public"]},"table":{"values":["restricted_application"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"restricted_application","values":["blocked"]}]}]},
+    {"id":605,"version":4,"name":"warehouse","isAuditEnabled":true,"resources":{"database":{"values":["warehouse"]},"schema":{"values":["public"]},"table":{"values":["warehouse"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"warehouse","values":["gp-primary"]}]}]},
+    {"id":606,"version":4,"name":"exclude_cluster","isAuditEnabled":true,"resources":{"database":{"values":["warehouse"]},"schema":{"values":["public"]},"table":{"values":["exclude_cluster"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"exclude_cluster","values":["gp-dev"]}]}]},
+    {"id":607,"version":4,"name":"cluster_type","isAuditEnabled":true,"resources":{"database":{"values":["warehouse"]},"schema":{"values":["public"]},"table":{"values":["cluster_type"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"cluster_type","values":["production"]}]}]},
+    {"id":608,"version":4,"name":"exclude_type","isAuditEnabled":true,"resources":{"database":{"values":["warehouse"]},"schema":{"values":["public"]},"table":{"values":["exclude_type"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"exclude_type","values":["development"]}]}]},
+    {"id":609,"version":4,"name":"any_tag","isAuditEnabled":true,"resources":{"database":{"values":["warehouse"]},"schema":{"values":["public"]},"table":{"values":["any_tag"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"any_tag","values":["PII"]}]}]},
+    {"id":610,"version":4,"name":"no_tag","isAuditEnabled":true,"resources":{"database":{"values":["warehouse"]},"schema":{"values":["public"]},"table":{"values":["no_tag"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"no_tag","values":["PII"]}]}]},
+    {"id":611,"version":4,"name":"all_tags","isAuditEnabled":true,"resources":{"database":{"values":["warehouse"]},"schema":{"values":["public"]},"table":{"values":["all_tags"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"all_tags","values":["PII","SENSITIVE"]}]}]},
+    {"id":612,"version":4,"name":"window","isAuditEnabled":true,"resources":{"database":{"values":["warehouse"]},"schema":{"values":["public"]},"table":{"values":["window"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"window","values":["{\"startTime\":\"2026/01/15 10:00:00\",\"endTime\":\"2026/01/15 12:00:00\",\"timeZone\":\"UTC\"}"]}]}]}
+  ],
+  "tests": [
+    {"name":"IPv4 office network","request":{"user":"alice","accessType":"select","clientIPAddress":"10.4.2.1","resource":{"elements":{"database":"warehouse","schema":"public","table":"office_network"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"Different IPv4 network","request":{"user":"alice","accessType":"select","clientIPAddress":"10.40.2.1","resource":{"elements":{"database":"warehouse","schema":"public","table":"office_network"}}},"result":{"isAllowed":false,"isAudited":true}},
+    {"name":"Literal loopback","request":{"user":"alice","accessType":"select","clientIPAddress":"127.0.0.1","resource":{"elements":{"database":"warehouse","schema":"public","table":"office_network"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"Mixed case IPv6 network","request":{"user":"alice","accessType":"select","clientIPAddress":"2001:db8:15::1","resource":{"elements":{"database":"warehouse","schema":"public","table":"office_network"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"Absent client IP","request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"warehouse","schema":"public","table":"office_network"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"Empty client IP","request":{"user":"alice","accessType":"select","clientIPAddress":"","resource":{"elements":{"database":"warehouse","schema":"public","table":"office_network"}}},"result":{"isAllowed":false,"isAudited":true}},
+    {"name":"Case-insensitive action prefix","request":{"user":"alice","accessType":"select","action":"QueryPlan","resource":{"elements":{"database":"warehouse","schema":"public","table":"operation"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"Action literal","request":{"user":"alice","accessType":"select","action":"EXPLAIN","resource":{"elements":{"database":"warehouse","schema":"public","table":"operation"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"Missing action","request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"warehouse","schema":"public","table":"operation"}}},"result":{"isAllowed":false,"isAudited":true}},
+    {"name":"Before wraparound","request":{"user":"alice","accessType":"select","accessTime":"20260115-22:00:00.000+0000","resource":{"elements":{"database":"warehouse","schema":"public","table":"night_shift"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"After midnight at inclusive end","request":{"user":"alice","accessType":"select","accessTime":"20260116-02:00:00.000+0000","resource":{"elements":{"database":"warehouse","schema":"public","table":"night_shift"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"Outside wraparound","request":{"user":"alice","accessType":"select","accessTime":"20260116-02:01:00.000+0000","resource":{"elements":{"database":"warehouse","schema":"public","table":"night_shift"}}},"result":{"isAllowed":false,"isAudited":true}},
+    {"name":"String context attribute","request":{"user":"alice","accessType":"select","context":{"application":"etl"},"resource":{"elements":{"database":"warehouse","schema":"public","table":"application"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"Nonmatching context","request":{"user":"alice","accessType":"select","context":{"application":"bi"},"resource":{"elements":{"database":"warehouse","schema":"public","table":"application"}}},"result":{"isAllowed":false,"isAudited":true}},
+    {"name":"Missing context attribute permits","request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"warehouse","schema":"public","table":"application"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"Excluded context value","request":{"user":"alice","accessType":"select","context":{"application":"blocked"},"resource":{"elements":{"database":"warehouse","schema":"public","table":"restricted_application"}}},"result":{"isAllowed":false,"isAudited":true}},
+    {"name":"Different context value","request":{"user":"alice","accessType":"select","context":{"application":"etl"},"resource":{"elements":{"database":"warehouse","schema":"public","table":"restricted_application"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"Named cluster","request":{"user":"alice","accessType":"select","clusterName":"gp-primary","resource":{"elements":{"database":"warehouse","schema":"public","table":"warehouse"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"Unlisted cluster","request":{"user":"alice","accessType":"select","clusterName":"gp-dr","resource":{"elements":{"database":"warehouse","schema":"public","table":"warehouse"}}},"result":{"isAllowed":false,"isAudited":true}},
+    {"name":"Denied cluster","request":{"user":"alice","accessType":"select","clusterName":"gp-dev","resource":{"elements":{"database":"warehouse","schema":"public","table":"exclude_cluster"}}},"result":{"isAllowed":false,"isAudited":true}},
+    {"name":"Absent cluster","request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"warehouse","schema":"public","table":"exclude_cluster"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"Declared cluster type","request":{"user":"alice","accessType":"select","clusterType":"production","resource":{"elements":{"database":"warehouse","schema":"public","table":"cluster_type"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"Other cluster type","request":{"user":"alice","accessType":"select","clusterType":"development","resource":{"elements":{"database":"warehouse","schema":"public","table":"cluster_type"}}},"result":{"isAllowed":false,"isAudited":true}},
+    {"name":"Excluded cluster type","request":{"user":"alice","accessType":"select","clusterType":"development","resource":{"elements":{"database":"warehouse","schema":"public","table":"exclude_type"}}},"result":{"isAllowed":false,"isAudited":true}},
+    {"name":"Allowed cluster type","request":{"user":"alice","accessType":"select","clusterType":"production","resource":{"elements":{"database":"warehouse","schema":"public","table":"exclude_type"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"Untagged table requires one tag","request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"warehouse","schema":"public","table":"any_tag"}}},"result":{"isAllowed":false,"isAudited":true}},
+    {"name":"Untagged table excludes tag","request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"warehouse","schema":"public","table":"no_tag"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"Untagged table requires both tags","request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"warehouse","schema":"public","table":"all_tags"}}},"result":{"isAllowed":false,"isAudited":true}},
+    {"name":"In policy-item schedule","request":{"user":"alice","accessType":"select","accessTime":"20260115-11:00:00.000+0000","resource":{"elements":{"database":"warehouse","schema":"public","table":"window"}}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"Outside policy-item schedule","request":{"user":"alice","accessType":"select","accessTime":"20260115-13:00:00.000+0000","resource":{"elements":{"database":"warehouse","schema":"public","table":"window"}}},"result":{"isAllowed":false,"isAudited":true}}
+  ]
+}

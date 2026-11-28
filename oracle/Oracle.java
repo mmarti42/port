@@ -76,18 +76,30 @@ public final class Oracle {
     public static void main(String[] args) throws IOException {
         for (String method : List.of("testPolicyEngine_PolicyPriority", "testPolicyEngine_with_roles",
                 "testPolicyEngin_policyWithAdditionalResources", "testPolicyEngine_hiveMasking",
-                "testPolicyEngine_hiveMaskingWithReqExpressions", "testPolicyEngine_resourceWithReqExpressions")) {
+                "testPolicyEngine_hiveMaskingWithReqExpressions", "testPolicyEngine_resourceWithReqExpressions",
+                "testPolicyEngine_conditions", "testPolicyEngine_policylevel_conditions",
+                "testPolicyEngine_owner", "testPolicyEngine_auditExcludeUsersGroupsRoles", "testPolicyEngine_auditFilterHive",
+                "testPolicyEngine_superUserGroups", "testPolicyEngine_superUserAccess",
+                "testPolicyEngine_descendant_tags", "testPolicyEngine_descendantTagsDeny", "testPolicyEngine_hiveTagMasking",
+                "testResourceHierarchyTags", "testPolicyEngine_hive_with_partial_resource_policies",
+                "testPolicyEngine_with_owner", "testPolicyEngine_temporary","testPolicyEngine_hive")) {
             runSuite(TestPolicyEngine.class, method);
             runSuite(ObservedPolicyEngineTest.class, method);
         }
         runSuite(ObservedPolicyEngineTest.class, "testGreenplumAccess");
+        runSuite(ObservedPolicyEngineTest.class, "testGreenplumConditions");
+        runSuite(ObservedPolicyEngineTest.class, "testGreenplumMatchers");
         runSuite(org.apache.ranger.plugin.contextenricher.TestTagEnricher.class, "testTagEnricher_hive");
         runSuite(org.apache.ranger.plugin.contextenricher.TestTagEnricher.class, "testRangerTagsForEvalSort");
         runSuite(TagsOracle.class, "observeApacheTagMatches");
         runSuite(TagsOracle.class, "greenplumTagPolicies");
         runSuite(TagsOracle.class, "greenplumTransforms");
         runSuite(TagsOracle.class, "greenplumZones");
+        runSuite(GeneratedCorpus.class, "greenplumCorpus");
+        runSuite(RequestScriptOracle.class, "requestScriptValues");
         runSuite(org.apache.ranger.authz.embedded.PermissionsOracle.class, "resourcePermissions");
+        runSuite(org.apache.ranger.authz.embedded.AuthorizationOracle.class, "releaseEmbeddedTests");
+        runSuite(org.apache.ranger.authz.embedded.AuthorizationOracle.class, "authorizationResponses");
         for (String method : List.of("testValiditySchedulerInvalid", "testValiditySchedulerValid",
                 "testValiditySchedulerApplicable")) {
             runSuite(TestPolicyEngine.class, method);

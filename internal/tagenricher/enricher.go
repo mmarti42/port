@@ -42,6 +42,12 @@ type compiledTag struct {
 // The service instance name is carried by ServiceTags, independently of the
 // service type named by def.Name. A nil snapshot represents no installed tags.
 func New(def model.ServiceDef, tags *model.ServiceTags) (*Enricher, error) {
+	if tags != nil && tags.IsDelta {
+		return nil, ErrTagDelta
+	}
+	if tags == nil || len(tags.ServiceResources) == 0 {
+		return &Enricher{tags: make(map[int64]compiledTag)}, nil
+	}
 	schema, err := newResourceSchema(def)
 	if err != nil {
 		return nil, err
