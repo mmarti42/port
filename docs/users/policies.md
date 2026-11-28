@@ -255,6 +255,8 @@ docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev 
 
 ## Null-группа в скриптовом условии
 
+Если условие ловит исключение и принимает решение по тексту `String(e)`, результат может зависеть от JVM. Go воспроизводит подробное сообщение JDK 17. В прогретой HotSpot оптимизация `OmitStackTraceInFastThrow` может убрать подробности повторяющегося `NullPointerException`. Для исходной политики `edge9` и групп `[null, ""]` подробное сообщение содержит `anotherString` и даёт ALLOW. На JVM, опустившей это сообщение, тот же запрос дал DENY. [Условие и запросы](../../testdata/greenplum/requestprocessor/null_group_scripts.json)
+
 `ctx.getUserGroups().contains(null)` проверяет настоящий null-элемент входного набора. В общем примере пользователь `reader` с `groups:[null]` получает ALLOW по `292000/3`. С `groups:[""]` та же запись получает DENY. Пустая строка остаётся отдельным именем.
 
 ```json

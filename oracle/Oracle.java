@@ -150,7 +150,6 @@ public final class Oracle {
         runSuite(KerberosNameOracle.class, "authToLocal");
         runSuite(RequestProcessorOracle.class, "preprocessingAndRegex");
         runSuite(PrincipalMappingOracle.class, "greenplumPrincipalMapping");
-        runSuite(PrincipalMappingOracle.class, "nullableGroupScripts");
         runSuite(ContinuedPrincipalOracle.class, "identityAcrossPermissionsAndSubresources");
         runSuite(NameCaseOracle.class, "caseMappingAndFinalSigma");
         runSuite(NameCaseOracle.class, "allScalarWordContexts");

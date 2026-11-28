@@ -2,6 +2,12 @@
 set -e
 (cd /fixtures && sha256sum -c /oracle/upstream-fixtures.sha256)
 verify-pdp
+cp='/oracle/classes:/oracle/resources:/oracle/extra:/oracle/delta-resources:/oracle/lib/*:/oracle/jupiter.jar'
+# Some policies inspect the detail message of a caught NullPointerException.
+# Keep the detailed-exception reference profile independent of JIT warm-up.
+java -XX:-OmitStackTraceInFastThrow -Duser.timezone=UTC -Duser.language=en -Duser.country=US \
+    -cp "$cp" org.junit.platform.console.ConsoleLauncher execute \
+    --disable-banner --disable-ansi-colors --details=summary --include-engine=junit-vintage --fail-if-no-tests \
+    --select-method 'org.apache.ranger.plugin.policyengine.PrincipalMappingOracle#nullableGroupScripts'
 exec java -Duser.timezone=UTC -Duser.language=en -Duser.country=US \
-    -cp '/oracle/classes:/oracle/resources:/oracle/extra:/oracle/delta-resources:/oracle/lib/*:/oracle/jupiter.jar' \
-    org.apache.ranger.plugin.policyengine.Oracle
+    -cp "$cp" org.apache.ranger.plugin.policyengine.Oracle
