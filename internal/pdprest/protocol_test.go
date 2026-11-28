@@ -1,8 +1,12 @@
 package pdprest
 
 import (
+	"crypto/tls"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -25,7 +29,7 @@ func protocolHandler(t *testing.T) *Handler {
 			return values[0]
 		}
 		return "alice"
-	}, map[string][]string{"gp": {"delegate"}})
+	}, map[string][]string{"gp": {"delegate"}, "*": {"wilddelegate"}, "empty": {" ", ""}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,30 +43,37 @@ func TestRealJerseyProtocolFixture(t *testing.T) {
 	}
 	var fixture struct {
 		Cases []struct {
-			Name, Method, Path, Body string
-			Headers                  map[string][]string
-			Caller                   *string
-			Expected                 struct {
+			Name, Method, Path, Body, Scheme string
+			Headers                          map[string][]string
+			Caller                           *string
+			Expected                         struct {
 				Status                                              int
 				ContentType, Allow, Location, BodyKind, Title, Text string
 				ResourceInvoked                                     bool
 				Error                                               map[string]any
+				WADL                                                map[string]any
 			}
 		}
 	}
 	if err = json.Unmarshal(data, &fixture); err != nil {
 		t.Fatal(err)
 	}
-	if len(fixture.Cases) != 108 {
+	if len(fixture.Cases) != 150 {
 		t.Fatal("HTTP oracle fixture observation count changed")
 	}
 	h := protocolHandler(t)
 	for _, tc := range fixture.Cases {
 		t.Run(tc.Name, func(t *testing.T) {
 			request := httptest.NewRequest(tc.Method, tc.Path, strings.NewReader(tc.Body))
+			if tc.Scheme == "https" {
+				request.TLS = &tls.ConnectionState{}
+			}
 			for name, values := range tc.Headers {
 				for _, value := range values {
 					request.Header.Add(name, value)
+					if strings.EqualFold(name, "Host") {
+						request.Host = value
+					}
 				}
 			}
 			if tc.Caller != nil {
@@ -101,8 +112,16 @@ func TestRealJerseyProtocolFixture(t *testing.T) {
 					t.Errorf("missing transport title %q", tc.Expected.Title)
 				}
 			case "xml":
-				if !strings.Contains(body, "http://wadl.dev.java.net/2009/02") {
-					t.Error("missing WADL namespace")
+				origin := "http://example.com"
+				if tc.Scheme == "https" {
+					origin = "https://example.com"
+				}
+				actual, err := describeWADL(strings.NewReader(body), origin)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !reflect.DeepEqual(actual, tc.Expected.WADL) {
+					t.Errorf("WADL tree %#v, Java %#v", actual, tc.Expected.WADL)
 				}
 			case "text":
 				if body == "" {
@@ -141,11 +160,127 @@ func TestResourceErrorsRemainDistinctFromTransport(t *testing.T) {
 }
 
 func TestTrustedHeaderKeepsJavaNonbreakingSpaceIdentity(t *testing.T) {
-	resolve,err:=HeaderCaller("X-Remote-User",[]netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")});if err!=nil {t.Fatal(err)}
-	h:=protocolHandler(t);h.caller=resolve
-	request:=httptest.NewRequest(http.MethodPost,"/authz/v1/authorize",strings.NewReader(`{"user":{"name":"alice"},"access":{"resource":{"name":"table:a/b/c"},"permissions":["select"]},"context":{"serviceName":"gp"}}`))
-	request.RemoteAddr="127.0.0.1:41000";request.Header.Set("Content-Type","application/json");request.Header.Set("X-Remote-User"," \u00a0alice\u00a0 ")
-	if got:=resolve(request);got!="\u00a0alice\u00a0" {t.Fatalf("trim changed a principal: %q",got)}
-	response:=httptest.NewRecorder();h.ServeHTTP(response,request)
-	if response.Code!=http.StatusForbidden {t.Fatalf("changed principal bypassed delegation: %d %s",response.Code,response.Body.String())}
+	resolve, err := HeaderCaller("X-Remote-User", []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := protocolHandler(t)
+	h.caller = resolve
+	request := httptest.NewRequest(http.MethodPost, "/authz/v1/authorize", strings.NewReader(`{"user":{"name":"alice"},"access":{"resource":{"name":"table:a/b/c"},"permissions":["select"]},"context":{"serviceName":"gp"}}`))
+	request.RemoteAddr = "127.0.0.1:41000"
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("X-Remote-User", " \u00a0alice\u00a0 ")
+	if got := resolve(request); got != "\u00a0alice\u00a0" {
+		t.Fatalf("trim changed a principal: %q", got)
+	}
+	response := httptest.NewRecorder()
+	h.ServeHTTP(response, request)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("changed principal bypassed delegation: %d %s", response.Code, response.Body.String())
+	}
+}
+
+// This is the same functional XML projection as HttpProtocolOracle: compare
+// expanded namespace names, attributes, child order and text; omit doc elements.
+func describeWADL(reader io.Reader, origin string) (map[string]any, error) {
+	decoder := xml.NewDecoder(reader)
+	for {
+		token, err := decoder.Token()
+		if err != nil {
+			return nil, err
+		}
+		if start, ok := token.(xml.StartElement); ok {
+			return describeWADLElement(decoder, start, origin)
+		}
+	}
+}
+func describeWADLElement(decoder *xml.Decoder, start xml.StartElement, origin string) (map[string]any, error) {
+	expanded := func(name xml.Name) string {
+		if name.Space == "" {
+			return name.Local
+		}
+		return "{" + name.Space + "}" + name.Local
+	}
+	result := map[string]any{"name": expanded(start.Name)}
+	attributes := map[string]any{}
+	for _, attr := range start.Attr {
+		if attr.Name.Space == "xmlns" || attr.Name.Local == "xmlns" {
+			continue
+		}
+		value := attr.Value
+		if attr.Name.Local == "base" && value == origin+"/authz/" {
+			value = "$ORIGIN/authz/"
+		}
+		attributes[expanded(attr.Name)] = value
+	}
+	if len(attributes) > 0 {
+		result["attributes"] = attributes
+	}
+	var children []any
+	var text strings.Builder
+	for {
+		token, err := decoder.Token()
+		if err != nil {
+			return nil, err
+		}
+		switch token := token.(type) {
+		case xml.StartElement:
+			if token.Name.Space == wadlNamespace && token.Name.Local == "doc" {
+				if err := decoder.Skip(); err != nil {
+					return nil, err
+				}
+				continue
+			}
+			child, err := describeWADLElement(decoder, token, origin)
+			if err != nil {
+				return nil, err
+			}
+			children = append(children, child)
+		case xml.CharData:
+			text.Write(token)
+		case xml.EndElement:
+			if token.Name != start.Name {
+				return nil, fmt.Errorf("unmatched XML end %v", token.Name)
+			}
+			if len(children) > 0 {
+				result["children"] = children
+			}
+			if value := strings.TrimSpace(text.String()); value != "" {
+				result["text"] = value
+			}
+			return result, nil
+		}
+	}
+}
+
+func TestWADLUsesActualTLSAndEscapesPath(t *testing.T) {
+	h := protocolHandler(t)
+	server := httptest.NewTLSServer(h)
+	defer server.Close()
+	response, err := server.Client().Get(server.URL + "/authz/application.wadl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	actual, err := describeWADL(response.Body, server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resources := actual["children"].([]any)[1].(map[string]any)
+	if response.StatusCode != 200 || resources["attributes"].(map[string]any)["base"] != "$ORIGIN/authz/" {
+		t.Fatal(response.StatusCode, actual)
+	}
+	request := httptest.NewRequest(http.MethodOptions, "/authz/v1;x=a&b/authorize;x=x&y", nil)
+	request.Header.Set("X-Forwarded-Proto", "https")
+	recorder := httptest.NewRecorder()
+	h.ServeHTTP(recorder, request)
+	if !strings.Contains(recorder.Body.String(), "&amp;") {
+		t.Fatal("unescaped WADL path", recorder.Body.String())
+	}
+	if _, err := describeWADL(recorder.Body, "http://example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if h.stats.requests.Load() != 0 {
+		t.Fatal("WADL is framework metadata, not a Ranger REST method call")
+	}
 }

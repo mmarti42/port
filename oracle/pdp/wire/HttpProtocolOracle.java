@@ -1,14 +1,18 @@
 package org.apache.ranger.pdp.wire;
 
 import com.google.gson.*;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.*;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 import java.util.regex.Pattern;
 import javax.servlet.*;
 import javax.servlet.http.HttpServletRequest;
+import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilderFactory;
 import org.apache.catalina.Context;
 import org.apache.catalina.startup.Tomcat;
 import org.apache.ranger.authz.api.*;
@@ -19,6 +23,7 @@ import org.apache.ranger.pdp.rest.RangerPdpApplication;
 import org.apache.tomcat.util.descriptor.web.FilterDef;
 import org.apache.tomcat.util.descriptor.web.FilterMap;
 import org.glassfish.jersey.servlet.ServletContainer;
+import org.w3c.dom.*;
 
 /** Real Ranger REST resource/Jersey/Tomcat, with no Ranger Admin or SQL. */
 public final class HttpProtocolOracle {
@@ -58,6 +63,8 @@ public final class HttpProtocolOracle {
     JsonObject fixture = JSON.fromJson(Files.readString(fixturePath), JsonObject.class);
     boolean generate = args.length > 2 && args[2].equals("--generate");
     System.setProperty("ranger.pdp.service.gp.delegation.users", "delegate");
+    System.setProperty("ranger.pdp.service.*.delegation.users", "wilddelegate");
+    System.setProperty("ranger.pdp.service.empty.delegation.users", " , ");
     RangerPdpStats stats = new RangerPdpStats();
     Tomcat tomcat = new Tomcat();
     tomcat.setBaseDir(Files.createTempDirectory("ranger-pdp-http").toString());
@@ -100,6 +107,11 @@ public final class HttpProtocolOracle {
       int port = tomcat.getConnector().getLocalPort();
       for (JsonElement element : fixture.getAsJsonArray("cases")) {
         JsonObject test = element.getAsJsonObject();
+        String scheme = test.has("scheme") ? test.get("scheme").getAsString() : "http";
+        // CoyoteAdapter uses connector scheme/secure to construct the servlet
+        // request and Jersey base URI. Connections still stay on loopback HTTP.
+        tomcat.getConnector().setScheme(scheme);
+        tomcat.getConnector().setSecure(scheme.equals("https"));
         String method = test.get("method").getAsString();
         HttpRequest.Builder request =
             HttpRequest.newBuilder(
@@ -116,7 +128,12 @@ public final class HttpProtocolOracle {
                         method, HttpRequest.BodyPublishers.ofString(test.get("body").getAsString()))
                     .build(),
                 HttpResponse.BodyHandlers.ofString());
-        JsonObject actual = describe(response, stats.getTotalRequests() != before, method);
+        JsonObject actual =
+            describe(
+                response,
+                stats.getTotalRequests() != before,
+                method,
+                scheme + "://127.0.0.1:" + port);
         JsonObject row = new JsonObject();
         row.add("name", test.get("name"));
         row.add("observed", actual);
@@ -135,6 +152,8 @@ public final class HttpProtocolOracle {
       tomcat.stop();
       tomcat.destroy();
       System.clearProperty("ranger.pdp.service.gp.delegation.users");
+      System.clearProperty("ranger.pdp.service.*.delegation.users");
+      System.clearProperty("ranger.pdp.service.empty.delegation.users");
     }
     Files.createDirectories(Path.of(args[1]).getParent());
     Files.writeString(Path.of(args[1]), JSON.toJson(observations));
@@ -145,7 +164,8 @@ public final class HttpProtocolOracle {
   }
 
   private static JsonObject describe(
-      HttpResponse<String> response, boolean invoked, String method) {
+      HttpResponse<String> response, boolean invoked, String method, String origin)
+      throws Exception {
     JsonObject result = new JsonObject();
     result.addProperty("status", response.statusCode());
     result.addProperty("contentType", response.headers().firstValue("Content-Type").orElse(""));
@@ -161,11 +181,58 @@ public final class HttpProtocolOracle {
       result.addProperty("bodyKind", "html");
       var matcher = TITLE.matcher(body);
       if (matcher.find()) result.addProperty("title", matcher.group(1));
-    } else if (type.contains("xml")) result.addProperty("bodyKind", "xml");
-    else {
+    } else if (type.contains("xml")) {
+      result.addProperty("bodyKind", "xml");
+      DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+      factory.setNamespaceAware(true);
+      factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+      factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+      Element root =
+          factory
+              .newDocumentBuilder()
+              .parse(new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)))
+              .getDocumentElement();
+      result.add("wadl", describeXML(root, origin));
+    } else {
       result.addProperty("bodyKind", "text");
       if (method.equals("OPTIONS")) result.addProperty("text", body);
     }
+    return result;
+  }
+
+  // Compare the complete functional tree, ignoring whitespace, namespace-prefix
+  // spelling and Jersey's own generatedBy/hint documentation (not Go provenance).
+  private static JsonObject describeXML(Element element, String origin) {
+    JsonObject result = new JsonObject();
+    result.addProperty("name", "{" + element.getNamespaceURI() + "}" + element.getLocalName());
+    JsonObject attributes = new JsonObject();
+    NamedNodeMap attrs = element.getAttributes();
+    for (int index = 0; index < attrs.getLength(); index++) {
+      Attr attr = (Attr) attrs.item(index);
+      if (XMLConstants.XMLNS_ATTRIBUTE_NS_URI.equals(attr.getNamespaceURI())) continue;
+      String name =
+          attr.getNamespaceURI() == null
+              ? attr.getName()
+              : "{" + attr.getNamespaceURI() + "}" + attr.getLocalName();
+      String value = attr.getValue();
+      if (name.equals("base") && value.equals(origin + "/authz/")) value = "$ORIGIN/authz/";
+      attributes.addProperty(name, value);
+    }
+    if (attributes.size() != 0) result.add("attributes", attributes);
+    JsonArray children = new JsonArray();
+    StringBuilder text = new StringBuilder();
+    NodeList nodes = element.getChildNodes();
+    for (int index = 0; index < nodes.getLength(); index++) {
+      Node node = nodes.item(index);
+      if (node instanceof Element) {
+        Element child = (Element) node;
+        if ("http://wadl.dev.java.net/2009/02".equals(child.getNamespaceURI())
+            && "doc".equals(child.getLocalName())) continue;
+        children.add(describeXML(child, origin));
+      } else if (node.getNodeType() == Node.TEXT_NODE) text.append(node.getTextContent());
+    }
+    if (children.size() != 0) result.add("children", children);
+    if (!text.toString().trim().isEmpty()) result.addProperty("text", text.toString().trim());
     return result;
   }
 }

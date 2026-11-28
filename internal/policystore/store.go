@@ -81,6 +81,7 @@ func New(serviceName string) (*Store, error) {
 // preprocessing, trusted identities, audit and cache behavior.
 type Options struct {
 	UserStoreFromAdmin                                                bool
+	DisableUserStoreStringDedup                                       bool
 	NameTransformation, ConvertEmailToUsername, UseForwardedIPAddress bool
 	TrustedProxyAddresses                                             []string
 	ClusterName, ClusterType                                          string
@@ -129,6 +130,8 @@ type installation struct {
 	restoring             bool
 	savedTagFiles         map[string]json.RawMessage
 	savedUserStoreOrigin  string
+	publishedUserStores   bool
+	savedUserStoreDigest  []byte
 	savedNormalizationRaw json.RawMessage
 	savedNormalizationKey string
 }
@@ -377,16 +380,17 @@ func (s *Store) installLocked(input Documents, install installation) error {
 		}
 		next.cached.merge(input)
 		next.cached.TagFiles, next.cached.TagsFromAdmin = next.fileTags, next.tagsFromAdmin
-		next.cached.MultiUserStores = cloneUserDocuments(next.multiUserStores)
-		next.cached.UserStore = bytes.Clone(next.adminUserRaw)
+		if err := next.cacheUserStores(previous); err != nil {
+			return err
+		}
 		next.cached.UserStoreOrigin = "packet"
 		if next.userStoreFromAdmin {
 			next.cached.UserStoreOrigin = "admin"
 		} else if next.manualUserStore {
 			next.cached.UserStoreOrigin = "materialized"
 		}
-		next.cached.NormalizationUserStore, next.cached.NormalizationSource = bytes.Clone(next.normalizationRaw), next.normalizationKey
-		if !install.restoring || !maps.EqualFunc(install.savedTagFiles, next.fileTags, func(a, b json.RawMessage) bool { return bytes.Equal(a, b) }) {
+		next.cached.NormalizationSource = next.normalizationKey
+		if !install.restoring || next.cached.userStoresChanged(input, install) || !maps.EqualFunc(install.savedTagFiles, next.fileTags, func(a, b json.RawMessage) bool { return bytes.Equal(a, b) }) {
 			if err := saveCache(s.options.CacheFile, s.service, next.cached); err != nil {
 				return err
 			}

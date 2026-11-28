@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"math"
 	"mime"
 	"net/http"
 	"slices"
@@ -19,6 +20,10 @@ const resourceAllow = "POST,OPTIONS"
 // Jersey matches raw resource paths, ignores matrix parameters after the
 // servlet mapping, permits one trailing slash and does not redirect duplicates.
 func resourcePath(request *http.Request) (string, int) {
+	// Tomcat rejects these URI delimiters in the Host domain before dispatch.
+	if strings.ContainsAny(request.Host, "&<>\"'/\\?#%") {
+		return "", http.StatusBadRequest
+	}
 	path := request.URL.EscapedPath()
 	if strings.Contains(strings.ToLower(path), "%2f") || strings.Contains(strings.ToLower(path), "%5c") {
 		return "", http.StatusBadRequest
@@ -33,7 +38,7 @@ func resourcePath(request *http.Request) (string, int) {
 	path = "/authz/" + strings.Join(parts, "/")
 	path = strings.TrimSuffix(path, "/")
 	switch path {
-	case "/authz/v1/authorize", "/authz/v1/authorizeMulti", "/authz/v1/permissions":
+	case "/authz/v1/authorize", "/authz/v1/authorizeMulti", "/authz/v1/permissions", "/authz/application.wadl":
 		return path, 0
 	}
 	return "", http.StatusNotFound
@@ -106,7 +111,7 @@ func acceptRanges(request *http.Request) ([]mediaRange, int) {
 		range_.order = index
 		if value, exists := range_.params["q"]; exists {
 			quality, err := strconv.ParseFloat(value, 64)
-			if err != nil || quality < 0 || quality > 1 {
+			if err != nil || math.IsNaN(quality) || quality < 0 || quality > 1 {
 				return nil, http.StatusBadRequest
 			}
 			range_.quality = quality
@@ -150,7 +155,30 @@ func formatMedia(kind, subtype string, params map[string]string, quality bool) s
 			copy[key] = value
 		}
 	}
-	return strings.ReplaceAll(mime.FormatMediaType(kind+"/"+subtype, copy), "; ", ";")
+	// FormatMediaType inserts a space before each parameter. Jersey omits that
+	// separator space, but spaces inside quoted parameter values are significant.
+	formatted := mime.FormatMediaType(kind+"/"+subtype, copy)
+	var result strings.Builder
+	quoted, escape := false, false
+	for index := 0; index < len(formatted); index++ {
+		char := formatted[index]
+		result.WriteByte(char)
+		if escape {
+			escape = false
+			continue
+		}
+		if quoted && char == '\\' {
+			escape = true
+			continue
+		}
+		if char == '"' {
+			quoted = !quoted
+		}
+		if char == ';' && !quoted && index+1 < len(formatted) && formatted[index+1] == ' ' {
+			index++
+		}
+	}
+	return result.String()
 }
 func postMedia(request *http.Request, body []byte) (string, int) {
 	values := request.Header.Values("Content-Type")
@@ -168,7 +196,7 @@ func postMedia(request *http.Request, body []byte) (string, int) {
 		}
 		if q, exists := content.params["q"]; exists {
 			value, err := strconv.ParseFloat(q, 64)
-			if err != nil || value < 0 || value > 1 {
+			if err != nil || math.IsNaN(value) || value < 0 || value > 1 {
 				return "", http.StatusInternalServerError
 			}
 		}
@@ -187,7 +215,7 @@ func postMedia(request *http.Request, body []byte) (string, int) {
 	}
 	return "", http.StatusNotAcceptable
 }
-func serveOptions(w http.ResponseWriter, request *http.Request) {
+func serveOptions(w http.ResponseWriter, request *http.Request, path string) {
 	ranges, status := acceptRanges(request)
 	if status != 0 {
 		transportFailure(w, request, status)
@@ -196,18 +224,25 @@ func serveOptions(w http.ResponseWriter, request *http.Request) {
 	for _, range_ := range ranges {
 		var content, body string
 		switch {
-		case range_.matches("application", "vnd.sun.wadl+xml"):
+		case path != "/authz/application.wadl" && range_.matches("application", "vnd.sun.wadl+xml"):
 			content = formatMedia("application", "vnd.sun.wadl+xml", range_.params, false)
-			body = `<?xml version="1.0" encoding="UTF-8"?><application xmlns="http://wadl.dev.java.net/2009/02"><resources><resource><method name="POST"/><method name="OPTIONS"/></resource></resources></application>`
+			body = wadlDocument(request, path, false)
 		case range_.matches("text", "plain"):
 			content = formatMedia("text", "plain", range_.params, false)
 			body = "POST, OPTIONS"
+			if path == "/authz/application.wadl" {
+				body = "HEAD, GET, OPTIONS"
+			}
 		case range_.subtype != "" && range_.kind != "*" && range_.subtype != "*":
 			content = formatMedia(range_.kind, range_.subtype, range_.params, true)
 		default:
 			continue
 		}
-		w.Header().Set("Allow", resourceAllow)
+		allow := resourceAllow
+		if path == "/authz/application.wadl" {
+			allow = "HEAD,GET,OPTIONS"
+		}
+		w.Header().Set("Allow", allow)
 		w.Header().Set("Content-Type", content)
 		w.WriteHeader(http.StatusOK)
 		_, _ = io.WriteString(w, body)

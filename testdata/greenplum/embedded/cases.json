@@ -45,6 +45,7 @@
     "missing user":"AUTHZ-400-00-003",
     "Java whitespace user":"AUTHZ-400-00-003",
     "nonbreaking space service":"E_AUTHZ--400-00-001",
+    "whitespace database resource":"AUTHZ-400-00-016",
     "unspecified default Greenplum service":"E_AUTHZ--400-00-002",
     "missing access":"AUTHZ-400-00-004",
     "missing access list":"AUTHZ-400-00-004",
@@ -62,6 +63,8 @@
   },"cases":[
     {"requestId":"unspecified right","user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":[""]}},
     {"requestId":"nonbreaking space user","user":{"name":"\u00a0"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]}},
+    {"requestId":"nonbreaking space database resource","user":{"name":"alice"},"access":{"resource":{"name":"database:\u00a0"},"permissions":["select"]}},
+    {"requestId":"whitespace database resource","user":{"name":"alice"},"access":{"resource":{"name":"database:\u001c"},"permissions":["select"]}},
     {"requestId":"Java whitespace user","user":{"name":"\u001c"},"accesses":[{"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]}]},
     {"requestId":"nonbreaking space service","user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]},"context":{"serviceName":"\u00a0"}},
     {"requestId":"unspecified default Greenplum service","user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]},"context":{"serviceType":"greenplum","accessTime":1738368000000}},

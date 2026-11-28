@@ -1474,7 +1474,62 @@
         "allow": "POST,OPTIONS",
         "location": "",
         "resourceInvoked": false,
-        "bodyKind": "xml"
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "$ORIGIN/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "v1/authorize"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}method",
+                      "attributes": {
+                        "id": "authorize",
+                        "name": "POST"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}request",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "application/json"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}response",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "application/json"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
       }
     },
     {
@@ -1615,7 +1670,62 @@
         "allow": "POST,OPTIONS",
         "location": "",
         "resourceInvoked": false,
-        "bodyKind": "xml"
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "$ORIGIN/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "v1/authorize"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}method",
+                      "attributes": {
+                        "id": "authorize",
+                        "name": "POST"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}request",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "application/json"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}response",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "application/json"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
       }
     },
     {
@@ -1634,7 +1744,62 @@
         "allow": "POST,OPTIONS",
         "location": "",
         "resourceInvoked": false,
-        "bodyKind": "xml"
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "$ORIGIN/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "v1/authorize"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}method",
+                      "attributes": {
+                        "id": "authorize",
+                        "name": "POST"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}request",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "application/json"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}response",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "application/json"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
       }
     },
     {
@@ -2204,6 +2369,4508 @@
         "location": "",
         "resourceInvoked": false,
         "bodyKind": "text"
+      }
+    },
+    {
+      "name": "accept-quoted-semicolon",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "Accept": [
+          "application/json;foo=\"a; b\""
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json;foo=\"a; b\"",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "accept-nan-quality",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "Accept": [
+          "application/json;q=NaN"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 400,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 400 – Bad Request"
+      }
+    },
+    {
+      "name": "content-nan-quality",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json;q=NaN"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 500,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 500 – Internal Server Error"
+      }
+    },
+    {
+      "name": "wadl-get",
+      "method": "GET",
+      "path": "/authz/application.wadl",
+      "headers": {},
+      "body": "",
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "$ORIGIN/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "/v1"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorizeMulti"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorizeMulti",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/permissions"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "getResourcePermissions",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorize"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorize",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "wadl-get-xml",
+      "method": "GET",
+      "path": "/authz/application.wadl",
+      "headers": {
+        "Accept": [
+          "application/xml"
+        ]
+      },
+      "body": "",
+      "expected": {
+        "status": 200,
+        "contentType": "application/xml",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "$ORIGIN/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "/v1"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorizeMulti"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorizeMulti",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/permissions"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "getResourcePermissions",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorize"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorize",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "wadl-get-json",
+      "method": "GET",
+      "path": "/authz/application.wadl",
+      "headers": {
+        "Accept": [
+          "application/json"
+        ]
+      },
+      "body": "",
+      "expected": {
+        "status": 406,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 406 – Not Acceptable"
+      }
+    },
+    {
+      "name": "wadl-head",
+      "method": "HEAD",
+      "path": "/authz/application.wadl",
+      "headers": {},
+      "body": "",
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "empty"
+      }
+    },
+    {
+      "name": "wadl-options",
+      "method": "OPTIONS",
+      "path": "/authz/application.wadl",
+      "headers": {},
+      "body": "",
+      "expected": {
+        "status": 200,
+        "contentType": "text/plain",
+        "allow": "HEAD,GET,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "text",
+        "text": "HEAD, GET, OPTIONS"
+      }
+    },
+    {
+      "name": "wadl-post",
+      "method": "POST",
+      "path": "/authz/application.wadl",
+      "headers": {},
+      "body": "",
+      "expected": {
+        "status": 405,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "GET,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 405 – Method Not Allowed"
+      }
+    },
+    {
+      "name": "wadl-trailing-slash",
+      "method": "GET",
+      "path": "/authz/application.wadl/",
+      "headers": {},
+      "body": "",
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "$ORIGIN/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "/v1"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorizeMulti"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorizeMulti",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/permissions"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "getResourcePermissions",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorize"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorize",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "wadl-detailed",
+      "method": "GET",
+      "path": "/authz/application.wadl?detail=true",
+      "headers": {},
+      "body": "",
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "$ORIGIN/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "/v1"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorizeMulti"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorizeMulti",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "apply",
+                            "name": "OPTIONS"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/vnd.sun.wadl+xml"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://jersey.java.net/}extended",
+                              "text": "true"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "apply",
+                            "name": "OPTIONS"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "text/plain"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://jersey.java.net/}extended",
+                              "text": "true"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "apply",
+                            "name": "OPTIONS"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://jersey.java.net/}extended",
+                              "text": "true"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/permissions"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "getResourcePermissions",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "apply",
+                            "name": "OPTIONS"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/vnd.sun.wadl+xml"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://jersey.java.net/}extended",
+                              "text": "true"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "apply",
+                            "name": "OPTIONS"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "text/plain"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://jersey.java.net/}extended",
+                              "text": "true"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "apply",
+                            "name": "OPTIONS"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://jersey.java.net/}extended",
+                              "text": "true"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorize"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorize",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "apply",
+                            "name": "OPTIONS"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/vnd.sun.wadl+xml"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://jersey.java.net/}extended",
+                              "text": "true"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "apply",
+                            "name": "OPTIONS"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "text/plain"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://jersey.java.net/}extended",
+                              "text": "true"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "apply",
+                            "name": "OPTIONS"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://jersey.java.net/}extended",
+                              "text": "true"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "application.wadl"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}method",
+                      "attributes": {
+                        "id": "getWadl",
+                        "name": "GET"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}response",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "application/vnd.sun.wadl+xml"
+                              }
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "application/xml"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://jersey.java.net/}extended",
+                          "text": "true"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}method",
+                      "attributes": {
+                        "id": "apply",
+                        "name": "OPTIONS"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}request",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "*/*"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}response",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "text/plain"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://jersey.java.net/}extended",
+                          "text": "true"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}method",
+                      "attributes": {
+                        "id": "apply",
+                        "name": "OPTIONS"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}request",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "*/*"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}response",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "*/*"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://jersey.java.net/}extended",
+                          "text": "true"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "{path}"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}param",
+                          "attributes": {
+                            "name": "path",
+                            "style": "template",
+                            "type": "xs:string"
+                          }
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "getExternalGrammar",
+                            "name": "GET"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/xml"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://jersey.java.net/}extended",
+                              "text": "true"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "apply",
+                            "name": "OPTIONS"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "text/plain"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://jersey.java.net/}extended",
+                              "text": "true"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "apply",
+                            "name": "OPTIONS"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://jersey.java.net/}extended",
+                              "text": "true"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://jersey.java.net/}extended",
+                          "text": "true"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://jersey.java.net/}extended",
+                      "text": "true"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "wadl-custom-host",
+      "method": "GET",
+      "path": "/authz/application.wadl",
+      "headers": {
+        "Host": [
+          "pdp.example.test:8443"
+        ]
+      },
+      "body": "",
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "http://pdp.example.test:8443/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "/v1"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorizeMulti"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorizeMulti",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/permissions"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "getResourcePermissions",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorize"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorize",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "method": "OPTIONS",
+      "path": "/authz/v1/authorizeMulti",
+      "headers": {},
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "POST,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "$ORIGIN/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "v1/authorizeMulti"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}method",
+                      "attributes": {
+                        "id": "authorizeMulti",
+                        "name": "POST"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}request",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "application/json"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}response",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "application/json"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "name": "options-authorize-multi",
+      "body": ""
+    },
+    {
+      "method": "OPTIONS",
+      "path": "/authz/v1/permissions",
+      "headers": {},
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "POST,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "$ORIGIN/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "v1/permissions"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}method",
+                      "attributes": {
+                        "id": "getResourcePermissions",
+                        "name": "POST"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}request",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "application/json"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}response",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "application/json"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "name": "options-permissions",
+      "body": ""
+    },
+    {
+      "method": "OPTIONS",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Host": [
+          "pdp.example.test:8443"
+        ]
+      },
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "POST,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "http://pdp.example.test:8443/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "v1/authorize"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}method",
+                      "attributes": {
+                        "id": "authorize",
+                        "name": "POST"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}request",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "application/json"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}response",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "application/json"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "name": "options-custom-host",
+      "body": ""
+    },
+    {
+      "method": "OPTIONS",
+      "scheme": "https",
+      "path": "/authz/v1/authorize",
+      "headers": {},
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "POST,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "$ORIGIN/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "v1/authorize"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}method",
+                      "attributes": {
+                        "id": "authorize",
+                        "name": "POST"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}request",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "application/json"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}response",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "application/json"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "name": "options-tls",
+      "body": ""
+    },
+    {
+      "method": "GET",
+      "scheme": "https",
+      "path": "/authz/application.wadl",
+      "headers": {},
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "$ORIGIN/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "/v1"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorizeMulti"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorizeMulti",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/permissions"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "getResourcePermissions",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorize"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorize",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "name": "wadl-tls",
+      "body": ""
+    },
+    {
+      "method": "GET",
+      "scheme": "https",
+      "path": "/authz/application.wadl",
+      "headers": {
+        "Host": [
+          "pdp.example.test:8443"
+        ]
+      },
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "https://pdp.example.test:8443/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "/v1"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorizeMulti"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorizeMulti",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/permissions"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "getResourcePermissions",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorize"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorize",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "name": "wadl-tls-custom-host",
+      "body": ""
+    },
+    {
+      "method": "GET",
+      "path": "/authz/application.wadl",
+      "headers": {
+        "Host": [
+          "pdp&edge.example:8443"
+        ]
+      },
+      "expected": {
+        "status": 400,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 400 – Bad Request"
+      },
+      "name": "wadl-host-escaping",
+      "body": ""
+    },
+    {
+      "method": "OPTIONS",
+      "path": "/authz/v1;a=a&b/authorize;x=x&y",
+      "headers": {},
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "POST,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "$ORIGIN/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "v1;a=a&b/authorize;x=x&y"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}method",
+                      "attributes": {
+                        "id": "authorize",
+                        "name": "POST"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}request",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "application/json"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}response",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "application/json"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "name": "options-matrix",
+      "body": ""
+    },
+    {
+      "method": "OPTIONS",
+      "path": "/authz/v1/authorize/",
+      "headers": {},
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "POST,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "$ORIGIN/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "v1/authorize/"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}method",
+                      "attributes": {
+                        "id": "authorize",
+                        "name": "POST"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}request",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "application/json"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}response",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "application/json"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "name": "options-trailing",
+      "body": ""
+    },
+    {
+      "method": "GET",
+      "path": "/authz/application.wadl?detail=false",
+      "headers": {},
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "$ORIGIN/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "/v1"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorizeMulti"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorizeMulti",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/permissions"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "getResourcePermissions",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorize"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorize",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "name": "wadl-detail-false",
+      "body": ""
+    },
+    {
+      "method": "GET",
+      "path": "/authz/application.wadl?detail=TRUE",
+      "headers": {},
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "$ORIGIN/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "/v1"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorizeMulti"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorizeMulti",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "apply",
+                            "name": "OPTIONS"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/vnd.sun.wadl+xml"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://jersey.java.net/}extended",
+                              "text": "true"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "apply",
+                            "name": "OPTIONS"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "text/plain"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://jersey.java.net/}extended",
+                              "text": "true"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "apply",
+                            "name": "OPTIONS"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://jersey.java.net/}extended",
+                              "text": "true"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/permissions"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "getResourcePermissions",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "apply",
+                            "name": "OPTIONS"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/vnd.sun.wadl+xml"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://jersey.java.net/}extended",
+                              "text": "true"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "apply",
+                            "name": "OPTIONS"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "text/plain"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://jersey.java.net/}extended",
+                              "text": "true"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "apply",
+                            "name": "OPTIONS"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://jersey.java.net/}extended",
+                              "text": "true"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorize"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorize",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "apply",
+                            "name": "OPTIONS"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/vnd.sun.wadl+xml"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://jersey.java.net/}extended",
+                              "text": "true"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "apply",
+                            "name": "OPTIONS"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "text/plain"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://jersey.java.net/}extended",
+                              "text": "true"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "apply",
+                            "name": "OPTIONS"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://jersey.java.net/}extended",
+                              "text": "true"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "application.wadl"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}method",
+                      "attributes": {
+                        "id": "getWadl",
+                        "name": "GET"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}response",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "application/vnd.sun.wadl+xml"
+                              }
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "application/xml"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://jersey.java.net/}extended",
+                          "text": "true"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}method",
+                      "attributes": {
+                        "id": "apply",
+                        "name": "OPTIONS"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}request",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "*/*"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}response",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "text/plain"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://jersey.java.net/}extended",
+                          "text": "true"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}method",
+                      "attributes": {
+                        "id": "apply",
+                        "name": "OPTIONS"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}request",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "*/*"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}response",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "*/*"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://jersey.java.net/}extended",
+                          "text": "true"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "{path}"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}param",
+                          "attributes": {
+                            "name": "path",
+                            "style": "template",
+                            "type": "xs:string"
+                          }
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "getExternalGrammar",
+                            "name": "GET"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/xml"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://jersey.java.net/}extended",
+                              "text": "true"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "apply",
+                            "name": "OPTIONS"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "text/plain"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://jersey.java.net/}extended",
+                              "text": "true"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "apply",
+                            "name": "OPTIONS"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "*/*"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://jersey.java.net/}extended",
+                              "text": "true"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://jersey.java.net/}extended",
+                          "text": "true"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://jersey.java.net/}extended",
+                      "text": "true"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "name": "wadl-detail-uppercase",
+      "body": ""
+    },
+    {
+      "method": "GET",
+      "path": "/authz/application.wadl?detail=1",
+      "headers": {},
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "$ORIGIN/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "/v1"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorizeMulti"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorizeMulti",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/permissions"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "getResourcePermissions",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorize"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorize",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "name": "wadl-detail-other",
+      "body": ""
+    },
+    {
+      "method": "OPTIONS",
+      "path": "/authz/application.wadl",
+      "headers": {
+        "Accept": [
+          "application/json"
+        ]
+      },
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "HEAD,GET,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "empty"
+      },
+      "name": "wadl-options-json",
+      "body": ""
+    },
+    {
+      "method": "OPTIONS",
+      "path": "/authz/application.wadl",
+      "headers": {
+        "Accept": [
+          "application/vnd.sun.wadl+xml"
+        ]
+      },
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "HEAD,GET,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "empty"
+      },
+      "name": "wadl-options-wadl",
+      "body": ""
+    },
+    {
+      "method": "OPTIONS",
+      "path": "/authz/application.wadl",
+      "headers": {
+        "Accept": [
+          "*/*"
+        ]
+      },
+      "expected": {
+        "status": 200,
+        "contentType": "text/plain",
+        "allow": "HEAD,GET,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "text",
+        "text": "HEAD, GET, OPTIONS"
+      },
+      "name": "wadl-options-wildcard",
+      "body": ""
+    },
+    {
+      "method": "GET",
+      "path": "/authz/application.wadl",
+      "headers": {
+        "Accept": [
+          "application/xml;charset=UTF-8"
+        ]
+      },
+      "expected": {
+        "status": 200,
+        "contentType": "application/xml;charset=UTF-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "$ORIGIN/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "/v1"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorizeMulti"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorizeMulti",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/permissions"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "getResourcePermissions",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorize"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorize",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "name": "wadl-accept-charset",
+      "body": ""
+    },
+    {
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "POST,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "$ORIGIN/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "v1;x=a%26b%22%3C%3E/authorize;x=%E2%98%83"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}method",
+                      "attributes": {
+                        "id": "authorize",
+                        "name": "POST"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}request",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "application/json"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}response",
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}representation",
+                              "attributes": {
+                                "mediaType": "application/json"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "method": "OPTIONS",
+      "name": "options-matrix-escaped",
+      "body": "",
+      "headers": {},
+      "path": "/authz/v1;x=a%26b%22%3C%3E/authorize;x=%E2%98%83"
+    },
+    {
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "http://pdp.example.test/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "/v1"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorizeMulti"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorizeMulti",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/permissions"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "getResourcePermissions",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorize"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorize",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "method": "GET",
+      "name": "wadl-default-http-port",
+      "body": "",
+      "headers": {
+        "Host": [
+          "pdp.example.test:80"
+        ]
+      },
+      "path": "/authz/application.wadl"
+    },
+    {
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "https://pdp.example.test/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "/v1"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorizeMulti"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorizeMulti",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/permissions"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "getResourcePermissions",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorize"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorize",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "method": "GET",
+      "name": "wadl-default-https-port",
+      "body": "",
+      "scheme": "https",
+      "headers": {
+        "Host": [
+          "pdp.example.test:443"
+        ]
+      },
+      "path": "/authz/application.wadl"
+    },
+    {
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "http://[2001:db8::7]:8443/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "/v1"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorizeMulti"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorizeMulti",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/permissions"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "getResourcePermissions",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorize"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorize",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "method": "GET",
+      "name": "wadl-ipv6-port",
+      "body": "",
+      "headers": {
+        "Host": [
+          "[2001:db8::7]:8443"
+        ]
+      },
+      "path": "/authz/application.wadl"
+    },
+    {
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "http://PDP.Example.Test:8443/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "/v1"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorizeMulti"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorizeMulti",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/permissions"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "getResourcePermissions",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorize"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorize",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "method": "GET",
+      "name": "wadl-uppercase-host",
+      "body": "",
+      "headers": {
+        "Host": [
+          "PDP.Example.Test:8443"
+        ]
+      },
+      "path": "/authz/application.wadl"
+    },
+    {
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml",
+        "wadl": {
+          "name": "{http://wadl.dev.java.net/2009/02}application",
+          "children": [
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}grammars"
+            },
+            {
+              "name": "{http://wadl.dev.java.net/2009/02}resources",
+              "attributes": {
+                "base": "http://pdp.example.test/authz/"
+              },
+              "children": [
+                {
+                  "name": "{http://wadl.dev.java.net/2009/02}resource",
+                  "attributes": {
+                    "path": "/v1"
+                  },
+                  "children": [
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorizeMulti"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorizeMulti",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/permissions"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "getResourcePermissions",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "{http://wadl.dev.java.net/2009/02}resource",
+                      "attributes": {
+                        "path": "/authorize"
+                      },
+                      "children": [
+                        {
+                          "name": "{http://wadl.dev.java.net/2009/02}method",
+                          "attributes": {
+                            "id": "authorize",
+                            "name": "POST"
+                          },
+                          "children": [
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}request",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "{http://wadl.dev.java.net/2009/02}response",
+                              "children": [
+                                {
+                                  "name": "{http://wadl.dev.java.net/2009/02}representation",
+                                  "attributes": {
+                                    "mediaType": "application/json"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "method": "GET",
+      "name": "wadl-host-without-port",
+      "body": "",
+      "headers": {
+        "Host": [
+          "pdp.example.test"
+        ]
+      },
+      "path": "/authz/application.wadl"
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "wildcard-authorize-with-local",
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "method": "POST",
+      "caller": "wilddelegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      },
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "wildcard-permissions-with-local",
+      "body": "{\"resource\":{\"name\":\"table:a/b/c\"},\"context\":{\"serviceName\":\"gp\"}}",
+      "method": "POST",
+      "caller": "wilddelegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      },
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "wildcard-multi-with-local",
+      "body": "{\"user\":{\"name\":\"alice\"},\"accesses\":[{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]}],\"context\":{\"serviceName\":\"gp\"}}",
+      "method": "POST",
+      "caller": "wilddelegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      },
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "wildcard-no-local-permissions",
+      "body": "{\"context\":{\"serviceName\":\"other\"}}",
+      "method": "POST",
+      "caller": "wilddelegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json",
+        "error": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-005: missing resource info"
+        }
+      },
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "local-delegate-other-service",
+      "body": "{\"context\":{\"serviceName\":\"other\"}}",
+      "method": "POST",
+      "caller": "delegate",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json",
+        "error": {
+          "code": "FORBIDDEN",
+          "message": "delegate is not authorized"
+        }
+      },
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "wildcard-empty-local-permissions",
+      "body": "{\"context\":{\"serviceName\":\"empty\"}}",
+      "method": "POST",
+      "caller": "wilddelegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json",
+        "error": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-005: missing resource info"
+        }
+      },
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "local-empty-local-permissions",
+      "body": "{\"context\":{\"serviceName\":\"empty\"}}",
+      "method": "POST",
+      "caller": "delegate",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json",
+        "error": {
+          "code": "FORBIDDEN",
+          "message": "delegate is not authorized"
+        }
+      },
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "wildcard-blank-context-permissions",
+      "body": "{\"context\":{\"serviceName\":\" \"}}",
+      "method": "POST",
+      "caller": "wilddelegate",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json",
+        "error": {
+          "code": "FORBIDDEN",
+          "message": "wilddelegate is not authorized"
+        }
+      },
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
       }
     }
   ]

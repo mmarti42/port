@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 )
@@ -16,6 +17,8 @@ type cachedDocuments struct {
 	UserStore              json.RawMessage            `json:"userStore,omitempty"`
 	MultiUserStores        map[string]json.RawMessage `json:"multiUserStores"`
 	UserStoreOrigin        string                     `json:"userStoreOrigin,omitempty"`
+	PublishedUserStores    bool                       `json:"publishedUserStores,omitempty"`
+	UserStoreDigest        []byte                     `json:"userStoreDigest,omitempty"`
 	NormalizationUserStore json.RawMessage            `json:"normalizationUserStore,omitempty"`
 	NormalizationSource    string                     `json:"normalizationSource"`
 	TagFiles               map[string]json.RawMessage `json:"tagFiles,omitempty"`
@@ -36,12 +39,6 @@ func (d *cachedDocuments) merge(input Documents) {
 	}
 	if input.Tags != nil {
 		d.Tags = bytes.Clone(input.Tags)
-	}
-	if input.UserStore != nil {
-		d.UserStore = bytes.Clone(input.UserStore)
-	}
-	if input.MultiUserStores != nil {
-		d.MultiUserStores = cloneUserDocuments(input.MultiUserStores)
 	}
 }
 
@@ -74,7 +71,59 @@ func (s *Store) RestoreCache() error {
 	if d.Policies == nil && d.Roles == nil && d.Tags == nil && d.UserStore == nil {
 		return nil
 	}
-	return s.installLocked(Documents{Policies: d.Policies, Roles: d.Roles, Tags: d.Tags, UserStore: d.UserStore, MultiUserStores: d.MultiUserStores}, installation{restoring: true, fromAdmin: d.TagsFromAdmin, savedTagFiles: d.TagFiles, savedUserStoreOrigin: d.UserStoreOrigin, savedNormalizationRaw: d.NormalizationUserStore, savedNormalizationKey: d.NormalizationSource})
+	return s.installLocked(Documents{Policies: d.Policies, Roles: d.Roles, Tags: d.Tags, UserStore: d.UserStore, MultiUserStores: d.MultiUserStores}, installation{restoring: true, fromAdmin: d.TagsFromAdmin, savedTagFiles: d.TagFiles, savedUserStoreOrigin: d.UserStoreOrigin, publishedUserStores: d.PublishedUserStores, savedUserStoreDigest: d.UserStoreDigest, savedNormalizationRaw: d.NormalizationUserStore, savedNormalizationKey: d.NormalizationSource})
+}
+
+// RangerUserStoreRefresher writes its cache after setRangerUserStore, when
+// the deduplication setting has already determined map and set iteration order.
+func (g *generation) cacheUserStores(previous *generation) error {
+	var err error
+	d := &g.cached
+	d.PublishedUserStores = true
+	if previous == nil || g.adminUserSource != previous.adminUserSource {
+		d.UserStore, d.UserStoreDigest = nil, nil
+		if g.adminUserSource != nil {
+			d.UserStore, err = g.adminUserSource.CacheJSON()
+			if err != nil {
+				return err
+			}
+			d.UserStoreDigest = bytes.Clone(g.userStoreDigest[:])
+		}
+	}
+	if previous == nil || g.userSource != previous.userSource {
+		d.NormalizationUserStore = nil
+		if g.userSource == g.adminUserSource {
+			d.NormalizationUserStore = d.UserStore
+		} else if g.userSource != nil {
+			d.NormalizationUserStore, err = g.userSource.CacheJSON()
+			if err != nil {
+				return err
+			}
+		}
+	}
+	if previous != nil && maps.Equal(g.multiUserSources, previous.multiUserSources) {
+		return nil
+	}
+	d.MultiUserStores = nil
+	if g.multiUserStores != nil {
+		d.MultiUserStores = make(map[string]json.RawMessage, len(g.multiUserSources))
+	}
+	for key, users := range g.multiUserSources {
+		if users == nil {
+			d.MultiUserStores[key] = json.RawMessage("null")
+			continue
+		}
+		d.MultiUserStores[key], err = users.CacheJSON()
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (d cachedDocuments) userStoresChanged(input Documents, install installation) bool {
+	return !bytes.Equal(d.UserStore, input.UserStore) || !bytes.Equal(d.NormalizationUserStore, install.savedNormalizationRaw) ||
+		!maps.EqualFunc(d.MultiUserStores, input.MultiUserStores, func(a, b json.RawMessage) bool { return bytes.Equal(a, b) })
 }
 
 func saveCache(path, service string, docs cachedDocuments) error {

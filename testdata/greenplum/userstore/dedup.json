@@ -1,0 +1,9 @@
+{
+  "store":{"userStoreVersion":7,"userStoreUpdateTime":null,"userAttrMapping":{"z":{"team":"ops"},"a":{}},"groupAttrMapping":{"z":{},"a":{}},"userGroupMapping":{"z":["z","a","z"],"a":null}},
+  "cases":[
+    {"source":"embedded","dedup":true, "allow":["attribute"],"restoreTrue":["attribute"],"restoreFalse":["attribute"]},
+    {"source":"embedded","dedup":false,"allow":["names","membership","attribute"],"restoreTrue":["attribute"],"restoreFalse":["names","attribute"]},
+    {"source":"admin",   "dedup":true, "allow":["attribute"],"restoreTrue":["attribute"],"restoreFalse":["attribute"]},
+    {"source":"admin",   "dedup":false,"allow":["names","attribute"],"restoreTrue":["attribute"],"restoreFalse":["names","attribute"]}
+  ]
+}

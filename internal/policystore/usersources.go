@@ -239,12 +239,19 @@ func (g *generation) installUserStores(doc *snapshot.ServicePolicies, previous *
 				return err
 			}
 		}
-		g.adminUserSource, g.adminUserRaw = users, bytes.Clone(input.UserStore)
+		g.adminUserSource, g.adminUserRaw = g.prepareUserStore(users, !fromAdmin, install), bytes.Clone(input.UserStore)
 		g.userStoreFromAdmin, g.manualUserStore = fromAdmin, manual
 		g.userStoreDigest = sha256.Sum256(input.UserStore)
+		if len(install.savedUserStoreDigest) == sha256.Size {
+			copy(g.userStoreDigest[:], install.savedUserStoreDigest)
+		}
 	}
 	g.multiUserSources = make(map[string]*model.RangerUserStore, len(g.multiUserStores))
 	for key, raw := range g.multiUserStores {
+		if previous != nil && input.MultiUserStores == nil {
+			g.multiUserSources[key] = previous.multiUserSources[key]
+			continue
+		}
 		if key == "" {
 			return errors.New("MultiUserStores must not use the empty Admin key")
 		}
@@ -256,14 +263,14 @@ func (g *generation) installUserStores(doc *snapshot.ServicePolicies, previous *
 		if err != nil {
 			return fmt.Errorf("multi user store %q: %w", key, err)
 		}
-		if previous != nil && input.MultiUserStores != nil {
+		if previous != nil {
 			if old := previous.multiUserSources[key]; old != nil {
 				if err := checkVersion("multi user store "+key, users.UserStoreVersion, old.UserStoreVersion); err != nil {
 					return err
 				}
 			}
 		}
-		g.multiUserSources[key] = users
+		g.multiUserSources[key] = g.prepareUserStore(users, false, install)
 	}
 	sources, err := userStoreSources(doc)
 	if err != nil {
@@ -281,7 +288,8 @@ func (g *generation) installUserStores(doc *snapshot.ServicePolicies, previous *
 		if err != nil {
 			return fmt.Errorf("normalization user store cache: %w", err)
 		}
-		g.userSource, g.normalizationRaw, g.normalizationKey = users, bytes.Clone(install.savedNormalizationRaw), install.savedNormalizationKey
+		g.userSource = g.prepareUserStore(users, install.savedNormalizationKey == "materialized", install)
+		g.normalizationRaw, g.normalizationKey = bytes.Clone(install.savedNormalizationRaw), install.savedNormalizationKey
 		for _, source := range sources {
 			if _, _, err := g.userStoreForSource(source); err != nil {
 				return err
@@ -326,6 +334,22 @@ func (g *generation) userStoreForSource(source UserStoreSource) (*model.RangerUs
 		return g.multiUserSources[source.Key], raw, nil
 	}
 	return nil, nil, fmt.Errorf("multi-source user store %q requires its own materialized merged document or explicit null in MultiUserStores; ordinary Ranger Admin user store is not that source (offline fallback: -userstore, online: -userstore-source-file)", source.Key)
+}
+
+func (g *generation) prepareUserStore(users *model.RangerUserStore, embedded bool, install installation) *model.RangerUserStore {
+	reader := model.UserStoreJackson
+	if embedded {
+		reader = model.UserStoreGson
+	}
+	if install.restoring {
+		if !install.publishedUserStores {
+			// Older native caches retained input documents; the only supported
+			// setting at that time was dedup.strings=true.
+			users = users.ForEnricher(reader, true)
+		}
+		reader = model.UserStoreJackson
+	}
+	return users.ForEnricher(reader, !g.options.DisableUserStoreStringDedup)
 }
 
 type userStoreStage struct{ document *model.RangerUserStore }

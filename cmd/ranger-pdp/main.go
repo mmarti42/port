@@ -41,6 +41,7 @@ func run(ctx context.Context, args []string) error {
 	jwtKey := flags.String("jwt-public-key", "", "RSA verification key PEM file")
 	audiences := flags.String("jwt-audiences", "", "accepted JWT audiences, comma-separated")
 	delegates := flags.String("delegates", "", "comma-separated users allowed to delegate for this service")
+	defaultDelegates := flags.String("default-delegates", "", "comma-separated wildcard delegates allowed for all services")
 	policies := flags.String("policies", "", "local ServicePolicies file")
 	roles := flags.String("roles", "", "local RangerRoles file")
 	tags := flags.String("tags", "", "local ServiceTags file")
@@ -50,6 +51,7 @@ func run(ctx context.Context, args []string) error {
 	userResources := flags.String("userstore-resource-dir", "", "mounted classpath resources for Ranger multi-source user attributes")
 	cache := flags.String("cache", "", "file for the last complete accepted snapshot")
 	rangerGroups := flags.Bool("use-ranger-groups", false, "add Ranger group memberships")
+	dedupStrings := flags.Bool("dedup-strings", true, "apply Ranger's user-store dedup.strings setting")
 	onlyGroups := flags.Bool("use-only-ranger-groups", false, "when using Ranger groups, replace request groups")
 	normalizeNames := flags.Bool("name-transformation", false, "apply built-in name case and RegEx mappings from serviceConfig")
 	emailNames := flags.Bool("convert-email-to-user", false, "map email through Ranger user store, falling back to its local part")
@@ -143,6 +145,7 @@ func run(ctx context.Context, args []string) error {
 		enabled = append(enabled, m)
 	}
 	options := policystore.Options{UseRangerGroups: *rangerGroups, UseOnlyRangerGroups: *onlyGroups, CacheFile: *cache, AuditExcludeUsers: names(*exUsers), AuditExcludeGroups: names(*exGroups), AuditExcludeRoles: names(*exRoles)}
+	options.DisableUserStoreStringDedup = !*dedupStrings
 	options.SuperUsers, options.SuperGroups = names(*su), names(*sg)
 	options.DefaultServiceForType = *defaultService
 	options.NameTransformation, options.ConvertEmailToUsername = *normalizeNames, *emailNames
@@ -189,7 +192,9 @@ func run(ctx context.Context, args []string) error {
 	if *admin == "" && !store.Ready() {
 		return policystore.ErrNotReady
 	}
-	handler, err := pdprest.New(store, *service, pdprest.AuthenticatedCaller, map[string][]string{*service: names(*delegates)})
+	delegationUsers := map[string][]string{"*": strings.Split(*defaultDelegates, ",")}
+	delegationUsers[*service] = append(delegationUsers[*service], strings.Split(*delegates, ",")...)
+	handler, err := pdprest.New(store, *service, pdprest.AuthenticatedCaller, delegationUsers)
 	if err != nil {
 		return err
 	}

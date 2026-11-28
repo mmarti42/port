@@ -75,6 +75,7 @@ public final class Oracle {
     public static void main(String[] args) throws Exception {
         FileTagRetrieverOracle.check();
         runSuite(MultiSourceUserStoreOracle.class, "fileRoleAndHttpSources");
+        runSuite(UserStoreDedupOracle.class, "publicDecisionsAcrossReadersAndCache");
         runSuite(TestPolicyEngineForDeltas.class, "testPolicyEngine_hdfs_incremental_delete");
         DeltaOracle.capture();
         runSuite(EvaluatorStateOracle.class, "unchangedEvaluatorState");

@@ -17,6 +17,7 @@ type userStoreDisplay struct {
 	users, groups, memberships []string
 	created                    time.Time
 	defaultVersion             bool
+	prepared                   bool
 }
 
 func (s *RangerUserStore) UnmarshalJSON(raw []byte) error {
@@ -103,14 +104,28 @@ func mapOrder[V any](src map[string]V, order []string) []string {
 // Only these maps need insertion order. Retain it when passing a materialized
 // snapshot to the Store or writing/reading the optional local cache.
 func (s RangerUserStore) MarshalJSON() ([]byte, error) {
+	return s.marshal(false)
+}
+
+// CacheJSON follows RangerUserStore's Jackson NON_NULL inclusion rule. In
+// particular a null update date is absent in the file, so the no-arg Java
+// constructor supplies a new time when the cache is read.
+func (s RangerUserStore) CacheJSON() ([]byte, error) {
+	return s.marshal(true)
+}
+
+func (s RangerUserStore) marshal(cache bool) ([]byte, error) {
 	type plain RangerUserStore
 	encoded, err := json.Marshal(plain(s))
-	if err != nil || s.display == nil {
+	if err != nil || s.display == nil && !cache {
 		return encoded, err
 	}
 	var doc map[string]json.RawMessage
 	if err := json.Unmarshal(encoded, &doc); err != nil {
 		return nil, err
+	}
+	if s.display == nil {
+		s.display = &userStoreDisplay{}
 	}
 	for name, order := range map[string][]string{"userAttrMapping": s.display.users, "groupAttrMapping": s.display.groups, "userGroupMapping": s.display.memberships} {
 		if len(order) == 0 {
@@ -135,17 +150,75 @@ func (s RangerUserStore) MarshalJSON() ([]byte, error) {
 	if !s.display.created.IsZero() && len(s.UserStoreUpdateTime) == 0 {
 		doc["userStoreUpdateTime"] = json.RawMessage(strconv.FormatInt(s.display.created.UnixMilli(), 10))
 	}
+	if cache {
+		maps.DeleteFunc(doc, func(_ string, value json.RawMessage) bool { return bytes.Equal(value, []byte("null")) })
+	}
 	return json.Marshal(doc)
+}
+
+// UserStoreReader identifies the collection implementation the Java source
+// constructs. Ranger Admin and the plugin cache use Jackson's HashSet;
+// EmbeddedResourcePolicySource uses Gson's insertion-ordered LinkedHashSet.
+type UserStoreReader int
+
+const (
+	UserStoreJackson UserStoreReader = iota
+	UserStoreGson
+)
+
+// ForEnricher produces the collections seen after setRangerUserStore. It
+// preserves the original document so other generations can use their own order.
+func (s RangerUserStore) ForEnricher(reader UserStoreReader, dedup bool) *RangerUserStore {
+	var meta userStoreDisplay
+	if s.display != nil {
+		meta = *s.display
+	}
+	meta.users = mapOrder(s.UserAttrMapping, meta.users)
+	meta.groups = mapOrder(s.GroupAttrMapping, meta.groups)
+	meta.memberships = mapOrder(s.UserGroupMapping, meta.memberships)
+	if dedup {
+		for _, names := range [][]string{meta.users, meta.groups, meta.memberships} {
+			JavaHashMapOrderWithCapacity(names, len(names))
+		}
+	}
+	if s.UserGroupMapping != nil {
+		memberships := make(map[string][]string, len(s.UserGroupMapping))
+		for user, source := range s.UserGroupMapping {
+			if source == nil {
+				memberships[user] = nil
+				continue
+			}
+			names := make([]string, 0, len(source))
+			seen := make(map[string]bool, len(source))
+			for _, name := range source {
+				if !seen[name] {
+					names = append(names, name)
+					seen[name] = true
+				}
+			}
+			if reader == UserStoreJackson {
+				JavaHashMapOrder(names)
+			}
+			if dedup {
+				JavaHashMapOrderWithCapacity(names, len(names))
+			}
+			memberships[user] = names
+		}
+		s.UserGroupMapping = memberships
+	}
+	meta.prepared = true
+	s.display = &meta
+	return &s
 }
 
 func userStoreString(s *RangerUserStore) string {
 	if s == nil {
 		return "null"
 	}
-	meta := s.display
-	if meta == nil {
-		meta = &userStoreDisplay{}
+	if s.display == nil || !s.display.prepared {
+		s = s.ForEnricher(UserStoreJackson, true)
 	}
+	meta := s.display
 	version := "null"
 	if s.UserStoreVersion != nil {
 		version = strconv.FormatInt(*s.UserStoreVersion, 10)
@@ -156,32 +229,19 @@ func userStoreString(s *RangerUserStore) string {
 	var b strings.Builder
 	b.WriteString("RangerUserStore={userStoreVersion=" + version + ", userStoreUpdateTime=" + date + ", users={")
 	writeKeys := func(names []string) {
-		JavaHashMapOrderWithCapacity(names, len(names))
 		for _, n := range names {
 			b.WriteString(n)
 			b.WriteByte(' ')
 		}
 	}
-	writeKeys(mapOrder(s.UserAttrMapping, meta.users))
+	writeKeys(meta.users)
 	b.WriteString("}, groups={")
-	writeKeys(mapOrder(s.GroupAttrMapping, meta.groups))
+	writeKeys(meta.groups)
 	b.WriteString("}, userGroupMapping={")
-	keys := mapOrder(s.UserGroupMapping, meta.memberships)
-	JavaHashMapOrderWithCapacity(keys, len(keys))
-	for _, name := range keys {
+	for _, name := range meta.memberships {
 		b.WriteString(name)
 		b.WriteByte('[')
-		groups := make([]string, 0, len(s.UserGroupMapping[name]))
-		seen := map[string]bool{}
-		for _, g := range s.UserGroupMapping[name] {
-			if !seen[g] {
-				groups = append(groups, g)
-				seen[g] = true
-			}
-		}
-		// Jackson materializes Map<String,Set<String>> using a HashSet.
-		JavaHashMapOrder(groups)
-		writeKeys(groups)
+		writeKeys(s.UserGroupMapping[name])
 		b.WriteString("] ")
 	}
 	b.WriteString("}}")

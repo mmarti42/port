@@ -391,7 +391,25 @@ func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 		return patternAtom{}, fmt.Errorf("trailing Java escape")
 	}
 	if cp == 'N' {
-		return patternAtom{}, fmt.Errorf("%w: Unicode character name", ErrUnsupportedRegex)
+		if p.take() != '{' {
+			return patternAtom{}, fmt.Errorf("Java character name requires braces")
+		}
+		start := p.index
+		for next := p.take(); next >= 0; next = p.take() {
+			if next != '}' {
+				continue
+			}
+			name := string(p.input[start : p.index-1])
+			value, ok := javaCodePointOf(name)
+			if !ok {
+				return patternAtom{}, fmt.Errorf("unknown Java character name %q", name)
+			}
+			if value >= 0xd800 && value <= 0xdfff {
+				return patternAtom{}, fmt.Errorf("%w: isolated UTF-16 surrogate", ErrUnsupportedRegex)
+			}
+			return literalAtom(value), nil
+		}
+		return patternAtom{}, fmt.Errorf("unclosed Java character name")
 	}
 	if strings.ContainsRune("dDsSwWhHvV", cp) {
 		var set runeSet
@@ -507,8 +525,8 @@ func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 				return patternAtom{}, fmt.Errorf("%w: grapheme boundary", ErrUnsupportedRegex)
 			}
 			return patternAtom{regex: p.wordBoundary(cp == 'B')}, nil
-		case 'X', 'N':
-			return patternAtom{}, fmt.Errorf("%w: Unicode grapheme/name escape", ErrUnsupportedRegex)
+		case 'X':
+			return patternAtom{}, fmt.Errorf("%w: Unicode grapheme escape", ErrUnsupportedRegex)
 		}
 	}
 	switch cp {

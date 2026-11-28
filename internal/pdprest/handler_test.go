@@ -66,12 +66,20 @@ func TestPDPAuthorization(t *testing.T) {
 	owner := strings.Replace(access, `"name":"table:analytics/public/orders"`, `"name":"table:analytics/public/orders","attributes":{"OWNER":"alice"}`, 1)
 	multi := `{"user":{"name":"alice"},"accesses":[` + strings.Replace(access, `,"insert"`, "", 1) + `,` + owner + `],` + ctx + `}`
 	post("authorizeMulti", multi, "alice", local, 403)
+	post("authorizeMulti", multi, "sql-worker", local, 200)
 	var m authz.MultiResult
 	if err := json.Unmarshal(post("authorizeMulti", multi, "global-worker", local, 200), &m); err != nil || m.Decision != "PARTIAL" || len(m.Accesses) != 2 {
 		t.Fatal(m, err)
 	}
 	post("permissions", acl, "alice", local, 403)
 	post("permissions", acl, "sql-worker", local, 200)
+	post("permissions", acl, "global-worker", local, 200)
+	h, err = New(store, "gpdb_dev", caller, map[string][]string{"gpdb_dev": {"", " \t", "\u2003"}, "*": {" global-worker "}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	post("permissions", acl, "global-worker", local, 200)
+	post("permissions", acl, "sql-worker", local, 403)
 	post("authorize", single+single, "alice", local, 200)
 	post("authorize", strings.Replace(single, "table:analytics/public/orders", "bogus:orders", 1), "alice", local, 400)
 }

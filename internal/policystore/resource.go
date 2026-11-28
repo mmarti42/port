@@ -47,7 +47,7 @@ func (v View) Resource(name string) (model.AccessResource, error) {
 	if !known {
 		return model.AccessResource{}, fmt.Errorf("AUTHZ-400-00-009: %s: resource type not found", kind)
 	}
-	if !ok || strings.TrimSpace(value) == "" {
+	if !ok || model.JavaBlank(value) {
 		return model.AccessResource{}, errors.New("AUTHZ-400-00-016: invalid resource - empty")
 	}
 	elements := make(map[string]string, len(path))

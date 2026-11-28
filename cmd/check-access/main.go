@@ -26,6 +26,7 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 	users := flags.String("userstore", "", "optional RangerUserStore JSON file")
 	userResources := flags.String("userstore-resource-dir", "", "mounted classpath resources for Ranger multi-source user attributes")
 	rangerGroups := flags.Bool("use-ranger-groups", false, "add the user's Ranger groups to the request")
+	dedupStrings := flags.Bool("dedup-strings", true, "apply Ranger's user-store dedup.strings setting")
 	onlyGroups := flags.Bool("use-only-ranger-groups", false, "with -use-ranger-groups, replace the request groups")
 	kind := flags.String("type", "access", "Ranger policy type: access, datamask or rowfilter")
 	if err := flags.Parse(args); err != nil {
@@ -34,7 +35,7 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 	if *service == "" || *policies == "" || flags.NArg() != 0 {
 		return errors.New("usage: check-access -service NAME -policies FILE [-roles FILE] [-tags FILE] < request.json")
 	}
-	store, err := policystore.NewWithOptions(*service, policystore.Options{UseRangerGroups: *rangerGroups, UseOnlyRangerGroups: *onlyGroups, TagResourceDir: *tagResources})
+	store, err := policystore.NewWithOptions(*service, policystore.Options{UseRangerGroups: *rangerGroups, UseOnlyRangerGroups: *onlyGroups, TagResourceDir: *tagResources, DisableUserStoreStringDedup: !*dedupStrings})
 	if err != nil {
 		return err
 	}

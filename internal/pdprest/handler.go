@@ -67,7 +67,15 @@ func New(store *policystore.Store, service string, caller Caller, delegates map[
 	}
 	h := &Handler{store: store, service: service, caller: caller, delegates: map[string][]string{}}
 	for name, users := range delegates {
-		h.delegates[name] = slices.Clone(users)
+		if model.JavaBlank(name) {
+			continue
+		}
+		for _, user := range users {
+			user = strings.TrimFunc(user, func(r rune) bool { return r <= 0x20 })
+			if !model.JavaBlank(user) {
+				h.delegates[name] = append(h.delegates[name], user)
+			}
+		}
 	}
 	return h, nil
 }
@@ -79,7 +87,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodOptions {
-		serveOptions(w, r)
+		serveOptions(w, r, path)
+		return
+	}
+	if path == "/authz/application.wadl" {
+		serveWADL(w, r)
 		return
 	}
 	if r.Method != http.MethodPost {
@@ -102,8 +114,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) delegated(ctx *authz.Context, caller string) bool {
-	return ctx != nil && !model.JavaBlank(ctx.ServiceName) &&
-		(slices.Contains(h.delegates[ctx.ServiceName], caller) || slices.Contains(h.delegates["*"], caller))
+	if ctx == nil || model.JavaBlank(ctx.ServiceName) || model.JavaBlank(caller) {
+		return false
+	}
+	// Ranger adds wildcard delegation users to every service at initialization.
+	return slices.Contains(h.delegates[ctx.ServiceName], caller) || slices.Contains(h.delegates["*"], caller)
 }
 
 func (h *Handler) validateCaller(w http.ResponseWriter, caller string, user *authz.User, ctx *authz.Context, accesses ...*authz.Access) bool {

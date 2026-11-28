@@ -1,0 +1,15 @@
+{
+  "serviceName":"gpdb_dev","policyVersion":1,
+  "serviceDef":{
+    "id":101,"name":"greenplum",
+    "resources":[{"itemId":1,"name":"database","type":"string","level":1,"mandatory":true,"isValidLeaf":true}],
+    "accessTypes":[{"itemId":1,"name":"select"}],
+    "policyConditions":[{"itemId":1,"name":"expression","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator"}],
+    "contextEnrichers":[{"itemId":1,"name":"users","enricher":"org.apache.ranger.plugin.contextenricher.RangerUserStoreEnricher","enricherOptions":{"userStoreRetrieverClassName":"org.apache.ranger.plugin.contextenricher.RangerAdminUserStoreRetriever"}}]
+  },
+  "policies":[
+    {"id":851,"version":2,"name":"input name order","resources":{"database":{"values":["names"]}},"policyItems":[{"users":["z"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["String(ctx.getRequestContextAttribute('USERSTORE')).indexOf('users={z a }, groups={z a }, userGroupMapping={z[') >= 0"]}]}]},
+    {"id":852,"version":2,"name":"input membership order","resources":{"database":{"values":["membership"]}},"policyItems":[{"users":["z"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["String(ctx.getRequestContextAttribute('USERSTORE')).indexOf('z[z a ]') >= 0"]}]}]},
+    {"id":853,"version":2,"name":"user attribute","resources":{"database":{"values":["attribute"]}},"policyItems":[{"users":["z"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["USER.team == 'ops'"]}]}]}
+  ]
+}

@@ -5,6 +5,11 @@ set -eu
 cp='/oracle/pdp/classes:/oracle/pdp/lib/*:/oracle/classes:/oracle/resources:/oracle/lib/*:/oracle/jupiter.jar'
 java -cp "$cp" org.junit.platform.console.ConsoleLauncher execute \
     --disable-banner --disable-ansi-colors --details=summary --include-engine=junit-jupiter --fail-if-no-tests \
+    --select-class org.apache.ranger.authz.util.TestRangerResourceNameParser \
+    --select-class org.apache.ranger.pdp.RangerPdpStatsTest \
+    --select-class org.apache.ranger.pdp.config.RangerPdpConfigTest \
+    --select-class org.apache.ranger.pdp.security.HttpHeaderAuthNHandlerTest \
+    --select-class org.apache.ranger.pdp.security.KerberosAuthHandlerTest \
     --select-class org.apache.ranger.pdp.rest.RangerPdpRESTTest \
     --select-class org.apache.ranger.pdp.RangerPdpStatusServletTest \
     --select-class org.apache.ranger.pdp.security.RangerPdpRequestContextFilterTest \

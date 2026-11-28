@@ -3,6 +3,7 @@ testdata/apache/*.json -text -whitespace
 testdata/apache/validityscheduler/*.json -text -whitespace
 LICENSE.txt -text -whitespace
 NOTICE.txt -text -whitespace
+internal/requestprocessor/UNICODE-LICENSE.md -text -whitespace
 oracle/TestPolicyEngine.java -text -whitespace
 oracle/TestTagEnricher.java -text -whitespace
 testdata/apache/contextenricher/*.json -text -whitespace
