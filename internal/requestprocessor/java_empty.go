@@ -94,6 +94,12 @@ var wordSets = sync.OnceValue(func() wordCategories {
 	return wordCategories{mustSet("p:LD"), mustSet("p:Mn"), mustSet("u:WORD")}
 })
 
+// JavaWordBoundaries returns the UTF-16 offsets of the JDK 17 default \b
+// assertion, also used by Ranger's script MacroProcessor.
+func JavaWordBoundaries(units []uint16) []int {
+	return (&javaZeroWidth{}).wordPositions(units, false)
+}
+
 func javaCodePoint(units []uint16, pos int) rune {
 	c := rune(units[pos])
 	if c >= 0xd800 && c <= 0xdbff && pos+1 < len(units) && units[pos+1] >= 0xdc00 && units[pos+1] <= 0xdfff {

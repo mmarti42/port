@@ -1,4 +1,16 @@
 [
+  {"snapshot":"embedded/macro-boundaries.json","expectedDenials":["trailing-negative","plain-outside-group"],"cases":[
+    {"requestId":"trailing-mark","user":{"name":"reader","groups":["staff"]},"access":{"resource":{"name":"database:trailing-mark"},"permissions":["select"]}},
+    {"requestId":"leading-letter-mark","user":{"name":"reader","groups":["staff"]},"access":{"resource":{"name":"database:leading-letter-mark"},"permissions":["select"]}},
+    {"requestId":"leading-mark","user":{"name":"reader","groups":["staff"]},"access":{"resource":{"name":"database:leading-mark"},"permissions":["select"]}},
+    {"requestId":"underscore-mark","user":{"name":"reader","groups":["staff"]},"access":{"resource":{"name":"database:underscore-mark"},"permissions":["select"]}},
+    {"requestId":"two-marks","user":{"name":"reader","groups":["staff"]},"access":{"resource":{"name":"database:two-marks"},"permissions":["select"]}},
+    {"requestId":"supplementary-mark","user":{"name":"reader","groups":["staff"]},"access":{"resource":{"name":"database:supplementary-mark"},"permissions":["select"]}},
+    {"requestId":"fullwidth-letter","user":{"name":"reader","groups":["staff"]},"access":{"resource":{"name":"database:fullwidth-letter"},"permissions":["select"]}},
+    {"requestId":"plain","user":{"name":"reader","groups":["staff"]},"access":{"resource":{"name":"database:plain"},"permissions":["select"]}},
+    {"requestId":"trailing-negative","user":{"name":"reader","groups":["staff"]},"access":{"resource":{"name":"database:trailing-negative"},"permissions":["select"]}},
+    {"requestId":"plain-outside-group","user":{"name":"reader","groups":[]},"access":{"resource":{"name":"database:plain"},"permissions":["select"]}}
+  ]},
   {"snapshot":"embedded/typed-results.json","cases":[
     {"requestId":"missing","user":{"name":"missing"},"access":{"resource":{"name":"table:lab/public/orders"},"permissions":["select"]}},
     {"requestId":"null","user":{"name":"null"},"access":{"resource":{"name":"table:lab/public/orders"},"permissions":["select"]}},

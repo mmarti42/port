@@ -3,8 +3,9 @@ package policyevaluator
 import (
 	"regexp"
 	"strings"
-	"unicode"
 
+	"github.com/mmarti42/port/internal/jtext"
+	"github.com/mmarti42/port/internal/requestprocessor"
 	"github.com/mmarti42/port/internal/scriptcheck"
 )
 
@@ -26,31 +27,28 @@ func ExpandRowFilter(text string) string {
 // PrepareScript applies Ranger's raw-source macro and bracket rewrites before
 // parsing. MacroProcessor uses word boundaries even within string literals.
 func PrepareScript(source string) string {
-	var out strings.Builder
-	start := -1
-	writeWord := func(end int) {
-		word := source[start:end]
-		if replacement, ok := scriptcheck.RangerMacro(word); ok {
-			out.WriteString(replacement)
-		} else {
-			out.WriteString(word)
-		}
-		start = -1
+	// Every name in RangerRequestScriptEvaluator.getMacrosMap contains "_".
+	if !strings.Contains(source, "_") {
+		return ExpandRowFilter(source)
 	}
-	for i, r := range source {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' {
-			if start < 0 {
-				start = i
-			}
+	units := jtext.Units(source)
+	edges := requestprocessor.JavaWordBoundaries(units)
+	var out strings.Builder
+	last := 0
+	for i := 1; i < len(edges); i++ {
+		start, end := edges[i-1], edges[i]
+		if units[start] < 'A' || units[start] > 'Z' {
 			continue
 		}
-		if start >= 0 {
-			writeWord(i)
+		if replacement, ok := scriptcheck.RangerMacro(jtext.FromUnits(units[start:end])); ok {
+			out.WriteString(jtext.FromUnits(units[last:start]))
+			out.WriteString(replacement)
+			last = end
 		}
-		out.WriteRune(r)
 	}
-	if start >= 0 {
-		writeWord(len(source))
+	if last != 0 {
+		out.WriteString(jtext.FromUnits(units[last:]))
+		source = out.String()
 	}
-	return ExpandRowFilter(out.String())
+	return ExpandRowFilter(source)
 }

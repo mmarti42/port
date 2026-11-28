@@ -2198,7 +2198,15 @@
         "internal/scriptcheck"
       ],
       "nextCandidatePriority": "review-by-method",
-      "additionalFreeze": null,
+      "additionalFreeze": {
+        "status": "original-methods-passed-in-isolated-Docker",
+        "methods": ["testMacros"],
+        "sourcePath": "oracle/pdp/src/MacroProcessorTest.java",
+        "sourceSha256": "bcf56944378d5ba828b760dedcff11d27af35a6ea587b9fc03754e7edac636fe",
+        "evidence": ["oracle/pdp/verify-pdp", "testdata/greenplum/embedded/macro-boundaries.json"],
+        "commandRefs": ["registered-pdp"],
+        "sourceChanged": false
+      },
       "baselineCommandRefs": [],
       "uncoveredDeclaredMethods": [
         "testMacros"

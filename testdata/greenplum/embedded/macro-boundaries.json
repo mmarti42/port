@@ -1,0 +1,15 @@
+{
+  "serviceName":"gpdb_dev", "policyVersion":14,
+  "serviceDef":{"name":"greenplum","resources":[{"itemId":1,"name":"database","type":"string","level":1,"mandatory":true,"isValidLeaf":true}],"accessTypes":[{"itemId":1,"name":"select"}],"policyConditions":[{"itemId":1,"name":"expression","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator"}]},
+  "policies":[
+    {"id":9701,"version":4,"name":"trailing-mark","isAuditEnabled":true,"resources":{"database":{"values":["trailing-mark"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["'IS_IN_GROUṔ'.charAt(0) === 'I'"]}]}]},
+    {"id":9702,"version":4,"name":"leading-letter-mark","isAuditEnabled":true,"resources":{"database":{"values":["leading-letter-mark"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["'áIS_IN_GROUP'.indexOf('ctx.') < 0"]}]}]},
+    {"id":9703,"version":4,"name":"leading-mark","isAuditEnabled":true,"resources":{"database":{"values":["leading-mark"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["'́IS_IN_GROUP'.indexOf('ctx.') === 1"]}]}]},
+    {"id":9704,"version":4,"name":"underscore-mark","isAuditEnabled":true,"resources":{"database":{"values":["underscore-mark"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["'_́IS_IN_GROUP'.indexOf('ctx.') > 0"]}]}]},
+    {"id":9705,"version":4,"name":"two-marks","isAuditEnabled":true,"resources":{"database":{"values":["two-marks"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["'á̈IS_IN_GROUP'.indexOf('ctx.') < 0"]}]}]},
+    {"id":9706,"version":4,"name":"supplementary-mark","isAuditEnabled":true,"resources":{"database":{"values":["supplementary-mark"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["'𐐀́IS_IN_GROUP'.indexOf('ctx.') > 0"]}]}]},
+    {"id":9707,"version":4,"name":"fullwidth-letter","isAuditEnabled":true,"resources":{"database":{"values":["fullwidth-letter"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["'ＡIS_IN_GROUP'.indexOf('ctx.') < 0"]}]}]},
+    {"id":9708,"version":4,"name":"plain","isAuditEnabled":true,"resources":{"database":{"values":["plain"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["IS_IN_GROUP('staff')"]}]}]},
+    {"id":9709,"version":4,"name":"trailing-negative","isAuditEnabled":true,"resources":{"database":{"values":["trailing-negative"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["'IS_IN_GROUṔ'.indexOf('ctx.') >= 0"]}]}]}
+  ]
+}

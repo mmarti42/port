@@ -6,6 +6,8 @@
 
 ## Команды
 
+В `verify-pdp` запускается исходный `MacroProcessorTest.testMacros` с девятью подстановками из Apache. Дополнительный набор `parity` сверяет 10 полных ответов Greenplum для штатного макроса `IS_IN_GROUP` на границах слова JDK. [Исходный JUnit](../../oracle/pdp/src/MacroProcessorTest.java) · [Политики](../../testdata/greenplum/embedded/macro-boundaries.json)
+
 Переходы между тремя валидными схемами Greenplum проверяет `docker compose run --rm dev go test ./internal/authz -run TestValidTypedResourceTrees`. В общем Java-прогоне `ValidTypedTreeOracle` проверяет работу того же экземпляра Ranger и загрузку нового экземпляра из его кеша. [Определения и наблюдения](../../testdata/greenplum/embedded/valid-typed-trees.md)
 
 Для масок и фильтров отдельный Docker-прогон выполняет пять исходных методов Ranger. Общий `parity` сравнивает также полный ответ, низкоуровневые данные маски и фильтра при четырёх состояниях снимка. Проверяются 12 ранее взятых представлений политик. [Команды и сценарий](../../testdata/greenplum/embedded/typed-results.md)

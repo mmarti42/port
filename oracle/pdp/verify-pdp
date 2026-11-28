@@ -51,6 +51,7 @@ java -cp "/fixtures:/oracle/extra:$cp" org.junit.runner.JUnitCore \
     org.apache.ranger.plugin.policyengine.TestRangerSecurityZoneMatcher \
     org.apache.ranger.plugin.conditionevaluator.RangerCustomConditionMatcherTest \
     org.apache.ranger.plugin.util.RangerTimeRangeCheckerTest \
+    org.apache.ranger.plugin.util.MacroProcessorTest \
     org.apache.ranger.plugin.resourcematcher.RangerAbstractResourceMatcherTest \
     org.apache.ranger.plugin.resourcematcher.RangerDefaultResourceMatcherTest \
     org.apache.ranger.plugin.resourcematcher.RangerPathResourceMatcherTest \
