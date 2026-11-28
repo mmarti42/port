@@ -12,23 +12,27 @@ import (
 
 	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/policyengine"
+	"github.com/mmarti42/port/internal/policystore"
 )
 
 type scenario struct {
-	Name    string              `json:"name"`
-	Request model.AccessRequest `json:"request"`
-	Result  struct {
+	Name             string              `json:"name"`
+	EmptyServiceTags bool                `json:"emptyServiceTags"`
+	Request          model.AccessRequest `json:"request"`
+	Result           struct {
 		Allowed *bool `json:"isAllowed"`
 		Audited *bool `json:"isAudited"`
 	} `json:"result"`
 }
 
 type suite struct {
-	ServiceDef model.ServiceDef    `json:"serviceDef"`
-	Policies   []model.Policy      `json:"policies"`
-	UserRoles  map[string][]string `json:"userRoles"`
-	GroupRoles map[string][]string `json:"groupRoles"`
-	Tests      []scenario          `json:"tests"`
+	ServiceName string              `json:"serviceName"`
+	ServiceTags json.RawMessage     `json:"serviceTags"`
+	ServiceDef  model.ServiceDef    `json:"serviceDef"`
+	Policies    []model.Policy      `json:"policies"`
+	UserRoles   map[string][]string `json:"userRoles"`
+	GroupRoles  map[string][]string `json:"groupRoles"`
+	Tests       []scenario          `json:"tests"`
 }
 
 type key struct{ Suite, Name string }
@@ -93,14 +97,18 @@ func versionValue(version *int64) any {
 }
 
 func compareFixture(path string, oracle map[key]model.AccessResult, w io.Writer) (int, int, error) {
-	var input suite
-	if err := readJSON(path, &input); err != nil {
+	data, err := os.ReadFile(path)
+	if err != nil {
 		return 0, 0, err
+	}
+	var input suite
+	if err := json.Unmarshal(data, &input); err != nil {
+		return 0, 0, fmt.Errorf("%s: %w", path, err)
 	}
 	if len(input.Tests) == 0 || input.ServiceDef.Name == "" {
 		return 0, 0, fmt.Errorf("%s: missing service definition or scenarios", path)
 	}
-	engine, err := policyengine.New(input.ServiceDef, input.Policies, input.UserRoles, input.GroupRoles)
+	evaluate, err := fixtureEvaluator(data, input)
 	if err != nil {
 		return 0, 0, fmt.Errorf("%s: %w", path, err)
 	}
@@ -115,7 +123,7 @@ func compareFixture(path string, oracle map[key]model.AccessResult, w io.Writer)
 		if test.Result.Allowed == nil || test.Result.Audited == nil {
 			return count, diffs, fmt.Errorf("incomplete Apache expectation for %v", k)
 		}
-		result, err := engine.Evaluate(test.Request)
+		result, err := evaluate(test)
 		if err != nil {
 			return count, diffs, fmt.Errorf("%v: %w", k, err)
 		}
@@ -131,6 +139,41 @@ func compareFixture(path string, oracle map[key]model.AccessResult, w io.Writer)
 		count++
 	}
 	return count, diffs, nil
+}
+
+func fixtureEvaluator(document []byte, input suite) (func(scenario) (model.AccessResult, error), error) {
+	if input.ServiceTags == nil {
+		engine, err := policyengine.New(input.ServiceDef, input.Policies, input.UserRoles, input.GroupRoles)
+		if err != nil {
+			return nil, err
+		}
+		return func(test scenario) (model.AccessResult, error) { return engine.Evaluate(test.Request) }, nil
+	}
+	// The Greenplum fixture contains real ServicePolicies and ServiceTags wire
+	// documents. Drive the same installation and enrichment path as check-access.
+	emptyTags, err := json.Marshal(struct {
+		ServiceName string `json:"serviceName"`
+	}{input.ServiceName})
+	if err != nil {
+		return nil, err
+	}
+	var stores [2]*policystore.Store
+	for i, tags := range []json.RawMessage{input.ServiceTags, emptyTags} {
+		store, err := policystore.New(input.ServiceName)
+		if err != nil {
+			return nil, err
+		}
+		if err := store.InstallDocuments(policystore.Documents{Policies: document, Tags: tags}); err != nil {
+			return nil, err
+		}
+		stores[i] = store
+	}
+	return func(test scenario) (model.AccessResult, error) {
+		if test.EmptyServiceTags {
+			return stores[1].Evaluate(test.Request)
+		}
+		return stores[0].Evaluate(test.Request)
+	}, nil
 }
 
 func run(oraclePath string, paths []string, w io.Writer) error {
@@ -163,9 +206,17 @@ func run(oraclePath string, paths []string, w io.Writer) error {
 
 func main() {
 	oraclePath := flag.String("oracle", "/results/java.json", "JSON observations from the pinned Java engine")
+	tagFixture := flag.String("tag-fixture", "", "Apache TestTagEnricher fixture")
+	tagOracle := flag.String("tag-oracle", "/results/java-tags.json", "tag assignments observed by the Java oracle")
 	flag.Parse()
 	if err := run(*oraclePath, flag.Args(), os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
+	}
+	if *tagFixture != "" {
+		if err := compareTagMatches(*tagFixture, *tagOracle, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 	}
 }

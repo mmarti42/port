@@ -14,6 +14,8 @@ import (
 // RangerPolicyEngine owns the compiled resource policies for one service.
 type RangerPolicyEngine struct {
 	policies              []*policyevaluator.RangerDefaultPolicyEvaluator
+	tagPolicies           []*policyevaluator.RangerDefaultPolicyEvaluator
+	hasTagRepository      bool
 	schema                *policyevaluator.ServiceSchema
 	userRoles, groupRoles map[string][]string
 }
@@ -47,8 +49,13 @@ func cloneRoles(src map[string][]string) map[string][]string {
 }
 
 // Evaluate follows RangerPolicyEngineImpl.evaluatePoliciesForOneAccessTypeNoAudit
-// with the default audit mode and no tag repository or fallback provider.
+// with the default audit mode and no fallback provider.
 func (e *RangerPolicyEngine) Evaluate(request model.AccessRequest) (model.AccessResult, error) {
+	return e.EvaluateWithTags(request, nil)
+}
+
+// EvaluateWithTags receives the effective resource tags from RangerTagEnricher.
+func (e *RangerPolicyEngine) EvaluateWithTags(request model.AccessRequest, tags []model.TagForEval) (model.AccessResult, error) {
 	if err := e.schema.ValidateRequest(request); err != nil {
 		return model.AccessResult{}, err
 	}
@@ -63,13 +70,8 @@ func (e *RangerPolicyEngine) Evaluate(request model.AccessRequest) (model.Access
 		}
 	}
 	request.AccessType = strings.ToLower(request.AccessType)
-	result := model.AccessResult{PolicyID: -1}
-	if len(e.policies) == 0 {
-		// createAccessResult audits a request to an empty resource repository.
-		result.IsAudited = true
-		return result, nil
-	}
-	var winningPriority int
+	request.Tags = tags
+	request.CurrentTag = nil
 	var anyAccess *anyAccessState
 	if request.IsAny() {
 		anyAccess = &anyAccessState{accesses: e.schema.AccessTypes(), decisions: map[string]accessDecision{}}
@@ -78,11 +80,24 @@ func (e *RangerPolicyEngine) Evaluate(request model.AccessRequest) (model.Access
 	if request.AccessTime != nil {
 		at = request.AccessTime.Time
 	}
+	request.AccessTime = &model.AccessTime{Time: at}
+	result, winningPriority, err := e.evaluateTags(&request, anyAccess, at)
+	if err != nil {
+		return model.AccessResult{}, err
+	}
+	if len(e.policies) == 0 {
+		if !e.hasTagRepository {
+			result.IsAudited = true
+		}
+		return result, nil
+	}
+	deniedByTag := result.IsAccessDetermined && !result.IsAllowed
+	result.IsAccessDetermined = false
 	for _, policy := range e.policies {
 		if !policy.IsApplicable(at) {
 			continue
 		}
-		if result.IsAllowed && policy.Priority < winningPriority {
+		if (deniedByTag && policy.Priority <= winningPriority) || (result.IsAllowed && policy.Priority < winningPriority) {
 			result.IsAccessDetermined = true
 		}
 		if result.IsAccessDetermined && result.IsAudited {
@@ -99,29 +114,33 @@ func (e *RangerPolicyEngine) Evaluate(request model.AccessRequest) (model.Access
 		if result.IsAccessDetermined {
 			continue
 		}
-		source := policy
-		var decision policyevaluator.Decision
-		if anyAccess != nil {
-			var composite accessDecision
-			composite, err = anyAccess.evaluate(policy, request, match)
-			decision, source = composite.decision, composite.policy
-		} else {
-			decision, err = decideAccess(policy, request, match)
-		}
+		out, err := evaluateItemAccess(policy, request, match, anyAccess)
 		if err != nil {
 			return model.AccessResult{}, err
 		}
-		if decision == policyevaluator.Deny || (decision == policyevaluator.Allow && (!result.IsAllowed || anyAccess != nil)) {
-			result.IsAllowed = decision == policyevaluator.Allow
-			result.PolicyID, result.PolicyVersion = source.Origin()
-			winningPriority = source.Priority
-		}
-		if decision == policyevaluator.Deny || (result.IsAllowed && !policy.HasDeny) {
-			result.IsAccessDetermined = true
-		}
+		applyDecision(&result, &winningPriority, policy, out, anyAccess != nil)
 	}
 	// With a non-empty resource repository and fallback disabled, an
 	// unmatched request becomes a determined denial with policy ID -1.
 	result.IsAccessDetermined = true
 	return result, nil
+}
+
+func evaluateItemAccess(p *policyevaluator.RangerDefaultPolicyEvaluator, r model.AccessRequest, match policyevaluator.MatchType, anyAccess *anyAccessState) (accessDecision, error) {
+	if anyAccess != nil {
+		return anyAccess.evaluate(p, r, match)
+	}
+	d, err := decideAccess(p, r, match)
+	return accessDecision{d, p}, err
+}
+
+func applyDecision(result *model.AccessResult, priority *int, p *policyevaluator.RangerDefaultPolicyEvaluator, out accessDecision, composite bool) {
+	if out.decision == policyevaluator.Deny || (out.decision == policyevaluator.Allow && (!result.IsAllowed || composite)) {
+		result.IsAllowed = out.decision == policyevaluator.Allow
+		result.PolicyID, result.PolicyVersion = out.policy.Origin()
+		*priority = out.policy.Priority
+	}
+	if out.decision == policyevaluator.Deny || (result.IsAllowed && !p.HasDeny) {
+		result.IsAccessDetermined = true
+	}
 }

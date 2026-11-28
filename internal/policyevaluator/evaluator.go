@@ -123,14 +123,19 @@ func Compare(a, b *RangerDefaultPolicyEvaluator) int {
 	return strings.Compare(a.name, b.name)
 }
 
-func (e *RangerDefaultPolicyEvaluator) Applies(r model.AccessRequest) (MatchType, error) {
+func (e *RangerDefaultPolicyEvaluator) ResourceMatch(resource model.AccessResource) MatchType {
 	match := None
 	for _, set := range e.resources {
-		match = max(match, set.matchType(r.Resource.Elements))
+		match = max(match, set.matchType(resource.Elements))
 		if match == Self {
 			break
 		}
 	}
+	return match
+}
+
+func (e *RangerDefaultPolicyEvaluator) Applies(r model.AccessRequest) (MatchType, error) {
+	match := e.ResourceMatch(r.Resource)
 	if match == None || (match == Descendant && !r.IsAny() && r.ResourceMatchingScope != "SELF_OR_DESCENDANTS") {
 		return None, nil
 	}

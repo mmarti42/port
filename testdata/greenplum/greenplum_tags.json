@@ -1,0 +1,449 @@
+{
+  "serviceName": "gpdb_dev",
+  "serviceId": 100,
+  "policyVersion": 11,
+  "serviceDef": {
+    "id": 100,
+    "name": "greenplum",
+    "options": {"enableDenyAndExceptionsInPolicies": "true"},
+    "resources": [
+      {
+        "itemId": 1,
+        "name": "database",
+        "type": "string",
+        "level": 10,
+        "mandatory": true,
+        "isValidLeaf": false
+      },
+      {
+        "itemId": 2,
+        "name": "schema",
+        "type": "string",
+        "level": 20,
+        "parent": "database",
+        "mandatory": true,
+        "isValidLeaf": false
+      },
+      {
+        "itemId": 3,
+        "name": "table",
+        "type": "string",
+        "level": 30,
+        "parent": "schema",
+        "mandatory": true,
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [{"itemId": 1, "name": "select"}, {"itemId": 2, "name": "insert"}]
+  },
+  "policies": [
+    {
+      "id": 101,
+      "version": 1,
+      "name": "reader grant",
+      "policyType": 0,
+      "policyPriority": 0,
+      "isEnabled": true,
+      "isAuditEnabled": false,
+      "resources": {
+        "database": {"values": ["lab"]},
+        "schema": {"values": ["public"]},
+        "table": {"values": ["plain", "scheduled", "held", "bad-date", "missing-attr"]}
+      },
+      "policyItems": [{"groups": ["public"], "accesses": [{"type": "select", "isAllowed": true}]}]
+    },
+    {
+      "id": 102,
+      "version": 2,
+      "name": "emergency override",
+      "policyType": 0,
+      "policyPriority": 1,
+      "isEnabled": true,
+      "isAuditEnabled": false,
+      "resources": {
+        "database": {"values": ["lab"]},
+        "schema": {"values": ["public"]},
+        "table": {"values": ["emergency"]}
+      },
+      "policyItems": [{"groups": ["public"], "accesses": [{"type": "select", "isAllowed": true}]}]
+    },
+    {
+      "id": 103,
+      "version": 3,
+      "name": "resource deny",
+      "policyType": 0,
+      "policyPriority": 0,
+      "isEnabled": true,
+      "isAuditEnabled": false,
+      "resources": {
+        "database": {"values": ["lab"]},
+        "schema": {"values": ["public"]},
+        "table": {"values": ["blocked", "priority-grant"]}
+      },
+      "denyPolicyItems": [{"groups": ["public"], "accesses": [{"type": "select", "isAllowed": true}]}]
+    }
+  ],
+  "tagPolicies": {
+    "serviceName": "gpdb_tags",
+    "serviceId": 200,
+    "policyVersion": 12,
+    "serviceDef": {
+      "id": 200,
+      "name": "tag",
+      "options": {"enableDenyAndExceptionsInPolicies": "true"},
+      "resources": [
+        {
+          "itemId": 1,
+          "name": "tag",
+          "type": "string",
+          "level": 1,
+          "mandatory": true,
+          "isValidLeaf": true
+        }
+      ],
+      "accessTypes": [{"itemId": 1, "name": "greenplum:select"}, {"itemId": 2, "name": "greenplum:insert"}],
+      "policyConditions": [
+        {
+          "itemId": 1,
+          "name": "accessed-after-expiry",
+          "evaluator": "org.apache.ranger.plugin.conditionevaluator.RangerScriptTemplateConditionEvaluator",
+          "evaluatorOptions": {"scriptTemplate": "ctx.isAccessedAfter('expiry_date');"}
+        }
+      ]
+    },
+    "serviceConfig": {"ranger.plugin.audit.filters": "[{\"accessResult\":\"DENIED\",\"isAudited\":true}]"},
+    "policies": [
+      {
+        "id": 201,
+        "version": 1,
+        "name": "expired data",
+        "policyType": 0,
+        "policyPriority": 0,
+        "isEnabled": true,
+        "isAuditEnabled": false,
+        "resources": {"tag": {"values": ["EXPIRES_ON"]}},
+        "denyPolicyItems": [
+          {
+            "groups": ["public"],
+            "accesses": [{"type": "greenplum:select", "isAllowed": true}],
+            "conditions": [{"type": "accessed-after-expiry", "values": ["yes"]}]
+          }
+        ]
+      },
+      {
+        "id": 202,
+        "version": 2,
+        "name": "published data",
+        "policyType": 0,
+        "policyPriority": 0,
+        "isEnabled": true,
+        "isAuditEnabled": false,
+        "resources": {"tag": {"values": ["PUBLISHED"]}},
+        "policyItems": [{"groups": ["public"], "accesses": [{"type": "greenplum:select", "isAllowed": true}]}]
+      },
+      {
+        "id": 203,
+        "version": 3,
+        "name": "hold override",
+        "policyType": 0,
+        "policyPriority": 1,
+        "isEnabled": true,
+        "isAuditEnabled": true,
+        "resources": {"tag": {"values": ["HOLD"]}},
+        "denyPolicyItems": [{"groups": ["public"], "accesses": [{"type": "greenplum:select", "isAllowed": true}]}]
+      },
+      {
+        "id": 204,
+        "version": 4,
+        "name": "release override",
+        "policyType": 0,
+        "policyPriority": 1,
+        "isEnabled": true,
+        "isAuditEnabled": false,
+        "resources": {"tag": {"values": ["VIP"]}},
+        "policyItems": [{"groups": ["public"], "accesses": [{"type": "greenplum:select", "isAllowed": true}]}]
+      }
+    ]
+  },
+  "serviceTags": {
+    "serviceName": "gpdb_dev",
+    "tagVersion": 7,
+    "isDelta": false,
+    "tags": {
+      "1": {"id": 1, "type": "EXPIRES_ON", "attributes": {"expiry_date": "2025/02/01"}},
+      "2": {"id": 2, "type": "PUBLISHED", "attributes": {}},
+      "3": {"id": 3, "type": "HOLD", "attributes": {}},
+      "4": {"id": 4, "type": "VIP", "attributes": {}},
+      "5": {"id": 5, "type": "EXPIRES_ON", "attributes": {"expiry_date": "invalid-date"}},
+      "6": {"id": 6, "type": "EXPIRES_ON", "attributes": {}},
+      "7": {
+        "id": 7,
+        "type": "PUBLISHED",
+        "attributes": {"window": "billing"},
+        "validityPeriods": [{"startTime": "2025/02/01 00:00:00", "endTime": "2025/02/01 00:01:00", "timeZone": "UTC"}]
+      },
+      "8": {
+        "id": 8,
+        "type": "UNASSIGNED",
+        "attributes": {"source": "fixture"},
+        "validityPeriods": [{"startTime": "2024/01/01 00:00:00", "endTime": "2024/02/01 00:00:00", "timeZone": "UTC"}]
+      }
+    },
+    "serviceResources": [
+      {
+        "id": 21,
+        "serviceName": "gpdb_dev",
+        "resourceElements": {
+          "database": {"values": ["lab"]},
+          "schema": {"values": ["public"]},
+          "table": {"values": ["scheduled", "emergency"]}
+        }
+      },
+      {
+        "id": 22,
+        "serviceName": "gpdb_dev",
+        "resourceElements": {
+          "database": {"values": ["lab"]},
+          "schema": {"values": ["public"]},
+          "table": {"values": ["published", "blocked"]}
+        }
+      },
+      {
+        "id": 23,
+        "serviceName": "gpdb_dev",
+        "resourceElements": {
+          "database": {"values": ["lab"]},
+          "schema": {"values": ["public"]},
+          "table": {"values": ["held"]}
+        }
+      },
+      {
+        "id": 24,
+        "serviceName": "gpdb_dev",
+        "resourceElements": {
+          "database": {"values": ["lab"]},
+          "schema": {"values": ["public"]},
+          "table": {"values": ["priority-grant"]}
+        }
+      },
+      {
+        "id": 25,
+        "serviceName": "gpdb_dev",
+        "resourceElements": {
+          "database": {"values": ["lab"]},
+          "schema": {"values": ["public"]},
+          "table": {"values": ["bad-date"]}
+        }
+      },
+      {
+        "id": 26,
+        "serviceName": "gpdb_dev",
+        "resourceElements": {
+          "database": {"values": ["lab"]},
+          "schema": {"values": ["public"]},
+          "table": {"values": ["missing-attr"]}
+        }
+      },
+      {
+        "id": 27,
+        "serviceName": "gpdb_dev",
+        "resourceElements": {
+          "database": {"values": ["lab"]},
+          "schema": {"values": ["public"]},
+          "table": {"values": ["release_window"]}
+        }
+      }
+    ],
+    "resourceToTagIds": {"21": [1], "22": [2], "23": [3], "24": [4], "25": [5], "26": [6], "27": [7]}
+  },
+  "tests": [
+    {
+      "name": "Just before tag validity starts",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "accessTime": "2025-01-31T23:59:59.999Z",
+        "resource": {"elements": {"database": "lab", "schema": "public", "table": "release_window"}}
+      },
+      "expectedTags": [],
+      "result": {"isAllowed": false, "isAudited": false, "policyId": -1}
+    },
+    {
+      "name": "First millisecond of the tag validity period",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "accessTime": "2025-02-01T00:00:00.000Z",
+        "resource": {"elements": {"database": "lab", "schema": "public", "table": "release_window"}}
+      },
+      "expectedTags": ["PUBLISHED"],
+      "result": {"isAllowed": true, "isAudited": false, "policyId": 202}
+    },
+    {
+      "name": "Last millisecond of the tag validity period",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "accessTime": "2025-02-01T00:01:00.000Z",
+        "resource": {"elements": {"database": "lab", "schema": "public", "table": "release_window"}}
+      },
+      "expectedTags": ["PUBLISHED"],
+      "result": {"isAllowed": true, "isAudited": false, "policyId": 202}
+    },
+    {
+      "name": "Outside the completed tag validity period",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "accessTime": "2025-02-01T00:01:00.001Z",
+        "resource": {"elements": {"database": "lab", "schema": "public", "table": "release_window"}}
+      },
+      "expectedTags": [],
+      "result": {"isAllowed": false, "isAudited": false, "policyId": -1}
+    },
+    {
+      "name": "No tag on a granted table",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "accessTime": "2025-02-01T00:00:00.001Z",
+        "resource": {"elements": {"database": "lab", "schema": "public", "table": "plain"}}
+      },
+      "expectedTags": [],
+      "result": {"isAllowed": true, "isAudited": false, "policyId": 101}
+    },
+    {
+      "name": "No tag and no resource policy",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "accessTime": "2025-02-01T00:00:00.001Z",
+        "resource": {"elements": {"database": "lab", "schema": "public", "table": "unknown"}}
+      },
+      "expectedTags": [],
+      "result": {"isAllowed": false, "isAudited": false, "policyId": -1}
+    },
+    {
+      "name": "Before expiry the resource grants",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "accessTime": "2025-01-31T23:59:59.999Z",
+        "resource": {"elements": {"database": "lab", "schema": "public", "table": "scheduled"}}
+      },
+      "expectedTags": ["EXPIRES_ON"],
+      "result": {"isAllowed": true, "isAudited": false, "policyId": 101}
+    },
+    {
+      "name": "At expiry the tag denies and audit filter records the denial",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "accessTime": "2025-02-01T00:00:00.000Z",
+        "resource": {"elements": {"database": "lab", "schema": "public", "table": "scheduled"}}
+      },
+      "expectedTags": ["EXPIRES_ON"],
+      "result": {"isAllowed": false, "isAudited": true, "policyId": 201}
+    },
+    {
+      "name": "After expiry the tag beats the normal grant",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "accessTime": "2025-02-01T00:00:00.001Z",
+        "resource": {"elements": {"database": "lab", "schema": "public", "table": "scheduled"}}
+      },
+      "expectedTags": ["EXPIRES_ON"],
+      "result": {"isAllowed": false, "isAudited": true, "policyId": 201}
+    },
+    {
+      "name": "Resource override beats an expired tag",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "accessTime": "2025-02-01T00:00:00.001Z",
+        "resource": {"elements": {"database": "lab", "schema": "public", "table": "emergency"}}
+      },
+      "expectedTags": ["EXPIRES_ON"],
+      "result": {"isAllowed": true, "isAudited": false, "policyId": 102}
+    },
+    {
+      "name": "Normal resource deny beats normal tag permit",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "accessTime": "2025-02-01T00:00:00.001Z",
+        "resource": {"elements": {"database": "lab", "schema": "public", "table": "blocked"}}
+      },
+      "expectedTags": ["PUBLISHED"],
+      "result": {"isAllowed": false, "isAudited": true, "policyId": 103}
+    },
+    {
+      "name": "Tag alone grants access",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "accessTime": "2025-02-01T00:00:00.001Z",
+        "resource": {"elements": {"database": "lab", "schema": "public", "table": "published"}}
+      },
+      "expectedTags": ["PUBLISHED"],
+      "result": {"isAllowed": true, "isAudited": false, "policyId": 202}
+    },
+    {
+      "name": "Tag override denies a resource grant",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "accessTime": "2025-02-01T00:00:00.001Z",
+        "resource": {"elements": {"database": "lab", "schema": "public", "table": "held"}}
+      },
+      "expectedTags": ["HOLD"],
+      "result": {"isAllowed": false, "isAudited": true, "policyId": 203}
+    },
+    {
+      "name": "Tag override grants despite a resource deny",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "accessTime": "2025-02-01T00:00:00.001Z",
+        "resource": {"elements": {"database": "lab", "schema": "public", "table": "priority-grant"}}
+      },
+      "expectedTags": ["VIP"],
+      "result": {"isAllowed": true, "isAudited": false, "policyId": 204}
+    },
+    {
+      "name": "Malformed expiry attribute denies",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "accessTime": "2025-01-31T23:59:59.999Z",
+        "resource": {"elements": {"database": "lab", "schema": "public", "table": "bad-date"}}
+      },
+      "expectedTags": ["EXPIRES_ON"],
+      "result": {"isAllowed": false, "isAudited": true, "policyId": 201}
+    },
+    {
+      "name": "Missing expiry attribute denies",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "accessTime": "2025-01-31T23:59:59.999Z",
+        "resource": {"elements": {"database": "lab", "schema": "public", "table": "missing-attr"}}
+      },
+      "expectedTags": ["EXPIRES_ON"],
+      "result": {"isAllowed": false, "isAudited": true, "policyId": 201}
+    },
+    {
+      "name": "An explicit empty tag snapshot clears the expiry assignment",
+      "emptyServiceTags": true,
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "accessTime": "2025-02-01T00:00:00.001Z",
+        "resource": {"elements": {"database": "lab", "schema": "public", "table": "scheduled"}}
+      },
+      "expectedTags": [],
+      "result": {"isAllowed": true, "isAudited": false, "policyId": 101}
+    }
+  ]
+}

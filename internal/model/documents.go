@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 )
 
 // ModelObject contains the metadata inherited from RangerBaseModelObject.
@@ -76,6 +77,38 @@ type RecurrenceSchedule struct {
 	DayOfWeek  string `json:"dayOfWeek"`
 	Month      string `json:"month"`
 	Year       string `json:"year"`
+}
+
+// Gson accepts both strings and JSON integers for Ranger recurrence expressions.
+func (s *RecurrenceSchedule) UnmarshalJSON(raw []byte) error {
+	var parts struct{ Minute, Hour, DayOfMonth, DayOfWeek, Month, Year json.RawMessage }
+	if err := json.Unmarshal(raw, &parts); err != nil {
+		return err
+	}
+	var next RecurrenceSchedule
+	for _, field := range []struct {
+		raw  json.RawMessage
+		dest *string
+	}{
+		{parts.Minute, &next.Minute}, {parts.Hour, &next.Hour}, {parts.DayOfMonth, &next.DayOfMonth},
+		{parts.DayOfWeek, &next.DayOfWeek}, {parts.Month, &next.Month}, {parts.Year, &next.Year},
+	} {
+		if len(field.raw) == 0 || string(field.raw) == "null" {
+			continue
+		}
+		if field.raw[0] == '"' {
+			if err := json.Unmarshal(field.raw, field.dest); err != nil {
+				return err
+			}
+		} else {
+			if _, err := strconv.ParseInt(string(field.raw), 10, 32); err != nil {
+				return fmt.Errorf("invalid recurrence field %s: %w", field.raw, err)
+			}
+			*field.dest = string(field.raw)
+		}
+	}
+	*s = next
+	return nil
 }
 
 type ValidityInterval struct {

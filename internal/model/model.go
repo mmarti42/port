@@ -112,7 +112,17 @@ type AccessResource struct {
 	Elements  map[string]string `json:"elements"`
 	OwnerUser *string           `json:"ownerUser"`
 }
+
+// TagForEval is a RangerTagForEval selected by the resource tag enricher.
+type TagForEval struct {
+	Type       string            `json:"type"`
+	Attributes map[string]string `json:"attributes,omitempty"`
+	MatchType  string            `json:"matchType"`
+}
 type AccessRequest struct {
+	Action                  string         `json:"action,omitempty"`
+	CurrentTag              *TagForEval    `json:"-"`
+	Tags                    []TagForEval   `json:"-"`
 	Resource                AccessResource `json:"resource"`
 	AccessTime              *AccessTime    `json:"accessTime,omitempty"`
 	AccessType              string         `json:"accessType"`

@@ -17,4 +17,4 @@ COPY --from=build /parity /usr/local/bin/compare-ranger
 COPY testdata/apache/ /fixtures/
 COPY testdata/greenplum/ /fixtures/
 RUN mkdir -p /results
-ENTRYPOINT ["/bin/sh", "-ec", "ranger-oracle && exec compare-ranger -oracle /results/java.json /fixtures/*.json"]
+ENTRYPOINT ["/bin/sh", "-ec", "ranger-oracle && exec compare-ranger -oracle /results/java.json -tag-fixture /fixtures/contextenricher/test_tagenricher_hive.json /fixtures/*.json"]

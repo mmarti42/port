@@ -60,6 +60,10 @@ public final class Oracle {
             runSuite(ObservedPolicyEngineTest.class, method);
         }
         runSuite(ObservedPolicyEngineTest.class, "testGreenplumAccess");
+        runSuite(org.apache.ranger.plugin.contextenricher.TestTagEnricher.class, "testTagEnricher_hive");
+        runSuite(org.apache.ranger.plugin.contextenricher.TestTagEnricher.class, "testRangerTagsForEvalSort");
+        runSuite(TagsOracle.class, "observeApacheTagMatches");
+        runSuite(TagsOracle.class, "greenplumTagPolicies");
         for (String method : List.of("testValiditySchedulerInvalid", "testValiditySchedulerValid",
                 "testValiditySchedulerApplicable")) {
             runSuite(TestPolicyEngine.class, method);

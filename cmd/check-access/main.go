@@ -19,11 +19,12 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 	service := flags.String("service", "", "expected Ranger service name")
 	policies := flags.String("policies", "", "full ServicePolicies JSON file")
 	roles := flags.String("roles", "", "optional RangerRoles JSON file")
+	tags := flags.String("tags", "", "full ServiceTags JSON file for tag-based policies")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if *service == "" || *policies == "" || flags.NArg() != 0 {
-		return errors.New("usage: check-access -service NAME -policies FILE [-roles FILE] < request.json")
+		return errors.New("usage: check-access -service NAME -policies FILE [-roles FILE] [-tags FILE] < request.json")
 	}
 	store, err := policystore.New(*service)
 	if err != nil {
@@ -40,7 +41,14 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 			return err
 		}
 	}
-	if err := store.Install(policyData, roleData); err != nil {
+	var tagData []byte
+	if *tags != "" {
+		tagData, err = os.ReadFile(*tags)
+		if err != nil {
+			return err
+		}
+	}
+	if err := store.InstallDocuments(policystore.Documents{Policies: policyData, Roles: roleData, Tags: tagData}); err != nil {
 		return fmt.Errorf("install snapshot: %w", err)
 	}
 	decoder := json.NewDecoder(input)

@@ -13,12 +13,13 @@ import (
 
 const defaultMatcher = "org.apache.ranger.plugin.resourcematcher.RangerDefaultResourceMatcher"
 const scriptEvaluator = "org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator"
+const templateEvaluator = "org.apache.ranger.plugin.conditionevaluator.RangerScriptTemplateConditionEvaluator"
 
 // ServiceSchema holds field, access and condition definitions supplied by Ranger.
 type ServiceSchema struct {
 	resources   map[string]resourceDef
 	grants      map[string][]string
-	conditions  map[string]bool
+	conditions  map[string]model.ConditionDef
 	enableDeny  bool
 	accessOrder []string
 }
@@ -29,15 +30,19 @@ type resourceDef struct {
 }
 
 func NewServiceSchema(def model.ServiceDef) (*ServiceSchema, error) {
-	s := &ServiceSchema{resources: map[string]resourceDef{}, grants: map[string][]string{}, conditions: map[string]bool{}, enableDeny: true}
+	s := &ServiceSchema{resources: map[string]resourceDef{}, grants: map[string][]string{}, conditions: map[string]model.ConditionDef{}, enableDeny: true}
 	if len(def.ContextEnrichers) != 0 {
 		return nil, fmt.Errorf("context enrichers are unsupported")
 	}
 	for key, value := range def.Options {
-		if key != "enableDenyAndExceptionsInPolicies" {
+		switch key {
+		case "enableDenyAndExceptionsInPolicies":
+			s.enableDeny = strings.EqualFold(value, "true")
+		case "enableTagBasedPolicies", "ui.pages":
+			// Administrative display / repository flags have no per-item semantics.
+		default:
 			return nil, fmt.Errorf("unsupported service option %q", key)
 		}
-		s.enableDeny = strings.EqualFold(value, "true")
 	}
 	for _, field := range def.Resources {
 		if field.Matcher != "" && field.Matcher != defaultMatcher {
@@ -90,10 +95,16 @@ func NewServiceSchema(def model.ServiceDef) (*ServiceSchema, error) {
 		}
 	}
 	for _, condition := range def.PolicyConditions {
-		if condition.Evaluator != scriptEvaluator || len(condition.EvaluatorOptions) != 0 {
-			return nil, fmt.Errorf("unsupported condition evaluator or options for %q", condition.Name)
+		if condition.Evaluator != scriptEvaluator && condition.Evaluator != templateEvaluator {
+			return nil, fmt.Errorf("unsupported condition evaluator for %q", condition.Name)
 		}
-		s.conditions[condition.Name] = true
+		for key, value := range condition.EvaluatorOptions {
+			if strings.HasPrefix(key, "ui.") || (key == "engineName" && strings.EqualFold(value, "JavaScript")) || (key == "scriptTemplate" && condition.Evaluator == templateEvaluator) {
+				continue
+			}
+			return nil, fmt.Errorf("unsupported script option %q on %s", key, condition.Name)
+		}
+		s.conditions[condition.Name] = condition
 	}
 	return s, nil
 }

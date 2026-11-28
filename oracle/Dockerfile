@@ -8,13 +8,15 @@ ADD --checksum=sha256:66fdef91e9739348df7a096aa384a5685f4e875584cce89386a7a47251
 ADD --checksum=sha256:362d461cd689e73e99734f3915e5a2dc67dd50f60f10098b821d8376733d9305 https://repo.maven.apache.org/maven2/org/mozilla/rhino-engine/1.9.1/rhino-engine-1.9.1.jar lib/rhino-engine.jar
 ADD --checksum=sha256:12dbb224cea124a5d32968722e8eb161c967bf15f3c9a795d1b05592b1147975 https://repo.maven.apache.org/maven2/org/mozilla/rhino/1.9.1/rhino-1.9.1.jar lib/rhino.jar
 COPY logback-test.xml resources/
-COPY TestPolicyEngine.java Oracle.java capture.awk ./
+COPY TestPolicyEngine.java TestTagEnricher.java TagsOracle.java Oracle.java capture.awk ./
 # The release test is compiled unchanged. Its companion adds an observation
 # after the built-in ACCESS assertions so the Go runner gets the actual results.
 RUN echo '837d01a58e88dd126622aa9ab64909fda31b0ff42db945ce8d4e9d4437756b09  TestPolicyEngine.java' | sha256sum -c - \
+    && echo '9993af0a5c2c7d6703d1286817d9869dd32b72924c98496c875173edf16f7d3f  TestTagEnricher.java' | sha256sum -c - \
     && awk -f capture.awk TestPolicyEngine.java > ObservedPolicyEngineTest.java \
     && mkdir -p classes resources \
     && ln -s /fixtures resources/policyengine \
-    && javac -encoding UTF-8 -proc:none -cp 'lib/*' -d classes TestPolicyEngine.java ObservedPolicyEngineTest.java Oracle.java
+    && ln -s /fixtures/contextenricher resources/contextenricher \
+    && javac -encoding UTF-8 -proc:none -cp 'lib/*' -d classes TestPolicyEngine.java ObservedPolicyEngineTest.java TestTagEnricher.java Oracle.java TagsOracle.java
 COPY --chmod=0755 ranger-oracle /usr/local/bin/ranger-oracle
 ENTRYPOINT ["ranger-oracle"]

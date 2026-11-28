@@ -15,13 +15,20 @@ import (
 
 // validateConditions checks every branch before publication. Testing for an
 // unimplemented JavaScript global with typeof can otherwise silently grant.
-func validateConditions(conditions []model.Condition, haveRoles bool) error {
+func validateConditions(conditions []model.Condition, haveRoles bool, def model.ServiceDef) error {
 	for _, condition := range conditions {
 		// RangerScriptConditionEvaluator reads the first value only.
 		if len(condition.Values) == 0 || strings.TrimSpace(condition.Values[0]) == "" {
 			continue
 		}
-		check := scriptCheck{source: condition.Values[0], haveRoles: haveRoles}
+		source := condition.Values[0]
+		for _, decl := range def.PolicyConditions {
+			if decl.Name == condition.Type && decl.Evaluator == "org.apache.ranger.plugin.conditionevaluator.RangerScriptTemplateConditionEvaluator" {
+				source = decl.EvaluatorOptions["scriptTemplate"]
+				break
+			}
+		}
+		check := scriptCheck{source: source, haveRoles: haveRoles}
 		// JavaScriptEdits rewrites [[...]] in raw source, even inside a quoted
 		// group name. Goja alone would evaluate a different condition.
 		if strings.Contains(check.source, "[[") && strings.Contains(check.source, "]]") {
@@ -155,6 +162,18 @@ func (c scriptCheck) call(call *ast.CallExpression) (valueKind, error) {
 	}
 	args := call.ArgumentList
 	switch method {
+	case "isAccessedAfter", "isAccessedBefore", "getAttributeValue":
+		if len(args) == 1 || len(args) == 2 {
+			for _, arg := range args {
+				if err := c.expect(arg, text); err != nil {
+					return void, err
+				}
+			}
+			if method == "getAttributeValue" {
+				return text, nil
+			}
+			return boolean, nil
+		}
 	case "getUser", "getResult":
 		if len(args) == 0 {
 			if method == "getUser" {

@@ -14,30 +14,41 @@ import (
 
 // RangerScriptConditionEvaluator uses the first condition value as a JavaScript
 // program. Compilation is reusable, while request state belongs to one runtime.
-type conditions []*goja.Program
+type scriptCondition struct {
+	program *goja.Program
+	invert  bool
+}
+type conditions []scriptCondition
 
 func compileConditions(raw []model.Condition, s *ServiceSchema) (conditions, error) {
 	var result conditions
 	for _, c := range raw {
-		if !s.conditions[c.Type] {
+		def, ok := s.conditions[c.Type]
+		if !ok {
 			return nil, fmt.Errorf("undeclared script condition %q", c.Type)
 		}
 		if len(c.Values) == 0 || strings.TrimSpace(c.Values[0]) == "" {
 			continue
 		}
-		program, err := goja.Compile(c.Type, c.Values[0], false)
+		source := c.Values[0]
+		reverse := false
+		if def.Evaluator == templateEvaluator {
+			reverse = strings.EqualFold(source, "no") || strings.EqualFold(source, "false")
+			source = def.EvaluatorOptions["scriptTemplate"]
+		}
+		program, err := goja.Compile(c.Type, source, false)
 		if err != nil {
 			return nil, fmt.Errorf("compile %s: %w", c.Type, err)
 		}
-		result = append(result, program)
+		result = append(result, scriptCondition{program, reverse})
 	}
 	return result, nil
 }
 
 func (c conditions) match(r model.AccessRequest) (bool, error) {
 	for _, script := range c {
-		matched, err := runScript(script, r)
-		if err != nil || !matched {
+		matched, err := runScript(script.program, r)
+		if err != nil || matched == script.invert {
 			return false, err
 		}
 	}
@@ -78,6 +89,7 @@ func runScript(program *goja.Program, request model.AccessRequest) (bool, error)
 		"getResult": vm.ToValue(func() bool { return result }),
 		"setResult": vm.ToValue(func(value bool) { result = value }),
 	}}
+	bindTagMethods(ctx, request)
 	for name, value := range map[string]any{"ctx": vm.NewDynamicObject(ctx), "IS_IN_ROLE": inRole, "IS_IN_GROUP": inGroup} {
 		if err := vm.Set(name, value); err != nil {
 			return false, err
