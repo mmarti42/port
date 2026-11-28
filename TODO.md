@@ -34,6 +34,8 @@ docker compose -f compose.yaml -f docs/examples/compose.offline.yaml --profile v
 
 ## Следующая итерация — оставшиеся случаи JavaScript и eval
 
+В Docker сравнили SpiderMonkey 128.14.0 и Rhino 1.9.1 на общих скриптах. В 22 случаях из 258 Ranger вернул DENY, а SpiderMonkey с упрощённым `ctx` дал бы ALLOW. Из 25 объявлений без зависимостей от хоста разошлись восемь. [Корпус, построчные результаты и команды](oracle/experiments/spidermonkey/README.md)
+
 В текущей итерации оставляем Goja. В Docker QuickJS 2026-06-04 через C API и Ranger/Rhino дали разные решения для одного проверенного условия. После `var x=1; eval('"use strict";var x=4')` внутри функции проверка `x===4` вернула `false` в QuickJS и `true` в Ranger. Обычный прямой `eval` с чтением локального параметра в QuickJS работает. Для смены движка потребуется проверить также значения `ctx`, конверсию Java-строк и поведение исключений на уже имеющемся корпусе.
 
 - [ ] Разобрать девять диагностик из 31 условия с объявлениями внутри прямого `eval`. Сейчас 22 решения совпадают. Приоритет — случаи из реальных политик Greenplum. [Все 31 вход и ожидания](testdata/greenplum/requestscripts/eval-declarations.json)

@@ -1,0 +1,28 @@
+{"suite":"eval-declarations","name":"initialized local var remains in caller","core":{"status":"value","value":true},"jsr223":{"status":"value","value":true}}
+{"suite":"eval-declarations","name":"local uninitialized var is real undefined","core":{"status":"value","value":true},"jsr223":{"status":"value","value":true}}
+{"suite":"eval-declarations","name":"hoisted eval function can run before its definition","core":{"status":"value","value":true},"jsr223":{"status":"value","value":true}}
+{"suite":"eval-declarations","name":"eval declaration does not leave function","core":{"status":"value","value":true},"jsr223":{"status":"value","value":true}}
+{"suite":"eval-declarations","name":"fresh variable resets across function calls","core":{"status":"value","value":true},"jsr223":{"status":"value","value":true}}
+{"suite":"eval-declarations","name":"redeclaration changes caller parameter","core":{"status":"value","value":true},"jsr223":{"status":"value","value":true}}
+{"suite":"eval-declarations","name":"redeclaration without initializer preserves caller var","core":{"status":"value","value":true},"jsr223":{"status":"value","value":true}}
+{"suite":"eval-declarations","name":"redeclaration with initializer changes caller var","core":{"status":"value","value":true},"jsr223":{"status":"value","value":true}}
+{"suite":"eval-declarations","name":"conditional eval reuses a known local","core":{"status":"value","value":true},"jsr223":{"status":"value","value":true}}
+{"suite":"eval-declarations","name":"conditional eval completion","core":{"status":"value","value":true},"jsr223":{"status":"value","value":true}}
+{"suite":"eval-declarations","name":"loop reuses a previously declared local","core":{"status":"value","value":true},"jsr223":{"status":"value","value":true}}
+{"suite":"eval-declarations","name":"a checked function declared inside eval has standard local var","core":{"status":"value","value":true},"jsr223":{"status":"value","value":true}}
+{"suite":"eval-declarations","name":"declarations run before ordinary eval throw","core":{"status":"value","value":true},"jsr223":{"status":"value","value":true}}
+{"suite":"eval-declarations","name":"no global var scope substitution","core":{"status":"value","value":true},"jsr223":{"status":"value","value":true}}
+{"suite":"eval-declarations","name":"strict source modifies Rhino caller","core":{"status":"value","value":true},"jsr223":{"status":"value","value":true}}
+{"suite":"eval-declarations","name":"strict caller exposes fresh variable in Rhino","core":{"status":"value","value":true},"jsr223":{"status":"value","value":true}}
+{"suite":"eval-declarations","name":"block function has Rhino-specific export","core":{"status":"value","value":true},"jsr223":{"status":"value","value":true}}
+{"suite":"eval-declarations","name":"caller lexical collision","core":{"status":"value","value":true},"jsr223":{"status":"value","value":true}}
+{"suite":"eval-declarations","name":"conditional new name cannot be assumed after an optional call","core":{"status":"value","value":true},"jsr223":{"status":"value","value":true}}
+{"suite":"eval-declarations","name":"strict caller parameter stays separate from arguments","core":{"status":"value","value":true},"jsr223":{"status":"value","value":true}}
+{"suite":"eval-declarations","name":"strict eval preserves relative order of initializers","core":{"status":"value","value":true},"jsr223":{"status":"value","value":true}}
+{"suite":"eval-declarations","name":"strict var statement preserves preceding completion","core":{"status":"value","value":true},"jsr223":{"status":"value","value":true}}
+{"suite":"eval-declarations","name":"strict declaration-only completion is undefined","core":{"status":"value","value":true},"jsr223":{"status":"value","value":true}}
+{"suite":"eval-declarations","name":"strict redeclaration without initializer preserves caller","core":{"status":"value","value":true},"jsr223":{"status":"value","value":true}}
+{"suite":"eval-declarations","name":"strict fresh function has explicit boundary","core":{"status":"value","value":true},"jsr223":{"status":"value","value":true}}
+{"suite":"direct-eval","name":"strict eval does not change outer binding","core":{"status":"value","value":false},"jsr223":{"status":"value","value":false}}
+{"suite":"eval-arguments","name":"spread supplies the source","core":{"status":"throw","error":"SyntaxError","message":"syntax error"},"jsr223":{"status":"throw","message":"syntax error in eval at line number 0 at column number 8"}}
+{"suite":"jsr223-policies","name":"top-level var compared with undefined","core":{"status":"value","value":true},"jsr223":{"status":"value","value":false}}

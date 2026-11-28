@@ -1,0 +1,20 @@
+services:
+  spidermonkey:
+    build: .
+    network_mode: none
+    volumes:
+      - .:/experiment:ro
+      - ../../../testdata/greenplum/requestscripts:/fixtures:ro
+  spidermonkey102:
+    extends: spidermonkey
+    profiles: ["moz102"]
+    build:
+      context: .
+      dockerfile: Dockerfile.102
+  rhino-reference:
+    build: ../..
+    entrypoint: ["sh", "/experiment/run-rhino.sh"]
+    network_mode: none
+    volumes:
+      - .:/experiment:ro
+      - ../../../testdata/greenplum:/fixtures:ro
