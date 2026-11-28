@@ -1,0 +1,74 @@
+# Проверки и добавление паритета
+
+Все команды выполняются из каталога проекта с `compose.yaml`. Go/JDK на хосте не используются.
+
+## Команды
+
+| Проверка | Команда |
+|---|---|
+| Все рабочие Go-тесты | `docker compose run --rm dev` |
+| Узкий участок | `docker compose run --rm dev go test ./internal/authz ./internal/pdprest` |
+| Статическая проверка | `docker compose run --rm dev go vet ./cmd/... ./internal/...` |
+| Race | `docker compose run --rm dev sh -ec 'apk add --no-cache gcc musl-dev >/dev/null && go test -race ./cmd/... ./internal/...'` |
+| Полный Java/Go pipeline | `docker compose --profile verification run --rm --build parity` |
+| Одноразовый KDC | `docker compose --profile verification run --rm kerberos-test` |
+| Ссылки нового комплекта | `docker compose run --rm dev go run ./docs/agents/tools/check_docs.go` |
+
+На смонтированной рабочей папке использовать `go test ./cmd/... ./internal/...`. В `out/` могут находиться несовместимые отдельные Go-программы. Сборочный Dockerfile копирует необходимые каталоги и внутри своего чистого контекста использует собственный набор проверок.
+
+Для отдельного настоящего Java-теста после сборки `parity`.
+
+```sh
+docker compose --profile verification run --rm --entrypoint sh parity -ec 'java -Duser.timezone=UTC -cp "/oracle/classes:/oracle/resources:/oracle/extra:/oracle/delta-resources:/oracle/lib/*:/oracle/jupiter.jar" org.junit.runner.JUnitCore org.apache.ranger.authz.embedded.CustomConditionsOptionOracle'
+```
+
+Тест сравнивает 234 результата реального embedded-авторизатора с закреплённым ожиданием. HTTP-слой отдельно проверяет [verify-pdp](../../oracle/pdp/verify-pdp). Полный `parity` запускает его автоматически.
+
+## Устройство эталона
+
+[oracle/Dockerfile](../../oracle/Dockerfile) берёт библиотеки официального образа Apache Ranger 2.9.0, проверяет хеши исходных тестов и собирает неизменённые release-классы и companion harness. [ranger-oracle](../../oracle/ranger-oracle) проверяет исходные fixtures, запускает PDP-проверки и общий [Oracle](../../oracle/Oracle.java).
+
+Go [cmd/parity](../../cmd/parity/main.go) читает наблюдения и повторяет общие запросы. Есть самостоятельные сравнения тегов, ACL и embedded JSON. Дополнительные JUnit могут проверять свою матрицу непосредственно. Не складывайте эти независимые счётчики как число уникальных политик или полное доказательство совместимости.
+
+Происхождение данных.
+
+- [upstream-fixtures.sha256](../../oracle/upstream-fixtures.sha256) — неизменённые Apache fixtures.
+- [pdp/sources.sha256](../../oracle/pdp/sources.sha256) — исходные классы PDP.
+- [pdp/jars.sha256](../../oracle/pdp/jars.sha256) — отдельные зависимости HTTP-эталона.
+- [реестр Ranger](../RANGER-2.9.0-INVENTORY.tsv) — область ревизии и версии исходников.
+
+## Воспроизводимый маршрут Java → Go → fixture → регрессия
+
+Рабочий пример — `disable.custom.conditions`.
+
+1. В реестре найти путь исходника `RangerPolicyEngineOptions.java`. В этом исходнике прочитать метод `configureForPlugin`. Далее проследить `RangerCustomConditionEvaluator` и путь через `RangerAuthzConfig`. Установить достижимость свойства и default `false`.
+2. Запустить настоящий [CustomConditionsOptionOracle](../../oracle/condition/CustomConditionsOptionOracle.java). Он создаёт `RangerEmbeddedAuthorizer`, проверяет фактическую конфигурацию plugin, решения и настоящий `setPolicies(delta)`.
+3. Общие входы и ожидания находятся в [plugin_options/custom_conditions](../../testdata/greenplum/plugin_options/custom_conditions). Матрица разделяет policy/item conditions, native condition, allow/deny/исключения, mask/filter, порядок, дельту и неиспользуемый custom class.
+4. [Go-регрессия](../../internal/policystore/custom_conditions_test.go) читает те же файлы и сравнивает authorize, permissions и raw ACL. Отдельно проверяет cache, pinned View и невозможность установить локальный флаг из JSON политики.
+5. [CLI-тест](../../cmd/check-access/custom_conditions_test.go) проверяет значение по умолчанию и флаг. Общий JUnit зарегистрирован в `Oracle.java`.
+
+Таким же маршрутом добавлять новую наблюдаемую ветку. Присутствие Java-файла в inventory ещё не означает перенос его поведения.
+
+## Что сравнивать
+
+- Одинаковые `ServicePolicies`, `ServiceTags`, `RangerRoles`, `RangerUserStore`, настройки и момент времени.
+- Тот же порядок запросов на свежем/уже использованном evaluator и те же стадии обновлений.
+- Решение, определённость, аудит, policy ID/version с сохранением null, маску/фильтр и дополнительные сведения.
+- На публичной границе — имена и присутствие JSON-полей, наборы/порядок там, где он наблюдаем, статус/MIME/ошибки и счётчики.
+- Полный snapshot, delta, обновление отдельного компонента, сохранённый View и restart/cache.
+
+Не выводить реальную авторизацию из HTTP-мока. [HttpProtocolOracle](../../oracle/pdp/wire/HttpProtocolOracle.java) использует фиксированный авторизатор для маршрутов и binding. [EmbeddedHttpOracle](../../oracle/pdp/wire/EmbeddedHttpOracle.java) использует настоящий движок для решений и corner cases.
+
+## Допустимая нормализация
+
+Порядок JSON-ключей обычно незначим. Для null, чисел и строковых представлений Java-объектов требуется сохранить семантику. Большие целые нельзя округлять через float64. Нельзя нормализовать регистр прав, ID политики или историю evaluator ради совпадения.
+
+Для WADL нормализуются ephemeral loopback origin, XML-префиксы/пробелы и ранее оговорённые служебные Jersey `doc`. Только непрерывная группа sibling `resource` с разными явными `path` сравнивается без порядка. Методы, MIME, атрибуты, повторные path и остальные узлы остаются значимыми. Java и Go имеют отрицательные регрессии на недопустимую нормализацию.
+
+Для неподдерживаемого случая закрепить конкретный вход, причину и отдельную диагностику. Фиксированные числа поддержанных и отклонённых в [RegEx-корпусе](../../testdata/apache/requestprocessor/README.md) не позволяют заменить всю реализацию на `unsupported`.
+
+## Критерий приёмки изменения
+
+Новая ветка принимается после реального Java-доказательства и Go-регрессии на одинаковом входе, проверки публичной достижимости и затронутых стадий обновления. Затем в [матрице](../GREENPLUM-6-COVERAGE.md) и [статусе](../status.md) указываются подтверждённые и открытые границы.
+
+Критерий полного порта по матрице охватывает допустимые сочетания политик, контекстов и методов GP6, включая поведение во время изменений. Подтверждение отдельных классов или успешный HTTP smoke не подтверждает оставшиеся native/SQL точки и исполнение обязательств внешним расширением.

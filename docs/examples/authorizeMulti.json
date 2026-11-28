@@ -1,0 +1,9 @@
+{
+  "requestId":"demo-multi",
+  "user":{"name":"alice"},
+  "accesses":[
+    {"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]},
+    {"resource":{"name":"table:archive/public/orders"},"permissions":["select"]}
+  ],
+  "context":{"serviceName":"gpdb_dev","accessTime":1738368000000}
+}

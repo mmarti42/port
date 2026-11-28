@@ -1,0 +1,12 @@
+services:
+  pdp:
+    command:
+      - -service
+      - gpdb_dev
+      - -policies
+      - /data/greenplum/greenplum_access.json
+      - -delegates
+      - lab_delegate
+  pdp-client:
+    volumes:
+      - ./docs/examples:/examples:ro

@@ -1,0 +1,106 @@
+{
+  "quickstartSourceCommit": "3df41786885ec3f002f288ee3877927fa9600861",
+  "quickstartSourceTree": "0d878d0b710e195576336d0354ef42230002d6e5",
+  "latestDocumentedCommit": "3df41786885ec3f002f288ee3877927fa9600861",
+  "latestDocumentedTree": "0d878d0b710e195576336d0354ef42230002d6e5",
+  "rangerCommit": "0aad6958efb0bd40b1fcac28a7cab2837e80e20e",
+  "date": "2026-11-28",
+  "releaseChecks": [
+    "docker parity",
+    "race",
+    "vet",
+    "MIT KDC",
+    "live Ranger Admin",
+    "production HTTP smoke"
+  ],
+  "documentationChecks": [
+    {
+      "source": "4f30608",
+      "check": "clean git archive, Docker dev command",
+      "result": "PASS; all cmd/internal packages"
+    },
+    {
+      "source": "4f30608",
+      "check": "Docker static check-access build and PowerShell stdin",
+      "result": "ALLOW and DENY; policy 101 version 7"
+    },
+    {
+      "source": "4f30608",
+      "check": "production PDP build and existing pdp-client",
+      "result": "HTTP decision DENY, select ALLOW, insert DENY; policy 101 version 7"
+    },
+    {
+      "source": "4f30608",
+      "check": "additional Compose example with authenticated delegate",
+      "result": "authorizeMulti PARTIAL and permissions ACL for alice"
+    },
+    {
+      "source": "4f30608",
+      "check": "DATAMASK and ROWFILTER CLI examples with explicit ServiceTags",
+      "result": "MASK_CUSTOM, 'redacted', amount > 0, policy 301/17; tenant_id = 42, policy 302/19"
+    },
+    {
+      "source": "4f30608",
+      "check": "CustomConditionsOptionOracle and TestDisableCustomConditions Go tests",
+      "result": "234 real embedded Java observations and matching Go regression PASS"
+    },
+    {
+      "source": "3df4178",
+      "check": "clean git archive of tree 0d878d0b710e195576336d0354ef42230002d6e5 with documentation overlay",
+      "result": "PASS"
+    },
+    {
+      "source": "3df4178",
+      "check": "docker compose run --rm dev go test ./internal/authz ./internal/pdprest",
+      "result": "PASS"
+    },
+    {
+      "source": "3df4178",
+      "check": "documented check-access select and insert commands",
+      "result": "select ALLOW and insert DENY; audited, access determined, policy 101 version 7"
+    },
+    {
+      "source": "3df4178",
+      "check": "production PDP build and existing pdp-client",
+      "result": "HTTP DENY; select ALLOW and insert DENY; policy 101 version 7"
+    },
+    {
+      "source": "3df4178",
+      "check": "docs/examples/compose.demo.yaml and http-demo.sh",
+      "result": "authorizeMulti PARTIAL; permissions ACL contains alice select ALLOW and insert DENY"
+    },
+    {
+      "source": "3df4178",
+      "check": "Docker documentation link checker with external HTTP verification",
+      "result": "11 Markdown files, 162 links, 7 external HTTP 200 targets, 0 failures; see link-verification.json"
+    },
+    {
+      "source": "3df4178",
+      "check": "root README preservation",
+      "result": "original body preserved, only audience navigator inserted"
+    }
+  ],
+  "boundaries": [
+    "Release verification used the exact source tree recorded above. Documentation acceptance separately repeated the listed checks from a clean archive with the documentation overlay.",
+    "The 4f30608 observations retain the initial quickstart verification on 2026-11-28.",
+    "SQL extension behavior and Greenplum SQL execution require their own acceptance checks."
+  ],
+  "status": "passed",
+  "initialQuickstartCommit": "4f30608d46143f2f115868c513c77a5e64ac0ce9",
+  "initialQuickstartTree": "8209e01",
+  "releaseVerification": {
+    "sourceCommit": "3df41786885ec3f002f288ee3877927fa9600861",
+    "sourceTree": "0d878d0b710e195576336d0354ef42230002d6e5",
+    "method": "Docker execution from git archive of this exact source tree",
+    "result": "PASS",
+    "checks": [
+      "parity",
+      "race",
+      "vet",
+      "MIT KDC",
+      "live Ranger Admin",
+      "production HTTP smoke"
+    ],
+    "reproduce": "docs/agents/verification.md"
+  }
+}

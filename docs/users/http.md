@@ -1,0 +1,100 @@
+# HTTP-контракт
+
+Три метода принимают POST с `Content-Type: application/json`. Порядок JSON-полей незначим. Заголовок `X-Request-Id` возвращается в ответе. При его отсутствии создаётся UUID. Поле `requestId` в JSON — отдельный идентификатор самой проверки.
+
+## Авторизация одного доступа
+
+Метод `POST /authz/v1/authorize` принимает следующий запрос.
+
+```json
+{
+  "requestId":"orders-read",
+  "user":{"name":"alice"},
+  "access":{"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]},
+  "context":{"serviceName":"gpdb_dev"}
+}
+```
+
+Ответ имеет следующий вид.
+
+```json
+{
+  "requestId":"orders-read","decision":"ALLOW",
+  "permissions":{"select":{"permission":"select","access":{"decision":"ALLOW","policy":{"id":101,"version":7}}}}
+}
+```
+
+`resource.name` задаёт Ranger resource name и состоит из типа, двоеточия и значений по шаблону иерархии. Для тестового сервиса `table:analytics/public/orders` содержит базу, схему и таблицу. Передавайте полное имя ресурса.
+
+`resource.subResources` задаёт дочерние ресурсы, например `column:id`. `nameMatchScope` принимает штатные значения `SELF`, `SELF_OR_ANY_CHILD`, `SELF_OR_ANY_DESCENDANT`. Сочетания с явными дочерними ресурсами проверяются Ranger. Шаблон дочернего ресурса не заменяет полное имя верхнего ресурса.
+
+## Несколько доступов
+
+Метод `POST /authz/v1/authorizeMulti` принимает список `accesses`.
+
+```json
+{
+  "user":{"name":"alice"},
+  "accesses":[
+    {"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]},
+    {"resource":{"name":"table:archive/public/orders"},"permissions":["select"]}
+  ],
+  "context":{"serviceName":"gpdb_dev"}
+}
+```
+
+Итог примера — `PARTIAL`, результаты внутри `accesses` — `ALLOW` и `DENY`. Версии политик, ролей и назначений зафиксированы на весь вызов.
+
+## ACL ресурса
+
+Метод `POST /authz/v1/permissions` принимает ресурс и контекст.
+
+```json
+{"resource":{"name":"table:analytics/public/orders"},"context":{"serviceName":"gpdb_dev"}}
+```
+
+Вызывающий пользователь должен быть делегатом сервиса. Ответ содержит `resource` и непустые карты `users`, `groups`, `roles`, например права `alice` на `select` и `insert`. Запрос читает ACL ресурса. [Семантика условных прав и ролей](policies.md)
+
+## Аутентификация и делегирование
+
+В демонстрационном Compose принимается `X-Remote-User` от loopback. Для сервера за прокси `-trusted-proxy` задаёт CIDR фактических TCP-пиров. Прокси формирует подтверждённый заголовок. Прямые Kerberos и JWT описаны в [эксплуатации](operations.md).
+
+Делегирование требуется, если `user.name` отличается от подтверждённого вызывающего имени, присланы группы, роли, атрибуты пользователя или ресурса. Поэтому совпадение имён не даёт права подставлять любые группы.
+
+`-delegates` принимает список имён для сервиса. `-default-delegates` добавляет wildcard-делегатов ко всем сервисам. Делегат может представить доверенный запрос авторизатору. Обычные права на таблицы определяют политики доступа.
+
+## Контекст и присутствие полей
+
+| Поле | Поведение |
+|---|---|
+| `serviceName` | Обычно задаётся явно и совпадает с `-service` |
+| `serviceType` | Одного `greenplum` достаточно только с `-default-service-for-type` |
+| `accessTime` | Миллисекунды Unix. Отсутствие и значения ≤0 приводят к текущему времени до решения |
+| `clientIpAddress` | Явно пустая строка сохраняется и отличается от отсутствия |
+| `forwardedIpAddresses` | Используется только при включённом `-use-forwarded-ip` и подходящем доверии |
+| `additionalInfo` | Данные контекста. Не позволяют выставить внутреннюю отметку preprocessing |
+
+Клиент передаёт время явно для воспроизводимых проверок расписаний. Правила выбора forwarded IP и преобразования email находятся в [операционном руководстве](operations.md).
+
+`null` элементы массивов сохраняют своё значение. Запрос с `permissions:[null]` в эталонном Java доходит до оценки. Затем сериализация null-ключа даёт HTTP 400 `text/plain`. Пустая строка права имеет собственную семантику. `accesses:[null]` возвращает `AUTHZ-400-00-004`. `/permissions` сохраняет null-элемент `subResources` в эхе ресурса. Эти случаи закреплены [реальными HTTP-наблюдениями](../../testdata/apache/pdp/http-corners.json).
+
+## Статусы и наблюдение
+
+| Ответ | Значение |
+|---|---|
+| 200 с `ALLOW`, `DENY`, `NOT_DETERMINED` или `PARTIAL` | Метод оценил запрос. HTTP 200 не означает разрешение |
+| 400 JSON | Ошибка проверки запроса Ranger |
+| 400 `text/plain` | Ошибка JSON binding/serialization, включая некоторые null-элементы |
+| 401 | Аутентификация не завершена или имя не принято |
+| 403 | Не хватает права на делегирование |
+| 404/405/406/415 | Маршрут, метод или согласование MIME не подходят |
+| 500 | Внутренняя ошибка оценки |
+| 503 | Ещё нет принятого снимка после холодного старта/удаления сервиса |
+
+`GET /health/live`, `/health/ready`, `/metrics` не требуют прохождения фильтра `/authz`. Счётчики учитывают вызовы, дошедшие до метода REST после JSON binding. Обычный `DENY` с HTTP 200 — успешный вызов. Ошибка сериализации после возврата метода может дать клиенту 400 при увеличении success-счётчика. Число разрешённых доступов нужно определять по решениям.
+
+## WADL и MIME
+
+`GET /authz/application.wadl` возвращает описание всех методов, `?detail=true` включает методы Jersey. `OPTIONS` отдельного метода с `Accept: application/vnd.sun.wadl+xml` описывает только его. Эти адреса проходят тот же фильтр аутентификации `/authz`.
+
+Базовый MIME POST — `application/json`. Поддержаны параметры Content-Type и обычные Accept wildcard. Для клиента задавайте явный JSON. Особенности Jersey, включая `q=0`, завершающие JSON-значения и реакцию на `application/*+json`, закреплены в [полном корпусе HTTP](../../testdata/apache/pdp/http-protocol.json).

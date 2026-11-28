@@ -1,0 +1,129 @@
+# Эксплуатация PDP
+
+## Где выполняются команды
+
+Compose запускается из каталога проекта. `dev` монтирует его в `/src`, статический `check-access` — в `/data`. Сервер `pdp` по умолчанию монтирует только `testdata/` в `/data`. Собственные файлы, каталог кеша и конфигурацию аутентификации нужно смонтировать явно.
+
+Полный актуальный набор параметров.
+
+```sh
+docker compose --profile tools run --rm check-access -h
+docker compose --profile pdp run --rm pdp -h
+```
+
+`-h` выводит справку. Параметры определены в [check-access](../../cmd/check-access/main.go) и [ranger-pdp](../../cmd/ranger-pdp/main.go).
+
+## Источники снимков
+
+| Документ | Локальный параметр | Что задаёт |
+|---|---|---|
+| `ServicePolicies` | `-policies FILE` | Определение сервиса, политики, зоны и теговый репозиторий |
+| `RangerRoles` | `-roles FILE` | Членство пользователей/групп и вложенные роли |
+| `ServiceTags` | `-tags FILE` | Физические назначения тегов ресурсам |
+| `RangerUserStore` | `-userstore FILE` | Пользователи, группы, атрибуты и членство для bootstrap/offline |
+| Материализованный user store в online-режиме | `-userstore-source-file FILE` | Авторитетный объединённый документ, перечитываемый с обновлениями Admin |
+| Принятые документы всех источников | `-cache FILE` | Восстановление последнего поколения после перезапуска |
+
+Для полной выгрузки нужен документ с `serviceDef`. Версии берутся из содержимого документов. После установки версии последующие документы компонента должны сохранять корректную последовательность версий.
+
+`-userstore-source-file` требует `-admin-url` и несовместим с bootstrap `-userstore`. При замене материализованного файла повышайте `userStoreVersion`. Обычный Admin user store и синтетические версии внешних источников учитываются отдельно.
+
+## Обновления из Ranger Admin
+
+Сервер принимает `-admin-url` и имя сервиса. Пример набора аргументов для своего окружения.
+
+```text
+-service gpdb_dev -admin-url https://ranger.example.org:6182
+-admin-principal gpplugin/db.example.org@EXAMPLE.ORG
+-admin-keytab /run/keys/plugin.keytab -krb5-config /etc/krb5.conf
+-admin-ca /run/certs/ranger-ca.pem -refresh 30s -cache /var/lib/pdp/gpdb_dev.json
+```
+
+Домены и принципалы здесь служат заполнителями. Ключи/CA монтируются для чтения, каталог кеша — для записи. Для Basic-аутентификации используются `-admin-user` и переменная окружения `RANGER_ADMIN_PASSWORD`. Пароль задаётся в окружении процесса.
+
+Штатные secure-маршруты клиента.
+
+| Компонент | Путь, к которому добавляется имя сервиса |
+|---|---|
+| Политики | `/service/plugins/secure/policies/download/` |
+| Роли | `/service/roles/secure/download/` |
+| Теги | `/service/tags/secure/download/` |
+| Пользователи | `/service/xusers/secure/download/` |
+
+Параметр `-admin-legacy-endpoints` выбирает старые пути. Слово secure в маршруте само по себе не включает TLS. HTTPS задаёт схема URL. [Клиент и параметры запросов](../../internal/adminclient/client.go)
+
+Поведение цикла обновления.
+
+- HTTP 304 сохраняет ранее принятый компонент. Для политик и ролей также учтён штатный 204.
+- Пока скачивается следующий набор, запросы используют последнее опубликованное поколение.
+- Кандидат с ошибкой проверки не заменяет рабочее состояние. У отдельных внешних user-store источников могут сохраняться последние принятые документы согласно retriever-семантике.
+- `-policy-deltas` и `-tag-deltas` включают инкрементальные запросы после полного bootstrap. При необходимости повторной синхронизации выполняется полная загрузка.
+- Сообщение Ranger об удалении сервиса снимает состояние и оставляет в кеше метку удаления. Обычный HTTP 404 не равен этому сообщению.
+- До первой успешной установки или восстановления запрос решения получает 503.
+
+Подробный порядок публикации находится в [refresher](../../internal/refresher/refresher.go), проверки отказов и обновлений — в [тестах](../../internal/refresher/refresher_test.go).
+
+## Файловые и внешние обработчики
+
+`RangerFileBasedTagRetriever` читает `serviceTagsFileName` внутри контейнера. Для Java classpath-пути `-tag-resource-dir /resources` задаёт резервный корень. Путь `/policyengine/tags.json` ищется также как `/resources/policyengine/tags.json`. В Ranger 2.9.0 retriever возвращает первый файл один раз за инициализацию. Полная загрузка пересоздаёт его. Обычное обновление членства не перечитывает назначения.
+
+`RangerMultiSourceUserStoreRetriever` собирает документы по объявлениям `retriever…` в `enricherOptions`. Поддержаны Java Properties, HTTP(S) JSON/OAuth и атрибуты из имён ролей. `-userstore-resource-dir` задаёт корень classpath-ресурсов. Источники перечитываются в цикле refresh, включая режим с локальными политиками. Отсутствующий файл даёт пустые атрибуты. При временном отказе URL сохраняются последние принятые данные этого источника. Для готового объединённого документа используйте параметры из таблицы выше. [Описание и примеры источников](../../README.md#пользовательские-атрибуты-из-нескольких-источников)
+
+Геолокация использует локальный `RangerFileBasedGeolocationProvider` с параметрами `FilePath`, `IPInDotFormat`, `ForceRead`, `geolocation.meta.prefix`. Встроены закреплённые примеры `/etc/ranger/geo/geo.txt` и `geo_long.txt`. Существующий файл имеет приоритет. По умолчанию путь другой — `/etc/ranger/data/geo.txt`, его нужно предоставить. При совпадении контекст получает `LOCATION_<prefix><field>`. Поиск выполняется по локальному файлу. [Формат и границы](../../README.md#геолокация-из-локального-файла)
+
+## Важные локальные параметры
+
+| Параметр | Значение и область действия |
+|---|---|
+| `-service` | Имя единственного обслуживаемого Greenplum-сервиса |
+| `-listen` | По умолчанию `127.0.0.1:8080` внутри контейнера |
+| `-tls-cert`, `-tls-key` | Включают HTTPS вместе |
+| `-refresh` | Интервал обновления, по умолчанию 30 секунд |
+| `-use-ranger-groups`, `-use-only-ranger-groups` | Дополнить или заменить группы после преобразования имени |
+| `-dedup-strings` | Штатная дедупликация user store. По умолчанию `true` |
+| `-name-transformation` | Регистр/RegEx из `ServicePolicies.serviceConfig` |
+| `-convert-email-to-user` | Поиск `_emailAddress` в user store, иначе часть перед первым `@` |
+| `-use-forwarded-ip` | Выбрать forwarded IP при отсутствии `clientIpAddress` |
+| `-forwarded-trusted-proxies` | Точные строки remote IP для выбора forwarded IP. Не CIDR |
+| `-cluster-name`, `-cluster-type` | Поля кластера по умолчанию |
+| `-super-users`, `-super-groups` | Штатные суперсубъекты плагина |
+| `-fallback-supported` | Вернуть NOT_DETERMINED там, где включён штатный fallback |
+| `-disable-custom-conditions` | По умолчанию `false`. Пропустить условия политик и записей |
+| `-disable-context-enrichers` | С `3df4178`. По умолчанию `false`. `true` отключает объявленные обработчики контекста |
+| `-disable-role-resolution` | По умолчанию `true`. `false` раскрывает роли в ACL |
+| `-disable-tag-policy-evaluation` | По умолчанию `false`. Влияет на построение тегового репозитория |
+| `-audit-file` | JSON Lines аудит. `-` означает stdout |
+| `-audit-exclude-users/groups/roles` | Исключения аудита, списки через запятую |
+
+Некоторые параметры preprocessing доступны только серверу. Справка обоих CLI является точным перечнем. Тип проверки CLI выбирает `-type access|datamask|rowfilter|acl`.
+
+Для `-use-forwarded-ip` явно пустой `clientIpAddress` сохраняется. Непустой список `-forwarded-trusted-proxies` сравнивается с нативным `remoteIPAddress`. embedded HTTP JSON этого поля не задаёт. Независимый `-trusted-proxy` относится к TCP-пиру заголовочной аутентификации и принимает CIDR.
+
+При `-disable-tag-policy-evaluation` полная загрузка/восстановление пропускает теговый репозиторий и объявленные в нём enrichers. В Ranger 2.9.0 последующая дельта создания теговой политики может включить её применение. Следующий полный restart с тем же флагом опять её пропустит. Обработчик тегов в определении самого ресурса имеет отдельный жизненный цикл. [Эталонные стадии](../../testdata/greenplum/evaluator-state/tag-repository.json)
+
+Срез `3df4178` поддерживает штатное свойство `ranger.plugin.greenplum.policyengine.option.disable.context.enrichers` через `-disable-context-enrichers`. Оно отключает объявленные обработчики контекста в ресурсном и теговом сервисах. Для одного объявления задаётся `"IsEnabled": "false"` в `enricherOptions`. Сравнение не учитывает регистр и сохраняет пробелы. Значение `"FaLsE"` отключает обработчик. Значение `" false "` оставляет его включённым. Это влияет на теги, пользовательские атрибуты и геолокацию. [Проверка переключений](../../internal/policystore/provider_switch_test.go)
+
+## Входная аутентификация
+
+Для заголовка задаются `-user-header` и `-trusted-proxy`. Для JWT — `-jwt-public-key` или `-jwt-jwks`, при необходимости `-jwt-audiences`. Для MIT Kerberos — `-http-principal`, `-http-keytab`, `-http-name-rules`. Порядок методов определяет `-authn`, например `jwt,kerberos`. Пользователь JWT берётся из подтверждённого `sub`. Kerberos-имя проходит Hadoop auth_to_local.
+
+Это отдельные параметры от аутентификации исходящих запросов к Admin. Детали делегирования находятся в [HTTP-контракте](http.md). Тест прямого Kerberos создаёт одноразовый KDC и ключи внутри контейнера.
+
+```sh
+docker compose --profile verification run --rm kerberos-test
+```
+
+## Диагностика
+
+| Наблюдение | Что проверить |
+|---|---|
+| CLI не находит файл | Путь `/src` у `dev` и `/data` у runtime-образов, наличие volume |
+| `serviceName` не совпадает | Имя в снимке и `-service` |
+| HTTP 401 | Метод входа, реальный TCP-пир, ключ/realm/JWT. Admin-параметры входной запрос не аутентифицируют |
+| HTTP 403 на permissions/группы | `-delegates`/`-default-delegates` и подтверждённое имя |
+| HTTP 503 | Наличие успешно принятого снимка, bootstrap/cache, сообщение удаления сервиса |
+| `unsupported…` при установке | Точная настройка/класс/выражение и [границы покрытия](../GREENPLUM-6-COVERAGE.md) |
+| Обновление не меняет решения | Ответ 304, версии, сохранённая generation, источник тега/user store, изменённая политика |
+| ACL не меняется после роли | Ленивый summary Ranger. См. [семантику ACL](policies.md#почему-acl-отличается-от-авторизации) |
+
+Начинайте с `docker compose --profile pdp logs pdp`, `/health/ready` и `/metrics`. События аудита описывают решения. Счётчики HTTP описывают достигнутые методы. Не считайте число success количеством разрешённых прав.

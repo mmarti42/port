@@ -1,0 +1,70 @@
+{
+  "serviceName": "gpdb_dev",
+  "tagVersion": 5,
+  "tags": {
+    "1": {
+      "id": 1,
+      "type": "CLASSIFIED",
+      "attributes": {}
+    },
+    "2": {
+      "id": 2,
+      "type": "RESTRICTED",
+      "attributes": {}
+    }
+  },
+  "serviceResources": [
+    {
+      "id": 1,
+      "serviceName": "gpdb_dev",
+      "resourceElements": {
+        "database": {
+          "values": [
+            "analytics"
+          ]
+        },
+        "schema": {
+          "values": [
+            "public"
+          ]
+        },
+        "table": {
+          "values": [
+            "equal_priority",
+            "resource_override",
+            "tag_only"
+          ]
+        }
+      }
+    },
+    {
+      "id": 2,
+      "serviceName": "gpdb_dev",
+      "resourceElements": {
+        "database": {
+          "values": [
+            "analytics"
+          ]
+        },
+        "schema": {
+          "values": [
+            "public"
+          ]
+        },
+        "table": {
+          "values": [
+            "tag_override"
+          ]
+        }
+      }
+    }
+  ],
+  "resourceToTagIds": {
+    "1": [
+      1
+    ],
+    "2": [
+      2
+    ]
+  }
+}
