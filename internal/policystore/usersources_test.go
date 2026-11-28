@@ -97,7 +97,7 @@ func TestUserStoreSourceDeclarationsAndOptionOrder(t *testing.T) {
 	if other[2].Key != sources[2].Key {
 		t.Fatal("changing a tag source changed an unrelated resource source")
 	}
-	if implicit, err := (View{}).UserStoreSources(nil); err != nil || len(implicit) != 1 || implicit[0].Key != "" {
+	if implicit, err := (View{}).UserStoreSources(nil); err != nil || len(implicit) != 0 {
 		t.Fatal(implicit, err)
 	}
 	if _, err := (View{}).UserStoreSources([]byte("{")); err == nil {
@@ -267,8 +267,8 @@ func TestExplicitMaterializedUserStoreFallbackAndInvalidRound(t *testing.T) {
 }
 
 func TestUserStoreProvenanceManualOverrideAndAdminReset(t *testing.T) {
-	s, _ := New("gp") // ordinary refresher callers need no special Options flag
-	policies := userPolicies(1, "", "", false)
+	s, _ := New("gp")
+	policies := userPolicies(1, userDefinition("admin", "{}"), "", false)
 	if err := s.InstallUpdate(s.View(), Documents{Policies: policies, UserStore: adminUsers(90000, "initial")}); err != nil {
 		t.Fatal(err)
 	}

@@ -171,6 +171,7 @@ public final class Oracle {
         runSuite(org.apache.ranger.authz.embedded.AuthorizationOracle.class, "releaseEmbeddedTests");
         runSuite(org.apache.ranger.authz.embedded.AuthorizationOracle.class, "authorizationResponses");
         runSuite(org.apache.ranger.authz.embedded.AuthorizationOracle.class, "evalPolicyProfile");
+        runSuite(org.apache.ranger.authz.embedded.ImplicitUserStoreOracle.class, "implicitUserStoreProfiles");
         runSuite(org.apache.ranger.authz.embedded.CustomConditionsOptionOracle.class, "embeddedOptionMatrix");
         for (String method : List.of("testValiditySchedulerInvalid", "testValiditySchedulerValid",
                 "testValiditySchedulerApplicable")) {

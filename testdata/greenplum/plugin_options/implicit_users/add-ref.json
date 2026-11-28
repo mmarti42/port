@@ -1,0 +1,79 @@
+{
+ "serviceName": "gpdb_dev",
+ "policyVersion": 2,
+ "serviceDef": {
+  "name": "greenplum",
+  "resources": [
+   {
+    "itemId": 1,
+    "name": "database",
+    "type": "string",
+    "level": 1,
+    "isValidLeaf": true,
+    "mandatory": true
+   }
+  ],
+  "accessTypes": [
+   {
+    "itemId": 1,
+    "name": "select"
+   },
+   {
+    "itemId": 2,
+    "name": "update"
+   }
+  ],
+  "policyConditions": [
+   {
+    "itemId": 1,
+    "name": "script",
+    "evaluator": "org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator"
+   }
+  ]
+ },
+ "policyUpdateTime": "2025-01-01T00:00:00Z",
+ "policyDeltas": [
+  {
+   "id": 2,
+   "changeType": 0,
+   "policy": {
+    "id": 58001,
+    "version": 1,
+    "name": "attr",
+    "resources": {
+     "database": {
+      "values": [
+       "attr"
+      ]
+     }
+    },
+    "policyItems": [
+     {
+      "users": [
+       "reader"
+      ],
+      "accesses": [
+       {
+        "type": "select",
+        "isAllowed": true
+       }
+      ],
+      "conditions": [
+       {
+        "type": "script",
+        "values": [
+         "USER.dept == 'test'"
+        ]
+       }
+      ]
+     }
+    ],
+    "service": "gpdb_dev",
+    "serviceType": "greenplum",
+    "policyType": 0,
+    "isEnabled": true,
+    "isAuditEnabled": true
+   }
+  }
+ ]
+}

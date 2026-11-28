@@ -27,7 +27,7 @@ type UserStoreSource struct {
 func (v View) UserStoreSources(policies []byte) ([]UserStoreSource, error) {
 	if policies == nil {
 		if v.state == nil {
-			return (enricherDefinitions{implicitUsers: !v.disableContextEnrichers}).userStoreSources(v.disableUserStoreRetriever)
+			return nil, nil
 		}
 		return v.state.userStoreSources(v.state.policySource)
 	}
@@ -83,9 +83,6 @@ func (d enricherDefinitions) userStoreSources(disableRetriever bool) ([]UserStor
 			}
 			result = append(result, source)
 		}
-	}
-	if len(result) == 0 && d.implicitUsers {
-		result = []UserStoreSource{{MaterializedOnly: disableRetriever}}
 	}
 	return result, nil
 }

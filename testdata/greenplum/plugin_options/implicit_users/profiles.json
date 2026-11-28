@@ -1,0 +1,181 @@
+[
+ {
+  "name": "default",
+  "properties": {},
+  "start": "referenced.json",
+  "userStore": "users.json",
+  "steps": []
+ },
+ {
+  "name": "explicit-off",
+  "properties": {
+   "enable.implicit.userstore.enricher": "false"
+  },
+  "start": "referenced.json",
+  "userStore": "users.json",
+  "steps": []
+ },
+ {
+  "name": "conditional",
+  "properties": {
+   "enable.implicit.userstore.enricher": "true"
+  },
+  "start": "referenced.json",
+  "userStore": "users.json",
+  "steps": []
+ },
+ {
+  "name": "ranger-groups",
+  "properties": {
+   "use.rangerGroups": "true",
+   "enable.implicit.userstore.enricher": "false"
+  },
+  "start": "referenced.json",
+  "userStore": "users.json",
+  "steps": []
+ },
+ {
+  "name": "convert-email",
+  "properties": {
+   "convert.emailToUser": "true",
+   "enable.implicit.userstore.enricher": "false"
+  },
+  "start": "referenced.json",
+  "userStore": "users.json",
+  "steps": []
+ },
+ {
+  "name": "only-groups",
+  "properties": {
+   "use.only.rangerGroups": "true"
+  },
+  "start": "referenced.json",
+  "userStore": "users.json",
+  "steps": []
+ },
+ {
+  "name": "declared",
+  "properties": {},
+  "start": "declared.json",
+  "userStore": "users.json",
+  "steps": []
+ },
+ {
+  "name": "disabled",
+  "properties": {
+   "use.rangerGroups": "true",
+   "enable.implicit.userstore.enricher": "false"
+  },
+  "start": "disabled.json",
+  "userStore": "users.json",
+  "steps": []
+ },
+ {
+  "name": "missing",
+  "properties": {
+   "enable.implicit.userstore.enricher": "true"
+  },
+  "start": "referenced.json",
+  "userStore": null,
+  "steps": []
+ },
+ {
+  "name": "empty",
+  "properties": {
+   "enable.implicit.userstore.enricher": "true"
+  },
+  "start": "referenced.json",
+  "userStore": "empty.json",
+  "steps": []
+ },
+ {
+  "name": "service-snapshot-option",
+  "properties": {},
+  "start": "service-config.json",
+  "userStore": "users.json",
+  "steps": []
+ },
+ {
+  "name": "conditional-history",
+  "properties": {
+   "enable.implicit.userstore.enricher": "true"
+  },
+  "start": "plain.json",
+  "userStore": "users.json",
+  "steps": [
+   "add-ref.json",
+   "delete-ref.json",
+   "unrelated.json",
+   "roles",
+   "cache",
+   "plain5.json",
+   "referenced6.json"
+  ]
+ },
+ {
+  "name": "groups-plain",
+  "properties": {
+   "use.rangerGroups": "true",
+   "enable.implicit.userstore.enricher": "false"
+  },
+  "start": "plain.json",
+  "userStore": "users.json",
+  "steps": []
+ },
+ {
+  "name": "initially-active",
+  "properties": {
+   "enable.implicit.userstore.enricher": "true"
+  },
+  "start": "referenced.json",
+  "userStore": "users.json",
+  "steps": [
+   "delete-ref.json",
+   "unrelated.json",
+   "roles",
+   "cache",
+   "plain5.json"
+  ]
+ },
+ {
+  "name": "service-type-on",
+  "properties": {
+   "enable.implicit.userstore.enricher": "false"
+  },
+  "start": "referenced.json",
+  "userStore": "users.json",
+  "steps": [],
+  "overrides": {
+   "ranger.authz.servicetype.greenplum.enable.implicit.userstore.enricher": "true"
+  },
+  "effectiveConditional": true
+ },
+ {
+  "name": "service-wins",
+  "properties": {
+   "enable.implicit.userstore.enricher": "true"
+  },
+  "start": "referenced.json",
+  "userStore": "users.json",
+  "steps": [],
+  "overrides": {
+   "ranger.authz.servicetype.greenplum.enable.implicit.userstore.enricher": "true",
+   "ranger.authz.service.gpdb_dev.enable.implicit.userstore.enricher": "false"
+  },
+  "effectiveConditional": false
+ },
+ {
+  "name": "legacy-plugin-wins",
+  "properties": {
+   "enable.implicit.userstore.enricher": "true"
+  },
+  "start": "referenced.json",
+  "userStore": "users.json",
+  "steps": [],
+  "overrides": {
+   "ranger.authz.service.gpdb_dev.enable.implicit.userstore.enricher": "false",
+   "ranger.plugin.greenplum.enable.implicit.userstore.enricher": "true"
+  },
+  "effectiveConditional": true
+ }
+]

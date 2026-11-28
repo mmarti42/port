@@ -1,0 +1,766 @@
+[
+ {
+  "name": "user",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "conditions": [
+      {
+       "type": "any",
+       "values": [
+        "USER.dept"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "group",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "conditions": [
+      {
+       "type": "any",
+       "values": [
+        "UGA"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "comment",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "conditions": [
+      {
+       "type": "any",
+       "values": [
+        "/* UG */"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "attr-function",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "conditions": [
+      {
+       "type": "any",
+       "values": [
+        "ctx.userAttrQ(\"x\")"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "role-only",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "conditions": [
+      {
+       "type": "any",
+       "values": [
+        "IS_IN_ROLE(\"reader\")"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "group-names-only",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "conditions": [
+      {
+       "type": "any",
+       "values": [
+        "UGNAMES"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "lowercase",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "conditions": [
+      {
+       "type": "any",
+       "values": [
+        "user"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "prefix",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "conditions": [
+      {
+       "type": "any",
+       "values": [
+        "fooUSER"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "unicode-suffix",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "conditions": [
+      {
+       "type": "any",
+       "values": [
+        "USER\u00f1"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "punctuation",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "conditions": [
+      {
+       "type": "any",
+       "values": [
+        "USER."
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "quoted",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "conditions": [
+      {
+       "type": "any",
+       "values": [
+        "'USER'"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "host-context",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "conditions": [
+      {
+       "type": "any",
+       "values": [
+        "ctx.getRequestContextAttribute('USERSTORE')"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "keyword separated",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "conditions": [
+      {
+       "type": "any",
+       "values": [
+        "USER\u2028dept"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "tag",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "tagPolicies": {
+    "policies": [
+     {
+      "conditions": [
+       {
+        "type": "any",
+        "values": [
+         "UGA.dept"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "delta",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policyDeltas": [
+    {
+     "policy": {
+      "conditions": [
+       {
+        "type": "any",
+        "values": [
+         "UGA.dept"
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "zone",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "securityZones": {
+    "z": {
+     "policies": [
+      {
+       "conditions": [
+        {
+         "type": "any",
+         "values": [
+          "UGA.dept"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "zone-delta",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "securityZones": {
+    "z": {
+     "policyDeltas": [
+      {
+       "policy": {
+        "conditions": [
+         {
+          "type": "any",
+          "values": [
+           "UGA.dept"
+          ]
+         }
+        ]
+       }
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "policyItems",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "policyItems": [
+      {
+       "conditions": [
+        {
+         "type": "any",
+         "values": [
+          "USER"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "denyPolicyItems",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "denyPolicyItems": [
+      {
+       "conditions": [
+        {
+         "type": "any",
+         "values": [
+          "USER"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "allowExceptions",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "allowExceptions": [
+      {
+       "conditions": [
+        {
+         "type": "any",
+         "values": [
+          "USER"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "denyExceptions",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "denyExceptions": [
+      {
+       "conditions": [
+        {
+         "type": "any",
+         "values": [
+          "USER"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "rowFilterPolicyItems",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "rowFilterPolicyItems": [
+      {
+       "conditions": [
+        {
+         "type": "any",
+         "values": [
+          "USER"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "dataMaskPolicyItems",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "dataMaskPolicyItems": [
+      {
+       "conditions": [
+        {
+         "type": "any",
+         "values": [
+          "USER"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "resource 'USER.dept'",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "resources": {
+      "database": {
+       "values": [
+        "USER.dept"
+       ]
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "resource '${{USER.dept}}'",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "resources": {
+      "database": {
+       "values": [
+        "${{USER.dept}}"
+       ]
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "resource '${{1}} x ${{UG}}'",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "resources": {
+      "database": {
+       "values": [
+        "${{1}} x ${{UG}}"
+       ]
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "resource '${{UG\\n}}'",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "resources": {
+      "database": {
+       "values": [
+        "${{UG\n}}"
+       ]
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "resource '${{UG\\u2028}}'",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "resources": {
+      "database": {
+       "values": [
+        "${{UG\u2028}}"
+       ]
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "resource '${{UG\\x85}}'",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "resources": {
+      "database": {
+       "values": [
+        "${{UG\u0085}}"
+       ]
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "resource '${{reader}}'",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "resources": {
+      "database": {
+       "values": [
+        "${{reader}}"
+       ]
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "additional resources only",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "additionalResources": [
+      {
+       "database": {
+        "values": [
+         "${{USER.dept}}"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "disabled policy detected",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "isEnabled": false,
+     "conditions": [
+      {
+       "type": "any",
+       "values": [
+        "USER"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "mask valueExpr",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "dataMaskPolicyItems": [
+      {
+       "dataMaskInfo": {
+        "valueExpr": "${{USER.dept}}"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "mask conditionExpr",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "dataMaskPolicyItems": [
+      {
+       "dataMaskInfo": {
+        "conditionExpr": "${{USER.dept}}"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "filter",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "rowFilterPolicyItems": [
+      {
+       "rowFilterInfo": {
+        "filterExpr": "${{UGA}}"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "raw filter",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "rowFilterPolicyItems": [
+      {
+       "rowFilterInfo": {
+        "filterExpr": "USER.dept"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "nothing",
+  "document": {
+   "serviceDef": {
+    "name": "greenplum"
+   },
+   "policies": [
+    {
+     "users": [
+      "USER"
+     ]
+    }
+   ]
+  }
+ }
+]

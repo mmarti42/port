@@ -30,6 +30,14 @@ docker compose --profile pdp run --rm pdp -h
 
 ### Отсутствующий UserStore и пустой JSON
 
+Чтобы условие политики могло прочитать атрибут `USER.dept`, у службы должен быть активен `RangerUserStoreEnricher`. Источник его данных задаётся, например, через `-userstore FILE`. Если служба не объявила обработчик в `serviceDef.contextEnrichers`, флаг `-enable-implicit-userstore-enricher` разрешает добавить его при обнаружении ссылки на атрибуты. По умолчанию флаг выключен. Параметры `-use-ranger-groups` и `-convert-email-to-user` включают добавление обработчика и без такой ссылки. Явное объявление обработчика сохраняет свой параметр включения.
+
+В примере для пользователя `reader` и базы `attr` один и тот же снимок даёт DENY при настройках по умолчанию и ALLOW по политике `58001` версии `1` с `-enable-implicit-userstore-enricher`. Если ссылка на атрибут впервые появилась при частичном обновлении, новое объявление уже попадает в кеш. Текущий обработчик меняется при полной загрузке либо при создании нового движка из этого кеша. [Политика, UserStore и результаты по этапам](../../testdata/greenplum/plugin_options/implicit_users/README.md)
+
+```sh
+docker compose run --rm dev sh -ec 'd=testdata/greenplum/plugin_options/implicit_users; go run ./cmd/check-access -service gpdb_dev -policies "$d/referenced.json" -userstore "$d/users.json" -enable-implicit-userstore-enricher < "$d/request.json"'
+```
+
 При холодном старте без сохранённого документа отсутствие UserStore-файла и JSON `null` дают отсутствие атрибута и отказ политики с условием `USER.team == 'ops'`. Присутствующий `{}` не содержит `userAttrMapping` и приводит к ошибке вычисления `null attribute mapping`. Это поведение отличается от пустых документов ролей и тегов.
 
 Версия также влияет на перезапуск. Явно переданный на старте файл UserStore с версией −1 используется во время работы и не заменяет сохранённый документ. Например, кеш v7 с `team=ops` разрешает `853/2`, временный документ −1 с `team=sales` отказывает, а перезапуск с `null` возвращает сохранённое разрешение v7. Пустые карты версии 0 сначала дают отказ. Java сохраняет такой документ без пустых полей, поэтому после перезапуска чтение `USER.team` приводит к ошибке. [Входы и ожидаемые переходы](../../testdata/greenplum/userstore/dedup.json)

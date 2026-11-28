@@ -45,7 +45,7 @@ func TestGreenplumStoreEvaluatesApacheTransformExpressions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, _ := New(doc.ServiceName)
+	store, _ := NewWithOptions(doc.ServiceName, Options{EnableImplicitUserStoreEnricher: true})
 	if len(doc.Tests) != 4 {
 		t.Fatal("expected four Apache cases")
 	}
@@ -79,7 +79,7 @@ func TestGreenplumStoreEvaluatesApacheTransformExpressions(t *testing.T) {
 func TestInstallChecksResourceExpressionsAndGroupBindings(t *testing.T) {
 	policy := string(scriptPolicy("HAS_USER_ATTR('db') && HAS_UG_ATTR('region') && UGA.sVal.region === 'west' && UG.lab_group.region === 'west' && UGNAMES.includes('lab_group')"))
 	policy = strings.Replace(policy, `"values":["sample"]`, `"values":["${{USER.db}}"]`, 1)
-	store, _ := New("gpdb_dev")
+	store, _ := NewWithOptions("gpdb_dev", Options{EnableImplicitUserStoreEnricher: true})
 	users := []byte(`{"userAttrMapping":{"lab_member":{"db":"sample"}},"groupAttrMapping":{"lab_group":{"region":"west"}}}`)
 	if err := store.InstallDocuments(Documents{Policies: []byte(policy), UserStore: users}); err != nil {
 		t.Fatal(err)

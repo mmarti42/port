@@ -26,7 +26,9 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 	tagResources := flags.String("tag-resource-dir", "", "mounted classpath resources for RangerFileBasedTagRetriever")
 	users := flags.String("userstore", "", "optional RangerUserStore JSON file")
 	userResources := flags.String("userstore-resource-dir", "", "mounted classpath resources for Ranger multi-source user attributes")
+	emailNames := flags.Bool("convert-email-to-user", false, "map email through Ranger user store, falling back to its local part")
 	normalizeNames := flags.Bool("name-transformation", false, "apply built-in name case and RegEx mappings from serviceConfig")
+	implicitUsers := flags.Bool("enable-implicit-userstore-enricher", false, "add RangerUserStoreEnricher when a policy references user or group attributes")
 	rangerGroups := flags.Bool("use-ranger-groups", false, "add the user's Ranger groups to the request")
 	dedupStrings := flags.Bool("dedup-strings", true, "apply Ranger's user-store dedup.strings setting")
 	disableCustomConditions := flags.Bool("disable-custom-conditions", false, "disable Ranger custom policy and item condition evaluators")
@@ -43,8 +45,8 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 		return errors.New("usage: check-access -service NAME -policies FILE [-roles FILE] [-tags FILE] < request.json")
 	}
 	store, err := policystore.NewWithOptions(*service, policystore.Options{
-		NameTransformation: *normalizeNames,
-		UseRangerGroups:    *rangerGroups, UseOnlyRangerGroups: *onlyGroups, TagResourceDir: *tagResources,
+		ConvertEmailToUsername: *emailNames, NameTransformation: *normalizeNames,
+		EnableImplicitUserStoreEnricher: *implicitUsers, UseRangerGroups: *rangerGroups, UseOnlyRangerGroups: *onlyGroups, TagResourceDir: *tagResources,
 		DisableUserStoreStringDedup: !*dedupStrings, DisableCustomConditions: *disableCustomConditions,
 		DisableTagPolicyEvaluation: *disableTagPolicies,
 		DisableContextEnrichers:    *disableContext,

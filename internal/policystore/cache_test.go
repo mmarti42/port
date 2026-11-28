@@ -21,7 +21,7 @@ func TestDurableGeneration(t *testing.T) {
 	}
 	s := fresh()
 	d := Documents{
-		Policies:  []byte(`{"serviceName":"gp","policyVersion":1,"serviceDef":{"name":"greenplum","resources":[{"name":"database"}],"accessTypes":[{"name":"select"}]},"policies":[]}`),
+		Policies:  []byte(`{"serviceName":"gp","policyVersion":1,"serviceDef":{"name":"greenplum","resources":[{"name":"database"}],"accessTypes":[{"name":"select"}],"contextEnrichers":[{"itemId":1,"name":"users","enricher":"org.apache.ranger.plugin.contextenricher.RangerUserStoreEnricher"}]},"policies":[]}`),
 		Roles:     []byte(`{"serviceName":"gp","roleVersion":2,"rangerRoles":[]}`),
 		Tags:      []byte(`{"serviceName":"gp","tagVersion":3}`),
 		UserStore: []byte(`{"userStoreVersion":4}`),

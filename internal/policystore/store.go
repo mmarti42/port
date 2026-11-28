@@ -43,6 +43,7 @@ type generation struct {
 	fileTags             map[string]json.RawMessage
 	usesAdminTags        bool
 	suppressImplicitTags bool
+	addedUserEnricher    bool
 	localTagVersion      *int64
 	superPrincipals      model.SuperPrincipals
 	cached               cachedDocuments
@@ -81,6 +82,7 @@ type Options struct {
 	DisableCustomConditions                                           bool
 	DisableTagPolicyEvaluation                                        bool
 	DisableContextEnrichers                                           bool
+	EnableImplicitUserStoreEnricher                                   bool
 	DisableTagRetriever                                               bool
 	DisableUserStoreRetriever                                         bool
 	UserStoreFromAdmin                                                bool
@@ -137,6 +139,7 @@ func (d *Documents) normalizeOptionalUpdates() {
 }
 
 type installation struct {
+	preparedUserEnricher  *bool
 	fromAdmin             bool
 	delta                 bool
 	policyChanges         *snapshot.PolicyChanges
@@ -192,7 +195,11 @@ func (s *Store) InstallUpdate(base View, input Documents) error {
 			input.Tags = full
 		}
 	}
-	err := s.installLocked(input, installation{fromAdmin: true})
+	addedUsers, err := s.prepareUserEnricher(&input, base.state)
+	if err != nil {
+		return err
+	}
+	err = s.installLocked(input, installation{fromAdmin: true, preparedUserEnricher: &addedUsers})
 	if !errors.Is(err, snapshot.ErrPolicyDeltas) {
 		return err
 	}
@@ -204,13 +211,22 @@ func (s *Store) InstallUpdate(base View, input Documents) error {
 	if err != nil {
 		return err
 	}
-	return s.installLocked(input, installation{fromAdmin: true, delta: true, policyChanges: changes})
+	return s.installLocked(input, installation{fromAdmin: true, delta: true, policyChanges: changes, preparedUserEnricher: &addedUsers})
 }
 
 func (s *Store) installLocked(input Documents, install installation) error {
 	input.normalizeOptionalUpdates()
 	next := &generation{options: s.options}
 	previous := s.active.Load()
+	if install.preparedUserEnricher != nil {
+		next.addedUserEnricher = *install.preparedUserEnricher
+	} else {
+		added, err := s.prepareUserEnricher(&input, previous)
+		if err != nil {
+			return err
+		}
+		next.addedUserEnricher = added
+	}
 	if previous != nil {
 		next.roles, next.roleVersion = previous.roles, previous.roleVersion
 		next.rolesSource = previous.rolesSource
@@ -558,6 +574,7 @@ func (s *Store) Evaluate(req model.AccessRequest) (model.AccessResult, error) {
 // View pins one installed generation for all access, masking and row-filter
 // checks in a compound request, including checks on different subresources.
 type View struct {
+	implicitUserOptions       implicitUserOptions
 	disableTagPolicies        bool
 	disableContextEnrichers   bool
 	disableTagRetriever       bool
@@ -577,6 +594,7 @@ func (v View) HasUserStoreDocument(raw []byte) bool {
 
 func (s *Store) View() View {
 	v := View{
+		implicitUserOptions:       s.options.implicitUserOptions(),
 		state:                     s.active.Load(),
 		disableTagPolicies:        s.options.DisableTagPolicyEvaluation,
 		disableContextEnrichers:   s.options.DisableContextEnrichers,

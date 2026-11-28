@@ -18,8 +18,8 @@ const userEnricherClass = "org.apache.ranger.plugin.contextenricher.RangerUserSt
 const multiUserRetriever = "org.apache.ranger.plugin.contextenricher.externalretrievers.RangerMultiSourceUserStoreRetriever"
 
 type enricherDefinitions struct {
-	resource, tag               []json.RawMessage
-	implicitTags, implicitUsers bool
+	resource, tag []json.RawMessage
+	implicitTags  bool
 }
 
 // Ranger checks IsEnabled on each declaration before constructing its class.
@@ -29,7 +29,7 @@ func selectEnrichers(resource, tag []json.RawMessage, implicitTags, disabled boo
 	if disabled {
 		return result, nil
 	}
-	result.implicitTags, result.implicitUsers = implicitTags, true
+	result.implicitTags = implicitTags
 	for i, source := range [][]json.RawMessage{resource, tag} {
 		var active []json.RawMessage
 		for _, raw := range source {
@@ -44,8 +44,6 @@ func selectEnrichers(resource, tag []json.RawMessage, implicitTags, disabled boo
 				switch def.Enricher {
 				case tagEnricherClass:
 					result.implicitTags = false
-				case userEnricherClass:
-					result.implicitUsers = false
 				}
 				continue
 			}
@@ -191,17 +189,9 @@ func compileContextEnrichers(doc *snapshot.ServicePolicies, state, previous *gen
 		}
 		stages = append([]requestprocessor.ContextEnricher{stage}, stages...)
 	}
-	if userIndex == 0 && active.implicitUsers {
-		users, _, err := state.userStoreForSource(userSources[0])
-		if err != nil {
-			return nil, err
-		}
-		stages = append([]requestprocessor.ContextEnricher{userStoreStage{users}}, stages...)
-	} else {
-		// AuthContext's normalization store is not automatically a request
-		// USERSTORE. Explicit enrichers write that context in their own order.
-		stages = append([]requestprocessor.ContextEnricher{userStoreStage{}}, stages...)
-	}
+	// Only an active declaration publishes USERSTORE. The normalization store
+	// can remain available from a previous publication after a full replacement.
+	stages = append([]requestprocessor.ContextEnricher{userStoreStage{}}, stages...)
 	return stages, nil
 }
 

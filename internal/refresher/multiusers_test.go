@@ -97,7 +97,7 @@ func TestMultiSourceUserStoreThroughPDP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	opts := policystore.Options{UserStoreFromAdmin: true, CacheFile: filepath.Join(root, "snapshot.json")}
+	opts := policystore.Options{EnableImplicitUserStoreEnricher: true, UserStoreFromAdmin: true, CacheFile: filepath.Join(root, "snapshot.json")}
 	store, _ := policystore.NewWithOptions("gp", opts)
 	ref := New(client, store)
 	refresh := func(fails bool) {

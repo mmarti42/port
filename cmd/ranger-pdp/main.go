@@ -51,6 +51,7 @@ func run(ctx context.Context, args []string) error {
 	userSource := flags.String("userstore-source-file", "", "read the authoritative merged RangerUserStore file on each Admin refresh")
 	userResources := flags.String("userstore-resource-dir", "", "mounted classpath resources for Ranger multi-source user attributes")
 	cache := flags.String("cache", "", "file for the last complete accepted snapshot")
+	implicitUsers := flags.Bool("enable-implicit-userstore-enricher", false, "add RangerUserStoreEnricher when a policy references user or group attributes")
 	rangerGroups := flags.Bool("use-ranger-groups", false, "add Ranger group memberships")
 	dedupStrings := flags.Bool("dedup-strings", true, "apply Ranger's user-store dedup.strings setting")
 	disableCustomConditions := flags.Bool("disable-custom-conditions", false, "disable Ranger custom policy and item condition evaluators")
@@ -150,7 +151,7 @@ func run(ctx context.Context, args []string) error {
 		}
 		enabled = append(enabled, m)
 	}
-	options := policystore.Options{UseRangerGroups: *rangerGroups, UseOnlyRangerGroups: *onlyGroups, CacheFile: *cache, AuditExcludeUsers: names(*exUsers), AuditExcludeGroups: names(*exGroups), AuditExcludeRoles: names(*exRoles)}
+	options := policystore.Options{EnableImplicitUserStoreEnricher: *implicitUsers, UseRangerGroups: *rangerGroups, UseOnlyRangerGroups: *onlyGroups, CacheFile: *cache, AuditExcludeUsers: names(*exUsers), AuditExcludeGroups: names(*exGroups), AuditExcludeRoles: names(*exRoles)}
 	options.DisableUserStoreStringDedup = !*dedupStrings
 	options.DisableCustomConditions = *disableCustomConditions
 	options.DisableTagPolicyEvaluation = *disableTagPolicies

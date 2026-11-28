@@ -1,0 +1,262 @@
+[ {
+  "profile" : "default",
+  "phase" : "initial",
+  "policyVersion" : 1,
+  "cachedDeclaration" : false,
+  "always" : "ALLOW",
+  "attr" : "DENY",
+  "none" : "ALLOW",
+  "store" : "DENY"
+}, {
+  "profile" : "explicit-off",
+  "phase" : "initial",
+  "policyVersion" : 1,
+  "cachedDeclaration" : false,
+  "always" : "ALLOW",
+  "attr" : "DENY",
+  "none" : "ALLOW",
+  "store" : "DENY"
+}, {
+  "profile" : "conditional",
+  "phase" : "initial",
+  "policyVersion" : 1,
+  "cachedDeclaration" : true,
+  "always" : "ALLOW",
+  "attr" : "ALLOW",
+  "none" : "DENY",
+  "store" : "ALLOW"
+}, {
+  "profile" : "ranger-groups",
+  "phase" : "initial",
+  "policyVersion" : 1,
+  "cachedDeclaration" : true,
+  "always" : "ALLOW",
+  "attr" : "ALLOW",
+  "none" : "DENY",
+  "store" : "ALLOW"
+}, {
+  "profile" : "convert-email",
+  "phase" : "initial",
+  "policyVersion" : 1,
+  "cachedDeclaration" : true,
+  "always" : "ALLOW",
+  "attr" : "ALLOW",
+  "none" : "DENY",
+  "store" : "ALLOW"
+}, {
+  "profile" : "only-groups",
+  "phase" : "initial",
+  "policyVersion" : 1,
+  "cachedDeclaration" : false,
+  "always" : "ALLOW",
+  "attr" : "DENY",
+  "none" : "ALLOW",
+  "store" : "DENY"
+}, {
+  "profile" : "declared",
+  "phase" : "initial",
+  "policyVersion" : 1,
+  "cachedDeclaration" : true,
+  "always" : "ALLOW",
+  "attr" : "ALLOW",
+  "none" : "DENY",
+  "store" : "ALLOW"
+}, {
+  "profile" : "disabled",
+  "phase" : "initial",
+  "policyVersion" : 1,
+  "cachedDeclaration" : true,
+  "always" : "ALLOW",
+  "attr" : "DENY",
+  "none" : "ALLOW",
+  "store" : "DENY"
+}, {
+  "profile" : "missing",
+  "phase" : "initial",
+  "policyVersion" : 1,
+  "cachedDeclaration" : true,
+  "always" : "ALLOW",
+  "attr" : "DENY",
+  "none" : "ALLOW",
+  "store" : "DENY"
+}, {
+  "profile" : "empty",
+  "phase" : "initial",
+  "policyVersion" : 1,
+  "cachedDeclaration" : true,
+  "always" : "ALLOW",
+  "attr" : "DENY",
+  "none" : "ALLOW",
+  "store" : "ALLOW"
+}, {
+  "profile" : "service-snapshot-option",
+  "phase" : "initial",
+  "policyVersion" : 1,
+  "cachedDeclaration" : false,
+  "always" : "ALLOW",
+  "attr" : "DENY",
+  "none" : "ALLOW",
+  "store" : "DENY"
+}, {
+  "profile" : "conditional-history",
+  "phase" : "initial",
+  "policyVersion" : 1,
+  "cachedDeclaration" : false,
+  "always" : "ALLOW",
+  "attr" : "DENY",
+  "none" : "DENY",
+  "store" : "DENY"
+}, {
+  "profile" : "conditional-history",
+  "phase" : "add-ref.json",
+  "policyVersion" : 2,
+  "cachedDeclaration" : true,
+  "always" : "ALLOW",
+  "attr" : "DENY",
+  "none" : "DENY",
+  "store" : "DENY"
+}, {
+  "profile" : "conditional-history",
+  "phase" : "delete-ref.json",
+  "policyVersion" : 3,
+  "cachedDeclaration" : true,
+  "always" : "ALLOW",
+  "attr" : "DENY",
+  "none" : "DENY",
+  "store" : "DENY"
+}, {
+  "profile" : "conditional-history",
+  "phase" : "unrelated.json",
+  "policyVersion" : 4,
+  "cachedDeclaration" : true,
+  "always" : "ALLOW",
+  "attr" : "DENY",
+  "none" : "DENY",
+  "store" : "DENY"
+}, {
+  "profile" : "conditional-history",
+  "phase" : "roles",
+  "policyVersion" : 4,
+  "cachedDeclaration" : true,
+  "always" : "ALLOW",
+  "attr" : "DENY",
+  "none" : "DENY",
+  "store" : "DENY"
+}, {
+  "profile" : "conditional-history",
+  "phase" : "cache",
+  "policyVersion" : 4,
+  "cachedDeclaration" : true,
+  "always" : "ALLOW",
+  "attr" : "DENY",
+  "none" : "DENY",
+  "store" : "ALLOW"
+}, {
+  "profile" : "conditional-history",
+  "phase" : "plain5.json",
+  "policyVersion" : 5,
+  "cachedDeclaration" : false,
+  "always" : "ALLOW",
+  "attr" : "DENY",
+  "none" : "DENY",
+  "store" : "DENY"
+}, {
+  "profile" : "conditional-history",
+  "phase" : "referenced6.json",
+  "policyVersion" : 6,
+  "cachedDeclaration" : true,
+  "always" : "ALLOW",
+  "attr" : "ALLOW",
+  "none" : "DENY",
+  "store" : "ALLOW"
+}, {
+  "profile" : "groups-plain",
+  "phase" : "initial",
+  "policyVersion" : 1,
+  "cachedDeclaration" : true,
+  "always" : "ALLOW",
+  "attr" : "DENY",
+  "none" : "DENY",
+  "store" : "ALLOW"
+}, {
+  "profile" : "initially-active",
+  "phase" : "initial",
+  "policyVersion" : 1,
+  "cachedDeclaration" : true,
+  "always" : "ALLOW",
+  "attr" : "ALLOW",
+  "none" : "DENY",
+  "store" : "ALLOW"
+}, {
+  "profile" : "initially-active",
+  "phase" : "delete-ref.json",
+  "policyVersion" : 3,
+  "cachedDeclaration" : true,
+  "always" : "ALLOW",
+  "attr" : "DENY",
+  "none" : "DENY",
+  "store" : "ALLOW"
+}, {
+  "profile" : "initially-active",
+  "phase" : "unrelated.json",
+  "policyVersion" : 4,
+  "cachedDeclaration" : true,
+  "always" : "ALLOW",
+  "attr" : "DENY",
+  "none" : "DENY",
+  "store" : "ALLOW"
+}, {
+  "profile" : "initially-active",
+  "phase" : "roles",
+  "policyVersion" : 4,
+  "cachedDeclaration" : true,
+  "always" : "ALLOW",
+  "attr" : "DENY",
+  "none" : "DENY",
+  "store" : "ALLOW"
+}, {
+  "profile" : "initially-active",
+  "phase" : "cache",
+  "policyVersion" : 4,
+  "cachedDeclaration" : true,
+  "always" : "ALLOW",
+  "attr" : "DENY",
+  "none" : "DENY",
+  "store" : "ALLOW"
+}, {
+  "profile" : "initially-active",
+  "phase" : "plain5.json",
+  "policyVersion" : 5,
+  "cachedDeclaration" : false,
+  "always" : "ALLOW",
+  "attr" : "DENY",
+  "none" : "DENY",
+  "store" : "DENY"
+}, {
+  "profile" : "service-type-on",
+  "phase" : "initial",
+  "policyVersion" : 1,
+  "cachedDeclaration" : true,
+  "always" : "ALLOW",
+  "attr" : "ALLOW",
+  "none" : "DENY",
+  "store" : "ALLOW"
+}, {
+  "profile" : "service-wins",
+  "phase" : "initial",
+  "policyVersion" : 1,
+  "cachedDeclaration" : false,
+  "always" : "ALLOW",
+  "attr" : "DENY",
+  "none" : "ALLOW",
+  "store" : "DENY"
+}, {
+  "profile" : "legacy-plugin-wins",
+  "phase" : "initial",
+  "policyVersion" : 1,
+  "cachedDeclaration" : true,
+  "always" : "ALLOW",
+  "attr" : "ALLOW",
+  "none" : "DENY",
+  "store" : "ALLOW"
+} ]

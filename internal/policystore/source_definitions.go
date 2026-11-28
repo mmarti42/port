@@ -3,6 +3,10 @@ package policystore
 import "encoding/json"
 
 func (v View) nextEnrichers(raw []byte) (enricherDefinitions, error) {
+	raw, _, err := v.implicitUserOptions.prepare(raw, v.state != nil && v.state.addedUserEnricher)
+	if err != nil {
+		return enricherDefinitions{}, err
+	}
 	resource, tag, implicit, err := v.sourceDefinitions(raw)
 	if err != nil {
 		return enricherDefinitions{}, err
@@ -20,14 +24,19 @@ func (v View) sourceDefinitions(policies []byte) (resource, tag []json.RawMessag
 			ServiceName string
 			ServiceDef  *definition
 		}
-		PolicyDeltas []struct{ Policy struct{ ServiceType string } }
+		PolicyDeltas  []struct{ Policy struct{ ServiceType string } }
+		SecurityZones map[string]struct{ PolicyDeltas []json.RawMessage }
 	}
 	if err := json.Unmarshal(policies, &header); err != nil {
 		return nil, nil, false, err
 	}
 	resource = header.ServiceDef.ContextEnrichers
 	t := header.TagPolicies
-	if header.PolicyDeltas != nil && v.state != nil {
+	isDelta := header.PolicyDeltas != nil
+	for _, zone := range header.SecurityZones {
+		isDelta = isDelta || zone.PolicyDeltas != nil
+	}
+	if isDelta && v.state != nil {
 		installed := v.state.policySource
 		resource = installed.ServiceDef.ContextEnrichers
 		if old := installed.TagPolicies; old != nil {

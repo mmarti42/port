@@ -1,0 +1,17 @@
+{
+ "serviceName": "gpdb_dev",
+ "userStoreVersion": 3,
+ "userAttrMapping": {
+  "reader": {
+   "dept": "test"
+  }
+ },
+ "groupAttrMapping": {
+  "group": {}
+ },
+ "userGroupMapping": {
+  "reader": [
+   "group"
+  ]
+ }
+}

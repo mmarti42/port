@@ -32,7 +32,7 @@ func TestGreenplumScriptPrograms(t *testing.T) {
 	}
 	for _, row := range programs {
 		t.Run(row.Method, func(t *testing.T) {
-			store, err := New("gpdb_dev")
+			store, err := NewWithOptions("gpdb_dev", Options{EnableImplicitUserStoreEnricher: true})
 			if err != nil {
 				t.Fatal(err)
 			}
