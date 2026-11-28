@@ -1,0 +1,14 @@
+{
+  "serviceName":"gpdb_dev","policyVersion":1,
+  "serviceDef":{
+    "name":"greenplum","options":{"enableDenyAndExceptionsInPolicies":"true"},
+    "resources":[{"name":"database","level":10},{"name":"schema","parent":"database","level":20},{"name":"table","parent":"schema","level":30}],
+    "accessTypes":[{"name":"select"},{"name":"insert"},{"name":"update"},{"name":"delete"},{"name":"truncate"},{"name":"references"},{"name":"trigger"}],
+    "dataMaskDef":{"resources":[{"name":"database"},{"name":"schema","parent":"database"},{"name":"table","parent":"schema"}]},
+    "rowFilterDef":{"resources":[{"name":"database"},{"name":"schema","parent":"database"},{"name":"table","parent":"schema"}]}
+  },
+  "policies":[
+    {"id":101,"version":1,"name":"orders select","isAuditEnabled":true,"resources":{"database":{"values":["analytics"]},"schema":{"values":["public"]},"table":{"values":["orders","orders_view","orders2"]}},"policyItems":[{"users":["alice","view_owner","no_native_acl"],"accesses":[{"type":"select","isAllowed":true}]}],"denyPolicyItems":[{"users":["alice"],"accesses":[{"type":"insert","isAllowed":true}]}]},
+    {"id":102,"version":1,"name":"reporter group","resources":{"database":{"values":["analytics"]},"schema":{"values":["public"]},"table":{"values":["reports"]}},"policyItems":[{"groups":["reporters"],"accesses":[{"type":"select","isAllowed":true}]}]}
+  ]
+}

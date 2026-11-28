@@ -38,9 +38,12 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 		return fmt.Errorf("install snapshot: %w", err)
 	}
 	decoder := json.NewDecoder(input)
-	decoder.DisallowUnknownFields()
 	var request model.AccessRequest
-	if err := decoder.Decode(&request); err != nil {
+	var raw json.RawMessage
+	if err := decoder.Decode(&raw); err != nil {
+		return fmt.Errorf("decode request: %w", err)
+	}
+	if err := request.DecodeStrict(raw); err != nil {
 		return fmt.Errorf("decode request: %w", err)
 	}
 	if request.User == "" {

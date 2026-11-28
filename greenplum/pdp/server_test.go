@@ -1,0 +1,198 @@
+package main
+
+import (
+	"context"
+	"encoding/binary"
+	"encoding/json"
+	"io"
+	"net"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/mmarti42/port/internal/model"
+)
+
+const basePolicy = `{"serviceName":"gpdb_dev","policyVersion":1,"serviceDef":{"name":"greenplum","resources":[{"name":"database"},{"name":"schema","parent":"database"},{"name":"table","parent":"schema"}],"accessTypes":[{"name":"select"}]},"policies":[{"id":101,"version":1,"resources":{"database":{"values":["analytics"]},"schema":{"values":["public"]},"table":{"values":["orders"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}]}]}]}`
+
+func newTestServer(t *testing.T, policy string) (*Server, string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "policies.json")
+	if err := os.WriteFile(path, []byte(policy), 0600); err != nil {
+		t.Fatal(err)
+	}
+	server, err := New(Config{Service: "gpdb_dev", Policies: path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return server, path
+}
+
+func check(user string) Check {
+	return Check{AccessRequest: model.AccessRequest{User: user, AccessType: "select", Resource: model.AccessResource{Elements: map[string]string{"database": "analytics", "schema": "public", "table": "orders"}}}}
+}
+func request(statement int64, checks ...Check) Request {
+	return Request{Version: 1, BackendPID: os.Getpid(), StatementID: statement, Checks: checks}
+}
+
+func TestPinEntireSQLAcrossReloadAndErrors(t *testing.T) {
+	server, path := newTestServer(t, basePolicy)
+	first := request(1, check("alice"))
+	if got := server.Evaluate(first); got.Decision != decisionAllow {
+		t.Fatalf("initial=%+v", got)
+	}
+	var revoked map[string]any
+	if err := json.Unmarshal([]byte(basePolicy), &revoked); err != nil {
+		t.Fatal(err)
+	}
+	revoked["policyVersion"] = 2
+	revoked["policies"].([]any)[0].(map[string]any)["policyItems"] = []any{}
+	raw, _ := json.Marshal(revoked)
+	if err := os.WriteFile(path, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := server.Reload(); err != nil {
+		t.Fatal(err)
+	}
+	if got := server.Evaluate(first); got.Decision != decisionAllow {
+		t.Fatalf("same statement lost pinned generation: %+v", got)
+	}
+	if got := server.Evaluate(request(2, check("alice"))); got.Decision != decisionDeny {
+		t.Fatalf("revocation ignored: %+v", got)
+	}
+	if err := os.WriteFile(path, []byte("invalid snapshot"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := server.Reload(); err == nil {
+		t.Fatal("bad update accepted")
+	}
+	if got := server.Evaluate(request(3, check("alice"))); got.Decision != decisionError {
+		t.Fatalf("bad snapshot permitted new statement: %+v", got)
+	}
+	if got := server.Evaluate(request(2, check("alice"))); got.Decision != decisionDeny {
+		t.Fatalf("bad update changed the current pinned SQL: %+v", got)
+	}
+}
+
+func TestBatchIsFailClosed(t *testing.T) {
+	server, _ := newTestServer(t, basePolicy)
+	if got := server.Evaluate(request(1, check("alice"), check("bob"))); got.Decision != decisionDeny {
+		t.Fatalf("partial batch permit: %+v", got)
+	}
+	if got := server.Evaluate(request(2)); got.Decision != decisionError {
+		t.Fatalf("empty batch accepted: %+v", got)
+	}
+}
+
+func TestActualColumnsRequireObligations(t *testing.T) {
+	var document map[string]any
+	json.Unmarshal([]byte(basePolicy), &document)
+	def := document["serviceDef"].(map[string]any)
+	resources := append(def["resources"].([]any), map[string]any{"name": "column", "parent": "table"})
+	def["resources"] = resources
+	def["dataMaskDef"] = map[string]any{"resources": resources}
+	document["policies"].([]any)[0].(map[string]any)["resources"].(map[string]any)["column"] = map[string]any{"values": []string{"*"}}
+	mask := map[string]any{}
+	json.Unmarshal([]byte(`{"id":301,"version":1,"policyType":1,"resources":{"database":{"values":["analytics"]},"schema":{"values":["public"]},"table":{"values":["orders"]},"column":{"values":["customer"]}},"dataMaskPolicyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}],"dataMaskInfo":{"dataMaskType":"CUSTOM","valueExpr":"redacted"}}]}`), &mask)
+	document["policies"] = append(document["policies"].([]any), mask)
+	raw, _ := json.Marshal(document)
+	server, _ := newTestServer(t, string(raw))
+	for index, test := range []struct {
+		columns []string
+		want    uint32
+	}{{[]string{"id"}, decisionAllow}, {[]string{"customer"}, decisionObligation}, {[]string{"id", "customer"}, decisionObligation}} {
+		value := check("alice")
+		value.Columns = test.columns
+		encoded, _ := json.Marshal(request(int64(index+1), value))
+		var fromWire Request
+		if err := json.Unmarshal(encoded, &fromWire); err != nil {
+			t.Fatal(err)
+		}
+		if got := server.Evaluate(fromWire); got.Decision != test.want {
+			t.Fatalf("columns=%v result=%+v", test.columns, got)
+		}
+	}
+}
+
+func TestAuthenticatedUnixProtocol(t *testing.T) {
+	server, _ := newTestServer(t, basePolicy)
+	path := filepath.Join(t.TempDir(), "pdp.sock")
+	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- server.Serve(ctx, listener) }()
+	defer func() {
+		cancel()
+		listener.Close()
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	}()
+	conn, err := net.DialUnix("unix", nil, &net.UnixAddr{Name: path, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(time.Second))
+	raw, _ := json.Marshal(request(1, check("alice")))
+	if err := binary.Write(conn, binary.BigEndian, uint32(len(raw))); err != nil {
+		t.Fatal(err)
+	}
+	// The receiver must accept a frame split across multiple stream writes.
+	for _, part := range [][]byte{raw[:7], raw[7:]} {
+		if _, err := conn.Write(part); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var response [32]byte
+	if _, err := io.ReadFull(conn, response[:]); err != nil {
+		t.Fatal(err)
+	}
+	if binary.BigEndian.Uint32(response[:4]) != 1 || binary.BigEndian.Uint32(response[4:8]) != decisionAllow {
+		t.Fatalf("response=%x", response)
+	}
+}
+
+func TestPreparedPlanComparesActualRowObligationForEachSubject(t *testing.T) {
+	var document map[string]any
+	json.Unmarshal([]byte(basePolicy), &document)
+	definition := document["serviceDef"].(map[string]any)
+	definition["rowFilterDef"] = map[string]any{"resources": definition["resources"]}
+	grant := document["policies"].([]any)[0].(map[string]any)
+	grant["policyItems"].([]any)[0].(map[string]any)["users"] = []string{"alice", "view_owner"}
+	var filter map[string]any
+	json.Unmarshal([]byte(`{"id":401,"version":1,"policyType":2,"resources":{"database":{"values":["analytics"]},"schema":{"values":["public"]},"table":{"values":["orders"]}},"rowFilterPolicyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}],"rowFilterInfo":{"filterExpr":"id=1"}}]}`), &filter)
+	document["policies"] = append(document["policies"].([]any), filter)
+	raw, _ := json.Marshal(document)
+	server, _ := newTestServer(t, string(raw))
+	for index, test := range []struct{ before, after string }{{"view_owner", "alice"}, {"alice", "view_owner"}} {
+		id := uint32(index + 1)
+		planning := request(int64(index*3+1), check(test.before))
+		planning.Mode = "rowfilter"
+		planning.PlanID = id
+		if got := server.Evaluate(planning); got.Decision != decisionAllow {
+			t.Fatalf("planning=%+v", got)
+		}
+		commit := request(planning.StatementID)
+		commit.Mode = "plan"
+		commit.PlanID = id
+		commit.RewroteRows = true
+		if got := server.Evaluate(commit); got.Decision != decisionAllow {
+			t.Fatalf("commit=%+v", got)
+		}
+		first := request(planning.StatementID, check(test.before))
+		first.PlanID = id
+		if got := server.Evaluate(first); got.Decision != decisionAllow {
+			t.Fatalf("initial execution=%+v", got)
+		}
+		second := request(planning.StatementID+1, check(test.after))
+		second.PlanID = id
+		if got := server.Evaluate(second); got.Decision != decisionStale {
+			t.Fatalf("role transition %s->%s leaked stale obligation: %+v", test.before, test.after, got)
+		}
+	}
+}

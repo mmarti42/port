@@ -1,0 +1,3 @@
+CREATE FUNCTION gp_pdp_pid() RETURNS integer
+AS 'MODULE_PATHNAME', 'gp_pdp_pid'
+LANGUAGE C STRICT;

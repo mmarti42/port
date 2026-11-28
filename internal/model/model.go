@@ -2,6 +2,7 @@
 package model
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"strconv"
@@ -126,11 +127,14 @@ type TagForEval struct {
 	MatchType          string                     `json:"matchType"`
 }
 type AccessRequest struct {
+	SuperUser               bool             `json:"-"`
 	ClientIPAddress         string           `json:"clientIPAddress,omitempty"`
+	ClientIPSpecified       bool             `json:"-"`
 	RemoteIPAddress         string           `json:"remoteIPAddress,omitempty"`
 	ClientType              string           `json:"clientType,omitempty"`
 	SessionID               string           `json:"sessionId,omitempty"`
 	ClusterName             string           `json:"clusterName,omitempty"`
+	ClusterType             string           `json:"clusterType,omitempty"`
 	ForwardedIPAddresses    []string         `json:"forwardedAddresses,omitempty"`
 	Context                 map[string]any   `json:"context,omitempty"`
 	UserStore               *RangerUserStore `json:"-"`
@@ -150,6 +154,38 @@ type AccessRequest struct {
 
 // AccessTime accepts Ranger's TestPolicyEngine Gson timestamp and RFC3339.
 type AccessTime struct{ time.Time }
+
+// RangerIpMatcher distinguishes a missing address from a present empty string.
+func (r AccessRequest) HasClientIP() bool { return r.ClientIPAddress != "" || r.ClientIPSpecified }
+
+func (r *AccessRequest) UnmarshalJSON(data []byte) error {
+	return r.decodeJSON(data, false)
+}
+
+// DecodeStrict rejects unknown fields in an offline authorization request.
+// Ranger's test fixtures allow additional Java-only fields in ordinary decoding.
+func (r *AccessRequest) DecodeStrict(data []byte) error { return r.decodeJSON(data, true) }
+
+func (r *AccessRequest) decodeJSON(data []byte, strict bool) error {
+	type wire AccessRequest
+	var decoded struct {
+		wire
+		Address *string `json:"clientIPAddress"`
+	}
+	d := json.NewDecoder(bytes.NewReader(data))
+	if strict {
+		d.DisallowUnknownFields()
+	}
+	if err := d.Decode(&decoded); err != nil {
+		return err
+	}
+	*r = AccessRequest(decoded.wire)
+	if decoded.Address != nil {
+		r.ClientIPAddress = *decoded.Address
+		r.ClientIPSpecified = true
+	}
+	return nil
+}
 
 func (t *AccessTime) UnmarshalJSON(raw []byte) error {
 	var value string
