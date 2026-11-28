@@ -51,6 +51,27 @@ public final class PermissionsOracle {
             String snapshot = suite.get("snapshot").asText();
             ObjectNode document = (ObjectNode) mapper.readTree(fixtures.resolve(snapshot).toFile());
             JsonNode tags = suite.has("tags") ? mapper.readTree(fixtures.resolve(suite.get("tags").asText()).toFile()) : document.get("serviceTags");
+            if (suite.has("greenplumSnapshot")) {
+                // Use the original Apache resources, all policies and all tag assignments.
+                // Only the component name and the identifiers referring to it are adapted.
+                assertEquals(1, document.path("testCases").size());
+                var test = document.path("testCases").get(0);
+                assertEquals("Test-ACL-Provider-DataMask", test.path("name").asText());
+                document = (ObjectNode) test.get("servicePolicies");
+                var def = (ObjectNode) document.get("serviceDef");
+                String component = def.get("name").asText();
+                def.put("name", "greenplum").put("updateTime", "2025-07-19T00:00:03Z");
+                ObjectNode tagPolicies = (ObjectNode) document.get("tagPolicies");
+                // The qualified names occur in service access definitions,
+                // implied grants, and policy-item access lists.
+                String serialized = mapper.writeValueAsString(tagPolicies);
+                tagPolicies = (ObjectNode) mapper.readTree(serialized.replace("\"" + component + ":", "\"greenplum:"));
+                ((ObjectNode) tagPolicies.get("serviceDef")).put("updateTime", "2025-07-19T00:00:03Z");
+                document.set("tagPolicies", tagPolicies);
+                ((ObjectNode) tags).put("serviceName", document.get("serviceName").asText());
+                document.set("serviceTags", tags);
+                mapper.writeValue(Path.of("/results", suite.get("greenplumSnapshot").asText()).toFile(), document);
+            }
             // Feed the same offline tags as Store.InstallDocuments through the real tag enricher.
             if (tags != null && document.has("tagPolicies")) {
                 ObjectNode tagDef = (ObjectNode) document.path("tagPolicies").get("serviceDef");

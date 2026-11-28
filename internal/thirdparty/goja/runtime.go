@@ -412,6 +412,17 @@ func (e *Exception) Value() Value {
 	return e.val
 }
 
+// UnresolvedBinding identifies an unresolvable variable read in JSR-223 mode.
+// User-thrown exceptions and script-defined name/message properties are ignored.
+func (e *Exception) UnresolvedBinding() string {
+	if o, ok := e.val.(*Object); ok {
+		if err, ok := o.self.(*errorObject); ok {
+			return err.unresolvedBinding.String()
+		}
+	}
+	return ""
+}
+
 func (e *Exception) Unwrap() error {
 	if obj, ok := e.val.(*Object); ok {
 		if obj.runtime.getGoError().self.hasInstance(obj) {
@@ -482,6 +493,11 @@ func (r *Runtime) throwReferenceError(name unistring.String) {
 }
 
 func (r *Runtime) newReferenceError(name unistring.String) Value {
+	if r.bindingNames != nil {
+		err := r.newError(r.getReferenceError(), `"%s" is not defined.`, name).(*Object)
+		err.self.(*errorObject).unresolvedBinding = name
+		return err
+	}
 	return r.newError(r.getReferenceError(), "%s is not defined", name)
 }
 

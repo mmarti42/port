@@ -178,6 +178,8 @@ func TestApacheRequestScriptValues(t *testing.T) {
 		}
 	}
 	read("greenplum/requestscripts/tag_scores", &scores)
+	var absentMembers []string
+	read("greenplum/requestscripts/tag_absent_members", &absentMembers)
 	program, err := compileScript("tag-score", scores.Script)
 	if err != nil {
 		t.Fatal(err)
@@ -187,6 +189,16 @@ func TestApacheRequestScriptValues(t *testing.T) {
 		got, err := runScript(scriptCondition{program: program}, req)
 		if err != nil || got != row.Expected {
 			t.Fatalf("attributes %v: got %v, %v; want %v", row.Attributes, got, err, row.Expected)
+		}
+		for _, source := range absentMembers {
+			member, err := compileScript("tag-property", source)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := runScript(scriptCondition{program: member}, req)
+			if err != nil || !got {
+				t.Fatalf("%s with attributes %v: %t, %v", source, row.Attributes, got, err)
+			}
 		}
 	}
 }

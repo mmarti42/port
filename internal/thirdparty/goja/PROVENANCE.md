@@ -41,6 +41,9 @@ implements Rhino's top-level declaration rules and the VM retains the declared
 names across fragments in that scope. Reading a declared global converts a
 Java String wrapper to its native string and an undefined value to the string
 `"undefined"`. A private weak map associates each wrapper with its value.
+In this opt-in mode a missing identifier raises Rhino's quoted ReferenceError,
+including before argument evaluation when the identifier is a callee. Go can
+inspect the missing binding without invoking script-defined error getters.
 Function-local bindings retain their normal values. For a failing script-level
 const declaration the VM runs intervening finally blocks and skips JavaScript
 catch handlers, matching the observed Java exception boundary.

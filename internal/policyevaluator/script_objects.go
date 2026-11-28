@@ -148,6 +148,9 @@ func bindScriptObjects(c *scriptContext, r model.AccessRequest, globals map[stri
 	if t := r.CurrentTag; t != nil {
 		attrs = t.Attributes
 		o := vm.NewObject()
+		// A Rhino NativeJavaObject has no JavaScript Object.prototype methods.
+		// In particular a missing bean member is distinct from a tag attribute.
+		_ = o.SetPrototype(nil)
 		_ = o.Set("getType", func() *goja.Object { return scriptString(vm, t.Type) })
 		_ = o.Set("getAttributes", func() *goja.Object { return scriptMap(vm, attrs) })
 		_ = o.Set("getMatchType", func() *goja.Object { return scriptString(vm, t.MatchType) })

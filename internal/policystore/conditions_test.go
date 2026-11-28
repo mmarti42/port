@@ -93,7 +93,7 @@ func TestRejectUnimplementedScriptBeforePublication(t *testing.T) {
 		`IS_IN_GR\u004fUP('lab_group')`,
 		"ctx.getUser() === ctx.getResourceZone()",
 		"ctx.setResult('yes')",
-		"if (false) { missingRangerBinding(); } true",
+		"if (false) { importPackage(java); } true",
 		"function unused() { return ctx.unimplemented(); } true",
 		"try { ctx.getTag() } catch(e) { true }",
 	} {
@@ -104,6 +104,39 @@ func TestRejectUnimplementedScriptBeforePublication(t *testing.T) {
 			}
 			expectDecision(t, store, functionRequest(), false)
 		})
+	}
+}
+
+func TestOrdinaryMissingReference(t *testing.T) {
+	for _, row := range []struct {
+		source string
+		allow  bool
+	}{
+		{"test", false},
+		{"typeof OrdinaryName === 'undefined'", true},
+		{"try { ordinaryName } catch (e) { e.name === 'ReferenceError' }", true},
+		{`try { missingCall() } catch (e) { e.message === '"missingCall" is not defined.' }`, true},
+		{"ctx.setResult(true); ordinaryName", true},
+		{"ctx.setResult(true); try { ordinaryName } catch(e) { false }", false},
+		{"missingCall(ctx.setResult(true))", false},
+		{"if (false) { missingRangerBinding(); } true", true},
+		{"ctx.setResult(true); throw new ReferenceError('intentional')", true},
+		{"ctx.setResult(true); throw {name:'ReferenceError',message:'Packages is not defined'}", true},
+	} {
+		t.Run(row.source, func(t *testing.T) {
+			store, _ := New("gpdb_dev")
+			if err := store.Install(scriptPolicy(row.source), nil); err != nil {
+				t.Fatal(err)
+			}
+			expectDecision(t, store, functionRequest(), row.allow)
+		})
+	}
+	store, _ := New("gpdb_dev")
+	for _, name := range []string{"Java", "java", "Packages", "require", "process", "load",
+		"getClass", "print", "Iterator", "global", "engine", "_ctx_json", "GoError"} {
+		if err := store.Install(scriptPolicy("typeof "+name+" === 'undefined'"), nil); err == nil {
+			t.Errorf("published a nonportable binding %q", name)
+		}
 	}
 }
 

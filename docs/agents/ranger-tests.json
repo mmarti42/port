@@ -3257,11 +3257,14 @@
     "registered-pdp": "docker compose --profile verification run --rm --build --entrypoint sh parity -ec 'verify-pdp'",
     "go-race": "docker compose run --rm dev sh -ec 'apk add --no-cache gcc musl-dev >/dev/null && CGO_ENABLED=1 go test -race ./cmd/... ./internal/...'"
   },
-  "pendingComparisons": [
-    {
-      "area": "Derived Greenplum ACL39 and plain missing JS identifier",
-      "status": "Separate work, not integrated coverage in this ledger",
-      "reason": "One original mask/filter snapshot has condition test. Native installation currently diagnoses an unknown binding. Do not discard its12 public resources or count them as matching. A future change must preserve host/class/ctx restrictions and compare ACCESS,permissions,typed obligations and error state."
-    }
-  ]
+  "plainIdentifierComparison": {
+    "originalAclFixture": "testdata/apache/policyengine/test_aclprovider_mask_filter.json",
+    "registeredPublicAclResources": 12,
+    "publicScriptFixture": "testdata/greenplum/embedded/absent-identifiers.json",
+    "registeredPublicAuthorizationRequests": 66,
+    "scriptVariants": 22,
+    "entryPoints": ["ACCESS", "DATAMASK", "ROWFILTER", "RangerResourcePermissions", "RangerResourceACLs"],
+    "command": "docker compose --profile verification run --rm --build parity"
+  },
+  "pendingComparisons": []
 }

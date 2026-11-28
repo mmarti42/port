@@ -68,7 +68,7 @@ func (inner *scriptCheck) prepareEvalDeclarations(p *ast.Program, caller scriptC
 		if name == "arguments" || name == "eval" {
 			return nil, fmt.Errorf("eval declaration shadows %q", name)
 		}
-		if _, err := (scriptCheck{scope: newScriptScope(nil), haveRoles: true}).expression(id); err == nil || name == "ctx" {
+		if !IsAbsentGlobal(name) {
 			return nil, fmt.Errorf("eval declaration shadows Ranger or ECMAScript binding %q", name)
 		}
 		initial := null

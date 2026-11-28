@@ -387,17 +387,12 @@ func (state *scriptRuntime) run(program *compiledScript) (goja.Value, bool, erro
 		return nil, false, ctx.err
 	}
 	if err != nil {
-		// RangerRequestScriptEvaluator.evaluateScriptImpl catches ScriptException.
-		// Distinguish a missing external binding from a portable script exception.
+		// Ranger catches script exceptions and preserves the explicit result.
+		// A missing external binding still diagnoses an incomplete native host.
 		if exc, ok := err.(*goja.Exception); ok {
-			if obj, ok := exc.Value().(*goja.Object); ok {
-				name := obj.Get("name")
-				if name != nil && name.String() == "ReferenceError" {
-					message := obj.Get("message").String()
-					if state.needsJSON || !missingJSONBinding(message) {
-						return nil, false, fmt.Errorf("evaluate Ranger script: %w", err)
-					}
-				}
+			if name := exc.UnresolvedBinding(); name != "" && !scriptcheck.IsAbsentGlobal(name) &&
+				(state.needsJSON || !jsonBinding(name)) {
+				return nil, false, fmt.Errorf("evaluate Ranger script: %w", err)
 			}
 			return goja.Null(), ctx.result, nil
 		}
@@ -406,11 +401,10 @@ func (state *scriptRuntime) run(program *compiledScript) (goja.Value, bool, erro
 	return unwrapScriptString(value), ctx.result, nil
 }
 
-func missingJSONBinding(message string) bool {
-	name, ok := strings.CutSuffix(message, " is not defined")
+func jsonBinding(name string) bool {
 	switch name {
 	case "_ctx", "REQ", "RES", "TAG", "TAGNAMES", "TAGS", "UGA", "UG", "UGNAMES", "URNAMES", "USER", "J":
-		return ok
+		return true
 	}
 	return false
 }

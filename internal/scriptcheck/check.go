@@ -190,6 +190,11 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 			}
 			return textList, nil
 		}
+		if IsAbsentGlobal(node.Name.String()) {
+			// Goja resolves this reference at the actual point of use. This
+			// preserves typeof, short-circuiting, and exception handling.
+			return jsValue, nil
+		}
 		return void, fmt.Errorf("unknown Ranger script binding %q", node.Name.String())
 	case *ast.DotExpression:
 		return c.property(node.Left, node.Identifier.Name.String())
@@ -404,6 +409,16 @@ func (c scriptCheck) property(left ast.Expression, key string) (valueKind, error
 			return hostText, nil
 		case "attributes":
 			return javaMap, nil
+		case "class", "options", "matchType", "validityPeriods",
+			"getType", "getAttributes", "getOptions", "getMatchType", "getValidityPeriods",
+			"isApplicable", "equals", "hashCode", "toString", "getClass", "notify", "notifyAll", "wait":
+			// Other real Java members require a supported wrapper; never
+			// let their absence decide a policy.
+			return void, fmt.Errorf("unsupported Java tag property %q", key)
+		default:
+			// Rhino's NativeJavaObject returns undefined for a missing
+			// member. Tag attributes belong to tagAttr or tag.attributes.
+			return jsValue, nil
 		}
 	case javaMap:
 		return hostText, nil

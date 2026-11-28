@@ -6,8 +6,9 @@ const propNameStack = "stack"
 
 type errorObject struct {
 	baseObject
-	stack          []StackFrame
-	stackPropAdded bool
+	stack             []StackFrame
+	stackPropAdded    bool
+	unresolvedBinding unistring.String
 }
 
 func (e *errorObject) formatStack() String {

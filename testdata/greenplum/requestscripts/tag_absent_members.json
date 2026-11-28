@@ -1,0 +1,6 @@
+[
+  "typeof tag.score === 'undefined'",
+  "!(tag.score > 0.6)",
+  "typeof tag.valueOf === 'undefined'",
+  "typeof tag.hasOwnProperty === 'undefined'"
+]

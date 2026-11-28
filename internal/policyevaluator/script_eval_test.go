@@ -36,6 +36,26 @@ func TestDefaultGojaEval(t *testing.T) {
 	}
 }
 
+func TestMissingReferenceModes(t *testing.T) {
+	const source = `(function(){let seen=false; try { noSuchFn(seen=true) } catch(e) { return seen+'|'+e.message }})()`
+	for _, tc := range []struct {
+		ranger bool
+		want   string
+	}{
+		{false, "true|noSuchFn is not defined"},
+		{true, `false|"noSuchFn" is not defined.`},
+	} {
+		vm := goja.New()
+		if tc.ranger {
+			vm.EnableJSR223Bindings()
+		}
+		value, err := vm.RunString(source)
+		if err != nil || value.String() != tc.want {
+			t.Errorf("JSR-223=%t: got %v, %v", tc.ranger, value, err)
+		}
+	}
+}
+
 func TestMalformedConditionStillInitializesRequestContext(t *testing.T) {
 	p, err := compileScript("condition", "REQ.user; var n = ;")
 	if err != nil {

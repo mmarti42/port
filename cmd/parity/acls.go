@@ -20,10 +20,10 @@ import (
 )
 
 type aclSuite struct {
-	Snapshot, Tags, ApacheExpected string
-	Resources                      []string
-	Cases                          []authz.ResourcePermissionsRequest
-	AccessTime                     int64
+	Snapshot, Tags, ApacheExpected, GreenplumSnapshot string
+	Resources                                         []string
+	Cases                                             []authz.ResourcePermissionsRequest
+	AccessTime                                        int64
 }
 type aclObservation struct {
 	Snapshot    string
@@ -57,7 +57,7 @@ func compareACLs(manifest, observations string, out io.Writer) error {
 	var failures []error
 	total := 0
 	for _, suite := range suites {
-		lookup, err := compileACLSuite(root, suite)
+		lookup, err := compileACLSuite(root, filepath.Dir(observations), suite)
 		if err != nil {
 			failures = append(failures, fmt.Errorf("%s: %w", suite.Snapshot, err))
 			continue
@@ -118,8 +118,13 @@ func compareACLs(manifest, observations string, out io.Writer) error {
 	return nil
 }
 
-func compileACLSuite(root string, suite aclSuite) (aclReplay, error) {
-	data, err := os.ReadFile(filepath.Join(root, suite.Snapshot))
+func compileACLSuite(root, observations string, suite aclSuite) (aclReplay, error) {
+	path := filepath.Join(root, suite.Snapshot)
+	if suite.GreenplumSnapshot != "" {
+		// Replay the exact component-qualified snapshot observed by Java.
+		path = filepath.Join(observations, suite.GreenplumSnapshot)
+	}
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
@@ -137,7 +142,7 @@ func compileACLSuite(root string, suite aclSuite) (aclReplay, error) {
 		return nil, err
 	}
 	tags := doc.ServiceTags
-	if suite.Tags != "" {
+	if suite.Tags != "" && suite.GreenplumSnapshot == "" {
 		tags, err = os.ReadFile(filepath.Join(root, suite.Tags))
 		if err != nil {
 			return nil, err

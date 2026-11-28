@@ -70,7 +70,8 @@ func TestScriptRunsJavaScriptAndExposesBindingErrors(t *testing.T) {
 		{"ctx.setResult(IS_IN_ROLE('analyst')); 100", true, ""},
 		{"ctx.setResult(true); false", false, ""},
 		{"try { ctx.getUnsupportedTag() } catch (err) {}; true", false, "unsupported Ranger script binding"},
-		{"NOT_A_RANGER_METHOD()", false, "ReferenceError"},
+		{"NOT_A_RANGER_METHOD()", false, ""},
+		{"Packages", false, "ReferenceError"},
 	} {
 		t.Run(tc.script, func(t *testing.T) {
 			p := model.Policy{ID: 5, Resources: map[string]model.PolicyResource{"database": {Values: []string{"sales"}}}, IsDenyAllElse: true,

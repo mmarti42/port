@@ -150,7 +150,7 @@ docker compose run --rm dev go test ./internal/policyevaluator -run 'TestApacheR
 
 Для [eval-arguments](../../testdata/greenplum/requestscripts/eval-arguments.json) настоящий [DirectEvalOracle.greenplumEvalArguments](../../oracle/condition/DirectEvalOracle.java) проверяет вычисление поздних аргументов, тип первого значения и исключения. Сравнивать в том числе побочные эффекты до входа в eval. Отдельные диагностики установки и выполнения не считать совпавшим решением. Три новых template-подстановки проверяет [RequestScriptOracle](../../oracle/condition/RequestScriptOracle.java).
 
-Статическую ошибку внешнего текста, ошибку отдельного `${{...}}` и синтаксическую ошибку строки runtime eval проверять раздельно. У них разные границы выполнения и сохранения ctx.result. В [syntax-lifecycle](../../testdata/greenplum/requestscripts/syntax-lifecycle.json) дополнительно сверять маску/фильтр, старый View и отказ публиковать неизвестную привязку.
+При синтаксической ошибке отдельно проверяются внешний текст, подстановка `${{...}}` и сохранение `ctx.result`. В наборе syntax-lifecycle сравниваются маска и фильтр при обновлении, старый View и отклонение нового снимка с неизвестным методом `ctx`. Обычное необъявленное имя допускает обработку через `catch`. [Переходы при изменении условий](../../testdata/greenplum/requestscripts/syntax-lifecycle.json) · [Проверки ReferenceError](../../testdata/greenplum/embedded/absent-identifiers.json)
 
 Для Apache resolver записывать исходное ожидание и фактический ответ закреплённого Rhino отдельно. Четыре различия `""`/`undefined` в исходных 45 входах не являются ошибками Go. Корректность Go проверяется по всем 45 реальным ответам, а statement completion — отдельными 40 исходами. Явные две диагностики не считать совпавшими строками.
 
@@ -184,7 +184,12 @@ docker compose run --rm dev go test -count=1 ./internal/policystore ./internal/r
 docker compose --profile verification run --rm --build --entrypoint sh parity -ec 'verify-pdp'
 ```
 
-Покрытие Go учитывается при сравнении одинаковых входов и результатов. Для ACL отдельно указаны области поиска, доступные только через Java API. Сверка 39 производных ACL-запросов и обработка отсутствующего JavaScript-имени продолжаются.
+Штатный Docker parity включает все 12 ресурсов Apache `Test-ACL-Provider-DataMask`. Java читает исходный файл, переводит квалифицированные имена прав в `greenplum:*` и сохраняет точный вход для Go. Сравниваются полный `RangerResourceACLs` и публичный ответ `/permissions`. Ещё 66 публичных запросов проверяют 22 скрипта на трёх ресурсах для доступа, маски и фильтра строк. Результаты включают ID и версию выбранной политики и текст обязательства. [Исходные ACL](../../testdata/apache/policyengine/test_aclprovider_mask_filter.json) · [Политики с отсутствующими именами](../../testdata/greenplum/embedded/absent-identifiers.json)
+
+```sh
+docker compose run --rm dev go test -count=1 ./internal/policystore -run TestOrdinaryMissingReference
+docker compose --profile verification run --rm --build parity
+```
 
 ## Аудит
 

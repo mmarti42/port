@@ -3510,6 +3510,12 @@ func (n loadDynamicCallee) exec(vm *vm) {
 	if val == nil {
 		val = vm.r.globalObject.self.getStr(name, nil)
 		if val == nil {
+			if vm.r.bindingNames != nil {
+				// Rhino resolves the function reference before it evaluates
+				// the arguments, including their effects on the Ranger result.
+				vm.throw(vm.r.newReferenceError(name))
+				return
+			}
 			val = valueUnresolved{r: vm.r, ref: name}
 		}
 	}

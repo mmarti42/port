@@ -56,6 +56,7 @@ public final class RequestScriptOracle {
             assertEquals(source, row.path("expected").asText(), resolver.resolveExpressions(req));
         }
         JsonNode scores = mapper.readTree(fixtures.resolve("tag_scores.json").toFile());
+        JsonNode absentMembers = mapper.readTree(fixtures.resolve("tag_absent_members.json").toFile());
         for (JsonNode row : scores.path("cases")) {
             var req = request(data, data.path("profiles").path("empty"));
             var attrs = mapper.convertValue(row.path("attributes"), new TypeReference<Map<String,String>>() {});
@@ -64,6 +65,9 @@ public final class RequestScriptOracle {
             RangerAccessRequestUtil.setRequestTagsInContext(req.getContext(), Set.of(tag));
             var evaluator = new RangerRequestScriptEvaluator(req, engine, false);
             assertEquals(attrs.toString(), row.path("expected").asBoolean(), evaluator.evaluateConditionScript(scores.path("script").asText()));
+            for (JsonNode expr : absentMembers) {
+                assertEquals(expr.asText(), true, evaluator.evaluateConditionScript(expr.asText()));
+            }
         }
     }
 
