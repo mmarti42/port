@@ -4,13 +4,12 @@ import (
 	"fmt"
 	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/resourceacl"
-	"github.com/mmarti42/port/internal/securityzone"
 	"github.com/mmarti42/port/internal/snapshot"
 )
 
-func compileACLRepositories(def model.ServiceDef, doc *snapshot.ServicePolicies, matcher *securityzone.Matcher) (map[string]*resourceacl.Repository, error) {
+func compileACLRepositories(doc *snapshot.ServicePolicies, zones *zoneRepositories) (map[string]*resourceacl.Repository, error) {
 	repos := make(map[string]*resourceacl.Repository)
-	for _, zone := range append([]string{""}, matcher.Names()...) {
+	for _, zone := range append([]string{""}, zones.matcher.Names()...) {
 		policies := doc.Policies
 		if zone != "" {
 			policies = doc.SecurityZones[zone].Policies
@@ -24,7 +23,7 @@ func compileACLRepositories(def model.ServiceDef, doc *snapshot.ServicePolicies,
 		if doc.TagPolicies != nil {
 			tagDef = &doc.TagPolicies.ServiceDef.ServiceDef
 			tagZone := ""
-			if matcher.HasTagService(zone) {
+			if zones.matcher.HasTagService(zone) {
 				tagZone = zone
 			}
 			for _, p := range doc.TagPolicies.Policies {
@@ -34,7 +33,7 @@ func compileACLRepositories(def model.ServiceDef, doc *snapshot.ServicePolicies,
 			}
 		}
 		var err error
-		if repos[zone], err = resourceacl.New(def, resource, tagDef, tags); err != nil {
+		if repos[zone], err = resourceacl.New(zones.definitions[zone], resource, tagDef, tags); err != nil {
 			return nil, fmt.Errorf("zone %q ACLs: %w", zone, err)
 		}
 	}

@@ -57,6 +57,9 @@ public final class AuthorizationOracle {
             Properties config = new Properties();
             config.setProperty("ranger.authz.init.services",service);
             config.setProperty("ranger.authz.service."+service+".servicetype",type);
+            if (suite.path("defaultServiceForType").asBoolean()) {
+                config.setProperty("ranger.authz.servicetype."+type+".default.service", service);
+            }
             config.setProperty("ranger.authz.default.policy.source.impl","org.apache.ranger.admin.client.EmbeddedResourcePolicySource");
             config.setProperty("ranger.authz.default.policy.source.embedded_resource.path",inputDirectory);
             config.setProperty("ranger.authz.default.is.fallback.supported",suite.path("fallbackSupported").asText("false"));

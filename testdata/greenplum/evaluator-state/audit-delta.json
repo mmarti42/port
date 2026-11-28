@@ -1,0 +1,47 @@
+{
+  "serviceName": "gpdb_dev",
+  "serviceId": 200,
+  "policyVersion": 5,
+  "serviceDef": {
+    "id": 100,
+    "name": "greenplum",
+    "resources": [
+      {"itemId":1,"name":"database","type":"string","level":1,"mandatory":true,"isValidLeaf":true}
+    ],
+    "accessTypes": [
+      {"itemId":1,"name":"select"},
+      {"itemId":2,"name":"insert"}
+    ]
+  },
+  "securityZones": {
+    "sales": {
+      "zoneName": "sales",
+      "resources": [{"database":["sales"]}],
+      "containsAssociatedTagService": true,
+      "policyDeltas": []
+    }
+  },
+  "tagPolicies": {
+    "serviceName": "gp_state_tags",
+    "serviceId": 950,
+    "policyVersion": 4,
+    "serviceDef": {
+      "id": 200,
+      "name": "tag",
+      "resources": [{"itemId":1,"name":"tag","type":"string","level":1,"mandatory":true,"isValidLeaf":true}],
+      "accessTypes": [{"itemId":1,"name":"greenplum:select"},{"itemId":2,"name":"greenplum:insert"}]
+    },
+    "auditMode": "audit-all",
+    "serviceConfig": {
+      "ranger.plugin.audit.filters": "[]"
+    }
+  },
+  "auditMode": "audit-none",
+  "policyDeltas": [
+    {
+      "id": 2099,
+      "changeType": 1,
+      "policy": {"id":1900,"version":3,"name":"plain access","policyType":0,"serviceType":"greenplum","isAuditEnabled":true,"resources":{"database":{"values":["plain"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select"},{"type":"read"}]}]}
+    }
+  ]
+}

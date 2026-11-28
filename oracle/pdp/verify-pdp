@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+
+# Run with the PDP's Jersey 2 and Tomcat ahead of the Ranger Admin libraries.
+cp='/oracle/pdp/classes:/oracle/pdp/lib/*:/oracle/classes:/oracle/resources:/oracle/lib/*:/oracle/jupiter.jar'
+java -cp "$cp" org.junit.platform.console.ConsoleLauncher execute \
+    --disable-banner --disable-ansi-colors --details=summary --include-engine=junit-jupiter --fail-if-no-tests \
+    --select-class org.apache.ranger.pdp.rest.RangerPdpRESTTest \
+    --select-class org.apache.ranger.pdp.RangerPdpStatusServletTest \
+    --select-class org.apache.ranger.pdp.security.RangerPdpRequestContextFilterTest \
+    --select-class org.apache.ranger.pdp.security.RangerPdpAuthNFilterTest
+
+java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" ServletOracle /fixtures/pdp/servlets.json
+java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+    org.apache.ranger.pdp.wire.HttpProtocolOracle /fixtures/pdp/http-protocol.json /results/java-http-protocol.json

@@ -1,0 +1,14 @@
+{
+  "op": "add_or_update",
+  "serviceName": "gpdb_dev",
+  "tagVersion": 1,
+  "tags": {
+    "1": {"type":"CLASSIFIED"}
+  },
+  "serviceResources": [
+    {"id":1,"serviceName":"gpdb_dev","resourceElements":{"database":{"values":["classified","sales","research"]}}}
+  ],
+  "resourceToTagIds": {
+    "1": [1]
+  }
+}

@@ -17,6 +17,7 @@ type zoneRepositories struct {
 	matcher      *securityzone.Matcher
 	repositories map[string]*policyengine.RangerPolicyEngine
 	transforms   map[string]*transformpolicy.Engine
+	definitions  map[string]model.ServiceDef
 }
 
 // compileZoneRepositories is the installation hook for Store. The caller
@@ -24,14 +25,21 @@ type zoneRepositories struct {
 // options. needsTags tells the caller whether initial installation requires a
 // physical ServiceTags snapshot. Publishing the resulting pointer remains one
 // atomic generation update in Store.
-func (s *Store) compileZoneRepositories(def model.ServiceDef, doc *snapshot.ServicePolicies, haveRoles bool) (*zoneRepositories, bool, error) {
-	matcher, err := securityzone.New(def, doc.SecurityZones)
+func (s *Store) compileZoneRepositories(incoming model.ServiceDef, doc *snapshot.ServicePolicies, haveRoles bool, previous *zoneRepositories) (*zoneRepositories, bool, error) {
+	matcher, err := securityzone.New(incoming, doc.SecurityZones)
 	if err != nil {
 		return nil, false, err
 	}
-	zones := &zoneRepositories{matcher: matcher, repositories: make(map[string]*policyengine.RangerPolicyEngine), transforms: make(map[string]*transformpolicy.Engine)}
+	zones := &zoneRepositories{matcher: matcher, repositories: make(map[string]*policyengine.RangerPolicyEngine), transforms: make(map[string]*transformpolicy.Engine), definitions: make(map[string]model.ServiceDef)}
 	var needsTags bool
 	for _, zoneName := range append([]string{""}, matcher.Names()...) {
+		def := incoming
+		if previous != nil {
+			if old, existed := previous.definitions[zoneName]; existed {
+				def = old
+			}
+		}
+		zones.definitions[zoneName] = def
 		resourcePolicies := doc.Policies
 		if zoneName != "" {
 			resourcePolicies = doc.SecurityZones[zoneName].Policies
@@ -91,6 +99,33 @@ func (s *Store) compileZoneRepositories(def model.ServiceDef, doc *snapshot.Serv
 		zones.transforms[zoneName] = transforms
 	}
 	return zones, needsTags, nil
+}
+
+// Ranger has one tag repository. Every zone without an associated tag service
+// uses the same default tag evaluators, including their lazy permission state.
+// Resource evaluators are private to each zone. On a full load all references
+// originate in this new generation; on a delta unchanged individuals survive.
+func (z *zoneRepositories) connectEvaluators(previous *zoneRepositories, changes *snapshot.PolicyChanges) {
+	for _, name := range append([]string{""}, z.matcher.Names()...) {
+		var resource, tag *policyengine.RangerPolicyEngine
+		var typedResource, typedTag *transformpolicy.Engine
+		var changedResources, changedTags map[int64]bool
+		if previous != nil {
+			resource, typedResource = previous.repositories[name], previous.transforms[name]
+			changedResources = changes.Resources[name]
+			if name == "" || (z.matcher.HasTagService(name) && previous.matcher.HasTagService(name)) {
+				tag, typedTag = previous.repositories[name], previous.transforms[name]
+				changedTags = changes.Tags
+			}
+		}
+		if name != "" && !z.matcher.HasTagService(name) {
+			// The default lists above already contain the new tag evaluators
+			// for touched IDs. Share those too.
+			tag, typedTag = z.repositories[""], z.transforms[""]
+		}
+		z.repositories[name].InheritEvaluators(resource, tag, changedResources, changedTags)
+		z.transforms[name].InheritEvaluators(typedResource, typedTag, changedResources, changedTags)
+	}
 }
 
 // evaluateTransform uses exactly the same zone dispatch as ACCESS. The typed

@@ -4,8 +4,6 @@ package pdprest
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"net/netip"
@@ -13,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/mmarti42/port/internal/authz"
+	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/policystore"
 )
 
@@ -40,7 +39,10 @@ func HeaderCaller(header string, proxies []netip.Prefix) (Caller, error) {
 		for _, network := range networks {
 			if network.Contains(peer.Unmap()) {
 				if values := r.Header.Values(header); len(values) == 1 {
-					return strings.TrimSpace(values[0])
+					if model.JavaBlank(values[0]) {
+						return ""
+					}
+					return strings.TrimFunc(values[0], func(r rune) bool { return r <= 0x20 })
 				}
 				break
 			}
@@ -54,7 +56,7 @@ type Handler struct {
 	service   string
 	caller    Caller
 	delegates map[string][]string
-	mux       *http.ServeMux
+	stats     runtimeStats
 }
 
 // New binds one Greenplum service to its store. Delegation keys are service
@@ -63,49 +65,53 @@ func New(store *policystore.Store, service string, caller Caller, delegates map[
 	if store == nil || service == "" || caller == nil {
 		return nil, errors.New("PDP requires a policy store, service and authenticator")
 	}
-	h := &Handler{store: store, service: service, caller: caller, delegates: map[string][]string{}, mux: http.NewServeMux()}
+	h := &Handler{store: store, service: service, caller: caller, delegates: map[string][]string{}}
 	for name, users := range delegates {
 		h.delegates[name] = slices.Clone(users)
 	}
-	h.mux.HandleFunc("/authz/v1/authorize", h.authorize)
-	h.mux.HandleFunc("/authz/v1/authorizeMulti", h.multi)
-	h.mux.HandleFunc("/authz/v1/permissions", h.permissions)
 	return h, nil
 }
 
-func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) { h.mux.ServeHTTP(w, r) }
-
-func request[T any](h *Handler, w http.ResponseWriter, r *http.Request) (string, *T) {
+func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	path, status := resourcePath(r)
+	if status != 0 {
+		transportFailure(w, r, status)
+		return
+	}
+	if r.Method == http.MethodOptions {
+		serveOptions(w, r)
+		return
+	}
 	if r.Method != http.MethodPost {
-		w.Header().Set("Allow", "POST")
-		failure(w, 405, "Method not allowed")
-		return "", nil
+		allow := resourceAllow
+		if r.Method == http.MethodTrace {
+			allow = "OPTIONS"
+		}
+		w.Header().Set("Allow", allow)
+		transportFailure(w, r, http.StatusMethodNotAllowed)
+		return
 	}
-	caller := h.caller(r)
-	if caller == "" {
-		failure(w, 401, "Authentication required")
-		return "", nil
+	switch path {
+	case "/authz/v1/authorize":
+		h.authorize(w, r)
+	case "/authz/v1/authorizeMulti":
+		h.multi(w, r)
+	case "/authz/v1/permissions":
+		h.permissions(w, r)
 	}
-	var input *T
-	decoder := json.NewDecoder(r.Body)
-	if err := decoder.Decode(&input); err != nil || input == nil {
-		failure(w, 400, "Expected a JSON request object")
-		return "", nil
-	}
-	if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
-		failure(w, 400, "Expected one JSON request object")
-		return "", nil
-	}
-	return caller, input
 }
 
 func (h *Handler) delegated(ctx *authz.Context, caller string) bool {
-	return ctx != nil && strings.TrimSpace(ctx.ServiceName) != "" &&
+	return ctx != nil && !model.JavaBlank(ctx.ServiceName) &&
 		(slices.Contains(h.delegates[ctx.ServiceName], caller) || slices.Contains(h.delegates["*"], caller))
 }
 
 func (h *Handler) validateCaller(w http.ResponseWriter, caller string, user *authz.User, ctx *authz.Context, accesses ...*authz.Access) bool {
-	if user == nil || strings.TrimSpace(user.Name) == "" {
+	if model.JavaBlank(caller) {
+		failure(w, http.StatusUnauthorized, "Authentication required")
+		return false
+	}
+	if user == nil || model.JavaBlank(user.Name) {
 		failure(w, 400, "missing user info")
 		return false
 	}
@@ -124,41 +130,71 @@ func (h *Handler) validateCaller(w http.ResponseWriter, caller string, user *aut
 }
 
 func (h *Handler) authorize(w http.ResponseWriter, r *http.Request) {
-	caller, input := request[authz.Request](h, w, r)
-	if input == nil || !h.validateCaller(w, caller, input.User, input.Context, input.Access) {
+	input, media, ok := decodeEntity[authz.Request](w, r)
+	if !ok {
 		return
 	}
-	out, err := authz.Authorize(h.store.View(), h.service, *input)
-	reply(w, out, err)
+	h.stats.observe(mediaWriter{w, media}, func(w http.ResponseWriter) {
+		var user *authz.User
+		var context *authz.Context
+		var access *authz.Access
+		if input != nil {
+			user, context, access = input.User, input.Context, input.Access
+		}
+		if !h.validateCaller(w, h.caller(r), user, context, access) {
+			return
+		}
+		out, err := authz.Authorize(h.store.View(), h.service, *input)
+		reply(w, out, err)
+	})
 }
 
 func (h *Handler) multi(w http.ResponseWriter, r *http.Request) {
-	caller, input := request[authz.MultiRequest](h, w, r)
-	if input == nil {
+	input, media, ok := decodeEntity[authz.MultiRequest](w, r)
+	if !ok {
 		return
 	}
-	accesses := make([]*authz.Access, len(input.Accesses))
-	for i := range input.Accesses {
-		accesses[i] = &input.Accesses[i]
-	}
-	if !h.validateCaller(w, caller, input.User, input.Context, accesses...) {
-		return
-	}
-	out, err := authz.AuthorizeMulti(h.store.View(), h.service, *input)
-	reply(w, out, err)
+	h.stats.observe(mediaWriter{w, media}, func(w http.ResponseWriter) {
+		var user *authz.User
+		var context *authz.Context
+		var accesses []*authz.Access
+		if input != nil {
+			user, context = input.User, input.Context
+			accesses = make([]*authz.Access, len(input.Accesses))
+			for i := range input.Accesses {
+				accesses[i] = &input.Accesses[i]
+			}
+		}
+		if !h.validateCaller(w, h.caller(r), user, context, accesses...) {
+			return
+		}
+		out, err := authz.AuthorizeMulti(h.store.View(), h.service, *input)
+		reply(w, out, err)
+	})
 }
 
 func (h *Handler) permissions(w http.ResponseWriter, r *http.Request) {
-	caller, input := request[authz.ResourcePermissionsRequest](h, w, r)
-	if input == nil {
+	input, media, ok := decodeEntity[authz.ResourcePermissionsRequest](w, r)
+	if !ok {
 		return
 	}
-	if !h.delegated(input.Context, caller) {
-		failure(w, 403, caller+" is not authorized")
-		return
-	}
-	out, err := authz.GetResourcePermissions(h.store.View(), h.service, *input)
-	reply(w, out, err)
+	h.stats.observe(mediaWriter{w, media}, func(w http.ResponseWriter) {
+		caller := h.caller(r)
+		if model.JavaBlank(caller) {
+			failure(w, http.StatusUnauthorized, "Authentication required")
+			return
+		}
+		var context *authz.Context
+		if input != nil {
+			context = input.Context
+		}
+		if !h.delegated(context, caller) {
+			failure(w, http.StatusForbidden, caller+" is not authorized")
+			return
+		}
+		out, err := authz.GetResourcePermissions(h.store.View(), h.service, *input)
+		reply(w, out, err)
+	})
 }
 
 func reply(w http.ResponseWriter, out any, err error) {
@@ -167,10 +203,19 @@ func reply(w http.ResponseWriter, out any, err error) {
 		return
 	}
 	if err != nil {
-		failure(w, 400, err.Error())
+		if clientError(err) {
+			failure(w, http.StatusBadRequest, err.Error())
+		} else {
+			failure(w, http.StatusInternalServerError, "Internal Server Error")
+		}
 		return
 	}
 	writeJSON(w, 200, out)
+}
+
+func clientError(err error) bool {
+	text := err.Error()
+	return strings.HasPrefix(text, "AUTHZ-400-") || strings.HasPrefix(text, "E_AUTHZ--400-") || strings.HasPrefix(text, "unknown Ranger service") || strings.HasPrefix(text, "invalid name match scope")
 }
 
 func failure(w http.ResponseWriter, status int, message string) {
@@ -184,10 +229,10 @@ func failure(w http.ResponseWriter, status int, message string) {
 func writeJSON(w http.ResponseWriter, status int, data any) {
 	body, err := json.Marshal(data)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Cannot encode PDP result: %v", err), 500)
+		failure(w, http.StatusInternalServerError, "Internal Server Error")
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_, _ = w.Write(append(body, '\n'))
+	_, _ = w.Write(body)
 }

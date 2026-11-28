@@ -5,9 +5,9 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
+	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/requestprocessor"
 )
 
@@ -32,17 +32,11 @@ type NameRules struct {
 	rules []nameRule
 }
 
-func javaBlank(s string) bool {
-	return strings.TrimFunc(s, func(r rune) bool {
-		return r >= 0x1c && r <= 0x1f || unicode.IsSpace(r) && r != 0x85 && r != 0xa0 && r != 0x2007 && r != 0x202f
-	}) == ""
-}
-
 func NewNameRules(source, defaultRealm string) (*NameRules, error) {
 	if !utf8.ValidString(source) {
 		return nil, fmt.Errorf("invalid UTF-8 in auth_to_local rule")
 	}
-	if javaBlank(source) {
+	if model.JavaBlank(source) {
 		source = "DEFAULT"
 	}
 	source = strings.TrimFunc(source, func(r rune) bool { return r <= 0x20 })
@@ -125,7 +119,7 @@ func (n *NameRules) Map(principal string) (string, error) {
 	if parts == nil {
 		// KerberosName treats a number of noncanonical names without a
 		// realm as already local (including those with multiple slashes).
-		if !strings.Contains(principal, "@") && !javaBlank(principal) {
+		if !strings.Contains(principal, "@") && !model.JavaBlank(principal) {
 			return principal, nil
 		}
 		return defaultShortName(principal), nil
@@ -174,7 +168,7 @@ func (n *NameRules) Map(principal string) (string, error) {
 			}
 			value = updated
 		}
-		if strings.ContainsAny(value, "/@") || javaBlank(value) {
+		if strings.ContainsAny(value, "/@") || model.JavaBlank(value) {
 			break
 		}
 		if r.lower {

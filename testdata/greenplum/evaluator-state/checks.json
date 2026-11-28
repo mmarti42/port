@@ -1,0 +1,113 @@
+{
+  "queries": {
+    "plainAccess": {
+      "database": "plain",
+      "user": "reader",
+      "permission": "READ",
+      "policyType": 0
+    },
+    "plainMask": {
+      "database": "plain",
+      "user": "reader",
+      "permission": "READ",
+      "policyType": 1
+    },
+    "plainFilter": {
+      "database": "plain",
+      "user": "reader",
+      "permission": "READ",
+      "policyType": 2
+    },
+    "zoneAAccess": {
+      "database": "sales",
+      "user": "reader",
+      "permission": "READ",
+      "policyType": 0
+    },
+    "zoneAMask": {
+      "database": "sales",
+      "user": "reader",
+      "permission": "READ",
+      "policyType": 1
+    },
+    "zoneAFilter": {
+      "database": "sales",
+      "user": "reader",
+      "permission": "READ",
+      "policyType": 2
+    },
+    "zoneBAccess": {
+      "database": "research",
+      "user": "reader",
+      "permission": "READ",
+      "policyType": 0
+    },
+    "zoneBMask": {
+      "database": "research",
+      "user": "reader",
+      "permission": "READ",
+      "policyType": 1
+    },
+    "zoneBFilter": {
+      "database": "research",
+      "user": "reader",
+      "permission": "READ",
+      "policyType": 2
+    },
+    "tagAccess": {
+      "database": "classified",
+      "user": "tag_reader",
+      "permission": "READ",
+      "policyType": 0
+    },
+    "tagMask": {
+      "database": "classified",
+      "user": "tag_reader",
+      "permission": "READ",
+      "policyType": 1
+    },
+    "tagFilter": {
+      "database": "classified",
+      "user": "tag_reader",
+      "permission": "READ",
+      "policyType": 2
+    },
+    "tagInZoneAccess": {
+      "database": "sales",
+      "user": "tag_reader",
+      "permission": "READ",
+      "policyType": 0
+    },
+    "tagInZoneMask": {
+      "database": "sales",
+      "user": "tag_reader",
+      "permission": "READ",
+      "policyType": 1
+    },
+    "tagInZoneFilter": {
+      "database": "sales",
+      "user": "tag_reader",
+      "permission": "READ",
+      "policyType": 2
+    }
+  },
+  "stages": [
+    {
+      "input": "full.json",
+      "checks": [["plainAccess",1900],["plainAccess",-1],["plainMask",1901],["plainMask",-1],["plainFilter",1902],["plainFilter",-1],["zoneAAccess",2000],["zoneAAccess",-1],["zoneAMask",2001],["zoneAMask",-1],["zoneAFilter",2002],["zoneAFilter",-1],["zoneBAccess",2100],["zoneBAccess",-1],["zoneBMask",2101],["zoneBMask",-1],["zoneBFilter",2102],["zoneBFilter",-1],["tagAccess",2200],["tagAccess",-1],["tagInZoneAccess",-1],["tagMask",2201],["tagMask",-1],["tagInZoneMask",-1],["tagFilter",2202],["tagFilter",-1],["tagInZoneFilter",-1]]
+    },
+    {
+      "input": "unrelated.json",
+      "checks": [["plainAccess",-1],["plainMask",-1],["plainFilter",-1],["zoneAAccess",-1],["zoneAMask",-1],["zoneAFilter",-1],["zoneBAccess",-1],["zoneBMask",-1],["zoneBFilter",-1],["tagAccess",-1],["tagInZoneAccess",-1],["tagMask",-1],["tagInZoneMask",-1],["tagFilter",-1],["tagInZoneFilter",-1]]
+    },
+    {
+      "input": "replace.json",
+      "checks": [["plainAccess",1900],["plainAccess",-1],["plainMask",1901],["plainMask",-1],["plainFilter",1902],["plainFilter",-1],["zoneAAccess",2000],["zoneAAccess",-1],["zoneAMask",2001],["zoneAMask",-1],["zoneAFilter",2002],["zoneAFilter",-1],["zoneBAccess",-1],["zoneBAccess",-1],["zoneBMask",-1],["zoneBMask",-1],["zoneBFilter",-1],["zoneBFilter",-1],["tagAccess",2200],["tagAccess",-1],["tagInZoneAccess",-1],["tagMask",2201],["tagMask",-1],["tagInZoneMask",-1],["tagFilter",2202],["tagFilter",-1],["tagInZoneFilter",-1]]
+    },
+    {
+      "input": "full.json",
+      "version": 7,
+      "checks": [["plainAccess",1900],["plainMask",1901],["plainFilter",1902],["zoneAAccess",2000],["zoneAMask",2001],["zoneAFilter",2002],["zoneBAccess",2100],["zoneBMask",2101],["zoneBFilter",2102],["tagAccess",2200],["tagMask",2201],["tagFilter",2202]]
+    }
+  ]
+}

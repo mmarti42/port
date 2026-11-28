@@ -1,5 +1,13 @@
 FROM apache/ranger:2.9.0@sha256:f55eb8b17df1ff68e7cec47d51a50cfc5b09806ae5b22c1ea62407bd0d0fdea7 AS ranger
-FROM maven:3.10.0-eclipse-temurin-17-alpine@sha256:61de95c212fdc02a1c0ffe8115cb97f524f022dd145d69570f94050746310ce0
+FROM maven:3.10.0-eclipse-temurin-17-alpine@sha256:61de95c212fdc02a1c0ffe8115cb97f524f022dd145d69570f94050746310ce0 AS maven
+
+FROM maven AS pdp-libs
+WORKDIR /pdp
+COPY pdp/pom.xml pdp/jars.sha256 ./
+RUN mvn --batch-mode --no-transfer-progress org.apache.maven.plugins:maven-dependency-plugin:3.8.1:copy-dependencies -DoutputDirectory=/pdp/lib \
+    && cd lib && sha256sum *.jar > ../actual.sha256 && diff ../jars.sha256 ../actual.sha256
+
+FROM maven
 
 WORKDIR /oracle
 COPY --from=ranger /opt/ranger/ranger-2.9.0-admin/ews/webapp/WEB-INF/lib/ lib/
@@ -42,4 +50,12 @@ RUN echo '837d01a58e88dd126622aa9ab64909fda31b0ff42db945ce8d4e9d4437756b09  Test
     && javac -encoding UTF-8 -proc:none -cp 'lib/*:jupiter.jar' -d classes TestPolicyEngine.java ObservedPolicyEngineTest.java TestTagEnricher.java Oracle.java TagsOracle.java GeneratedCorpus.java embedded/*.java condition/*.java requestprocessor/*.java geolocation/*.java tagfiles/*.java userstore/*.java deltas/*.java PermissionsOracle.java AuthorizationOracle.java
 COPY --chmod=0755 ranger-oracle /usr/local/bin/ranger-oracle
 COPY upstream-fixtures.sha256 /oracle/
+COPY --from=pdp-libs /pdp/lib/ pdp/lib/
+COPY pdp/src/ pdp/src/
+COPY pdp/sources.sha256 pdp/
+RUN cd pdp/src && sha256sum -c ../sources.sha256 && mkdir ../classes \
+    && javac -encoding UTF-8 -proc:none -cp '/oracle/pdp/lib/*:/oracle/classes:/oracle/lib/*:/oracle/jupiter.jar' -d ../classes *.java
+COPY pdp/ServletOracle.java pdp/wire/*.java pdp/probes/
+RUN javac -encoding UTF-8 -proc:none -cp 'pdp/classes:pdp/lib/*:classes:lib/*:jupiter.jar' -d pdp/classes pdp/probes/*.java
+COPY --chmod=0755 pdp/verify-pdp /usr/local/bin/verify-pdp
 ENTRYPOINT ["ranger-oracle"]

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 )
 
@@ -13,6 +14,82 @@ import (
 // resource, tag and zone repositories, retaining unmodelled policy fields.
 // The result is a full ServicePolicies document suitable for installation and cache.
 func ApplyPolicyDelta(base *ServicePolicies, raw []byte) ([]byte, error) {
+	return applyPolicyDelta(base, raw, nil)
+}
+
+// PolicyChanges identifies evaluator replacements by repository. Even an
+// UPDATE that repeats the installed policy and version creates a new evaluator.
+type PolicyChanges struct {
+	Resources                         map[string]map[int64]bool
+	Tags                              map[int64]bool
+	cacheAuditMode, cacheTagAuditMode json.RawMessage
+}
+
+// CacheDocument reproduces the header of ServicePolicies.applyDelta. Its
+// default repository receives the mode in the download after a restart, while
+// the live delta clone keeps its previously installed audit mode. The Java
+// cache also reconstructs each SecurityZoneInfo from its name, resources and
+// policies, and copies the tag service header without serviceConfig.
+func (c *PolicyChanges) CacheDocument(full *ServicePolicies) ([]byte, error) {
+	header := maps.Clone(full.fields)
+	assign := func(object map[string]json.RawMessage, key string, value json.RawMessage) {
+		if value == nil {
+			delete(object, key)
+		} else {
+			object[key] = value
+		}
+	}
+	assign(header, "auditMode", c.cacheAuditMode)
+	if raw := header["tagPolicies"]; full.TagPolicies != nil && len(raw) != 0 && !bytes.Equal(raw, []byte("null")) {
+		tag := maps.Clone(full.TagPolicies.fields)
+		assign(tag, "auditMode", c.cacheTagAuditMode)
+		delete(tag, "serviceConfig")
+		encoded, err := json.Marshal(tag)
+		if err != nil {
+			return nil, err
+		}
+		header["tagPolicies"] = encoded
+	}
+	if len(full.SecurityZones) > 0 {
+		zones := make(map[string]map[string]json.RawMessage, len(full.SecurityZones))
+		for name, zone := range full.SecurityZones {
+			zones[name] = map[string]json.RawMessage{"zoneName": zone.Field("zoneName"), "resources": zone.Field("resources"), "policies": zone.Field("policies")}
+		}
+		encoded, err := json.Marshal(zones)
+		if err != nil {
+			return nil, err
+		}
+		header["securityZones"] = encoded
+	}
+	return json.Marshal(header)
+}
+
+func ApplyPolicyDeltaWithChanges(base *ServicePolicies, raw []byte) ([]byte, *PolicyChanges, error) {
+	changes := &PolicyChanges{Resources: make(map[string]map[int64]bool), Tags: make(map[int64]bool)}
+	full, err := applyPolicyDelta(base, raw, changes)
+	if err != nil {
+		return nil, nil, err
+	}
+	return full, changes, nil
+}
+
+func (c *PolicyChanges) record(zone string, deltas []policyChange) {
+	if c == nil {
+		return
+	}
+	for _, delta := range deltas {
+		if *delta.Policy.ServiceType == "tag" {
+			c.Tags[delta.Policy.ID] = true
+		} else {
+			if c.Resources[zone] == nil {
+				c.Resources[zone] = make(map[int64]bool)
+			}
+			c.Resources[zone][delta.Policy.ID] = true
+		}
+	}
+}
+
+func applyPolicyDelta(base *ServicePolicies, raw []byte, touched *PolicyChanges) ([]byte, error) {
 	if base == nil || base.ServiceDef == nil {
 		return nil, errors.New("policy delta requires an installed generation")
 	}
@@ -43,6 +120,10 @@ func ApplyPolicyDelta(base *ServicePolicies, raw []byte) ([]byte, error) {
 	}
 	// RangerPolicyRepository's delta copy constructor retains its current
 	// auditModeEnum. A full snapshot constructs a new repository and sets it.
+	if touched != nil {
+		touched.cacheAuditMode = header["auditMode"]
+		touched.cacheTagAuditMode = doc.TagPolicies["auditMode"]
+	}
 	retainAuditMode(header, base.AuditMode)
 	for _, change := range doc.PolicyDeltas {
 		if change.Policy == nil || change.Policy.ServiceType == nil || (*change.Policy.ServiceType != "tag" && *change.Policy.ServiceType != doc.ServiceDef.Name) {
@@ -57,6 +138,7 @@ func ApplyPolicyDelta(base *ServicePolicies, raw []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	touched.record("", doc.PolicyDeltas)
 	delete(header, "policyDeltas")
 	if tag := doc.TagPolicies; tag != nil {
 		if data := tag["policyDeltas"]; len(data) > 0 && !bytes.Equal(data, []byte("null")) {
@@ -125,6 +207,7 @@ func ApplyPolicyDelta(base *ServicePolicies, raw []byte) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
+		touched.record(name, changes)
 		zone["zoneName"], _ = json.Marshal(name)
 		delete(zone, "policyDeltas")
 	}

@@ -1,0 +1,19 @@
+[
+  {"name":"live without credentials","path":"/health/live","status":200,"type":"application/json","json":{"status":"UP","service":"ranger-pdp","live":true}},
+  {"name":"ready before loading a service","path":"/health/ready","status":200,"json":{"status":"READY","ready":true,"authorizerInitialized":true,"acceptingRequests":true,"loadedServicesCount":0}},
+  {"name":"explicit correlation id","path":"/health/live","headers":{"X-Request-Id":"from-greenplum"},"status":200,"id":"from-greenplum"},
+  {"name":"ready after loading a service","load":true,"path":"/health/ready","status":200,"json":{"loadedServicesCount":1}},
+  {"name":"unauthenticated request","method":"POST","path":"/authz/v1/authorize","status":401,"type":"application/json;charset=ISO-8859-1","challenge":"Bearer realm=\"Ranger PDP\"","body":"{\"code\":\"UNAUTHORIZED\",\"message\":\"Authentication required\"}"},
+  {"name":"unknown resource still requires authentication","path":"/authz/v1/missing","headers":{"X-Request-Id":"missing-resource"},"id":"missing-resource","status":401,"challenge":"Bearer realm=\"Ranger PDP\""},
+  {"name":"rejected credential stops handler chain","method":"POST","path":"/authz/v1/authorize","headers":{"Authorization":"Bearer invalid","X-Remote-User":"alice"},"status":401,"type":"","challenge":"Bearer realm=\"Ranger PDP\", error=\"invalid_token\"","body":""},
+  {"name":"unrecognised scheme skips to header","method":"POST","path":"/authz/v1/authorize","headers":{"Authorization":"Basic ignored","X-Remote-User":"alice","Content-Type":"application/json"},"entity":{},"status":400,"json":{"message":"missing user info"}},
+  {"name":"Jackson rejects malformed object before resource counters","method":"POST","path":"/authz/v1/authorize","headers":{"X-Remote-User":"alice","Content-Type":"application/json"},"raw":"{","status":400},
+  {"name":"authenticated unsupported media type","method":"POST","path":"/authz/v1/authorize","headers":{"X-Remote-User":"alice","Content-Type":"text/plain"},"raw":"{}","status":415},
+  {"name":"delegation refusal is counted","method":"POST","path":"/authz/v1/authorize","headers":{"X-Remote-User":"bob","Content-Type":"application/json"},"entity":{"user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev"}},"status":403},
+  {"name":"header and body request ids are independent","method":"POST","path":"/authz/v1/authorize","headers":{"X-Remote-User":"alice","X-Request-Id":"http-42","Content-Type":"application/json"},"entity":{"requestId":"decision-23","user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev"}},"status":200,"id":"http-42","json":{"requestId":"decision-23","decision":"ALLOW"}},
+  {"name":"Prometheus counts only dispatched resource methods","path":"/metrics","status":200,"type":"text/plain; version=0.0.4;charset=ISO-8859-1","metrics":{"requests_total":3,"requests_success_total":1,"requests_bad_request_total":1,"requests_error_total":0,"auth_failures_total":1,"loaded_services_count":1}},
+  {"name":"HEAD live","method":"HEAD","path":"/health/live","status":200,"type":"application/json","body":""},
+  {"name":"OPTIONS status servlet","method":"OPTIONS","path":"/health/ready","status":200,"allow":"GET, HEAD, OPTIONS","body":""},
+  {"name":"stopping without unloading the authorizer","stop":true,"path":"/health/ready","status":503,"json":{"status":"NOT_READY","ready":false,"authorizerInitialized":true,"acceptingRequests":false,"loadedServicesCount":1}},
+  {"name":"stopped liveness","path":"/health/live","status":503,"json":{"status":"DOWN","service":"ranger-pdp","live":false}}
+]

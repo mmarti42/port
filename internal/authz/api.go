@@ -86,11 +86,18 @@ func (ctx *Context) UnmarshalJSON(data []byte) error {
 		plain
 		IP   *string         `json:"clientIpAddress"`
 		Info json.RawMessage `json:"additionalInfo"`
+		Time *int64          `json:"accessTime"`
 	}
+	// The Java no-argument constructor supplies the time when the field is absent.
+	created := time.Now().UnixMilli()
+	decoded.Time = &created
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
 	}
 	*ctx = Context(decoded.plain)
+	if decoded.Time != nil {
+		ctx.AccessTime = *decoded.Time
+	}
 	info, err := model.JavaValueMap(decoded.Info, false)
 	if err != nil {
 		return err
@@ -100,6 +107,15 @@ func (ctx *Context) UnmarshalJSON(data []byte) error {
 		ctx.ClientIPAddress, ctx.clientIPSpecified = *decoded.IP, true
 	}
 	return nil
+}
+
+func (ctx *Context) accessMillis() int64 {
+	// RangerAuthorizer.validateAccessContext supplies the current time after
+	// Jackson has called the setter, including for explicit zero, null or negatives.
+	if ctx.AccessTime <= 0 {
+		return time.Now().UnixMilli()
+	}
+	return ctx.AccessTime
 }
 
 type Request struct {
@@ -172,23 +188,27 @@ func wireStringSet(values []string) []string {
 	return result
 }
 
-func validateContext(ctx *Context, service string) error {
+func validateContext(ctx *Context, service, defaultService string) error {
 	if ctx == nil {
 		return errors.New("AUTHZ-400-00-008: missing access context")
 	}
-	nameMissing, typeMissing := strings.TrimSpace(ctx.ServiceName) == "", strings.TrimSpace(ctx.ServiceType) == ""
+	nameMissing, typeMissing := model.JavaBlank(ctx.ServiceName), model.JavaBlank(ctx.ServiceType)
 	if nameMissing && typeMissing {
 		return errors.New("AUTHZ-400-00-013: service name or service type is mandatory")
 	}
 	if typeMissing && ctx.ServiceName != service {
 		return fmt.Errorf("E_AUTHZ--400-00-001: No service type found for service %s", ctx.ServiceName)
 	}
-	if nameMissing && ctx.ServiceType != "greenplum" {
+	if nameMissing && (ctx.ServiceType != "greenplum" || defaultService == "") {
 		// The release error interpolates the unresolved default service name.
 		return errors.New("E_AUTHZ--400-00-002: No default service found for service type null")
 	}
-	if (!nameMissing && ctx.ServiceName != service) || (!typeMissing && ctx.ServiceType != "greenplum") {
-		return fmt.Errorf("unknown Ranger service %q (%s)", ctx.ServiceName, ctx.ServiceType)
+	name := ctx.ServiceName
+	if nameMissing {
+		name = defaultService
+	}
+	if name != service || (!typeMissing && ctx.ServiceType != "greenplum") {
+		return fmt.Errorf("unknown Ranger service %q (%s)", name, ctx.ServiceType)
 	}
 	return nil
 }
@@ -230,26 +250,23 @@ func validateResource(r *Resource) error {
 func Authorize(v policystore.View, service string, input Request) (Result, error) {
 	v, finish := v.BeginAudit()
 	defer finish()
-	if input.User == nil || strings.TrimSpace(input.User.Name) == "" {
+	if input.User == nil || model.JavaBlank(input.User.Name) {
 		return Result{}, errors.New("AUTHZ-400-00-003: missing user info")
 	}
 	if err := validateAccess(input.Access); err != nil {
 		return Result{}, err
 	}
-	if err := validateContext(input.Context, service); err != nil {
+	if err := validateContext(input.Context, service, v.DefaultService()); err != nil {
 		return Result{}, err
 	}
-	at := input.Context.AccessTime
-	if at <= 0 {
-		at = time.Now().UnixMilli()
-	}
+	at := input.Context.accessMillis()
 	return authorize(v.WithDelegatedRoles(input.User.Roles), input.RequestID, input.User, *input.Access, input.Context, at)
 }
 
 func AuthorizeMulti(v policystore.View, service string, input MultiRequest) (MultiResult, error) {
 	v, finish := v.BeginAudit()
 	defer finish()
-	if input.User == nil || strings.TrimSpace(input.User.Name) == "" {
+	if input.User == nil || model.JavaBlank(input.User.Name) {
 		return MultiResult{}, errors.New("AUTHZ-400-00-003: missing user info")
 	}
 	if len(input.Accesses) == 0 {
@@ -260,13 +277,10 @@ func AuthorizeMulti(v policystore.View, service string, input MultiRequest) (Mul
 			return MultiResult{}, err
 		}
 	}
-	if err := validateContext(input.Context, service); err != nil {
+	if err := validateContext(input.Context, service, v.DefaultService()); err != nil {
 		return MultiResult{}, err
 	}
-	at := input.Context.AccessTime
-	if at <= 0 {
-		at = time.Now().UnixMilli()
-	}
+	at := input.Context.accessMillis()
 	v = v.WithDelegatedRoles(input.User.Roles)
 	out := MultiResult{RequestID: input.RequestID}
 	for _, access := range input.Accesses {
@@ -315,7 +329,7 @@ func authorize(v policystore.View, id string, user *User, access Access, ctx *Co
 			p.SubResources = make(map[string]ResultInfo)
 			for _, name := range subResources {
 				req.Resource = resource
-				if strings.TrimSpace(name) != "" {
+				if !model.JavaBlank(name) {
 					key, val, _ := strings.Cut(name, ":")
 					req.Resource.Elements = maps.Clone(resource.Elements)
 					req.Resource.Elements[key] = val
@@ -388,7 +402,7 @@ func evaluate(v policystore.View, req model.AccessRequest) (ResultInfo, error) {
 		if err != nil {
 			return ResultInfo{}, err
 		}
-		if t.IsAccessDetermined && t.FilterExpr != nil && strings.TrimSpace(*t.FilterExpr) != "" {
+		if t.IsAccessDetermined && t.FilterExpr != nil && !model.JavaBlank(*t.FilterExpr) {
 			out.RowFilter = &RowFilter{*t.FilterExpr, PolicyInfo{t.PolicyID, t.PolicyVersion}}
 		}
 	}
@@ -397,7 +411,7 @@ func evaluate(v policystore.View, req model.AccessRequest) (ResultInfo, error) {
 		if err != nil {
 			return ResultInfo{}, err
 		}
-		if t.IsAccessDetermined && t.MaskType != nil && strings.TrimSpace(*t.MaskType) != "" {
+		if t.IsAccessDetermined && t.MaskType != nil && !model.JavaBlank(*t.MaskType) {
 			masked := t.MaskValue
 			if masked != nil && *masked == "" {
 				masked = nil

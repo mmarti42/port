@@ -77,6 +77,9 @@ public final class Oracle {
         runSuite(MultiSourceUserStoreOracle.class, "fileRoleAndHttpSources");
         runSuite(TestPolicyEngineForDeltas.class, "testPolicyEngine_hdfs_incremental_delete");
         DeltaOracle.capture();
+        runSuite(EvaluatorStateOracle.class, "unchangedEvaluatorState");
+        runSuite(EvaluatorStateOracle.class, "definitionInDeltaAndCache");
+        runSuite(EvaluatorStateOracle.class, "auditAndTagAssociationAfterCacheRestore");
         runSuite(TestPolicyEngine.class, "testPolicyEngine_hdfs_incremental_update_for_wildcard_evaluators");
         SnapshotUpdateOracle.capture("test_policyengine_hdfs_incremental_update_for_wildcard_evaluators.json");
         SnapshotUpdateOracle.capture("greenplum_wildcard_tag_zone_update.json");

@@ -3,7 +3,7 @@ package authz
 import (
 	"encoding/json"
 	"os"
-	"strings"
+	"slices"
 	"testing"
 
 	"github.com/mmarti42/port/internal/policystore"
@@ -28,8 +28,9 @@ func TestJavaWireValueDecisions(t *testing.T) {
 		t.Fatal(err)
 	}
 	var suites []struct {
-		Snapshot string
-		Cases    []json.RawMessage
+		Snapshot        string
+		ExpectedDenials []string
+		Cases           []json.RawMessage
 	}
 	if err = json.Unmarshal(tests, &suites); err != nil {
 		t.Fatal(err)
@@ -50,7 +51,7 @@ func TestJavaWireValueDecisions(t *testing.T) {
 					t.Fatal(err)
 				}
 				want := "ALLOW"
-				if req.RequestID == "large integer mismatches rounded user" || strings.HasSuffix(req.RequestID, "must deny") {
+				if slices.Contains(suite.ExpectedDenials, req.RequestID) {
 					want = "DENY"
 				}
 				if got.Decision != want {

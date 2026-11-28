@@ -1,5 +1,23 @@
 [
-  {"snapshot":"embedded/wire_values.json","cases":[
+  {"snapshot":"greenplum_access.json","additionalPolicies":[
+    {"id":8148,"version":1,"name":"archive-at-epoch","isEnabled":true,"resources":{"database":{"values":["archive"]},"schema":{"values":["public"]},"table":{"values":["history"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}]}],"validitySchedules":[{"startTime":"1969/12/31 23:59:58","endTime":"1970/01/01 00:00:01","timeZone":"UTC"}]}
+  ],"cases":[
+    {"requestId":"timestamp omitted","user":{"name":"alice"},"access":{"resource":{"name":"table:archive/public/history"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev"}},
+    {"requestId":"timestamp at the Unix epoch","user":{"name":"alice"},"access":{"resource":{"name":"table:archive/public/history"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":0}},
+    {"requestId":"timestamp positive boundary","user":{"name":"alice"},"access":{"resource":{"name":"table:archive/public/history"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1000}},
+    {"requestId":"timestamp null on Jackson primitive","user":{"name":"alice"},"accesses":[{"resource":{"name":"table:archive/public/history"},"permissions":["select"]}],"context":{"serviceName":"gpdb_dev","accessTime":null}},
+    {"requestId":"timestamp before Unix epoch","user":{"name":"alice"},"accesses":[{"resource":{"name":"table:archive/public/history"},"permissions":["select"]}],"context":{"serviceName":"gpdb_dev","accessTime":-1000}},
+    {"requestId":"timestamp outside historical policy","user":{"name":"alice"},"access":{"resource":{"name":"table:archive/public/history"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":-86400000}}
+  ]},
+  {"snapshot":"embedded/wire_values.json","expectedDenials":[
+    "script sees omitted clock","script sees epoch clock","script sees negative clock","script sees null clock",
+    "missing action must deny","missing client type must deny","missing request data must deny",
+    "empty is different from null must deny","large integer mismatches rounded user"
+  ],"cases":[
+    {"requestId":"script sees omitted clock","user":{"name":"reader"},"access":{"resource":{"name":"database:epoch_clock"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev"}},
+    {"requestId":"script sees epoch clock","user":{"name":"reader"},"access":{"resource":{"name":"database:epoch_clock"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":0}},
+    {"requestId":"script sees negative clock","user":{"name":"reader"},"access":{"resource":{"name":"database:epoch_clock"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":-1000}},
+    {"requestId":"script sees null clock","user":{"name":"reader"},"access":{"resource":{"name":"database:epoch_clock"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":null}},
     {"requestId":"empty action data and client","user":{"name":"reader"},"access":{"action":"","resource":{"name":"database:empty_scalars"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000,"additionalInfo":{"clientType":"","requestData":""}}},
     {"requestId":"missing action must deny","user":{"name":"reader"},"access":{"resource":{"name":"database:empty_scalars"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000,"additionalInfo":{"clientType":"","requestData":""}}},
     {"requestId":"missing client type must deny","user":{"name":"reader"},"access":{"action":"","resource":{"name":"database:empty_scalars"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000,"additionalInfo":{"requestData":""}}},
@@ -20,8 +38,14 @@
     {"requestId":"resource pattern list token","user":{"name":"reader"},"access":{"resource":{"name":"database:token_[east, west]"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000,"additionalInfo":{"token:typed":["east","west"]}}},
     {"requestId":"large integer mismatches rounded user","user":{"name":"9007199254740992"},"access":{"resource":{"name":"database:context"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000,"additionalInfo":{"typed":9007199254740993}}}
   ]},
+  {"snapshot":"greenplum_access.json","defaultServiceForType":true,"cases":[
+    {"requestId":"Java whitespace default service","user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]},"context":{"serviceName":"\u001c","serviceType":"greenplum","accessTime":1738368000000}}
+  ]},
   {"snapshot":"greenplum_access.json","expectedErrors":{
     "missing user":"AUTHZ-400-00-003",
+    "Java whitespace user":"AUTHZ-400-00-003",
+    "nonbreaking space service":"E_AUTHZ--400-00-001",
+    "unspecified default Greenplum service":"E_AUTHZ--400-00-002",
     "missing access":"AUTHZ-400-00-004",
     "missing access list":"AUTHZ-400-00-004",
     "missing resource":"AUTHZ-400-00-005",
@@ -37,6 +61,10 @@
     "missing default for type":"E_AUTHZ--400-00-002"
   },"cases":[
     {"requestId":"unspecified right","user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":[""]}},
+    {"requestId":"nonbreaking space user","user":{"name":"\u00a0"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]}},
+    {"requestId":"Java whitespace user","user":{"name":"\u001c"},"accesses":[{"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]}]},
+    {"requestId":"nonbreaking space service","user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]},"context":{"serviceName":"\u00a0"}},
+    {"requestId":"unspecified default Greenplum service","user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]},"context":{"serviceType":"greenplum","accessTime":1738368000000}},
     {"requestId":"unconfigured right","user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":["nonexistent"]}},
     {"requestId":"missing user","user":null,"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]}},
     {"requestId":"missing access","user":{"name":"alice"},"access":null},

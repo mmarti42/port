@@ -34,7 +34,7 @@ func TestMITKDCInboundPDP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := httptest.NewServer(Negotiate(h, acceptor.Accept))
+	server := httptest.NewServer(h.ServerHandler(t.Context(), KerberosMethod(acceptor.Accept)))
 	defer server.Close()
 	address := server.URL + "/authz/v1/authorize"
 	req := `{"user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev"}}`

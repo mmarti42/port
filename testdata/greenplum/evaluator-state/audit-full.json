@@ -1,0 +1,53 @@
+{
+  "serviceName": "gpdb_dev",
+  "serviceId": 200,
+  "policyVersion": 4,
+  "serviceDef": {
+    "id": 100,
+    "name": "greenplum",
+    "resources": [
+      {"itemId":1,"name":"database","type":"string","level":1,"mandatory":true,"isValidLeaf":true}
+    ],
+    "accessTypes": [
+      {"itemId":1,"name":"select"},
+      {"itemId":2,"name":"insert"}
+    ]
+  },
+  "policies": [
+    {
+      "id": 1900,
+      "version": 3,
+      "name": "plain access",
+      "policyType": 0,
+      "serviceType": "greenplum",
+      "isAuditEnabled": true,
+      "resources": {"database":{"values":["plain"]}},
+      "policyItems": [{"users":["reader"],"accesses":[{"type":"select"},{"type":"read"}]}]
+    }
+  ],
+  "securityZones": {
+    "sales": {
+      "zoneName": "sales",
+      "resources": [{"database":["sales"]}],
+      "containsAssociatedTagService": false,
+      "policies": [{"id":2000,"version":3,"name":"sales access","policyType":0,"serviceType":"greenplum","isAuditEnabled":true,"resources":{"database":{"values":["sales"]}},"zoneName":"sales","policyItems":[{"users":["reader"],"accesses":[{"type":"select"},{"type":"read"}]}]}]
+    }
+  },
+  "tagPolicies": {
+    "serviceName": "gp_state_tags",
+    "serviceId": 950,
+    "policyVersion": 4,
+    "serviceDef": {
+      "id": 200,
+      "name": "tag",
+      "resources": [{"itemId":1,"name":"tag","type":"string","level":1,"mandatory":true,"isValidLeaf":true}],
+      "accessTypes": [{"itemId":1,"name":"greenplum:select"},{"itemId":2,"name":"greenplum:insert"}]
+    },
+    "policies": [
+      {"id":2200,"version":3,"name":"CLASSIFIED access","policyType":0,"serviceType":"tag","isAuditEnabled":true,"resources":{"tag":{"values":["CLASSIFIED"]}},"policyItems":[{"users":["tag_reader"],"accesses":[{"type":"greenplum:select"},{"type":"greenplum:read"}]}]},
+      {"id":2301,"version":3,"name":"sales tag policy","policyType":0,"serviceType":"tag","isAuditEnabled":true,"resources":{"tag":{"values":["CLASSIFIED"]}},"policyItems":[{"users":["tag_reader"],"accesses":[{"type":"greenplum:select"},{"type":"greenplum:read"}]}],"zoneName":"sales"}
+    ],
+    "auditMode": "audit-none"
+  },
+  "auditMode": "audit-all"
+}

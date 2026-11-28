@@ -1,0 +1,59 @@
+{
+  "serviceName": "gpdb_dev",
+  "serviceId": 200,
+  "policyVersion": 5,
+  "serviceDef": {
+    "id": 100,
+    "name": "greenplum",
+    "resources": [
+      {"itemId":1,"name":"database","type":"string","level":1,"mandatory":true,"isValidLeaf":true}
+    ],
+    "accessTypes": [
+      {"itemId":1,"name":"select"},
+      {"itemId":2,"name":"insert"}
+    ],
+    "dataMaskDef": {
+      "resources": [{"name":"database"}],
+      "accessTypes": [{"itemId":1,"name":"select"},{"itemId":2,"name":"insert"}],
+      "maskTypes": [{"itemId":1,"name":"MASK_CUSTOM"}]
+    },
+    "rowFilterDef": {
+      "resources": [{"name":"database"}],
+      "accessTypes": [{"itemId":1,"name":"select"},{"itemId":2,"name":"insert"}]
+    }
+  },
+  "securityZones": {
+    "sales": {
+      "zoneName": "sales",
+      "resources": [{"database":["sales"]}],
+      "containsAssociatedTagService": false,
+      "policyDeltas": []
+    },
+    "research": {
+      "zoneName": "research",
+      "resources": [{"database":["research"]}],
+      "containsAssociatedTagService": false,
+      "policyDeltas": []
+    }
+  },
+  "tagPolicies": {
+    "serviceName": "gp_state_tags",
+    "serviceId": 950,
+    "policyVersion": 4,
+    "serviceDef": {
+      "id": 200,
+      "name": "tag",
+      "resources": [{"itemId":1,"name":"tag","type":"string","level":1,"mandatory":true,"isValidLeaf":true}],
+      "accessTypes": [{"itemId":1,"name":"greenplum:select"},{"itemId":2,"name":"greenplum:insert"}],
+      "dataMaskDef": {"resources":[{"name":"tag"}],"accessTypes":[{"itemId":1,"name":"greenplum:select"},{"itemId":2,"name":"greenplum:insert"}],"maskTypes":[{"itemId":1,"name":"greenplum:MASK_CUSTOM"}]},
+      "rowFilterDef": {"resources":[{"name":"tag"}],"accessTypes":[{"itemId":1,"name":"greenplum:select"},{"itemId":2,"name":"greenplum:insert"}]}
+    }
+  },
+  "policyDeltas": [
+    {
+      "id": 500,
+      "changeType": 1,
+      "policy": {"id":1990,"version":3,"name":"sibling access","policyType":0,"serviceType":"greenplum","isAuditEnabled":true,"resources":{"database":{"values":["sibling"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select"},{"type":"read"}]}]}
+    }
+  ]
+}

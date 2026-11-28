@@ -38,7 +38,7 @@ func TestGreenplumZoneRepositories(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	repos, needsTags, err := store.compileZoneRepositories(doc.ServiceDef.ServiceDef, doc, false)
+	repos, needsTags, err := store.compileZoneRepositories(doc.ServiceDef.ServiceDef, doc, false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestZonedResourceTransforms(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	repos, _, err := store.compileZoneRepositories(doc.ServiceDef.ServiceDef, doc, false)
+	repos, _, err := store.compileZoneRepositories(doc.ServiceDef.ServiceDef, doc, false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -28,7 +28,7 @@ func GetResourcePermissions(v policystore.View, service string, input ResourcePe
 	if err := validateResource(input.Resource); err != nil {
 		return ResourcePermissions{}, err
 	}
-	if err := validateContext(input.Context, service); err != nil {
+	if err := validateContext(input.Context, service, v.DefaultService()); err != nil {
 		return ResourcePermissions{}, err
 	}
 	resource, err := v.Resource(input.Resource.Name)
@@ -36,10 +36,7 @@ func GetResourcePermissions(v policystore.View, service string, input ResourcePe
 		return ResourcePermissions{}, err
 	}
 	ctx := input.Context
-	at := time.Now()
-	if ctx.AccessTime > 0 {
-		at = time.UnixMilli(ctx.AccessTime)
-	}
+	at := time.UnixMilli(ctx.accessMillis())
 	acls, err := v.GetResourceACLs(ctx.request(resource, at))
 	if err != nil {
 		return ResourcePermissions{}, err

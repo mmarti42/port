@@ -30,6 +30,7 @@ func TestPDPAuthorization(t *testing.T) {
 		r := httptest.NewRequest("POST", "/authz/v1/"+path, strings.NewReader(body))
 		r.RemoteAddr = peer
 		r.Header.Set("X-Remote-User", caller)
+		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("X-Forwarded-For", "127.0.0.1")
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
@@ -71,6 +72,6 @@ func TestPDPAuthorization(t *testing.T) {
 	}
 	post("permissions", acl, "alice", local, 403)
 	post("permissions", acl, "sql-worker", local, 200)
-	post("authorize", single+single, "alice", local, 400)
+	post("authorize", single+single, "alice", local, 200)
 	post("authorize", strings.Replace(single, "table:analytics/public/orders", "bogus:orders", 1), "alice", local, 400)
 }

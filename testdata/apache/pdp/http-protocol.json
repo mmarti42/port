@@ -1,0 +1,2210 @@
+{
+  "source": "Apache Ranger 2.9.0 0aad6958efb0bd40b1fcac28a7cab2837e80e20e; Jersey 2.35; Tomcat 9.0.115; Jackson 2.17.2; real resource, mock validated authorizer",
+  "cases": [
+    {
+      "name": "baseline",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "no-content-type",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {},
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 415,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 415 – Unsupported Media Type"
+      }
+    },
+    {
+      "name": "plain-content",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "text/plain"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 415,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 415 – Unsupported Media Type"
+      }
+    },
+    {
+      "name": "json-charset",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json;charset=UTF-8"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "json-suffix",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/problem+json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 415,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 415 – Unsupported Media Type"
+      }
+    },
+    {
+      "name": "bad-content",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "not-a-type"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 400,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 400 – Bad Request"
+      }
+    },
+    {
+      "name": "content-wildcard",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/*"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 415,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 415 – Unsupported Media Type"
+      }
+    },
+    {
+      "name": "content-any",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "*/*"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 415,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 415 – Unsupported Media Type"
+      }
+    },
+    {
+      "name": "content-uppercase",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "Application/JSON"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "content-parameter",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json;foo=bar"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "content-bad-parameter",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json;broken"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 400,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 400 – Bad Request"
+      }
+    },
+    {
+      "name": "content-unquoted-charset",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json; charset=utf-8"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "content-quoted-charset",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json; charset=\"utf-8\""
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "content-unknown-charset",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json;charset=weird"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "content-iso",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json;charset=ISO-8859-1"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "content-bad-q",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json;q=nope"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 500,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 500 – Internal Server Error"
+      }
+    },
+    {
+      "name": "accept-16",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "Accept": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "accept-17",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "Accept": [
+          "text/plain"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 406,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 406 – Not Acceptable"
+      }
+    },
+    {
+      "name": "accept-18",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "Accept": [
+          "*/*"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "accept-19",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "Accept": [
+          "application/*"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "accept-20",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "Accept": [
+          "text/*"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 406,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 406 – Not Acceptable"
+      }
+    },
+    {
+      "name": "accept-21",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "Accept": [
+          "application/problem+json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 406,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 406 – Not Acceptable"
+      }
+    },
+    {
+      "name": "accept-22",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "Accept": [
+          "application/json;q=0"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "accept-23",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "Accept": [
+          "application/json;q=0.1,text/plain;q=1"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "accept-24",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "Accept": [
+          "application/*;q=0"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "accept-25",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "Accept": [
+          "application/*;q=0,application/json;q=1"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "accept-26",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "Accept": [
+          "application/json;q=0,*/*;q=1"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "accept-27",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "Accept": [
+          "application/json;charset=utf-8"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "accept-28",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "Accept": [
+          "application/json;charset=ISO-8859-1"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json;charset=ISO-8859-1",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "accept-29",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "Accept": [
+          "application/json;foo=bar"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json;foo=bar",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "accept-30",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "Accept": [
+          "not-a-type"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 406,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 406 – Not Acceptable"
+      }
+    },
+    {
+      "name": "accept-31",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "Accept": [
+          "application/json;q=bad"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 400,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 400 – Bad Request"
+      }
+    },
+    {
+      "name": "accept-32",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "Accept": [
+          ""
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "accept-33",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "Accept": [
+          "application/json,"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "accept-34",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "Accept": [
+          "application/json;q=2"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 400,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 400 – Bad Request"
+      }
+    },
+    {
+      "name": "accept-35",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "Accept": [
+          "application/json;q=-1"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 400,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 400 – Bad Request"
+      }
+    },
+    {
+      "name": "accept-multiple-lines",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "Accept": [
+          "text/plain",
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "accept-multiple-no-json",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "Accept": [
+          "text/plain",
+          "application/xml"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 406,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 406 – Not Acceptable"
+      }
+    },
+    {
+      "name": "content-multiple-json-first",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json",
+          "text/plain"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 400,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 400 – Bad Request"
+      }
+    },
+    {
+      "name": "content-multiple-plain-first",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "text/plain",
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 400,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 400 – Bad Request"
+      }
+    },
+    {
+      "name": "malformed-json",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "text"
+      }
+    },
+    {
+      "name": "empty-body",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json",
+        "error": {
+          "code": "BAD_REQUEST",
+          "message": "missing user info"
+        }
+      }
+    },
+    {
+      "name": "whitespace-body",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": " \n ",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json",
+        "error": {
+          "code": "BAD_REQUEST",
+          "message": "missing user info"
+        }
+      }
+    },
+    {
+      "name": "json-null",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "null",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json",
+        "error": {
+          "code": "BAD_REQUEST",
+          "message": "missing user info"
+        }
+      }
+    },
+    {
+      "name": "json-array",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "[]",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "text"
+      }
+    },
+    {
+      "name": "json-string",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "\"alice\"",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "text"
+      }
+    },
+    {
+      "name": "json-number",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "1",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "text"
+      }
+    },
+    {
+      "name": "json-boolean",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "true",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "text"
+      }
+    },
+    {
+      "name": "trailing-json",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}{}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "trailing-garbage",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}x",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "utf8-bom",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "﻿{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "unknown-json-field",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"},\"unknown\":1}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "missing-user",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json",
+        "error": {
+          "code": "BAD_REQUEST",
+          "message": "missing user info"
+        }
+      }
+    },
+    {
+      "name": "missing-context",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]}}",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json",
+        "error": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-008: missing access context"
+        }
+      }
+    },
+    {
+      "name": "missing-access",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json",
+        "error": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-004: missing access info"
+        }
+      }
+    },
+    {
+      "name": "user-name-numeric",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":5},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json",
+        "error": {
+          "code": "FORBIDDEN",
+          "message": "alice is not authorized"
+        }
+      }
+    },
+    {
+      "name": "user-name-boolean",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":true},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json",
+        "error": {
+          "code": "FORBIDDEN",
+          "message": "alice is not authorized"
+        }
+      }
+    },
+    {
+      "name": "user-name-object",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":{}},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "text"
+      }
+    },
+    {
+      "name": "groups-scalar",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":\"g\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "text"
+      }
+    },
+    {
+      "name": "groups-supplied",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"g\"]},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json",
+        "error": {
+          "code": "FORBIDDEN",
+          "message": "alice is not authorized"
+        }
+      }
+    },
+    {
+      "name": "groups-delegated",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"g\"]},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "different-user",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"bob\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json",
+        "error": {
+          "code": "FORBIDDEN",
+          "message": "alice is not authorized"
+        }
+      }
+    },
+    {
+      "name": "missing-caller",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "caller": "",
+      "expected": {
+        "status": 401,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json",
+        "error": {
+          "code": "UNAUTHORIZED",
+          "message": "Authentication required"
+        }
+      }
+    },
+    {
+      "name": "missing-caller-and-json-null",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "null",
+      "caller": "",
+      "expected": {
+        "status": 401,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json",
+        "error": {
+          "code": "UNAUTHORIZED",
+          "message": "Authentication required"
+        }
+      }
+    },
+    {
+      "name": "missing-caller-malformed-json",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{",
+      "caller": "",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "text"
+      }
+    },
+    {
+      "name": "delegated-caller",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "empty-body-no-content",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {},
+      "body": "",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json",
+        "error": {
+          "code": "BAD_REQUEST",
+          "message": "missing user info"
+        }
+      }
+    },
+    {
+      "name": "empty-body-plain-content",
+      "method": "POST",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "text/plain"
+        ]
+      },
+      "body": "",
+      "expected": {
+        "status": 415,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 415 – Unsupported Media Type"
+      }
+    },
+    {
+      "name": "get",
+      "method": "GET",
+      "path": "/authz/v1/authorize",
+      "headers": {},
+      "body": "",
+      "expected": {
+        "status": 405,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "POST,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 405 – Method Not Allowed"
+      }
+    },
+    {
+      "name": "head",
+      "method": "HEAD",
+      "path": "/authz/v1/authorize",
+      "headers": {},
+      "body": "",
+      "expected": {
+        "status": 405,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "POST,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "empty"
+      }
+    },
+    {
+      "name": "options",
+      "method": "OPTIONS",
+      "path": "/authz/v1/authorize",
+      "headers": {},
+      "body": "",
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "POST,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml"
+      }
+    },
+    {
+      "name": "put",
+      "method": "PUT",
+      "path": "/authz/v1/authorize",
+      "headers": {},
+      "body": "",
+      "expected": {
+        "status": 405,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "POST,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 405 – Method Not Allowed"
+      }
+    },
+    {
+      "name": "delete",
+      "method": "DELETE",
+      "path": "/authz/v1/authorize",
+      "headers": {},
+      "body": "",
+      "expected": {
+        "status": 405,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "POST,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 405 – Method Not Allowed"
+      }
+    },
+    {
+      "name": "patch",
+      "method": "PATCH",
+      "path": "/authz/v1/authorize",
+      "headers": {},
+      "body": "",
+      "expected": {
+        "status": 405,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "POST,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 405 – Method Not Allowed"
+      }
+    },
+    {
+      "name": "trace",
+      "method": "TRACE",
+      "path": "/authz/v1/authorize",
+      "headers": {},
+      "body": "",
+      "expected": {
+        "status": 405,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 405 – Method Not Allowed"
+      }
+    },
+    {
+      "name": "options-accept-75",
+      "method": "OPTIONS",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Accept": [
+          "application/json"
+        ]
+      },
+      "body": "",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "POST,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "empty"
+      }
+    },
+    {
+      "name": "options-accept-76",
+      "method": "OPTIONS",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Accept": [
+          "text/plain"
+        ]
+      },
+      "body": "",
+      "expected": {
+        "status": 200,
+        "contentType": "text/plain",
+        "allow": "POST,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "text",
+        "text": "POST, OPTIONS"
+      }
+    },
+    {
+      "name": "options-accept-77",
+      "method": "OPTIONS",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Accept": [
+          "application/xml"
+        ]
+      },
+      "body": "",
+      "expected": {
+        "status": 200,
+        "contentType": "application/xml",
+        "allow": "POST,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "empty"
+      }
+    },
+    {
+      "name": "options-accept-78",
+      "method": "OPTIONS",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Accept": [
+          "application/vnd.sun.wadl+xml"
+        ]
+      },
+      "body": "",
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "POST,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml"
+      }
+    },
+    {
+      "name": "options-accept-79",
+      "method": "OPTIONS",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Accept": [
+          "*/*"
+        ]
+      },
+      "body": "",
+      "expected": {
+        "status": 200,
+        "contentType": "application/vnd.sun.wadl+xml",
+        "allow": "POST,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "xml"
+      }
+    },
+    {
+      "name": "options-accept-80",
+      "method": "OPTIONS",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Accept": [
+          "text/html"
+        ]
+      },
+      "body": "",
+      "expected": {
+        "status": 200,
+        "contentType": "text/html",
+        "allow": "POST,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "empty"
+      }
+    },
+    {
+      "name": "options-accept-81",
+      "method": "OPTIONS",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Accept": [
+          "application/json;q=0"
+        ]
+      },
+      "body": "",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json;q=0",
+        "allow": "POST,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "empty"
+      }
+    },
+    {
+      "name": "get-unacceptable",
+      "method": "GET",
+      "path": "/authz/v1/authorize",
+      "headers": {
+        "Accept": [
+          "text/plain"
+        ],
+        "Content-Type": [
+          "text/plain"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 405,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "POST,OPTIONS",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 405 – Method Not Allowed"
+      }
+    },
+    {
+      "name": "path-83",
+      "method": "POST",
+      "path": "/authz/v1/missing",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 404,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 404 – Not Found"
+      }
+    },
+    {
+      "name": "path-84",
+      "method": "POST",
+      "path": "/authz/v1/authorize/",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "path-85",
+      "method": "POST",
+      "path": "/authz/v1/authorize//",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 404,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 404 – Not Found"
+      }
+    },
+    {
+      "name": "path-86",
+      "method": "POST",
+      "path": "/authz//v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 404,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 404 – Not Found"
+      }
+    },
+    {
+      "name": "path-87",
+      "method": "POST",
+      "path": "/authz/v1/Authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 404,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 404 – Not Found"
+      }
+    },
+    {
+      "name": "path-88",
+      "method": "POST",
+      "path": "/authz/v1/%61uthorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 404,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 404 – Not Found"
+      }
+    },
+    {
+      "name": "path-89",
+      "method": "POST",
+      "path": "/authz/v1/authorize;x=y",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "path-90",
+      "method": "POST",
+      "path": "/authz/v1;x=y/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "path-91",
+      "method": "POST",
+      "path": "/authz;x=y/v1/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 404,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 404 – Not Found"
+      }
+    },
+    {
+      "name": "path-92",
+      "method": "POST",
+      "path": "/authz/v1/x/../authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 404,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 404 – Not Found"
+      }
+    },
+    {
+      "name": "path-93",
+      "method": "POST",
+      "path": "/authz/v1/./authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 404,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 404 – Not Found"
+      }
+    },
+    {
+      "name": "path-94",
+      "method": "POST",
+      "path": "/authz/v1/%2e/authorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 404,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 404 – Not Found"
+      }
+    },
+    {
+      "name": "path-95",
+      "method": "POST",
+      "path": "/authz/v1/%2Fauthorize",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 400,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 400 – Bad Request"
+      }
+    },
+    {
+      "name": "path-96",
+      "method": "POST",
+      "path": "/authz/v1/authorize?query=1",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "path-97",
+      "method": "POST",
+      "path": "/missing",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 404,
+        "contentType": "text/html;charset=utf-8",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "html",
+        "title": "HTTP Status 404 – Not Found"
+      }
+    },
+    {
+      "name": "authorizeMulti-baseline",
+      "method": "POST",
+      "path": "/authz/v1/authorizeMulti",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"accesses\":[{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]}],\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "authorizeMulti-delegated",
+      "method": "POST",
+      "path": "/authz/v1/authorizeMulti",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"user\":{\"name\":\"alice\"},\"accesses\":[{\"resource\":{\"name\":\"table:a/b/c\"},\"permissions\":[\"select\"]}],\"context\":{\"serviceName\":\"gp\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "authorizeMulti-null",
+      "method": "POST",
+      "path": "/authz/v1/authorizeMulti",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "null",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json",
+        "error": {
+          "code": "BAD_REQUEST",
+          "message": "missing user info"
+        }
+      }
+    },
+    {
+      "name": "authorizeMulti-empty",
+      "method": "POST",
+      "path": "/authz/v1/authorizeMulti",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json",
+        "error": {
+          "code": "BAD_REQUEST",
+          "message": "missing user info"
+        }
+      }
+    },
+    {
+      "name": "authorizeMulti-malformed",
+      "method": "POST",
+      "path": "/authz/v1/authorizeMulti",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "text"
+      }
+    },
+    {
+      "name": "permissions-baseline",
+      "method": "POST",
+      "path": "/authz/v1/permissions",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"resource\":{\"name\":\"table:a/b/c\"},\"context\":{\"serviceName\":\"gp\"}}",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json",
+        "error": {
+          "code": "FORBIDDEN",
+          "message": "alice is not authorized"
+        }
+      }
+    },
+    {
+      "name": "permissions-delegated",
+      "method": "POST",
+      "path": "/authz/v1/permissions",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{\"resource\":{\"name\":\"table:a/b/c\"},\"context\":{\"serviceName\":\"gp\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json"
+      }
+    },
+    {
+      "name": "permissions-null",
+      "method": "POST",
+      "path": "/authz/v1/permissions",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "null",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json",
+        "error": {
+          "code": "FORBIDDEN",
+          "message": "alice is not authorized"
+        }
+      }
+    },
+    {
+      "name": "permissions-empty",
+      "method": "POST",
+      "path": "/authz/v1/permissions",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": true,
+        "bodyKind": "json",
+        "error": {
+          "code": "FORBIDDEN",
+          "message": "alice is not authorized"
+        }
+      }
+    },
+    {
+      "name": "permissions-malformed",
+      "method": "POST",
+      "path": "/authz/v1/permissions",
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ]
+      },
+      "body": "{",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "allow": "",
+        "location": "",
+        "resourceInvoked": false,
+        "bodyKind": "text"
+      }
+    }
+  ]
+}

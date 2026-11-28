@@ -1,6 +1,7 @@
 #!/bin/sh
 set -e
 (cd /fixtures && sha256sum -c /oracle/upstream-fixtures.sha256)
+verify-pdp
 exec java -Duser.timezone=UTC -Duser.language=en -Duser.country=US \
     -cp '/oracle/classes:/oracle/resources:/oracle/extra:/oracle/delta-resources:/oracle/lib/*:/oracle/jupiter.jar' \
     org.apache.ranger.plugin.policyengine.Oracle

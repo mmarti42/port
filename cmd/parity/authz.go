@@ -19,6 +19,7 @@ import (
 type wireSuite struct {
 	ExpectedErrors                 map[string]string
 	FallbackSupported              bool
+	DefaultServiceForType          bool
 	Snapshot, Tags, ApacheExpected string
 	AdditionalPolicies             []json.RawMessage
 	Cases                          []json.RawMessage
@@ -222,7 +223,7 @@ func wireStore(root string, suite wireSuite) (*policystore.Store, string, error)
 			return nil, "", err
 		}
 	}
-	store, err := policystore.NewWithOptions(doc.ServiceName, policystore.Options{FallbackSupported: suite.FallbackSupported})
+	store, err := policystore.NewWithOptions(doc.ServiceName, policystore.Options{FallbackSupported: suite.FallbackSupported, DefaultServiceForType: suite.DefaultServiceForType})
 	if err != nil {
 		return nil, "", err
 	}

@@ -1,0 +1,84 @@
+{
+  "serviceName": "gpdb_dev",
+  "serviceId": 200,
+  "policyVersion": 6,
+  "serviceDef": {
+    "id": 100,
+    "name": "greenplum",
+    "resources": [
+      {"itemId":1,"name":"database","type":"string","level":1,"mandatory":true,"isValidLeaf":true}
+    ],
+    "accessTypes": [
+      {"itemId":1,"name":"select"},
+      {"itemId":2,"name":"insert"}
+    ],
+    "dataMaskDef": {
+      "resources": [{"name":"database"}],
+      "accessTypes": [{"itemId":1,"name":"select"},{"itemId":2,"name":"insert"}],
+      "maskTypes": [{"itemId":1,"name":"MASK_CUSTOM"}]
+    },
+    "rowFilterDef": {
+      "resources": [{"name":"database"}],
+      "accessTypes": [{"itemId":1,"name":"select"},{"itemId":2,"name":"insert"}]
+    }
+  },
+  "securityZones": {
+    "sales": {
+      "zoneName": "sales",
+      "resources": [{"database":["sales"]}],
+      "containsAssociatedTagService": false,
+      "policyDeltas": [{"id":606,"changeType":1,"policy":{"id":2000,"version":3,"name":"sales access","policyType":0,"serviceType":"greenplum","isAuditEnabled":true,"resources":{"database":{"values":["sales"]}},"zoneName":"sales","policyItems":[{"users":["reader"],"accesses":[{"type":"select"},{"type":"read"}]}]}},{"id":607,"changeType":1,"policy":{"id":2001,"version":3,"name":"sales mask","policyType":1,"serviceType":"greenplum","isAuditEnabled":true,"resources":{"database":{"values":["sales"]}},"zoneName":"sales","dataMaskPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"},{"type":"read"}],"dataMaskInfo":{"dataMaskType":"MASK_CUSTOM","valueExpr":"'***'"}}]}},{"id":608,"changeType":1,"policy":{"id":2002,"version":3,"name":"sales filter","policyType":2,"serviceType":"greenplum","isAuditEnabled":true,"resources":{"database":{"values":["sales"]}},"zoneName":"sales","rowFilterPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"},{"type":"read"}],"rowFilterInfo":{"filterExpr":"department = 'audit'"}}]}}]
+    },
+    "research": {
+      "zoneName": "research",
+      "resources": [{"database":["research"]}],
+      "containsAssociatedTagService": false,
+      "policyDeltas": []
+    }
+  },
+  "tagPolicies": {
+    "serviceName": "gp_state_tags",
+    "serviceId": 950,
+    "policyVersion": 4,
+    "serviceDef": {
+      "id": 200,
+      "name": "tag",
+      "resources": [{"itemId":1,"name":"tag","type":"string","level":1,"mandatory":true,"isValidLeaf":true}],
+      "accessTypes": [{"itemId":1,"name":"greenplum:select"},{"itemId":2,"name":"greenplum:insert"}],
+      "dataMaskDef": {"resources":[{"name":"tag"}],"accessTypes":[{"itemId":1,"name":"greenplum:select"},{"itemId":2,"name":"greenplum:insert"}],"maskTypes":[{"itemId":1,"name":"greenplum:MASK_CUSTOM"}]},
+      "rowFilterDef": {"resources":[{"name":"tag"}],"accessTypes":[{"itemId":1,"name":"greenplum:select"},{"itemId":2,"name":"greenplum:insert"}]}
+    }
+  },
+  "policyDeltas": [
+    {
+      "id": 600,
+      "changeType": 1,
+      "policy": {"id":1900,"version":3,"name":"plain access","policyType":0,"serviceType":"greenplum","isAuditEnabled":true,"resources":{"database":{"values":["plain"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select"},{"type":"read"}]}]}
+    },
+    {
+      "id": 601,
+      "changeType": 1,
+      "policy": {"id":1901,"version":3,"name":"plain mask","policyType":1,"serviceType":"greenplum","isAuditEnabled":true,"resources":{"database":{"values":["plain"]}},"dataMaskPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"},{"type":"read"}],"dataMaskInfo":{"dataMaskType":"MASK_CUSTOM","valueExpr":"'***'"}}]}
+    },
+    {
+      "id": 602,
+      "changeType": 1,
+      "policy": {"id":1902,"version":3,"name":"plain filter","policyType":2,"serviceType":"greenplum","isAuditEnabled":true,"resources":{"database":{"values":["plain"]}},"rowFilterPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"},{"type":"read"}],"rowFilterInfo":{"filterExpr":"department = 'audit'"}}]}
+    },
+    {
+      "id": 603,
+      "changeType": 1,
+      "policy": {"id":2200,"version":3,"name":"CLASSIFIED access","policyType":0,"serviceType":"tag","isAuditEnabled":true,"resources":{"tag":{"values":["CLASSIFIED"]}},"policyItems":[{"users":["tag_reader"],"accesses":[{"type":"greenplum:select"},{"type":"greenplum:read"}]}]}
+    },
+    {
+      "id": 604,
+      "changeType": 1,
+      "policy": {"id":2201,"version":3,"name":"CLASSIFIED mask","policyType":1,"serviceType":"tag","isAuditEnabled":true,"resources":{"tag":{"values":["CLASSIFIED"]}},"dataMaskPolicyItems":[{"users":["tag_reader"],"accesses":[{"type":"greenplum:select"},{"type":"greenplum:read"}],"dataMaskInfo":{"dataMaskType":"greenplum:MASK_CUSTOM","valueExpr":"'***'"}}]}
+    },
+    {
+      "id": 605,
+      "changeType": 1,
+      "policy": {"id":2202,"version":3,"name":"CLASSIFIED filter","policyType":2,"serviceType":"tag","isAuditEnabled":true,"resources":{"tag":{"values":["CLASSIFIED"]}},"rowFilterPolicyItems":[{"users":["tag_reader"],"accesses":[{"type":"greenplum:select"},{"type":"greenplum:read"}],"rowFilterInfo":{"filterExpr":"department = 'audit'"}}]}
+    }
+  ]
+}

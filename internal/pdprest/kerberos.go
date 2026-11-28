@@ -3,6 +3,7 @@ package pdprest
 import (
 	"context"
 	"encoding/base64"
+	"io"
 	"net/http"
 	"strings"
 
@@ -52,12 +53,12 @@ func KerberosMethod(accept func([]byte) (string, []byte, error)) Method {
 
 func KerberosMethodWithRules(accept func([]byte) (string, []byte, error), rules *kerberos.NameRules) Method {
 	return Method{challenge: "Negotiate", check: func(r *http.Request) (string, string, bool) {
-		scheme, encoded, _ := strings.Cut(r.Header.Get("Authorization"), " ")
-		if !strings.EqualFold(scheme, "Negotiate") {
+		encoded, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Negotiate ")
+		if !ok {
 			return "", "", false
 		}
-		token, err := base64.StdEncoding.DecodeString(strings.TrimSpace(encoded))
-		if err != nil || len(token) == 0 {
+		token := decodeNegotiateToken(encoded)
+		if len(token) == 0 {
 			return "", "Negotiate", true
 		}
 		principal, response, err := accept(token)
@@ -79,6 +80,33 @@ func KerberosMethodWithRules(accept func([]byte) (string, []byte, error), rules 
 	}}
 }
 
+// Commons Codec's decodeBase64 accepts either alphabet, optional padding and
+// ignored separators. Authentication always verifies the decoded GSS token.
+func decodeNegotiateToken(encoded string) []byte {
+	if token, err := base64.StdEncoding.DecodeString(encoded); err == nil {
+		return token
+	}
+	beforePadding, _, _ := strings.Cut(encoded, "=")
+	normalized := strings.Map(func(r rune) rune {
+		switch {
+		case r == '-':
+			return '+'
+		case r == '_':
+			return '/'
+		case r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '+' || r == '/':
+			return r
+		default:
+			return -1
+		}
+	}, beforePadding)
+	// A single remaining sextet contains no complete output byte.
+	if len(normalized)%4 == 1 {
+		normalized = normalized[:len(normalized)-1]
+	}
+	token, _ := base64.RawStdEncoding.DecodeString(normalized)
+	return token
+}
+
 func Authenticate(next http.Handler, methods ...Method) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		for _, m := range methods {
@@ -90,7 +118,7 @@ func Authenticate(next http.Handler, methods ...Method) http.Handler {
 				w.Header().Set("WWW-Authenticate", reply)
 			}
 			if user == "" {
-				failure(w, 401, "Authentication required")
+				w.WriteHeader(http.StatusUnauthorized)
 				return
 			}
 			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), principalKey{}, user)))
@@ -101,6 +129,8 @@ func Authenticate(next http.Handler, methods ...Method) http.Handler {
 				w.Header().Add("WWW-Authenticate", m.challenge)
 			}
 		}
-		failure(w, 401, "Authentication required")
+		w.Header().Set("Content-Type", "application/json;charset=ISO-8859-1")
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = io.WriteString(w, `{"code":"UNAUTHORIZED","message":"Authentication required"}`)
 	})
 }

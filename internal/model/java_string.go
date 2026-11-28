@@ -2,8 +2,17 @@ package model
 
 import (
 	"cmp"
+	"strings"
+	"unicode"
 	"unicode/utf8"
 )
+
+// JavaBlank matches Apache Commons StringUtils.isBlank and Character.isWhitespace.
+func JavaBlank(s string) bool {
+	return strings.TrimFunc(s, func(r rune) bool {
+		return r >= 0x1c && r <= 0x1f || unicode.IsSpace(r) && r != 0x85 && r != 0xa0 && r != 0x2007 && r != 0x202f
+	}) == ""
+}
 
 // CompareJavaStrings orders valid UTF-8 names as Java String.compareTo orders
 // UTF-16 code units. A surrogate pair sorts before the high BMP characters.

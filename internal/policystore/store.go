@@ -85,6 +85,7 @@ type Options struct {
 	TrustedProxyAddresses                                             []string
 	ClusterName, ClusterType                                          string
 	FallbackSupported                                                 bool
+	DefaultServiceForType                                             bool
 	SuperUsers, SuperGroups                                           []string
 	Audit                                                             audit.Sink
 	AuditAppType                                                      string
@@ -124,6 +125,7 @@ type Documents struct {
 type installation struct {
 	fromAdmin             bool
 	delta                 bool
+	policyChanges         *snapshot.PolicyChanges
 	restoring             bool
 	savedTagFiles         map[string]json.RawMessage
 	savedUserStoreOrigin  string
@@ -181,11 +183,12 @@ func (s *Store) InstallUpdate(base View, input Documents) error {
 	if base.state == nil {
 		return ErrNotReady
 	}
-	input.Policies, err = snapshot.ApplyPolicyDelta(base.state.policySource, input.Policies)
+	var changes *snapshot.PolicyChanges
+	input.Policies, changes, err = snapshot.ApplyPolicyDeltaWithChanges(base.state.policySource, input.Policies)
 	if err != nil {
 		return err
 	}
-	return s.installLocked(input, installation{fromAdmin: true, delta: true})
+	return s.installLocked(input, installation{fromAdmin: true, delta: true, policyChanges: changes})
 }
 
 func (s *Store) installLocked(input Documents, install installation) error {
@@ -211,6 +214,25 @@ func (s *Store) installLocked(input Documents, install installation) error {
 		doc = previous.policySource
 	} else {
 		return ErrNotReady
+	}
+	incomingDef := doc.ServiceDef.ServiceDef
+	var previousZones *zoneRepositories
+	if install.policyChanges != nil {
+		if len(install.policyChanges.Resources) == 0 && len(install.policyChanges.Tags) == 0 && len(doc.SecurityZones) == 0 {
+			return errors.New("empty Ranger policy delta without zones requires a full download")
+		}
+		previousZones = previous.zones
+		// The delta clone of a RangerPolicyRepository keeps its definition.
+		// The expanded wire document in input.Policies still has the new
+		// header, exactly as ServicePolicies.applyDelta writes it to cache.
+		doc.ServiceDef = previous.policySource.ServiceDef
+		if oldTags := previous.policySource.TagPolicies; oldTags != nil {
+			if doc.TagPolicies != nil {
+				doc.TagPolicies.ServiceDef = oldTags.ServiceDef
+			} else {
+				doc.TagPolicies = oldTags
+			}
+		}
 	}
 	if err := s.validateSnapshot(doc); err != nil {
 		return err
@@ -262,12 +284,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 	}
 	// AbstractServiceStore uses this capability when preparing the service
 	// definition. The actual tag-policy repository is validated separately.
-	def := doc.ServiceDef.ServiceDef
-	def.Options = maps.Clone(def.Options)
-	delete(def.Options, "enableTagBasedPolicies")
-	// An inline ServiceTags document is the offline counterpart of the tag
-	// retriever. Other enrichers must still be handled by their own implementation.
-	def.ContextEnrichers, err = consumeSnapshotEnrichers(def.ContextEnrichers)
+	def, err := repositoryDefinition(doc.ServiceDef.ServiceDef)
 	if err != nil {
 		return err
 	}
@@ -306,11 +323,19 @@ func (s *Store) installLocked(input Documents, install installation) error {
 		// policy engine. Keep its lazily initialized permission filters.
 		next.zones, next.acls, next.needsTags = previous.zones, previous.acls, previous.needsTags
 	} else {
-		next.zones, next.needsTags, err = s.compileZoneRepositories(def, &compiledDoc, next.roles != nil)
+		matcherDef := def
+		if previousZones != nil {
+			matcherDef, err = repositoryDefinition(incomingDef)
+			if err != nil {
+				return err
+			}
+		}
+		next.zones, next.needsTags, err = s.compileZoneRepositories(matcherDef, &compiledDoc, next.roles != nil, previousZones)
 		if err != nil {
 			return err
 		}
-		next.acls, err = compileACLRepositories(def, &compiledDoc, next.zones.matcher)
+		next.zones.connectEvaluators(previousZones, install.policyChanges)
+		next.acls, err = compileACLRepositories(&compiledDoc, next.zones)
 		if err != nil {
 			return err
 		}
@@ -344,6 +369,12 @@ func (s *Store) installLocked(input Documents, install installation) error {
 		if previous != nil {
 			next.cached = previous.cached
 		}
+		if install.policyChanges != nil {
+			input.Policies, err = install.policyChanges.CacheDocument(doc)
+			if err != nil {
+				return err
+			}
+		}
 		next.cached.merge(input)
 		next.cached.TagFiles, next.cached.TagsFromAdmin = next.fileTags, next.tagsFromAdmin
 		next.cached.MultiUserStores = cloneUserDocuments(next.multiUserStores)
@@ -363,6 +394,14 @@ func (s *Store) installLocked(input Documents, install installation) error {
 	}
 	s.active.Store(next)
 	return nil
+}
+
+func repositoryDefinition(def model.ServiceDef) (model.ServiceDef, error) {
+	def.Options = maps.Clone(def.Options)
+	delete(def.Options, "enableTagBasedPolicies")
+	enrichers, err := consumeSnapshotEnrichers(def.ContextEnrichers)
+	def.ContextEnrichers = enrichers
+	return def, err
 }
 
 func compileAuditFilters(def model.ServiceDef, config map[string]*string, haveRoles bool) (auditfilter.Filters, error) {
@@ -489,6 +528,7 @@ func (s *Store) Evaluate(req model.AccessRequest) (model.AccessResult, error) {
 // View pins one installed generation for all access, masking and row-filter
 // checks in a compound request, including checks on different subresources.
 type View struct {
+	defaultService string
 	auditGroup     *audit.Group
 	skipAudit      bool
 	state          *generation
@@ -501,7 +541,16 @@ func (v View) HasUserStoreDocument(raw []byte) bool {
 	return v.state != nil && v.state.manualUserStore && v.state.adminUserSource != nil && sha256.Sum256(raw) == v.state.userStoreDigest
 }
 
-func (s *Store) View() View { return View{state: s.active.Load()} }
+func (s *Store) View() View {
+	v := View{state: s.active.Load()}
+	if s.options.DefaultServiceForType {
+		v.defaultService = s.service
+	}
+	return v
+}
+
+// DefaultService is Ranger's optional service-name mapping for type greenplum.
+func (v View) DefaultService() string { return v.defaultService }
 
 // WithDelegatedRoles is used after the PDP REST layer has authenticated a
 // principal allowed to supply another user's Ranger roles.

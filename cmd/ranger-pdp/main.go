@@ -27,6 +27,7 @@ import (
 func run(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("ranger-pdp", flag.ContinueOnError)
 	service := flags.String("service", "", "Greenplum Ranger service name")
+	defaultService := flags.Bool("default-service-for-type", false, "use the configured service when a request supplies only the greenplum service type")
 	listen := flags.String("listen", "127.0.0.1:8080", "HTTP listen address")
 	cert := flags.String("tls-cert", "", "PDP HTTPS certificate chain")
 	key := flags.String("tls-key", "", "PDP HTTPS private key")
@@ -143,6 +144,7 @@ func run(ctx context.Context, args []string) error {
 	}
 	options := policystore.Options{UseRangerGroups: *rangerGroups, UseOnlyRangerGroups: *onlyGroups, CacheFile: *cache, AuditExcludeUsers: names(*exUsers), AuditExcludeGroups: names(*exGroups), AuditExcludeRoles: names(*exRoles)}
 	options.SuperUsers, options.SuperGroups = names(*su), names(*sg)
+	options.DefaultServiceForType = *defaultService
 	options.NameTransformation, options.ConvertEmailToUsername = *normalizeNames, *emailNames
 	options.UseForwardedIPAddress, options.TrustedProxyAddresses = *forwarded, names(*forwardPeers)
 	options.ClusterName, options.ClusterType = *clusterName, *clusterType
@@ -191,9 +193,9 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	server := &http.Server{Addr: *listen, Handler: pdprest.Authenticate(handler, enabled...), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 60 * time.Second}
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	server := &http.Server{Addr: *listen, Handler: handler.ServerHandler(runCtx, enabled...), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 60 * time.Second}
 	if *admin != "" {
 		password := ""
 		if *username != "" {

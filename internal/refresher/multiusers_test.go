@@ -34,7 +34,9 @@ func assertUserAccess(t *testing.T, store *policystore.Store, want string) {
 	}
 	const body = `{"context":{"serviceName":"gp"},"user":{"name":"alice"},"access":{"resource":{"name":"database:db"},"permissions":["select"]}}`
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/authz/v1/authorize", strings.NewReader(body)))
+	request := httptest.NewRequest(http.MethodPost, "/authz/v1/authorize", strings.NewReader(body))
+	request.Header.Set("Content-Type", "application/json")
+	h.ServeHTTP(rec, request)
 	var res authz.Result
 	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &res) != nil || res.Decision != want || want == "ALLOW" && res.Permissions["select"].Access.Policy.ID != 57 {
 		t.Fatalf("want %s, got HTTP %d %s", want, rec.Code, rec.Body.String())
