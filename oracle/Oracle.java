@@ -54,10 +54,12 @@ public final class Oracle {
     }
 
     public static void main(String[] args) throws IOException {
-        for (String method : List.of("testPolicyEngine_PolicyPriority", "testPolicyEngine_with_roles")) {
+        for (String method : List.of("testPolicyEngine_PolicyPriority", "testPolicyEngine_with_roles",
+                "testPolicyEngin_policyWithAdditionalResources")) {
             runSuite(TestPolicyEngine.class, method);
             runSuite(ObservedPolicyEngineTest.class, method);
         }
+        runSuite(ObservedPolicyEngineTest.class, "testGreenplumAccess");
         decisions.sort(Comparator.comparing((Decision d) -> d.suite).thenComparing(d -> d.name));
         Path results = Path.of("/results");
         Files.createDirectories(results);

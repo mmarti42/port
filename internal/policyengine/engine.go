@@ -69,6 +69,10 @@ func (e *RangerPolicyEngine) Evaluate(request model.AccessRequest) (model.Access
 		return result, nil
 	}
 	var winningPriority int
+	var anyAccess *anyAccessState
+	if request.IsAny() {
+		anyAccess = &anyAccessState{accesses: e.schema.AccessTypes(), decisions: map[string]accessDecision{}}
+	}
 	for _, policy := range e.policies {
 		if result.IsAllowed && policy.Priority < winningPriority {
 			result.IsAccessDetermined = true
@@ -76,25 +80,33 @@ func (e *RangerPolicyEngine) Evaluate(request model.AccessRequest) (model.Access
 		if result.IsAccessDetermined && result.IsAudited {
 			break
 		}
-		applies, err := policy.Applies(request)
+		match, err := policy.Applies(request)
 		if err != nil {
 			return model.AccessResult{}, err
 		}
-		if !applies {
+		if match == policyevaluator.None {
 			continue
 		}
 		result.IsAudited = result.IsAudited || policy.Audit
 		if result.IsAccessDetermined {
 			continue
 		}
-		decision, err := policy.Decide(request)
+		source := policy
+		var decision policyevaluator.Decision
+		if anyAccess != nil {
+			var composite accessDecision
+			composite, err = anyAccess.evaluate(policy, request, match)
+			decision, source = composite.decision, composite.policy
+		} else {
+			decision, err = decideAccess(policy, request, match)
+		}
 		if err != nil {
 			return model.AccessResult{}, err
 		}
-		if decision == policyevaluator.Deny || (decision == policyevaluator.Allow && !result.IsAllowed) {
+		if decision == policyevaluator.Deny || (decision == policyevaluator.Allow && (!result.IsAllowed || anyAccess != nil)) {
 			result.IsAllowed = decision == policyevaluator.Allow
-			result.PolicyID, result.PolicyVersion = policy.Origin()
-			winningPriority = policy.Priority
+			result.PolicyID, result.PolicyVersion = source.Origin()
+			winningPriority = source.Priority
 		}
 		if decision == policyevaluator.Deny || (result.IsAllowed && !policy.HasDeny) {
 			result.IsAccessDetermined = true

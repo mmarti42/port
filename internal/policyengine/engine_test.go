@@ -77,3 +77,40 @@ func TestScriptRunsJavaScriptAndExposesBindingErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestAnyEvaluatesServiceAccessesAndDescendantDenials(t *testing.T) {
+	def := model.ServiceDef{
+		Resources:   []model.ResourceDef{{Name: "database"}, {Name: "table", Parent: "database"}},
+		AccessTypes: []model.AccessTypeDef{{Name: "select"}, {Name: "insert"}},
+	}
+	items := func(access string) []model.PolicyItem {
+		return []model.PolicyItem{{Groups: []string{"public"}, Accesses: []model.PolicyItemAccess{{Type: access}}}}
+	}
+	policy := model.Policy{ID: 41, PolicyItems: items("select"), DenyPolicyItems: items("insert"),
+		Resources: map[string]model.PolicyResource{"database": {Values: []string{"db"}}, "table": {Values: []string{"orders"}}},
+	}
+	engine, err := New(def, []model.Policy{policy}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	honorDeny := false
+	for _, tc := range []struct {
+		access, scope    string
+		ignore           *bool
+		allowed, audited bool
+		policyID         int64
+	}{
+		{"", "", nil, true, true, 41},
+		{"_any", "", &honorDeny, false, true, 41},
+		{"select", "SELF", nil, false, false, -1},
+		{"select", "SELF_OR_DESCENDANTS", nil, true, true, 41},
+		{"insert", "SELF_OR_DESCENDANTS", nil, false, true, -1},
+		{"insert", "SELF_OR_DESCENDANTS", &honorDeny, false, true, 41},
+	} {
+		r := model.AccessRequest{User: "alice", AccessType: tc.access, ResourceMatchingScope: tc.scope, IsDescendantDenyIgnored: tc.ignore, Resource: model.AccessResource{Elements: map[string]string{"database": "db"}}}
+		got, err := engine.Evaluate(r)
+		if err != nil || got.IsAllowed != tc.allowed || got.IsAudited != tc.audited || got.PolicyID != tc.policyID {
+			t.Errorf("%s/%s (ignoreDescendantDeny=%t): got %+v, %v", tc.access, tc.scope, r.IgnoreDescendantDeny(), got, err)
+		}
+	}
+}

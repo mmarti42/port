@@ -1,9 +1,12 @@
 package policyevaluator
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/mmarti42/port/internal/model"
 )
@@ -13,10 +16,11 @@ const scriptEvaluator = "org.apache.ranger.plugin.conditionevaluator.RangerScrip
 
 // ServiceSchema holds field, access and condition definitions supplied by Ranger.
 type ServiceSchema struct {
-	resources  map[string]resourceDef
-	grants     map[string][]string
-	conditions map[string]bool
-	enableDeny bool
+	resources   map[string]resourceDef
+	grants      map[string][]string
+	conditions  map[string]bool
+	enableDeny  bool
+	accessOrder []string
 }
 
 type resourceDef struct {
@@ -70,8 +74,14 @@ func NewServiceSchema(def model.ServiceDef) (*ServiceSchema, error) {
 		}
 	}
 	for _, access := range def.AccessTypes {
-		s.grants[strings.ToLower(access.Name)] = append([]string(nil), access.ImpliedGrants...)
+		name := strings.ToLower(access.Name)
+		if _, exists := s.grants[name]; exists || name == "" {
+			return nil, fmt.Errorf("invalid or duplicate access type %q", access.Name)
+		}
+		s.grants[name] = slices.Clone(access.ImpliedGrants)
+		s.accessOrder = append(s.accessOrder, name)
 	}
+	sortAccessTypes(s.accessOrder)
 	for _, implied := range s.grants {
 		for _, child := range implied {
 			if next, ok := s.grants[strings.ToLower(child)]; !ok || len(next) > 0 {
@@ -113,10 +123,37 @@ func validateHierarchy[T any](schema *ServiceSchema, fields map[string]T) error 
 }
 
 func (s *ServiceSchema) ValidateRequest(request model.AccessRequest) error {
-	if _, ok := s.grants[strings.ToLower(request.AccessType)]; !ok || strings.HasPrefix(request.AccessType, "_") {
+	if !request.IsAny() && (!s.hasAccess(request.AccessType) || strings.HasPrefix(request.AccessType, "_")) {
 		return fmt.Errorf("unsupported access type %q", request.AccessType)
 	}
+	if request.ResourceMatchingScope != "" && request.ResourceMatchingScope != "SELF" && request.ResourceMatchingScope != "SELF_OR_DESCENDANTS" {
+		return fmt.Errorf("unsupported resource matching scope %q", request.ResourceMatchingScope)
+	}
 	return validateHierarchy(s, request.Resource.Elements)
+}
+
+func (s *ServiceSchema) hasAccess(name string) bool {
+	_, ok := s.grants[strings.ToLower(name)]
+	return ok
+}
+
+func (s *ServiceSchema) AccessTypes() []string { return slices.Clone(s.accessOrder) }
+
+// RangerServiceDefHelper collects names into a Java HashSet. Its iteration
+// order resolves which policy ID an _any request reports when several accesses match.
+func sortAccessTypes(names []string) {
+	capacity := 16
+	for len(names) > capacity*3/4 {
+		capacity *= 2
+	}
+	bucket := func(name string) uint32 {
+		var hash uint32
+		for _, unit := range utf16.Encode([]rune(name)) {
+			hash = hash*31 + uint32(unit)
+		}
+		return (hash ^ (hash >> 16)) & uint32(capacity-1)
+	}
+	slices.SortStableFunc(names, func(a, b string) int { return cmp.Compare(bucket(a), bucket(b)) })
 }
 
 type resourceMatcher struct {
@@ -171,17 +208,30 @@ func (m resourceMatcher) matches(value string) bool {
 
 type resourceSet map[string]resourceMatcher
 
-func (set resourceSet) matches(request map[string]string) bool {
+type MatchType int
+
+const (
+	None MatchType = iota
+	Descendant
+	Self
+)
+
+func (set resourceSet) matchType(request map[string]string) MatchType {
 	for name, value := range request {
 		m, ok := set[name]
 		if !ok || !m.matches(value) {
-			return false
+			return None
 		}
 	}
+	result := Self
 	for name, m := range set {
-		if _, present := request[name]; !present && !m.matches("") {
-			return false
+		if _, present := request[name]; !present {
+			if !m.any {
+				result = Descendant
+			} else if !m.matches("") {
+				return None
+			}
 		}
 	}
-	return true
+	return result
 }

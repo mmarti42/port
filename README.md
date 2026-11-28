@@ -16,7 +16,7 @@ docker compose run --rm dev
 docker compose --profile verification run --rm --build parity
 ```
 
-Команда собирает оба движка и запускает оригинальные JUnit-методы `testPolicyEngine_PolicyPriority` и `testPolicyEngine_with_roles`. Затем копия того же тестового класса записывает фактические решения Java. Библиотеки движка взяты из официального образа Apache Ranger 2.9.0. Для условий Java использует Rhino, Go — goja. Локальная установка Java или Go не требуется.
+Команда собирает оба движка и запускает оригинальные JUnit-методы `testPolicyEngine_PolicyPriority`, `testPolicyEngine_with_roles` и `testPolicyEngin_policyWithAdditionalResources`. Копия того же класса записывает фактические решения Java, в том числе для запросов Greenplum из `testdata/greenplum/`. Библиотеки движка взяты из официального образа Apache Ranger 2.9.0. Для условий Java использует Rhino, Go — goja. Для запуска достаточно Docker с Compose.
 
 Для каждого запроса сравниваются `isAccessDetermined`, `isAllowed`, `isAudited`, `policyId` и `policyVersion`, включая `null`. При расхождении команда выводит имя сценария, поле и оба значения и завершается с ошибкой. Обмен идёт через JSON внутри одноразового контейнера.
 
@@ -32,4 +32,4 @@ docker compose --profile verification run --rm --build parity
 
 Последовательность переноса — эталон Java, правила доступа, обогащение контекста, теги и зоны, скрипты, маскирование и фильтры, аудит, загрузка снимков, REST PDP и интеграционные тесты Greenplum. Сравнение с Java ведётся при одинаковых входных данных и настройках.
 
-В `testdata/apache/` хранятся два неизменённых набора из `agents-common/src/test/resources/policyengine/` исходного коммита Apache. Пять сценариев проверяют приоритеты, десять — роли. Это тесты общего движка. [Исходный код Apache Ranger](https://github.com/apache/ranger/tree/0aad6958efb0bd40b1fcac28a7cab2837e80e20e)
+В `testdata/apache/` хранятся три неизменённых набора из `agents-common/src/test/resources/policyengine/`. Пять сценариев проверяют приоритеты, десять — роли, семь — дополнительные наборы ресурсов. Ещё восемь сценариев используют иерархию Greenplum `database → schema → table`. Среди них разрешение на чтение, явный запрет на вставку, одинаковые имена таблиц в разных базах, группы, шаблоны и владелец таблицы. Все 30 проверяют решение PDP до передачи результата в SQL backend. [Исходный код Apache Ranger](https://github.com/apache/ranger/tree/0aad6958efb0bd40b1fcac28a7cab2837e80e20e)

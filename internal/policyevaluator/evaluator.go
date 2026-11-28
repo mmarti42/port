@@ -105,13 +105,21 @@ func Compare(a, b *RangerDefaultPolicyEvaluator) int {
 	return strings.Compare(a.name, b.name)
 }
 
-func (e *RangerDefaultPolicyEvaluator) Applies(r model.AccessRequest) (bool, error) {
+func (e *RangerDefaultPolicyEvaluator) Applies(r model.AccessRequest) (MatchType, error) {
+	match := None
 	for _, set := range e.resources {
-		if set.matches(r.Resource.Elements) {
-			return e.conditions.match(r)
+		match = max(match, set.matchType(r.Resource.Elements))
+		if match == Self {
+			break
 		}
 	}
-	return false, nil
+	if match == None || (match == Descendant && !r.IsAny() && r.ResourceMatchingScope != "SELF_OR_DESCENDANTS") {
+		return None, nil
+	}
+	if ok, err := e.conditions.match(r); err != nil || !ok {
+		return None, err
+	}
+	return match, nil
 }
 
 func (e *RangerDefaultPolicyEvaluator) Decide(r model.AccessRequest) (Decision, error) {
@@ -142,7 +150,7 @@ func (e *RangerDefaultPolicyEvaluator) Decide(r model.AccessRequest) (Decision, 
 type item struct {
 	accesses             map[string]bool
 	users, groups, roles []string
-	everyone             bool
+	everyone, owner      bool
 	conditions           conditions
 }
 type items []item
@@ -154,14 +162,10 @@ func compileItems(raw []model.PolicyItem, s *ServiceSchema) (items, error) {
 		if err != nil {
 			return nil, err
 		}
-		i := item{accesses: map[string]bool{}, users: slices.Clone(it.Users), groups: slices.Clone(it.Groups), roles: slices.Clone(it.Roles), conditions: c, everyone: slices.Contains(it.Groups, "public")}
-		for _, user := range it.Users {
-			switch user {
-			case "{OWNER}":
-				return nil, fmt.Errorf("resource owner is unsupported")
-			case "{USER}":
-				i.everyone = true
-			}
+		i := item{
+			accesses: map[string]bool{}, users: slices.Clone(it.Users), groups: slices.Clone(it.Groups),
+			roles: slices.Clone(it.Roles), conditions: c, owner: slices.Contains(it.Users, "{OWNER}"),
+			everyone: slices.Contains(it.Groups, "public") || slices.Contains(it.Users, "{USER}"),
 		}
 		for _, access := range it.Accesses {
 			name := strings.ToLower(access.Type)
@@ -192,7 +196,8 @@ func intersects(a, b []string) bool {
 
 func (items items) match(r model.AccessRequest) (bool, error) {
 	for _, i := range items {
-		if i.accesses[r.AccessType] && (i.everyone || slices.Contains(i.users, r.User) || intersects(i.groups, r.UserGroups) || intersects(i.roles, r.UserRoles)) {
+		isOwner := i.owner && r.Resource.OwnerUser != nil && *r.Resource.OwnerUser == r.User
+		if i.accesses[r.AccessType] && (i.everyone || isOwner || slices.Contains(i.users, r.User) || intersects(i.groups, r.UserGroups) || intersects(i.roles, r.UserRoles)) {
 			ok, err := i.conditions.match(r)
 			if err != nil || ok {
 				return ok, err

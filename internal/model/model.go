@@ -108,16 +108,26 @@ type Condition struct {
 	Values []string `json:"values"`
 }
 type AccessResource struct {
-	Elements map[string]string `json:"elements"`
+	Elements  map[string]string `json:"elements"`
+	OwnerUser *string           `json:"ownerUser"`
 }
 type AccessRequest struct {
-	Resource    AccessResource `json:"resource"`
-	AccessType  string         `json:"accessType"`
-	User        string         `json:"user"`
-	UserGroups  []string       `json:"userGroups"`
-	UserRoles   []string       `json:"userRoles"`
-	RequestData string         `json:"requestData"`
+	Resource                AccessResource `json:"resource"`
+	AccessType              string         `json:"accessType"`
+	User                    string         `json:"user"`
+	UserGroups              []string       `json:"userGroups"`
+	UserRoles               []string       `json:"userRoles"`
+	RequestData             string         `json:"requestData"`
+	ResourceMatchingScope   string         `json:"resourceMatchingScope"`
+	IsDescendantDenyIgnored *bool          `json:"isDescendantDenyIgnored"`
 }
+
+func (r AccessRequest) IsAny() bool { return r.AccessType == "" || r.AccessType == "_any" }
+
+func (r AccessRequest) IgnoreDescendantDeny() bool {
+	return r.IsDescendantDenyIgnored == nil || *r.IsDescendantDenyIgnored
+}
+
 type AccessResult struct {
 	IsAccessDetermined bool   `json:"isAccessDetermined"`
 	IsAllowed          bool   `json:"isAllowed"`

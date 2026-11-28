@@ -1,0 +1,42 @@
+{
+  "serviceName": "gpdb_dev",
+  "serviceDef": {
+    "id": 100,
+    "name": "greenplum",
+    "options": {"enableDenyAndExceptionsInPolicies": "true"},
+    "resources": [
+      {"itemId": 1, "name": "database", "type": "string", "level": 10, "mandatory": true, "isValidLeaf": false},
+      {"itemId": 2, "name": "schema", "type": "string", "parent": "database", "level": 20, "mandatory": true, "isValidLeaf": false},
+      {"itemId": 3, "name": "table", "type": "string", "parent": "schema", "level": 30, "mandatory": true, "isValidLeaf": true}
+    ],
+    "accessTypes": [{"itemId": 1, "name": "select"}, {"itemId": 2, "name": "insert"}]
+  },
+  "policies": [
+    {
+      "id": 101, "version": 7, "name": "alice-orders", "isAuditEnabled": true,
+      "resources": {"database": {"values": ["analytics"]}, "schema": {"values": ["public"]}, "table": {"values": ["orders"]}},
+      "policyItems": [{"users": ["alice"], "accesses": [{"type": "select", "isAllowed": true}]}],
+      "denyPolicyItems": [{"users": ["alice"], "accesses": [{"type": "insert", "isAllowed": true}]}]
+    },
+    {
+      "id": 102, "version": 2, "name": "read-report-tables-in-any-db", "isAuditEnabled": true,
+      "resources": {"database": {"values": ["*"]}, "schema": {"values": ["reports"]}, "table": {"values": ["report_*"]}},
+      "policyItems": [{"groups": ["reporters"], "accesses": [{"type": "select", "isAllowed": true}]}]
+    },
+    {
+      "id": 103, "version": 8, "name": "owners-read-private-tables", "isAuditEnabled": true,
+      "resources": {"database": {"values": ["analytics"]}, "schema": {"values": ["private"]}, "table": {"values": ["*"]}},
+      "policyItems": [{"users": ["{OWNER}"], "accesses": [{"type": "select", "isAllowed": true}]}]
+    }
+  ],
+  "tests": [
+    {"name": "Alice reads analytics.public.orders", "request": {"user": "alice", "accessType": "select", "resource": {"elements": {"database": "analytics", "schema": "public", "table": "orders"}}}, "result": {"isAllowed": true, "isAudited": true}},
+    {"name": "Explicit deny on INSERT", "request": {"user": "alice", "accessType": "insert", "resource": {"elements": {"database": "analytics", "schema": "public", "table": "orders"}}}, "result": {"isAllowed": false, "isAudited": true}},
+    {"name": "Same table name in another database", "request": {"user": "alice", "accessType": "select", "resource": {"elements": {"database": "archive", "schema": "public", "table": "orders"}}}, "result": {"isAllowed": false, "isAudited": false}},
+    {"name": "Matched resource without a grant", "request": {"user": "bob", "accessType": "select", "resource": {"elements": {"database": "analytics", "schema": "public", "table": "orders"}}}, "result": {"isAllowed": false, "isAudited": true}},
+    {"name": "Group reads reports across databases", "request": {"user": "bob", "userGroups": ["reporters"], "accessType": "select", "resource": {"elements": {"database": "archive", "schema": "reports", "table": "report_2026"}}}, "result": {"isAllowed": true, "isAudited": true}},
+    {"name": "Group cannot write a report", "request": {"user": "bob", "userGroups": ["reporters"], "accessType": "insert", "resource": {"elements": {"database": "archive", "schema": "reports", "table": "report_2026"}}}, "result": {"isAllowed": false, "isAudited": true}},
+    {"name": "Table owner can read", "request": {"user": "alice", "accessType": "select", "resource": {"ownerUser": "alice", "elements": {"database": "analytics", "schema": "private", "table": "orders"}}}, "result": {"isAllowed": true, "isAudited": true}},
+    {"name": "Another table owner cannot read", "request": {"user": "alice", "accessType": "select", "resource": {"ownerUser": "bob", "elements": {"database": "analytics", "schema": "private", "table": "orders"}}}, "result": {"isAllowed": false, "isAudited": true}}
+  ]
+}
