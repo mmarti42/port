@@ -13,6 +13,7 @@ import (
 type scriptScope struct {
 	parent   *scriptScope
 	vars     map[string]valueKind
+	varNames map[string]bool
 	function bool
 }
 
@@ -176,10 +177,10 @@ func (c scriptCheck) memberAssignment(base, key, value ast.Expression) (valueKin
 }
 
 func (c scriptCheck) declare(target ast.BindingTarget, kind valueKind, varScoped bool) error {
-	if c.evalTop && varScoped {
-		return errors.New("var declarations in direct eval have different scope in Ranger Rhino")
-	}
 	id, ok := target.(*ast.Identifier)
+	if c.evalTop && varScoped && (!ok || !c.evalDecls[id]) {
+		return errors.New("var declarations in direct eval require a top-level declaration in a non-strict caller function")
+	}
 	if !ok {
 		if !c.portable(kind) {
 			return errors.New("destructuring requires JavaScript data")
@@ -195,6 +196,9 @@ func (c scriptCheck) declare(target ast.BindingTarget, kind valueKind, varScoped
 	for varScoped && !scope.function {
 		scope = scope.parent
 	}
+	if varScoped {
+		scope.markVar(name)
+	}
 	scope.vars[name] = kind
 	return nil
 }
@@ -208,6 +212,9 @@ func (c scriptCheck) bindings(bindings []*ast.Binding, varScoped bool) error {
 			if err != nil {
 				return err
 			}
+		} else if id, ok := binding.Target.(*ast.Identifier); ok && c.evalDecls[id] {
+			// A var declaration without an initializer preserves its current value.
+			k = c.scope.vars[id.Name.String()]
 		}
 		if err := c.declare(binding.Target, k, varScoped); err != nil {
 			return err
@@ -216,11 +223,16 @@ func (c scriptCheck) bindings(bindings []*ast.Binding, varScoped bool) error {
 	return nil
 }
 
-func (c scriptCheck) function(params *ast.ParameterList, body ast.ConciseBody, name *ast.Identifier) error {
+func (c scriptCheck) function(params *ast.ParameterList, body ast.ConciseBody, name *ast.Identifier, ordinary bool) error {
 	child := c.child()
 	child.scope.function = true
 	child.inFunction = true
+	child.ordinaryFunction = ordinary
 	child.evalTop = false
+	child.evalDecls, child.exportSite = nil, nil
+	if block, ok := body.(*ast.BlockStatement); ok {
+		child.strict = child.strict || strictDirective(block.List)
+	}
 	child.scope.vars["arguments"] = scalarList
 	if name != nil {
 		if err := child.declare(name, localFunction, false); err != nil {
@@ -244,6 +256,9 @@ func (c scriptCheck) function(params *ast.ParameterList, body ast.ConciseBody, n
 		}
 		if err := child.declare(p.Target, jsValue, false); err != nil {
 			return err
+		}
+		if id, ok := p.Target.(*ast.Identifier); ok {
+			child.scope.markVar(id.Name.String())
 		}
 	}
 	switch b := body.(type) {
@@ -341,7 +356,7 @@ func (c scriptCheck) statements(body []ast.Statement) (valueKind, error) {
 	for _, s := range body {
 		switch decl := s.(type) {
 		case *ast.FunctionDeclaration:
-			if c.evalTop {
+			if c.evalTop && !c.evalDecls[decl.Function.Name] {
 				return void, errors.New("function declarations in direct eval require Rhino declaration semantics")
 			}
 			if err := c.declare(decl.Function.Name, localFunction, false); err != nil {
@@ -370,7 +385,12 @@ func (c scriptCheck) statements(body []ast.Statement) (valueKind, error) {
 	}
 	result := void
 	for _, s := range body {
-		k, err := c.statement(s)
+		step := c
+		step.exportSite = nil
+		if expr, ok := s.(*ast.ExpressionStatement); ok && c.scope.function {
+			step.exportSite, _ = expr.Expression.(*ast.CallExpression)
+		}
+		k, err := step.statement(s)
 		if err != nil {
 			return void, err
 		}

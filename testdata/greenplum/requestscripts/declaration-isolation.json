@@ -1,0 +1,11 @@
+[
+  {"version":1, "script":"function allowed(tenant){eval(\"var owner=String(ctx.getUser());function member(){return ctx.isInGroup(tenant) && owner+'@'+tenant===String(ctx.getRequestContextAttribute('code'))}\");return member()};allowed('alpha') || allowed('beta')", "rows":[
+    ["alice@alpha",true,{"user":"alice","groups":["alpha"]}],
+    ["alice@alpha",false,{"user":"bob","groups":["beta"]}],
+    ["bob@beta",true,{"user":"bob","groups":["beta"]}],
+    ["bob@beta",false,{"user":"alice","groups":["alpha"]}],
+    ["alice@alpha",false,{"user":"alice","groups":[]}],
+    ["bob@beta",true,{"user":"bob","groups":["beta"]}],
+    ["alice@alpha",true,{"user":"alice","groups":["alpha"]}]
+  ]}
+]

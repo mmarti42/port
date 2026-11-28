@@ -31,6 +31,19 @@ java -cp "$cp" org.junit.runner.JUnitCore \
     org.apache.ranger.plugin.conditionevaluator.RangerIpMatcherTest \
     org.apache.ranger.plugin.conditionevaluator.RangerTimeOfDayMatcherTest
 
+# Unmodified agents-common release suites for ACL, zones, conditions and matchers.
+java -cp "/fixtures:/oracle/extra:$cp" org.junit.runner.JUnitCore \
+    org.apache.ranger.plugin.policyengine.TestPolicyACLs \
+    org.apache.ranger.plugin.policyengine.TestRangerSecurityZoneMatcher \
+    org.apache.ranger.plugin.conditionevaluator.RangerCustomConditionMatcherTest \
+    org.apache.ranger.plugin.util.RangerTimeRangeCheckerTest \
+    org.apache.ranger.plugin.resourcematcher.RangerAbstractResourceMatcherTest \
+    org.apache.ranger.plugin.resourcematcher.RangerDefaultResourceMatcherTest \
+    org.apache.ranger.plugin.resourcematcher.RangerPathResourceMatcherTest \
+    org.apache.ranger.plugin.resourcematcher.RangerURLResourceMatcherTest \
+    org.apache.ranger.plugin.resourcematcher.TestDefaultPolicyResourceMatcher \
+    org.apache.ranger.plugin.resourcematcher.TestDefaultPolicyResourceMatcherForPolicy \
+    org.apache.ranger.plugin.resourcematcher.TestResourceMatcher
 java -cp "/fixtures:$cp" org.junit.runner.JUnitCore \
     org.apache.ranger.plugin.conditionevaluator.TestRangerValidityScheduleConditionEvaluator
 java -cp "$cp" org.apache.ranger.plugin.util.RequestExprResolverOracle \

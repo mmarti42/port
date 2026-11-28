@@ -31,7 +31,9 @@ func (c *Checker) Parse(name, source string, condition bool) (*ast.Program, erro
 }
 
 func (c *Checker) Validate(p *ast.Program, condition bool) error {
-	kind, err := c.statements(p.Body)
+	outer := c.scriptCheck
+	outer.strict = outer.strict || strictDirective(p.Body)
+	kind, err := outer.statements(p.Body)
 	if err != nil {
 		return err
 	}
@@ -45,13 +47,17 @@ func (c *Checker) Validate(p *ast.Program, condition bool) error {
 }
 
 type scriptCheck struct {
-	haveRoles      bool
-	scope          *scriptScope
-	inFunction     bool
-	evalTop        bool
-	sites          map[*ast.Program]RuntimeSite
-	runtimeSource  bool
-	caughtValueUse *bool
+	haveRoles        bool
+	scope            *scriptScope
+	inFunction       bool
+	ordinaryFunction bool
+	strict           bool
+	evalTop          bool
+	evalDecls        map[*ast.Identifier]bool
+	exportSite       *ast.CallExpression
+	sites            map[*ast.Program]RuntimeSite
+	runtimeSource    bool
+	caughtValueUse   *bool
 }
 
 type valueKind int
@@ -350,12 +356,12 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 		if node.Async || node.Generator {
 			return void, errors.New("expected synchronous function")
 		}
-		return localFunction, c.function(node.ParameterList, node.Body, node.Name)
+		return localFunction, c.function(node.ParameterList, node.Body, node.Name, true)
 	case *ast.ArrowFunctionLiteral:
 		if node.Async {
 			return void, errors.New("expected synchronous function")
 		}
-		return localFunction, c.function(node.ParameterList, node.Body, nil)
+		return localFunction, c.function(node.ParameterList, node.Body, nil, false)
 	default:
 		return void, fmt.Errorf("unsupported expression %T", expr)
 	}
@@ -608,9 +614,20 @@ func (c scriptCheck) directEval(call *ast.CallExpression) (valueKind, error) {
 	}
 	inner := c.child()
 	inner.evalTop = true
+	inner.strict = inner.strict || strictDirective(p.Body)
+	declarations, err := inner.prepareEvalDeclarations(p, c)
+	if err != nil {
+		return void, err
+	}
 	kind, err = inner.statements(p.Body)
 	if err != nil {
 		return void, fmt.Errorf("direct eval literal: %w", err)
+	}
+	if err := c.recordEvalDeclarations(call, inner, declarations); err != nil {
+		return void, err
+	}
+	if inner.strict && len(declarations) != 0 {
+		assignExistingStrictVars(p)
 	}
 	call.CheckedEval = p
 	if kind == void {

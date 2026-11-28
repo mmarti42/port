@@ -81,6 +81,8 @@ public final class Oracle {
         runSuite(DirectEvalOracle.class, "greenplumRuntimeEval");
         runSuite(DirectEvalOracle.class, "greenplumEvalArguments");
         runSuite(DirectEvalOracle.class, "greenplumStaticConditionSyntax");
+        runSuite(DirectEvalOracle.class, "greenplumEvalDeclarations");
+        runSuite(org.apache.ranger.authz.embedded.RuntimeEvalLifecycle.class, "declaredLocalsAcrossTenants");
         runSuite(org.apache.ranger.authz.embedded.StaticConditionLifecycle.class, "syntaxAcrossPolicyDeltas");
         runSuite(org.apache.ranger.authz.embedded.RuntimeEvalLifecycle.class, "perRequestAndGeneration");
         runSuite(TestPolicyEngineForDeltas.class, "testPolicyEngine_hdfs_incremental_delete");

@@ -2,6 +2,7 @@ package scriptcheck
 
 import (
 	"fmt"
+	"maps"
 
 	"github.com/dop251/goja/ast"
 )
@@ -42,6 +43,7 @@ func cloneScope(s *scriptScope) *scriptScope {
 	}
 	clone := newScriptScope(cloneScope(s.parent))
 	clone.function = s.function
+	clone.varNames = maps.Clone(s.varNames)
 	for n, k := range s.vars {
 		clone.vars[n] = k
 	}

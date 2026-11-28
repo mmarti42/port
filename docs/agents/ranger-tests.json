@@ -1,0 +1,3114 @@
+{
+  "date": "2026-11-28",
+  "baselineSourceTree": "bae9b38a99d4622d6a1cda4ced92d57273685f23",
+  "apacheCommit": "0aad6958efb0bd40b1fcac28a7cab2837e80e20e",
+  "inventoryEntries": 72,
+  "entriesWithTestMethods": 67,
+  "supportFilesWithoutTestMethods": 5,
+  "declaredTestMethods": 424,
+  "counting": "Declaration inventory, not assertion or parameterized execution count. Companion observations and the intentionally failing original resolver are separate statuses.",
+  "entries": [
+    {
+      "class": "org.apache.ranger.admin.client.TestEmbeddedResourcePolicySource",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/admin/client/TestEmbeddedResourcePolicySource.java",
+      "sourceSha256": "8109d95fb0137f855d783b6eea5b2b55e5aae53316cef2835d88d57b17802584",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/admin/client/TestEmbeddedResourcePolicySource.java",
+      "declaredMethods": [
+        "testLoadWithServiceNamePrefix",
+        "testLoadWithServiceNamePrefixIgnoreAppId",
+        "testLoadWithAppIdServiceNamePrefix",
+        "testLoadFailureWithNonExistingServiceName",
+        "testLoadFailureWithNonExistingServiceNameAndAppId"
+      ],
+      "declaredMethodCount": 5,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "snapshot-source-or-http-client",
+      "applicabilityBasis": "Источник снимков, refresh/остановка или HTTP/TLS. Java threading/Hadoop login не переносится дословно, но наблюдаемые коды,версии,cache и TLS требуют Go регрессии.",
+      "goNavigation": [
+        "internal/refresher",
+        "internal/adminclient"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testLoadWithServiceNamePrefix",
+        "testLoadWithServiceNamePrefixIgnoreAppId",
+        "testLoadWithAppIdServiceNamePrefix",
+        "testLoadFailureWithNonExistingServiceName",
+        "testLoadFailureWithNonExistingServiceNameAndAppId"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.admin.client.TestLocalFolderPolicySource",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/admin/client/TestLocalFolderPolicySource.java",
+      "sourceSha256": "06d5618d7b985462a7532d9ef456efade335b1f8ff429a623f194f773f1b1d0f",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/admin/client/TestLocalFolderPolicySource.java",
+      "declaredMethods": [
+        "testLoadWithServiceNamePrefix",
+        "testLoadWithServiceNamePrefixIgnoreAppId",
+        "testLoadWithAppIdServiceNamePrefix",
+        "testLoadFailureWithNonExistingServiceName",
+        "testLoadFailureWithNonExistingServiceNameAndAppId"
+      ],
+      "declaredMethodCount": 5,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "snapshot-source-or-http-client",
+      "applicabilityBasis": "Источник снимков, refresh/остановка или HTTP/TLS. Java threading/Hadoop login не переносится дословно, но наблюдаемые коды,версии,cache и TLS требуют Go регрессии.",
+      "goNavigation": [
+        "internal/refresher",
+        "internal/adminclient"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testLoadWithServiceNamePrefix",
+        "testLoadWithServiceNamePrefixIgnoreAppId",
+        "testLoadWithAppIdServiceNamePrefix",
+        "testLoadFailureWithNonExistingServiceName",
+        "testLoadFailureWithNonExistingServiceNameAndAppId"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.authorization.utils.TestStringUtil",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/authorization/utils/TestStringUtil.java",
+      "sourceSha256": "62a434b2074adeb1b4439b83bc95f0027857484d3a1f3c69a07ad9fd5c739316",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/authorization/utils/TestStringUtil.java",
+      "declaredMethods": [
+        "testDedupString",
+        "testDedupStringsList",
+        "testDedupStringsSet",
+        "testDedupStringsMap",
+        "testDedupMapOfPolicyResource",
+        "testJsonCompression"
+      ],
+      "declaredMethodCount": 6,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "java-normalization-and-internal-format",
+      "applicabilityBasis": "Дедупликация strings/list/set/map/resources и JSON compression. Порядок/содержимое userstore и tags наблюдаемы в PDP. Java interning и внутренний compressed формат не являются public JSON.",
+      "goNavigation": [
+        "internal/model",
+        "internal/snapshot",
+        "internal/refresher"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testDedupString",
+        "testDedupStringsList",
+        "testDedupStringsSet",
+        "testDedupStringsMap",
+        "testDedupMapOfPolicyResource",
+        "testJsonCompression"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.client.TestBaseClient",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/client/TestBaseClient.java",
+      "sourceSha256": "03d476ec62f3eb31733797e90322e6ba646dc10faf3011af9e284bf93db9a60d",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/client/TestBaseClient.java",
+      "declaredMethods": [
+        "test01_generateResponseDataMap_populatesAllKeys",
+        "test02_getMessage_collectsFromCauseChainWithoutDuplicates",
+        "test03_login_withUsernameSimpleAuth_createsSubjectAndServiceName",
+        "test04_login_usesLookupPrincipalWhenProvided",
+        "test05_getConfigHolder_isNotNull_withNullConnectionProperties",
+        "test06_createException_methods_viaReflection",
+        "test07_login_keytabPresentButSimpleAuth_usesSimpleLogin",
+        "test08_login_passwordDecryptFailureFallsBack_andKerberosPasswordPath",
+        "test09_constructor_twoArg_callsInitAndLogin",
+        "test10_init_withNullConnectionProperties_usesGetInstanceWithoutProps",
+        "test11_login_missingUsername_throwsHadoopException",
+        "test12_login_lookupProvidedButSimpleAuth_usesUsernameLogin",
+        "test13_login_keytabPresentKerberos_throwsWrappedException",
+        "test14_login_noPasswordConfigured_kerberosPath_throwsWrappedException",
+        "test15_convertWildcardToRegex",
+        "test16_convertToSqlPattern",
+        "test17_matchesSqlPattern",
+        "test18_validateWildcardPattern"
+      ],
+      "declaredMethodCount": 18,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "snapshot-source-or-http-client",
+      "applicabilityBasis": "Источник снимков, refresh/остановка или HTTP/TLS. Java threading/Hadoop login не переносится дословно, но наблюдаемые коды,версии,cache и TLS требуют Go регрессии.",
+      "goNavigation": [
+        "internal/refresher",
+        "internal/adminclient"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "test01_generateResponseDataMap_populatesAllKeys",
+        "test02_getMessage_collectsFromCauseChainWithoutDuplicates",
+        "test03_login_withUsernameSimpleAuth_createsSubjectAndServiceName",
+        "test04_login_usesLookupPrincipalWhenProvided",
+        "test05_getConfigHolder_isNotNull_withNullConnectionProperties",
+        "test06_createException_methods_viaReflection",
+        "test07_login_keytabPresentButSimpleAuth_usesSimpleLogin",
+        "test08_login_passwordDecryptFailureFallsBack_andKerberosPasswordPath",
+        "test09_constructor_twoArg_callsInitAndLogin",
+        "test10_init_withNullConnectionProperties_usesGetInstanceWithoutProps",
+        "test11_login_missingUsername_throwsHadoopException",
+        "test12_login_lookupProvidedButSimpleAuth_usesUsernameLogin",
+        "test13_login_keytabPresentKerberos_throwsWrappedException",
+        "test14_login_noPasswordConfigured_kerberosPath_throwsWrappedException",
+        "test15_convertWildcardToRegex",
+        "test16_convertToSqlPattern",
+        "test17_matchesSqlPattern",
+        "test18_validateWildcardPattern"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.conditionevaluator.RangerActionMatcherTest",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/conditionevaluator/RangerActionMatcherTest.java",
+      "sourceSha256": "6c231dec1f6aa612dd58b1ed8d0a229d6a07187f642325d0becf411ef8e202c4",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/conditionevaluator/RangerActionMatcherTest.java",
+      "declaredMethods": [
+        "testNullOrEmptyConditionMatchesAll",
+        "testWildcardMatchesAll",
+        "testNoRequestActionDoesNotMatchWhenActionsSpecified",
+        "testExactMatchCaseInsensitive",
+        "testTrailingWildcardPrefixMatchCaseInsensitive"
+      ],
+      "declaredMethodCount": 5,
+      "baselineStatus": "all-declared-methods-executed",
+      "baselineExecutedMethods": [
+        "testNullOrEmptyConditionMatchesAll",
+        "testWildcardMatchesAll",
+        "testNoRequestActionDoesNotMatchWhenActionsSpecified",
+        "testExactMatchCaseInsensitive",
+        "testTrailingWildcardPrefixMatchCaseInsensitive"
+      ],
+      "baselineEvidence": [
+        "oracle/pdp/verify-pdp",
+        "oracle/Oracle.java"
+      ],
+      "baselineNote": "Запускается исходный класс либо все его методы в закреплённом штатном runner. Счётчик методов относится к декларациям @Test, не к числу assertions/параметров.",
+      "literalFixtures": [],
+      "greenplumApplicability": "public-policy-condition",
+      "applicabilityBasis": "Достижимо через условия/шаблоны политик, сопоставлять ACCESS,permissions и typed obligations, включая ctx.result и ошибки.",
+      "goNavigation": [
+        "internal/policyevaluator",
+        "internal/scriptcheck"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [
+        "full-parity"
+      ],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.plugin.conditionevaluator.RangerCustomConditionMatcherTest",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/conditionevaluator/RangerCustomConditionMatcherTest.java",
+      "sourceSha256": "f202b8917ffa725829247d3292c07336cd6d8f80d0b0aafbcb5bc6b1ac12f0c4",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/conditionevaluator/RangerCustomConditionMatcherTest.java",
+      "declaredMethods": [
+        "testScriptConditionEvaluator",
+        "testRangerAnyOfExpectedTagsPresentConditionEvaluator",
+        "testRangerTagsNotPresentConditionEvaluator"
+      ],
+      "declaredMethodCount": 3,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "public-policy-condition",
+      "applicabilityBasis": "Достижимо через условия/шаблоны политик, сопоставлять ACCESS,permissions и typed obligations, включая ctx.result и ошибки.",
+      "goNavigation": [
+        "internal/policyevaluator",
+        "internal/scriptcheck"
+      ],
+      "nextCandidatePriority": "freeze1-available",
+      "additionalFreeze": {
+        "status": "original-methods-passed-in-isolated-Docker",
+        "methods": [
+          "testScriptConditionEvaluator",
+          "testRangerAnyOfExpectedTagsPresentConditionEvaluator",
+          "testRangerTagsNotPresentConditionEvaluator"
+        ],
+        "sourcePath": "oracle/pdp/src/RangerCustomConditionMatcherTest.java",
+        "sourceSha256": "f202b8917ffa725829247d3292c07336cd6d8f80d0b0aafbcb5bc6b1ac12f0c4",
+        "evidence": [
+          "oracle/pdp/verify-pdp",
+          "oracle/pdp/sources.sha256",
+          "oracle/upstream-fixtures.sha256"
+        ],
+        "commandRefs": [
+          "registered-pdp"
+        ],
+        "sourceChanged": false
+      },
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testScriptConditionEvaluator",
+        "testRangerAnyOfExpectedTagsPresentConditionEvaluator",
+        "testRangerTagsNotPresentConditionEvaluator"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.conditionevaluator.RangerIpMatcherTest",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/conditionevaluator/RangerIpMatcherTest.java",
+      "sourceSha256": "5dabfb04abff07d346024f7bc9a6a9fe2e83d4bb8ad7c52060590c7f01249713",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/conditionevaluator/RangerIpMatcherTest.java",
+      "declaredMethods": [
+        "testUnexpected",
+        "test_isWildcardMatched",
+        "test_isExactlyMatched",
+        "test_extractIp",
+        "test_digestIp",
+        "test_integration"
+      ],
+      "declaredMethodCount": 6,
+      "baselineStatus": "all-declared-methods-executed",
+      "baselineExecutedMethods": [
+        "testUnexpected",
+        "test_isWildcardMatched",
+        "test_isExactlyMatched",
+        "test_extractIp",
+        "test_digestIp",
+        "test_integration"
+      ],
+      "baselineEvidence": [
+        "oracle/pdp/verify-pdp",
+        "oracle/Oracle.java"
+      ],
+      "baselineNote": "Запускается исходный класс либо все его методы в закреплённом штатном runner. Счётчик методов относится к декларациям @Test, не к числу assertions/параметров.",
+      "literalFixtures": [],
+      "greenplumApplicability": "public-policy-condition",
+      "applicabilityBasis": "Достижимо через условия/шаблоны политик, сопоставлять ACCESS,permissions и typed obligations, включая ctx.result и ошибки.",
+      "goNavigation": [
+        "internal/policyevaluator",
+        "internal/scriptcheck"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [
+        "full-parity"
+      ],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.plugin.conditionevaluator.RangerRequestScriptEvaluatorTest",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/conditionevaluator/RangerRequestScriptEvaluatorTest.java",
+      "sourceSha256": "52b32498ccd7c3aee0bc68f6e533f55d3510a13cf58c85c594e8a24290a64073",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/conditionevaluator/RangerRequestScriptEvaluatorTest.java",
+      "declaredMethods": [
+        "testRequestAttributes",
+        "testNonExistentValues",
+        "testIntersectsIncludes",
+        "testBlockJavaClassReferences",
+        "testIsTimeMacros",
+        "testMultipleTagInstancesOfType",
+        "testGetAllTagTypes",
+        "testBlockJavaClassReferencesWithDefaultConfig"
+      ],
+      "declaredMethodCount": 8,
+      "baselineStatus": "expressions-observed-through-companion",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [
+        "oracle/condition/RequestScriptOracle.java",
+        "testdata/apache/requestscripts/cases.json",
+        "internal/policyevaluator/request_script_test.go"
+      ],
+      "baselineNote": "Сам неизменённый класс не запускается. 279 выражений четырёх методов testRequestAttributes171,testNonExistentValues64,testIntersectsIncludes26,testIsTimeMacros18 переданы оригинальному evaluator. Остальные методы и полная логика исходного JUnit этим счётчиком не подтверждены.",
+      "literalFixtures": [],
+      "greenplumApplicability": "public-policy-condition",
+      "applicabilityBasis": "Достижимо через условия/шаблоны политик, сопоставлять ACCESS,permissions и typed obligations, включая ctx.result и ошибки.",
+      "goNavigation": [
+        "internal/policyevaluator",
+        "internal/scriptcheck"
+      ],
+      "nextCandidatePriority": "high",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [
+        "full-parity"
+      ],
+      "uncoveredDeclaredMethods": [
+        "testRequestAttributes",
+        "testNonExistentValues",
+        "testIntersectsIncludes",
+        "testBlockJavaClassReferences",
+        "testIsTimeMacros",
+        "testMultipleTagInstancesOfType",
+        "testGetAllTagTypes",
+        "testBlockJavaClassReferencesWithDefaultConfig"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.conditionevaluator.RangerSimpleMatcher",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/conditionevaluator/RangerSimpleMatcher.java",
+      "sourceSha256": "8fffe4760b9f6380126e94b5fa46521e23ebaba8e5c48f0c308bbe3bd58443d0",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/conditionevaluator/RangerSimpleMatcher.java",
+      "declaredMethods": [],
+      "declaredMethodCount": 0,
+      "baselineStatus": "support-file-no-test-methods",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "В исходнике нет декларации @Test. Этот файл нельзя считать отдельно исполняемым JUnit-набором.",
+      "literalFixtures": [],
+      "greenplumApplicability": "public-policy-condition",
+      "applicabilityBasis": "Вспомогательный custom condition matcher для исходных тестов. Используется как test condition class, не отдельный JUnit.",
+      "goNavigation": [
+        "internal/policyevaluator",
+        "internal/scriptcheck"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.plugin.conditionevaluator.RangerTimeOfDayMatcherTest",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/conditionevaluator/RangerTimeOfDayMatcherTest.java",
+      "sourceSha256": "d4c49f174b5867db4c984222adb52007527bbd450f21a829d2ae69ba41f56769",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/conditionevaluator/RangerTimeOfDayMatcherTest.java",
+      "declaredMethods": [
+        "test_patterMatching_happyPath",
+        "test_patterMatching_unexpectedMatches",
+        "test_patterMatching_misMatches",
+        "test_patterMatching_happyPath_groups",
+        "test_ExtractDuration_happyPath",
+        "test_durationsMatched",
+        "test_end2end_happyPath",
+        "test_end2end_happyPath_12_oClock"
+      ],
+      "declaredMethodCount": 8,
+      "baselineStatus": "all-declared-methods-executed",
+      "baselineExecutedMethods": [
+        "test_patterMatching_happyPath",
+        "test_patterMatching_unexpectedMatches",
+        "test_patterMatching_misMatches",
+        "test_patterMatching_happyPath_groups",
+        "test_ExtractDuration_happyPath",
+        "test_durationsMatched",
+        "test_end2end_happyPath",
+        "test_end2end_happyPath_12_oClock"
+      ],
+      "baselineEvidence": [
+        "oracle/pdp/verify-pdp",
+        "oracle/Oracle.java"
+      ],
+      "baselineNote": "Запускается исходный класс либо все его методы в закреплённом штатном runner. Счётчик методов относится к декларациям @Test, не к числу assertions/параметров.",
+      "literalFixtures": [],
+      "greenplumApplicability": "public-policy-condition",
+      "applicabilityBasis": "Достижимо через условия/шаблоны политик, сопоставлять ACCESS,permissions и typed obligations, включая ctx.result и ошибки.",
+      "goNavigation": [
+        "internal/policyevaluator",
+        "internal/scriptcheck"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [
+        "full-parity"
+      ],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.plugin.conditionevaluator.TestRangerValidityScheduleConditionEvaluator",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/conditionevaluator/TestRangerValidityScheduleConditionEvaluator.java",
+      "sourceSha256": "3e0d065cea4551690198c1e69558c08269b17c1c90f71daf996d2cfc16e79c10",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/conditionevaluator/TestRangerValidityScheduleConditionEvaluator.java",
+      "declaredMethods": [
+        "testBothStartAndEndTime",
+        "testOnlyStartTime",
+        "testOnlyEndTime",
+        "testMultipleSchedules"
+      ],
+      "declaredMethodCount": 4,
+      "baselineStatus": "all-declared-methods-executed",
+      "baselineExecutedMethods": [
+        "testBothStartAndEndTime",
+        "testOnlyStartTime",
+        "testOnlyEndTime",
+        "testMultipleSchedules"
+      ],
+      "baselineEvidence": [
+        "oracle/pdp/verify-pdp",
+        "oracle/Oracle.java"
+      ],
+      "baselineNote": "Запускается исходный класс либо все его методы в закреплённом штатном runner. Счётчик методов относится к декларациям @Test, не к числу assertions/параметров.",
+      "literalFixtures": [
+        "/admin/service-defs/test-hive-servicedef.json"
+      ],
+      "greenplumApplicability": "public-policy-condition",
+      "applicabilityBasis": "Достижимо через условия/шаблоны политик, сопоставлять ACCESS,permissions и typed obligations, включая ctx.result и ошибки.",
+      "goNavigation": [
+        "internal/policyevaluator",
+        "internal/scriptcheck"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [
+        "full-parity"
+      ],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.plugin.contextenricher.TestTagEnricher",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/contextenricher/TestTagEnricher.java",
+      "sourceSha256": "9993af0a5c2c7d6703d1286817d9869dd32b72924c98496c875173edf16f7d3f",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/contextenricher/TestTagEnricher.java",
+      "declaredMethods": [
+        "testRangerTagsForEvalSort",
+        "testTagEnricher_hive"
+      ],
+      "declaredMethodCount": 2,
+      "baselineStatus": "all-declared-methods-executed",
+      "baselineExecutedMethods": [
+        "testRangerTagsForEvalSort",
+        "testTagEnricher_hive"
+      ],
+      "baselineEvidence": [
+        "oracle/pdp/verify-pdp",
+        "oracle/Oracle.java"
+      ],
+      "baselineNote": "Запускается исходный класс либо все его методы в закреплённом штатном runner. Счётчик методов относится к декларациям @Test, не к числу assertions/параметров.",
+      "literalFixtures": [
+        "/contextenricher/test_tagenricher_hive.json"
+      ],
+      "greenplumApplicability": "runtime-indirect",
+      "applicabilityBasis": "Рассматривается по методам и наблюдаемым эффектам, исходный Java implementation detail не заменяет публичный differential.",
+      "goNavigation": [],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [
+        "full-parity"
+      ],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.plugin.errors.TestValidationErrorCode",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/errors/TestValidationErrorCode.java",
+      "sourceSha256": "421b2990432728e508fef1ffd8e7bd0578eefe8919446faaad27198c0d044b55",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/errors/TestValidationErrorCode.java",
+      "declaredMethods": [
+        "testUserMessage",
+        "testTemplates",
+        "testValidationErrorCodesUnique"
+      ],
+      "declaredMethodCount": 3,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "java-admin-or-internal-format",
+      "applicabilityBasis": "Проверяет Java utility/model formatting, внутренний capability bitset либо Admin validation messages. Нет одноимённого публичного PDP метода. Не является доказательством общего runtime-покрытия.",
+      "goNavigation": [],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testUserMessage",
+        "testTemplates",
+        "testValidationErrorCodesUnique"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.model.TestRangerPolicy",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/model/TestRangerPolicy.java",
+      "sourceSha256": "2a1f9f0e72a8a89677d094823833e3e8d3013272342418326455ea4883eabc75",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/model/TestRangerPolicy.java",
+      "declaredMethods": [
+        "test_01_Policy_SetListMethods",
+        "test_02_PolicyItem_SetListMethods",
+        "test_03_PolicyResource_SetListMethods",
+        "test_04_PolicyItemCondition_SetListMethods"
+      ],
+      "declaredMethodCount": 4,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "model-container-ownership",
+      "applicabilityBasis": "Четыре метода setter ownership для policy/item/resource/condition collections. Для Go важна неизменяемость принятого snapshot, не побайтовое воспроизведение Java List.",
+      "goNavigation": [
+        "internal/model",
+        "internal/snapshot",
+        "internal/policystore"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "test_01_Policy_SetListMethods",
+        "test_02_PolicyItem_SetListMethods",
+        "test_03_PolicyResource_SetListMethods",
+        "test_04_PolicyItemCondition_SetListMethods"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.model.TestRangerPolicyResourceSignature",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/model/TestRangerPolicyResourceSignature.java",
+      "sourceSha256": "f6c9117bffa48b1f2c89e65107382b0d4e0a28d1fbd242e929932970c19d743b",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/model/TestRangerPolicyResourceSignature.java",
+      "declaredMethods": [
+        "test_RangerPolicyResourceView_toString",
+        "test_isPolicyValidForResourceSignatureComputation",
+        "test_RangerPolicyResourceSignature",
+        "test_getResourceSignature_happyPath",
+        "test_nullRecursiveFlagIsSameAsFlase",
+        "test_onlyDifferByRecursiveFlag",
+        "test_nullExcludesFlagIsSameAsFlase",
+        "test_onlyDifferByExcludesFlag",
+        "test_integration"
+      ],
+      "declaredMethodCount": 9,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "internal-policy-signature",
+      "applicabilityBasis": "Девять методов Java resource signature, рекурсивность и null. Signature не возвращается public PDP. Возможное влияние на сравнение/обновление политики проверять request outcomes и lifecycle.",
+      "goNavigation": [
+        "internal/policystore",
+        "internal/policyevaluator"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "test_RangerPolicyResourceView_toString",
+        "test_isPolicyValidForResourceSignatureComputation",
+        "test_RangerPolicyResourceSignature",
+        "test_getResourceSignature_happyPath",
+        "test_nullRecursiveFlagIsSameAsFlase",
+        "test_onlyDifferByRecursiveFlag",
+        "test_nullExcludesFlagIsSameAsFlase",
+        "test_onlyDifferByExcludesFlag",
+        "test_integration"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.model.TestRangerService",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/model/TestRangerService.java",
+      "sourceSha256": "f7d8ed561082e3604689825b696b0f065f8e7508dab245074e21e5214553df55",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/model/TestRangerService.java",
+      "declaredMethods": [
+        "test_configToString"
+      ],
+      "declaredMethodCount": 1,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "admin-model-format",
+      "applicabilityBasis": "Проверяет configToString Java model. Этот служебный вывод не является авторизационным ответом или Admin snapshot JSON.",
+      "goNavigation": [],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "test_configToString"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.model.validation.RangerSecurityZoneValidatorTest",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/model/validation/RangerSecurityZoneValidatorTest.java",
+      "sourceSha256": "4d258b8dd2d92dc8fc694df90a47db4cd9ce0eab76d49dba0e923515f616334e",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/model/validation/RangerSecurityZoneValidatorTest.java",
+      "declaredMethods": [
+        "testValidateSecurityZoneForCreate",
+        "testValidateSecurityZoneForUpdate",
+        "testValidateSecurityZoneForDelete",
+        "testValidateSecurityZoneForDeleteThrowsError",
+        "testValidateSecurityZoneWithoutNameForCreate",
+        "testValidateSecurityZoneForCreateWithExistingNameThrowsError",
+        "testValidateSecurityZoneNotExistForUpdateThrowsError",
+        "testValidateSecurityZoneWitoutServicesAdminUserAdminUserGroupAuditUserAuditUserGroupForCreateThrowsError",
+        "testValidateSecurityZoneWitoutResourcesForCreateThrowsError",
+        "testValidateSecurityZoneWitoutRangerServiceForCreateThrowsError",
+        "testValidateSecurityZoneWitoutRangerServiceDefForCreateThrowsError",
+        "testValidateSecurityZoneWitoutRangerServiceDefResourceForCreateThrowsError",
+        "testValidateSecurityZoneWitoutRangerServiceDefResourceValueWildCardCharacterForCreateThrowsError",
+        "testValidateWhileFetchingSecurityZoneForCreateThrowsError",
+        "testIsValidSecurityZoneForDeleteWithWrongActionTypeReturnFalse",
+        "testIsValidSecurityZoneForDeleteWithoutNameReturnFalse",
+        "testIsValidSecurityZoneForDeleteWithWrongNameReturnFalse",
+        "testIsValidSecurityZoneIdForDeleteWithWrongActionTypeReturnFalse",
+        "testIsValidSecurityZoneForDeleteWithWrongIdReturnFalse",
+        "testValidatePathResourceInMultipleSecurityZones",
+        "testValidateHiveResourceInMultipleSecurityZones",
+        "test2ValidateHiveResourceInMultipleSecurityZones",
+        "testValidateDuplicateResourceEntries"
+      ],
+      "declaredMethodCount": 23,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "admin-validation",
+      "applicabilityBasis": "Проверяет создание/обновление Admin model через ServiceStore/validators. Go PDP потребляет готовый ServicePolicies и не предоставляет Admin CRUD. Ошибки runtime hierarchy проверять отдельно.",
+      "goNavigation": [
+        "internal/snapshot",
+        "internal/policystore"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testValidateSecurityZoneForCreate",
+        "testValidateSecurityZoneForUpdate",
+        "testValidateSecurityZoneForDelete",
+        "testValidateSecurityZoneForDeleteThrowsError",
+        "testValidateSecurityZoneWithoutNameForCreate",
+        "testValidateSecurityZoneForCreateWithExistingNameThrowsError",
+        "testValidateSecurityZoneNotExistForUpdateThrowsError",
+        "testValidateSecurityZoneWitoutServicesAdminUserAdminUserGroupAuditUserAuditUserGroupForCreateThrowsError",
+        "testValidateSecurityZoneWitoutResourcesForCreateThrowsError",
+        "testValidateSecurityZoneWitoutRangerServiceForCreateThrowsError",
+        "testValidateSecurityZoneWitoutRangerServiceDefForCreateThrowsError",
+        "testValidateSecurityZoneWitoutRangerServiceDefResourceForCreateThrowsError",
+        "testValidateSecurityZoneWitoutRangerServiceDefResourceValueWildCardCharacterForCreateThrowsError",
+        "testValidateWhileFetchingSecurityZoneForCreateThrowsError",
+        "testIsValidSecurityZoneForDeleteWithWrongActionTypeReturnFalse",
+        "testIsValidSecurityZoneForDeleteWithoutNameReturnFalse",
+        "testIsValidSecurityZoneForDeleteWithWrongNameReturnFalse",
+        "testIsValidSecurityZoneIdForDeleteWithWrongActionTypeReturnFalse",
+        "testIsValidSecurityZoneForDeleteWithWrongIdReturnFalse",
+        "testValidatePathResourceInMultipleSecurityZones",
+        "testValidateHiveResourceInMultipleSecurityZones",
+        "test2ValidateHiveResourceInMultipleSecurityZones",
+        "testValidateDuplicateResourceEntries"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.model.validation.TestDirectedGraph",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/model/validation/TestDirectedGraph.java",
+      "sourceSha256": "239c6451d88f865e2d19553ba5a70c4bf7ccc5c73196a479dc399b94130315ad",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/model/validation/TestDirectedGraph.java",
+      "declaredMethods": [
+        "test"
+      ],
+      "declaredMethodCount": 1,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "runtime-hierarchy-helper",
+      "applicabilityBasis": "Тест циклов и путей DirectedGraph. Его используют runtime hierarchy helpers и Admin validators. Нужна семантика графа, Java-класс сам не является public PDP API.",
+      "goNavigation": [
+        "internal/snapshot",
+        "internal/policystore"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "test"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.model.validation.TestRangerPolicyValidator",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/model/validation/TestRangerPolicyValidator.java",
+      "sourceSha256": "d21c95fc2894fb7f0df46457bf1a8b0f32d33c8c31168b9ec0b049824ec18f6f",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/model/validation/TestRangerPolicyValidator.java",
+      "declaredMethods": [
+        "testIsValid_long",
+        "testIsValid_errorPaths",
+        "testIsValid_happyPath",
+        "testIsValid_failures",
+        "test_isValidResourceValues",
+        "test_isValidPolicyItems_failures",
+        "test_isValidPolicyItem_failures",
+        "test_isValidPolicyItem_happPath",
+        "test_isValidItemAccesses_happyPath",
+        "test_isValidItemAccesses_failure",
+        "test_isValidPolicyItemAccess_happyPath",
+        "test_isValidPolicyItemAccess_failures",
+        "test_isValidResourceFlags_happyPath",
+        "test_isValidResourceFlags_failures",
+        "test_isPolicyResourceUnique",
+        "test_isValidResourceNames_happyPath",
+        "test_isValidResourceNames_failures",
+        "test_isValidResource_additionalResources",
+        "test_isValidServiceWithZone_happyPath",
+        "test_isValidServiceWithZone_failurePath"
+      ],
+      "declaredMethodCount": 20,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "admin-validation",
+      "applicabilityBasis": "Проверяет создание/обновление Admin model через ServiceStore/validators. Go PDP потребляет готовый ServicePolicies и не предоставляет Admin CRUD. Ошибки runtime hierarchy проверять отдельно.",
+      "goNavigation": [
+        "internal/snapshot",
+        "internal/policystore"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testIsValid_long",
+        "testIsValid_errorPaths",
+        "testIsValid_happyPath",
+        "testIsValid_failures",
+        "test_isValidResourceValues",
+        "test_isValidPolicyItems_failures",
+        "test_isValidPolicyItem_failures",
+        "test_isValidPolicyItem_happPath",
+        "test_isValidItemAccesses_happyPath",
+        "test_isValidItemAccesses_failure",
+        "test_isValidPolicyItemAccess_happyPath",
+        "test_isValidPolicyItemAccess_failures",
+        "test_isValidResourceFlags_happyPath",
+        "test_isValidResourceFlags_failures",
+        "test_isPolicyResourceUnique",
+        "test_isValidResourceNames_happyPath",
+        "test_isValidResourceNames_failures",
+        "test_isValidResource_additionalResources",
+        "test_isValidServiceWithZone_happyPath",
+        "test_isValidServiceWithZone_failurePath"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.model.validation.TestRangerServiceDefHelper",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/model/validation/TestRangerServiceDefHelper.java",
+      "sourceSha256": "ef62a0017b1d9abe620f5c82651dbf6f9495e3bf5d9518eff4c6b5a0d0a30168",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/model/validation/TestRangerServiceDefHelper.java",
+      "declaredMethods": [
+        "test_getResourceHierarchies",
+        "test_isResourceGraphValid_detectCycle",
+        "test_isResourceGraphValid_forest",
+        "test_isResourceGraphValid_forest_singleNodeTrees",
+        "test_cacheBehavior",
+        "test_getResourceHierarchies_with_leaf_specification",
+        "test_invalid_resourceHierarchies_with_leaf_specification",
+        "testRrnTemplateHive",
+        "testRrnTemplateS3"
+      ],
+      "declaredMethodCount": 9,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [
+        "/admin/service-defs/test-hive-servicedef.json",
+        "/admin/service-defs/test-s3-servicedef.json"
+      ],
+      "greenplumApplicability": "core-resource-semantics",
+      "applicabilityBasis": "Девять методов runtime helper проверяют иерархии, циклы, forest, cache и typed resources. Это не Admin CRUD validator, важный незапущенный исходный набор.",
+      "goNavigation": [
+        "internal/policyevaluator",
+        "internal/securityzone",
+        "internal/policystore"
+      ],
+      "nextCandidatePriority": "high",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "test_getResourceHierarchies",
+        "test_isResourceGraphValid_detectCycle",
+        "test_isResourceGraphValid_forest",
+        "test_isResourceGraphValid_forest_singleNodeTrees",
+        "test_cacheBehavior",
+        "test_getResourceHierarchies_with_leaf_specification",
+        "test_invalid_resourceHierarchies_with_leaf_specification",
+        "testRrnTemplateHive",
+        "testRrnTemplateS3"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.model.validation.TestRangerServiceDefValidator",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/model/validation/TestRangerServiceDefValidator.java",
+      "sourceSha256": "563830dd0db42836e4036c9af8cf48733b5956ff3dc4f3b51c9c6beb4b634e59",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/model/validation/TestRangerServiceDefValidator.java",
+      "declaredMethods": [
+        "test_isValid_happyPath_create",
+        "testIsValid_Long_failures",
+        "testIsValid_failures",
+        "test_isValidServiceDefId_failures",
+        "test_isValidServiceDefId_happyPath",
+        "test_isValidName",
+        "test_isValidName_create",
+        "test_isValidName_update",
+        "test_isValidAccessTypes_happyPath",
+        "test_isValidAccessTypes_failures",
+        "test_isValidEnums_happyPath",
+        "test_isValidEnums_failures",
+        "test_isValidEnumElements_happyPath",
+        "test_isValidEnumElements_failures",
+        "test_isValidResources",
+        "test_isValidResourceGraph",
+        "test_isValidResources_happyPath",
+        "test_isValidConfigs_failures",
+        "test_isValidPolicyConditions"
+      ],
+      "declaredMethodCount": 19,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "admin-validation",
+      "applicabilityBasis": "Проверяет создание/обновление Admin model через ServiceStore/validators. Go PDP потребляет готовый ServicePolicies и не предоставляет Admin CRUD. Ошибки runtime hierarchy проверять отдельно.",
+      "goNavigation": [
+        "internal/snapshot",
+        "internal/policystore"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "test_isValid_happyPath_create",
+        "testIsValid_Long_failures",
+        "testIsValid_failures",
+        "test_isValidServiceDefId_failures",
+        "test_isValidServiceDefId_happyPath",
+        "test_isValidName",
+        "test_isValidName_create",
+        "test_isValidName_update",
+        "test_isValidAccessTypes_happyPath",
+        "test_isValidAccessTypes_failures",
+        "test_isValidEnums_happyPath",
+        "test_isValidEnums_failures",
+        "test_isValidEnumElements_happyPath",
+        "test_isValidEnumElements_failures",
+        "test_isValidResources",
+        "test_isValidResourceGraph",
+        "test_isValidResources_happyPath",
+        "test_isValidConfigs_failures",
+        "test_isValidPolicyConditions"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.model.validation.TestRangerServiceValidator",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/model/validation/TestRangerServiceValidator.java",
+      "sourceSha256": "c0d5aa18bb235af698966ee79959594a27ed9ff7b344750e19f2a199ce535ad5",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/model/validation/TestRangerServiceValidator.java",
+      "declaredMethods": [
+        "testIsValidServiceNameCreationWithOutSpecialCharacters",
+        "testIsValidServiceNameUpdationWithOutSpecialCharacters",
+        "testIsValidServiceNameUpdationWithSpecialCharacters",
+        "testIsValidServiceNameCreationWithSpecialCharacters",
+        "testIsValidServiceNameCreationWithSpaceCharacter",
+        "testIsValidServiceNameUpdationWithSpaceCharacter",
+        "testIsValidServiceNameCreationWithGreater255Characters",
+        "testIsValidServiceNameUpdationWithGreater255Characters",
+        "testIsValid_failures",
+        "test_isValid_missingRequiredParameter",
+        "test_isValid_happyPath",
+        "test_isValid_withId_errorConditions",
+        "test_isValid_withId_happyPath"
+      ],
+      "declaredMethodCount": 13,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "admin-validation",
+      "applicabilityBasis": "Проверяет создание/обновление Admin model через ServiceStore/validators. Go PDP потребляет готовый ServicePolicies и не предоставляет Admin CRUD. Ошибки runtime hierarchy проверять отдельно.",
+      "goNavigation": [
+        "internal/snapshot",
+        "internal/policystore"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testIsValidServiceNameCreationWithOutSpecialCharacters",
+        "testIsValidServiceNameUpdationWithOutSpecialCharacters",
+        "testIsValidServiceNameUpdationWithSpecialCharacters",
+        "testIsValidServiceNameCreationWithSpecialCharacters",
+        "testIsValidServiceNameCreationWithSpaceCharacter",
+        "testIsValidServiceNameUpdationWithSpaceCharacter",
+        "testIsValidServiceNameCreationWithGreater255Characters",
+        "testIsValidServiceNameUpdationWithGreater255Characters",
+        "testIsValid_failures",
+        "test_isValid_missingRequiredParameter",
+        "test_isValid_happyPath",
+        "test_isValid_withId_errorConditions",
+        "test_isValid_withId_happyPath"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.model.validation.TestRangerValidator",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/model/validation/TestRangerValidator.java",
+      "sourceSha256": "e201491ec386fc89ad5d93721553a263461a50919f537bce0d5f1d2dc81e4a02",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/model/validation/TestRangerValidator.java",
+      "declaredMethods": [
+        "test_ctor_firewalling",
+        "test_validate",
+        "test_getServiceConfigParameters",
+        "test_getRequiredParameters",
+        "test_getServiceDef",
+        "test_getPolicy",
+        "test_getPoliciesForResourceSignature",
+        "test_getService_byId",
+        "test_getService",
+        "test_getAccessTypes",
+        "test_getResourceNames",
+        "test_getValidationRegExes",
+        "test_getIsAuditEnabled",
+        "test_getServiceDef_byId",
+        "test_getEnumDefaultIndex",
+        "test_getImpliedGrants",
+        "test_isValid_string",
+        "test_isValid_long",
+        "test_isValid_integer"
+      ],
+      "declaredMethodCount": 19,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "admin-validation",
+      "applicabilityBasis": "Проверяет создание/обновление Admin model через ServiceStore/validators. Go PDP потребляет готовый ServicePolicies и не предоставляет Admin CRUD. Ошибки runtime hierarchy проверять отдельно.",
+      "goNavigation": [
+        "internal/snapshot",
+        "internal/policystore"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "test_ctor_firewalling",
+        "test_validate",
+        "test_getServiceConfigParameters",
+        "test_getRequiredParameters",
+        "test_getServiceDef",
+        "test_getPolicy",
+        "test_getPoliciesForResourceSignature",
+        "test_getService_byId",
+        "test_getService",
+        "test_getAccessTypes",
+        "test_getResourceNames",
+        "test_getValidationRegExes",
+        "test_getIsAuditEnabled",
+        "test_getServiceDef_byId",
+        "test_getEnumDefaultIndex",
+        "test_getImpliedGrants",
+        "test_isValid_string",
+        "test_isValid_long",
+        "test_isValid_integer"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.model.validation.ValidationTestUtils",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/model/validation/ValidationTestUtils.java",
+      "sourceSha256": "edd6e2b13f2253c2f8a643d1b200522a97254823200b8e6091ac68171b74613e",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/model/validation/ValidationTestUtils.java",
+      "declaredMethods": [],
+      "declaredMethodCount": 0,
+      "baselineStatus": "support-file-no-test-methods",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "В исходнике нет декларации @Test. Этот файл нельзя считать отдельно исполняемым JUnit-набором.",
+      "literalFixtures": [],
+      "greenplumApplicability": "admin-validation",
+      "applicabilityBasis": "Builders/fixtures для model validation, не JUnit.",
+      "goNavigation": [
+        "internal/snapshot",
+        "internal/policystore"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.plugin.policyengine.TestCacheMap",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/policyengine/TestCacheMap.java",
+      "sourceSha256": "8bbdbf73a37c107e5e27f1d134b5e498aa1da4be523b1cb835ffbb24558d458c",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/policyengine/TestCacheMap.java",
+      "declaredMethods": [
+        "runTests"
+      ],
+      "declaredMethodCount": 1,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "implementation-specific-cache",
+      "applicabilityBasis": "Проверяет bounded Java CacheMap. Go не использует этот класс. Видимые cache/refresh/lazy evaluator эффекты требуют отдельных regression, прямой Java LRU контейнер не считается public API.",
+      "goNavigation": [
+        "internal/policystore",
+        "internal/refresher"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "runTests"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.policyengine.TestPathResourceTrie",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/policyengine/TestPathResourceTrie.java",
+      "sourceSha256": "43fae2ca398c29080623a679d08733099c7d0f8f098c227a596b0b3b0899e6dc",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/policyengine/TestPathResourceTrie.java",
+      "declaredMethods": [
+        "testChildrenScope",
+        "testPrefixScope",
+        "testSelfScope"
+      ],
+      "declaredMethodCount": 3,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "core-resource-semantics",
+      "applicabilityBasis": "Обычные строковые ресурсы и иерархии влияют на Greenplum ACCESS/permissions. Element SELF_OR_CHILD/SELF_OR_PREFIX и Java collections не создаются публичным embedded JSON, их отмечать отдельно.",
+      "goNavigation": [
+        "internal/policyevaluator",
+        "internal/securityzone",
+        "internal/policystore/resource.go"
+      ],
+      "nextCandidatePriority": "high",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testChildrenScope",
+        "testPrefixScope",
+        "testSelfScope"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.policyengine.TestPolicyACLs",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/policyengine/TestPolicyACLs.java",
+      "sourceSha256": "7c4504c1d30022255f42c31f3b0d66c2c38b22cbfb284591e85fb4ca1155ad1a",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/policyengine/TestPolicyACLs.java",
+      "declaredMethods": [
+        "testResourceMatcher_default",
+        "testResourceACLs_dataMask",
+        "testResourceACLs_hdfs",
+        "testResourceACLs_resource_hierarchy_tags"
+      ],
+      "declaredMethodCount": 4,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [
+        "/policyengine/test_aclprovider_default.json",
+        "/policyengine/test_aclprovider_hdfs.json",
+        "/policyengine/test_aclprovider_mask_filter.json",
+        "/policyengine/test_aclprovider_resource_hierarchy_tags.json"
+      ],
+      "greenplumApplicability": "core-policy-or-update",
+      "applicabilityBasis": "Может влиять на ACL, выбор политики, обогащение или обновление поколения. Для Hive-only/native-only входов нужна отдельная оценка wire достижимости.",
+      "goNavigation": [
+        "internal/policystore",
+        "internal/resourceacl",
+        "internal/authz"
+      ],
+      "nextCandidatePriority": "freeze1-available",
+      "additionalFreeze": {
+        "status": "original-methods-passed-in-isolated-Docker",
+        "methods": [
+          "testResourceMatcher_default",
+          "testResourceACLs_dataMask",
+          "testResourceACLs_hdfs",
+          "testResourceACLs_resource_hierarchy_tags"
+        ],
+        "sourcePath": "oracle/pdp/src/TestPolicyACLs.java",
+        "sourceSha256": "7c4504c1d30022255f42c31f3b0d66c2c38b22cbfb284591e85fb4ca1155ad1a",
+        "evidence": [
+          "oracle/pdp/verify-pdp",
+          "oracle/pdp/sources.sha256",
+          "oracle/upstream-fixtures.sha256"
+        ],
+        "commandRefs": [
+          "registered-pdp"
+        ],
+        "sourceChanged": false
+      },
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testResourceMatcher_default",
+        "testResourceACLs_dataMask",
+        "testResourceACLs_hdfs",
+        "testResourceACLs_resource_hierarchy_tags"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.policyengine.TestPolicyEngine",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/policyengine/TestPolicyEngine.java",
+      "sourceSha256": "837d01a58e88dd126622aa9ab64909fda31b0ff42db945ce8d4e9d4437756b09",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/policyengine/TestPolicyEngine.java",
+      "declaredMethods": [
+        "testPolicyEngine_hdfs_resourcespec",
+        "testPolicyEngine_hdfs",
+        "testPolicyEngine_hdfs_allaudit",
+        "testPolicyEngine_hdfs_noaudit",
+        "testPolicyEngine_hdfsForTag",
+        "testPolicyEngine_hdfsForZones",
+        "testPolicyEngine_hive_with_partial_resource_policies",
+        "testPolicyEngine_hive",
+        "testPolicyEngine_hive_incremental_add",
+        "testPolicyEngine_hive_incremental_delete",
+        "testPolicyEngine_hive_incremental_update",
+        "testPolicyEngine_hdfs_incremental_update",
+        "testPolicyEngine_hdfs_incremental_update_for_wildcard_evaluators",
+        "testPolicyEngine_hiveForTag",
+        "testPolicyEngine_hbase",
+        "testPolicyEngine_hbase_with_multiple_matching_policies",
+        "testPolicyEngine_hbase_namespace",
+        "testPolicyEngine_hbaseForTag_filebased",
+        "testPolicyEngine_conditions",
+        "testPolicyEngine_hive_mutex_conditions",
+        "testPolicyEngine_resourceAccessInfo",
+        "testPolicyEngine_geo",
+        "testPolicyEngine_hiveForTag_filebased",
+        "testPolicyEngine_hiveForShowDatabases",
+        "testPolicyEngine_descendant_tags",
+        "testPolicyEngine_hiveMasking",
+        "testPolicyEngine_hiveMaskingWithReqExpressions",
+        "testPolicyEngine_hiveTagMasking",
+        "testPolicyEngine_owner",
+        "testPolicyEngine_temporary",
+        "testPolicyEngine_atlas",
+        "testPolicyEngine_policylevel_conditions",
+        "testPolicyEngine_with_roles",
+        "testPolicyEngine_with_owner",
+        "testPolicyEngine_superUserGroups",
+        "testPolicyEngine_auditExcludeUsersGroupsRoles",
+        "testPolicyEngine_PolicyPriority",
+        "testPolicyEngine_superUserAccess",
+        "testPolicyEngine_auditFilterHdfs",
+        "testPolicyEngine_descendantTagsDeny",
+        "testPolicyEngine_auditFilterHive",
+        "testPolicyEngine_aws",
+        "testPolicyEngine_resourceWithReqExpressions",
+        "testPolicyEngin_policyWithAdditionalResources",
+        "testPolicyEngin_markerAccessTypes",
+        "testAnyResourceAccess_Kafka",
+        "testAnyResourceAccess_S3",
+        "testResourceHierarchyTags",
+        "testMultipleAccessAuthorization",
+        "testValiditySchedulerInvalid",
+        "testValiditySchedulerValid",
+        "testValiditySchedulerApplicable"
+      ],
+      "declaredMethodCount": 52,
+      "baselineStatus": "all-declared-methods-executed",
+      "baselineExecutedMethods": [
+        "testPolicyEngine_hdfs_resourcespec",
+        "testPolicyEngine_hdfs",
+        "testPolicyEngine_hdfs_allaudit",
+        "testPolicyEngine_hdfs_noaudit",
+        "testPolicyEngine_hdfsForTag",
+        "testPolicyEngine_hdfsForZones",
+        "testPolicyEngine_hive_with_partial_resource_policies",
+        "testPolicyEngine_hive",
+        "testPolicyEngine_hive_incremental_add",
+        "testPolicyEngine_hive_incremental_delete",
+        "testPolicyEngine_hive_incremental_update",
+        "testPolicyEngine_hdfs_incremental_update",
+        "testPolicyEngine_hdfs_incremental_update_for_wildcard_evaluators",
+        "testPolicyEngine_hiveForTag",
+        "testPolicyEngine_hbase",
+        "testPolicyEngine_hbase_with_multiple_matching_policies",
+        "testPolicyEngine_hbase_namespace",
+        "testPolicyEngine_hbaseForTag_filebased",
+        "testPolicyEngine_conditions",
+        "testPolicyEngine_hive_mutex_conditions",
+        "testPolicyEngine_resourceAccessInfo",
+        "testPolicyEngine_geo",
+        "testPolicyEngine_hiveForTag_filebased",
+        "testPolicyEngine_hiveForShowDatabases",
+        "testPolicyEngine_descendant_tags",
+        "testPolicyEngine_hiveMasking",
+        "testPolicyEngine_hiveMaskingWithReqExpressions",
+        "testPolicyEngine_hiveTagMasking",
+        "testPolicyEngine_owner",
+        "testPolicyEngine_temporary",
+        "testPolicyEngine_atlas",
+        "testPolicyEngine_policylevel_conditions",
+        "testPolicyEngine_with_roles",
+        "testPolicyEngine_with_owner",
+        "testPolicyEngine_superUserGroups",
+        "testPolicyEngine_auditExcludeUsersGroupsRoles",
+        "testPolicyEngine_PolicyPriority",
+        "testPolicyEngine_superUserAccess",
+        "testPolicyEngine_auditFilterHdfs",
+        "testPolicyEngine_descendantTagsDeny",
+        "testPolicyEngine_auditFilterHive",
+        "testPolicyEngine_aws",
+        "testPolicyEngine_resourceWithReqExpressions",
+        "testPolicyEngin_policyWithAdditionalResources",
+        "testPolicyEngin_markerAccessTypes",
+        "testAnyResourceAccess_Kafka",
+        "testAnyResourceAccess_S3",
+        "testResourceHierarchyTags",
+        "testMultipleAccessAuthorization",
+        "testValiditySchedulerInvalid",
+        "testValiditySchedulerValid",
+        "testValiditySchedulerApplicable"
+      ],
+      "baselineEvidence": [
+        "oracle/pdp/verify-pdp",
+        "oracle/Oracle.java"
+      ],
+      "baselineNote": "Запускается исходный класс либо все его методы в закреплённом штатном runner. Счётчик методов относится к декларациям @Test, не к числу assertions/параметров.",
+      "literalFixtures": [
+        "/policyengine/test_policyengine_atlas.json",
+        "/policyengine/test_policyengine_audit_exclude_users_groups_roles.json",
+        "/policyengine/test_policyengine_audit_filter_hdfs.json",
+        "/policyengine/test_policyengine_audit_filter_hive.json",
+        "/policyengine/test_policyengine_aws_s3.json",
+        "/policyengine/test_policyengine_aws.json",
+        "/policyengine/test_policyengine_conditions.json",
+        "/policyengine/test_policyengine_descendant_tags_deny.json",
+        "/policyengine/test_policyengine_descendant_tags.json",
+        "/policyengine/test_policyengine_geo.json",
+        "/policyengine/test_policyengine_hbase_multiple_matching_policies.json",
+        "/policyengine/test_policyengine_hbase_namespace.json",
+        "/policyengine/test_policyengine_hbase.json",
+        "/policyengine/test_policyengine_hdfs_allaudit.json",
+        "/policyengine/test_policyengine_hdfs_incremental_update_for_wildcard_evaluators.json",
+        "/policyengine/test_policyengine_hdfs_incremental_update.json",
+        "/policyengine/test_policyengine_hdfs_multiple_accesses.json",
+        "/policyengine/test_policyengine_hdfs_noaudit.json",
+        "/policyengine/test_policyengine_hdfs_resourcespec.json",
+        "/policyengine/test_policyengine_hdfs_zones.json",
+        "/policyengine/test_policyengine_hdfs.json",
+        "/policyengine/test_policyengine_hive_default_policies.json",
+        "/policyengine/test_policyengine_hive_incremental_add.json",
+        "/policyengine/test_policyengine_hive_incremental_delete.json",
+        "/policyengine/test_policyengine_hive_incremental_update.json",
+        "/policyengine/test_policyengine_hive_mask_filter_with_req_expressions.json",
+        "/policyengine/test_policyengine_hive_mask_filter.json",
+        "/policyengine/test_policyengine_hive_mutex_conditions.json",
+        "/policyengine/test_policyengine_hive_with_partial_resource_policies.json",
+        "/policyengine/test_policyengine_hive.json",
+        "/policyengine/test_policyengine_kafka.json",
+        "/policyengine/test_policyengine_marker_access_types.json",
+        "/policyengine/test_policyengine_owner.json",
+        "/policyengine/test_policyengine_policy_with_additional_resources.json",
+        "/policyengine/test_policyengine_policylevel_conditions.json",
+        "/policyengine/test_policyengine_priority.json",
+        "/policyengine/test_policyengine_resource_access_info.json",
+        "/policyengine/test_policyengine_resource_hierarchy_tags.json",
+        "/policyengine/test_policyengine_resource_with_req_expressions.json",
+        "/policyengine/test_policyengine_super_user_access.json",
+        "/policyengine/test_policyengine_super_user_groups.json",
+        "/policyengine/test_policyengine_tag_hbase.json",
+        "/policyengine/test_policyengine_tag_hdfs.json",
+        "/policyengine/test_policyengine_tag_hive_filebased.json",
+        "/policyengine/test_policyengine_tag_hive_for_show_databases.json",
+        "/policyengine/test_policyengine_tag_hive_mask.json",
+        "/policyengine/test_policyengine_tag_hive.json",
+        "/policyengine/test_policyengine_temporary.json",
+        "/policyengine/test_policyengine_with_roles.json",
+        "/policyengine/validityscheduler/test-validity-schedules-invalid.json",
+        "/policyengine/validityscheduler/test-validity-schedules-valid-and-applicable.json",
+        "/policyengine/validityscheduler/test-validity-schedules-valid.json"
+      ],
+      "greenplumApplicability": "core-policy-or-update",
+      "applicabilityBasis": "Может влиять на ACL, выбор политики, обогащение или обновление поколения. Для Hive-only/native-only входов нужна отдельная оценка wire достижимости.",
+      "goNavigation": [
+        "internal/policystore",
+        "internal/resourceacl",
+        "internal/authz"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [
+        "full-parity"
+      ],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.plugin.policyengine.TestPolicyEngineComparison",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/policyengine/TestPolicyEngineComparison.java",
+      "sourceSha256": "c200b75ad771ddbfe34e8fbf805ab6ec9e11199fdcffe256a05d7270d3decd85",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/policyengine/TestPolicyEngineComparison.java",
+      "declaredMethods": [
+        "testComparePolicyEngines"
+      ],
+      "declaredMethodCount": 1,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [
+        "/policyengine/test_compare_policyengines.json"
+      ],
+      "greenplumApplicability": "core-policy-or-update",
+      "applicabilityBasis": "Может влиять на ACL, выбор политики, обогащение или обновление поколения. Для Hive-only/native-only входов нужна отдельная оценка wire достижимости.",
+      "goNavigation": [
+        "internal/policystore",
+        "internal/resourceacl",
+        "internal/authz"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testComparePolicyEngines"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.policyengine.TestPolicyEngineForDeltas",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/policyengine/TestPolicyEngineForDeltas.java",
+      "sourceSha256": "a7b55b63e067bec9c1b4e0e6add3e20d6844360b5c6b12ea2900b7f0ff9e123b",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/policyengine/TestPolicyEngineForDeltas.java",
+      "declaredMethods": [
+        "testPolicyEngine_hdfs_incremental_delete"
+      ],
+      "declaredMethodCount": 1,
+      "baselineStatus": "all-declared-methods-executed",
+      "baselineExecutedMethods": [
+        "testPolicyEngine_hdfs_incremental_delete"
+      ],
+      "baselineEvidence": [
+        "oracle/pdp/verify-pdp",
+        "oracle/Oracle.java"
+      ],
+      "baselineNote": "Запускается исходный класс либо все его методы в закреплённом штатном runner. Счётчик методов относится к декларациям @Test, не к числу assertions/параметров.",
+      "literalFixtures": [
+        "/policyengine/test_policyengine_hdfs_incremental_delete.json"
+      ],
+      "greenplumApplicability": "core-policy-or-update",
+      "applicabilityBasis": "Может влиять на ACL, выбор политики, обогащение или обновление поколения. Для Hive-only/native-only входов нужна отдельная оценка wire достижимости.",
+      "goNavigation": [
+        "internal/policystore",
+        "internal/resourceacl",
+        "internal/authz"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [
+        "full-parity"
+      ],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.plugin.policyengine.TestPolicyRefresher",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/policyengine/TestPolicyRefresher.java",
+      "sourceSha256": "f7a6f46a84e653355cef5d9ad89461d6f2253c3c56e5a0beba9ad94aa4809c7f",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/policyengine/TestPolicyRefresher.java",
+      "declaredMethods": [
+        "testLastActivationTimeInMillis",
+        "testStartRefresherLoadsInitialPolicies",
+        "testStopRefresherStopsThread",
+        "testSyncPoliciesWithAdminTriggersImmediateUpdate",
+        "testPolicyUpdateWithNewVersion",
+        "testHandlesServiceNotFoundException",
+        "testHandlesIOExceptionFromAdmin",
+        "testCachePersistence",
+        "testLoadFromCacheWhenAdminUnavailable",
+        "testMultipleConcurrentSyncRequests",
+        "testRefresherHandlesNullPolicyResponse",
+        "testActivationTimeTracking",
+        "testCorruptedCacheFileHandling"
+      ],
+      "declaredMethodCount": 13,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "snapshot-source-or-http-client",
+      "applicabilityBasis": "Источник снимков, refresh/остановка или HTTP/TLS. Java threading/Hadoop login не переносится дословно, но наблюдаемые коды,версии,cache и TLS требуют Go регрессии.",
+      "goNavigation": [
+        "internal/refresher",
+        "internal/adminclient"
+      ],
+      "nextCandidatePriority": "high",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testLastActivationTimeInMillis",
+        "testStartRefresherLoadsInitialPolicies",
+        "testStopRefresherStopsThread",
+        "testSyncPoliciesWithAdminTriggersImmediateUpdate",
+        "testPolicyUpdateWithNewVersion",
+        "testHandlesServiceNotFoundException",
+        "testHandlesIOExceptionFromAdmin",
+        "testCachePersistence",
+        "testLoadFromCacheWhenAdminUnavailable",
+        "testMultipleConcurrentSyncRequests",
+        "testRefresherHandlesNullPolicyResponse",
+        "testActivationTimeTracking",
+        "testCorruptedCacheFileHandling"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.policyengine.TestProjectProvider",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/policyengine/TestProjectProvider.java",
+      "sourceSha256": "c062cceeaeaac0c3507c12f8dcbc5dbc61fe1da53b868a3f8de3e068205d0fd8",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/policyengine/TestProjectProvider.java",
+      "declaredMethods": [],
+      "declaredMethodCount": 0,
+      "baselineStatus": "support-file-no-test-methods",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "В исходнике нет декларации @Test. Этот файл нельзя считать отдельно исполняемым JUnit-набором.",
+      "literalFixtures": [],
+      "greenplumApplicability": "runtime-indirect",
+      "applicabilityBasis": "Вспомогательный custom context enricher, читает Java Properties. Не JUnit. Произвольные custom Java enrichers Go не загружает.",
+      "goNavigation": [],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.plugin.policyengine.TestRangerAuthContext",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/policyengine/TestRangerAuthContext.java",
+      "sourceSha256": "3d00a34fdafb57a804cab12d975f23fe7ed5d8639aeaaef1a0a5e8043fa47cf6",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/policyengine/TestRangerAuthContext.java",
+      "declaredMethods": [
+        "testRangerAuthContext"
+      ],
+      "declaredMethodCount": 1,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [
+        "/policyengine/plugin/test_auth_context.json"
+      ],
+      "greenplumApplicability": "core-policy-or-update",
+      "applicabilityBasis": "Может влиять на ACL, выбор политики, обогащение или обновление поколения. Для Hive-only/native-only входов нужна отдельная оценка wire достижимости.",
+      "goNavigation": [
+        "internal/policystore",
+        "internal/resourceacl",
+        "internal/authz"
+      ],
+      "nextCandidatePriority": "high",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testRangerAuthContext"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.policyengine.TestRangerPluginCapability",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/policyengine/TestRangerPluginCapability.java",
+      "sourceSha256": "2789326d900fb92a19e9da127a00ad678329b75bf19b71f1e5a0fab5e2f8f13b",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/policyengine/TestRangerPluginCapability.java",
+      "declaredMethods": [
+        "testRangerPluginCapabilities"
+      ],
+      "declaredMethodCount": 1,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [
+        "/policyengine/plugin/test_plugin_capability.json"
+      ],
+      "greenplumApplicability": "java-plugin-capability",
+      "applicabilityBasis": "Внутренний capability набор Java plugin. Достижимые query parameters Admin client и delta protocol проверяются отдельно, не буквальный Java bitset.",
+      "goNavigation": [
+        "internal/adminclient",
+        "internal/refresher"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testRangerPluginCapabilities"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.policyengine.TestRangerRESTClientDeadlock",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/policyengine/TestRangerRESTClientDeadlock.java",
+      "sourceSha256": "cd6d2be99d842353690fcb9198b110751e018e63b3399942fd2f7cadeb2fd816",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/policyengine/TestRangerRESTClientDeadlock.java",
+      "declaredMethods": [
+        "testDeadlockWhenStoppingDuringRetry",
+        "testRetryLogicWorksNormally",
+        "testInterruptWorksWithMultipleURLs"
+      ],
+      "declaredMethodCount": 3,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "snapshot-source-or-http-client",
+      "applicabilityBasis": "Источник снимков, refresh/остановка или HTTP/TLS. Java threading/Hadoop login не переносится дословно, но наблюдаемые коды,версии,cache и TLS требуют Go регрессии.",
+      "goNavigation": [
+        "internal/refresher",
+        "internal/adminclient"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testDeadlockWhenStoppingDuringRetry",
+        "testRetryLogicWorksNormally",
+        "testInterruptWorksWithMultipleURLs"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.policyengine.TestRangerSecurityZoneMatcher",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/policyengine/TestRangerSecurityZoneMatcher.java",
+      "sourceSha256": "a0c5716af7ac779b5f60b751181368a30b1629d5fe93deaa78f107b098457858",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/policyengine/TestRangerSecurityZoneMatcher.java",
+      "declaredMethods": [
+        "testZoneMatcher"
+      ],
+      "declaredMethodCount": 1,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "core-resource-semantics",
+      "applicabilityBasis": "Обычные строковые ресурсы и иерархии влияют на Greenplum ACCESS/permissions. Element SELF_OR_CHILD/SELF_OR_PREFIX и Java collections не создаются публичным embedded JSON, их отмечать отдельно.",
+      "goNavigation": [
+        "internal/policyevaluator",
+        "internal/securityzone",
+        "internal/policystore/resource.go"
+      ],
+      "nextCandidatePriority": "freeze1-available",
+      "additionalFreeze": {
+        "status": "original-methods-passed-in-isolated-Docker",
+        "methods": [
+          "testZoneMatcher"
+        ],
+        "sourcePath": "oracle/pdp/src/TestRangerSecurityZoneMatcher.java",
+        "sourceSha256": "a0c5716af7ac779b5f60b751181368a30b1629d5fe93deaa78f107b098457858",
+        "evidence": [
+          "oracle/pdp/verify-pdp",
+          "oracle/pdp/sources.sha256",
+          "oracle/upstream-fixtures.sha256"
+        ],
+        "commandRefs": [
+          "registered-pdp"
+        ],
+        "sourceChanged": false
+      },
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testZoneMatcher"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.policyevaluator.RangerDefaultPolicyEvaluatorTest",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/policyevaluator/RangerDefaultPolicyEvaluatorTest.java",
+      "sourceSha256": "c3a632df35acd565ce76198b8043aeb21d8fc467d8df0f829cab5b35af92fe50",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/policyevaluator/RangerDefaultPolicyEvaluatorTest.java",
+      "declaredMethods": [],
+      "declaredMethodCount": 0,
+      "baselineStatus": "support-file-no-test-methods",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "В исходнике нет декларации @Test. Этот файл нельзя считать отдельно исполняемым JUnit-набором.",
+      "literalFixtures": [],
+      "greenplumApplicability": "runtime-indirect",
+      "applicabilityBasis": "Несмотря на имя, содержит mock builders и @Before/@After без@Test. Не является исполненным тестом evaluator.",
+      "goNavigation": [],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.plugin.policyevaluator.TestInlinePolicyEvaluator",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/policyevaluator/TestInlinePolicyEvaluator.java",
+      "sourceSha256": "809b45087908827baf2879c6184fd7b87043865ecc321f008180cf68c1a00fbb",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/policyevaluator/TestInlinePolicyEvaluator.java",
+      "declaredMethods": [
+        "testOzoneInlinePolicies"
+      ],
+      "declaredMethodCount": 1,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [
+        "/policyevaluator/test_inline_policies_ozone.json"
+      ],
+      "greenplumApplicability": "core-policy-or-update",
+      "applicabilityBasis": "Может влиять на ACL, выбор политики, обогащение или обновление поколения. Для Hive-only/native-only входов нужна отдельная оценка wire достижимости.",
+      "goNavigation": [
+        "internal/policystore",
+        "internal/resourceacl",
+        "internal/authz"
+      ],
+      "nextCandidatePriority": "high",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testOzoneInlinePolicies"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.resourcematcher.RangerAbstractResourceMatcherTest",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/resourcematcher/RangerAbstractResourceMatcherTest.java",
+      "sourceSha256": "cb58f4e718388db808b94443c2ad8c9edc9da26bd43af98fe294249077957e66",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/resourcematcher/RangerAbstractResourceMatcherTest.java",
+      "declaredMethods": [
+        "test_isAllPossibleValues"
+      ],
+      "declaredMethodCount": 1,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "core-resource-semantics",
+      "applicabilityBasis": "Обычные строковые ресурсы и иерархии влияют на Greenplum ACCESS/permissions. Element SELF_OR_CHILD/SELF_OR_PREFIX и Java collections не создаются публичным embedded JSON, их отмечать отдельно.",
+      "goNavigation": [
+        "internal/policyevaluator",
+        "internal/securityzone",
+        "internal/policystore/resource.go"
+      ],
+      "nextCandidatePriority": "freeze1-available",
+      "additionalFreeze": {
+        "status": "original-methods-passed-in-isolated-Docker",
+        "methods": [
+          "test_isAllPossibleValues"
+        ],
+        "sourcePath": "oracle/pdp/src/RangerAbstractResourceMatcherTest.java",
+        "sourceSha256": "cb58f4e718388db808b94443c2ad8c9edc9da26bd43af98fe294249077957e66",
+        "evidence": [
+          "oracle/pdp/verify-pdp",
+          "oracle/pdp/sources.sha256",
+          "oracle/upstream-fixtures.sha256"
+        ],
+        "commandRefs": [
+          "registered-pdp"
+        ],
+        "sourceChanged": false
+      },
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "test_isAllPossibleValues"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.resourcematcher.RangerDefaultResourceMatcherTest",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/resourcematcher/RangerDefaultResourceMatcherTest.java",
+      "sourceSha256": "267f02fa7b53f51fce68a6198906817fe06ff5eaa75b6b90affe4499ba8f48a5",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/resourcematcher/RangerDefaultResourceMatcherTest.java",
+      "declaredMethods": [
+        "testIsMatch",
+        "testIsPrefixMatch"
+      ],
+      "declaredMethodCount": 2,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "core-resource-semantics",
+      "applicabilityBasis": "Обычные строковые ресурсы и иерархии влияют на Greenplum ACCESS/permissions. Element SELF_OR_CHILD/SELF_OR_PREFIX и Java collections не создаются публичным embedded JSON, их отмечать отдельно.",
+      "goNavigation": [
+        "internal/policyevaluator",
+        "internal/securityzone",
+        "internal/policystore/resource.go"
+      ],
+      "nextCandidatePriority": "freeze1-available",
+      "additionalFreeze": {
+        "status": "original-methods-passed-in-isolated-Docker",
+        "methods": [
+          "testIsMatch",
+          "testIsPrefixMatch"
+        ],
+        "sourcePath": "oracle/pdp/src/RangerDefaultResourceMatcherTest.java",
+        "sourceSha256": "267f02fa7b53f51fce68a6198906817fe06ff5eaa75b6b90affe4499ba8f48a5",
+        "evidence": [
+          "oracle/pdp/verify-pdp",
+          "oracle/pdp/sources.sha256",
+          "oracle/upstream-fixtures.sha256"
+        ],
+        "commandRefs": [
+          "registered-pdp"
+        ],
+        "sourceChanged": false
+      },
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testIsMatch",
+        "testIsPrefixMatch"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.resourcematcher.RangerPathResourceMatcherTest",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/resourcematcher/RangerPathResourceMatcherTest.java",
+      "sourceSha256": "aa224a817acc44e67dcd754f181f04d044054cd283a64538b42b50bd40bb7b9a",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/resourcematcher/RangerPathResourceMatcherTest.java",
+      "declaredMethods": [
+        "testIsMatch",
+        "testIsMatchForSelfOrChildScope",
+        "testIsMatchForSelfOrPrefixScope"
+      ],
+      "declaredMethodCount": 3,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "core-resource-semantics",
+      "applicabilityBasis": "Обычные строковые ресурсы и иерархии влияют на Greenplum ACCESS/permissions. Element SELF_OR_CHILD/SELF_OR_PREFIX и Java collections не создаются публичным embedded JSON, их отмечать отдельно.",
+      "goNavigation": [
+        "internal/policyevaluator",
+        "internal/securityzone",
+        "internal/policystore/resource.go"
+      ],
+      "nextCandidatePriority": "freeze1-available",
+      "additionalFreeze": {
+        "status": "original-methods-passed-in-isolated-Docker",
+        "methods": [
+          "testIsMatch",
+          "testIsMatchForSelfOrChildScope",
+          "testIsMatchForSelfOrPrefixScope"
+        ],
+        "sourcePath": "oracle/pdp/src/RangerPathResourceMatcherTest.java",
+        "sourceSha256": "aa224a817acc44e67dcd754f181f04d044054cd283a64538b42b50bd40bb7b9a",
+        "evidence": [
+          "oracle/pdp/verify-pdp",
+          "oracle/pdp/sources.sha256",
+          "oracle/upstream-fixtures.sha256"
+        ],
+        "commandRefs": [
+          "registered-pdp"
+        ],
+        "sourceChanged": false
+      },
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testIsMatch",
+        "testIsMatchForSelfOrChildScope",
+        "testIsMatchForSelfOrPrefixScope"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.resourcematcher.RangerURLResourceMatcherTest",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/resourcematcher/RangerURLResourceMatcherTest.java",
+      "sourceSha256": "3a801d2d07a3daaf878376b5166e53477876554bd34b35c0a6eac86c500550d1",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/resourcematcher/RangerURLResourceMatcherTest.java",
+      "declaredMethods": [
+        "testIsMatch",
+        "testIsPrefixMatch"
+      ],
+      "declaredMethodCount": 2,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "core-resource-semantics",
+      "applicabilityBasis": "Обычные строковые ресурсы и иерархии влияют на Greenplum ACCESS/permissions. Element SELF_OR_CHILD/SELF_OR_PREFIX и Java collections не создаются публичным embedded JSON, их отмечать отдельно.",
+      "goNavigation": [
+        "internal/policyevaluator",
+        "internal/securityzone",
+        "internal/policystore/resource.go"
+      ],
+      "nextCandidatePriority": "freeze1-available",
+      "additionalFreeze": {
+        "status": "original-methods-passed-in-isolated-Docker",
+        "methods": [
+          "testIsMatch",
+          "testIsPrefixMatch"
+        ],
+        "sourcePath": "oracle/pdp/src/RangerURLResourceMatcherTest.java",
+        "sourceSha256": "3a801d2d07a3daaf878376b5166e53477876554bd34b35c0a6eac86c500550d1",
+        "evidence": [
+          "oracle/pdp/verify-pdp",
+          "oracle/pdp/sources.sha256",
+          "oracle/upstream-fixtures.sha256"
+        ],
+        "commandRefs": [
+          "registered-pdp"
+        ],
+        "sourceChanged": false
+      },
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testIsMatch",
+        "testIsPrefixMatch"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.resourcematcher.TestDefaultPolicyResourceMatcher",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/resourcematcher/TestDefaultPolicyResourceMatcher.java",
+      "sourceSha256": "66e8993ca3a6d11aaa9753423a733a215b37dac64d0ceb3e362b1f40ed647409",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/resourcematcher/TestDefaultPolicyResourceMatcher.java",
+      "declaredMethods": [
+        "testDefaultPolicyResourceMatcher",
+        "testDefaultPolicyResourceMatcherQuoted",
+        "testDefaultPolicyResourceMatcher_ResourceSpecific"
+      ],
+      "declaredMethodCount": 3,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [
+        "/resourcematcher/test_defaultpolicyresourcematcher_quoted.json",
+        "/resourcematcher/test_defaultpolicyresourcematcher.json"
+      ],
+      "greenplumApplicability": "core-resource-semantics",
+      "applicabilityBasis": "Обычные строковые ресурсы и иерархии влияют на Greenplum ACCESS/permissions. Element SELF_OR_CHILD/SELF_OR_PREFIX и Java collections не создаются публичным embedded JSON, их отмечать отдельно.",
+      "goNavigation": [
+        "internal/policyevaluator",
+        "internal/securityzone",
+        "internal/policystore/resource.go"
+      ],
+      "nextCandidatePriority": "freeze1-available",
+      "additionalFreeze": {
+        "status": "original-methods-passed-in-isolated-Docker",
+        "methods": [
+          "testDefaultPolicyResourceMatcher",
+          "testDefaultPolicyResourceMatcherQuoted",
+          "testDefaultPolicyResourceMatcher_ResourceSpecific"
+        ],
+        "sourcePath": "oracle/pdp/src/TestDefaultPolicyResourceMatcher.java",
+        "sourceSha256": "66e8993ca3a6d11aaa9753423a733a215b37dac64d0ceb3e362b1f40ed647409",
+        "evidence": [
+          "oracle/pdp/verify-pdp",
+          "oracle/pdp/sources.sha256",
+          "oracle/upstream-fixtures.sha256"
+        ],
+        "commandRefs": [
+          "registered-pdp"
+        ],
+        "sourceChanged": false
+      },
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testDefaultPolicyResourceMatcher",
+        "testDefaultPolicyResourceMatcherQuoted",
+        "testDefaultPolicyResourceMatcher_ResourceSpecific"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.resourcematcher.TestDefaultPolicyResourceMatcherForPolicy",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/resourcematcher/TestDefaultPolicyResourceMatcherForPolicy.java",
+      "sourceSha256": "836dca7447e074c4f42bd297eebde7bf700e5fb1123ef9ba07974ed047424a05",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/resourcematcher/TestDefaultPolicyResourceMatcherForPolicy.java",
+      "declaredMethods": [
+        "testDefaultPolicyResourceMatcherForHdfs",
+        "testDefaultPolicyResourceMatcherForHive",
+        "testDefaultPolicyResourceMatcherForHive_ResourceSpecific"
+      ],
+      "declaredMethodCount": 3,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [
+        "/resourcematcher/test_defaultpolicyresourcematcher_for_hdfs_policy.json",
+        "/resourcematcher/test_defaultpolicyresourcematcher_for_hive_policy.json"
+      ],
+      "greenplumApplicability": "core-resource-semantics",
+      "applicabilityBasis": "Обычные строковые ресурсы и иерархии влияют на Greenplum ACCESS/permissions. Element SELF_OR_CHILD/SELF_OR_PREFIX и Java collections не создаются публичным embedded JSON, их отмечать отдельно.",
+      "goNavigation": [
+        "internal/policyevaluator",
+        "internal/securityzone",
+        "internal/policystore/resource.go"
+      ],
+      "nextCandidatePriority": "freeze1-available",
+      "additionalFreeze": {
+        "status": "original-methods-passed-in-isolated-Docker",
+        "methods": [
+          "testDefaultPolicyResourceMatcherForHdfs",
+          "testDefaultPolicyResourceMatcherForHive",
+          "testDefaultPolicyResourceMatcherForHive_ResourceSpecific"
+        ],
+        "sourcePath": "oracle/pdp/src/TestDefaultPolicyResourceMatcherForPolicy.java",
+        "sourceSha256": "836dca7447e074c4f42bd297eebde7bf700e5fb1123ef9ba07974ed047424a05",
+        "evidence": [
+          "oracle/pdp/verify-pdp",
+          "oracle/pdp/sources.sha256",
+          "oracle/upstream-fixtures.sha256"
+        ],
+        "commandRefs": [
+          "registered-pdp"
+        ],
+        "sourceChanged": false
+      },
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testDefaultPolicyResourceMatcherForHdfs",
+        "testDefaultPolicyResourceMatcherForHive",
+        "testDefaultPolicyResourceMatcherForHive_ResourceSpecific"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.resourcematcher.TestResourceMatcher",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/resourcematcher/TestResourceMatcher.java",
+      "sourceSha256": "fe98f7efa4f08c54ecba64ae24d9062f53873a63b67014e1c4328c737bc0cea3",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/resourcematcher/TestResourceMatcher.java",
+      "declaredMethods": [
+        "testResourceMatcher_default",
+        "testResourceMatcher_path",
+        "testResourceMatcher_dynamic",
+        "testResourceMatcher_wildcards_as_delimiters"
+      ],
+      "declaredMethodCount": 4,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [
+        "/resourcematcher/test_resourcematcher_default.json",
+        "/resourcematcher/test_resourcematcher_dynamic.json",
+        "/resourcematcher/test_resourcematcher_path.json",
+        "/resourcematcher/test_resourcematcher_wildcards_as_delimiters.json"
+      ],
+      "greenplumApplicability": "core-resource-semantics",
+      "applicabilityBasis": "Обычные строковые ресурсы и иерархии влияют на Greenplum ACCESS/permissions. Element SELF_OR_CHILD/SELF_OR_PREFIX и Java collections не создаются публичным embedded JSON, их отмечать отдельно.",
+      "goNavigation": [
+        "internal/policyevaluator",
+        "internal/securityzone",
+        "internal/policystore/resource.go"
+      ],
+      "nextCandidatePriority": "freeze1-available",
+      "additionalFreeze": {
+        "status": "original-methods-passed-in-isolated-Docker",
+        "methods": [
+          "testResourceMatcher_default",
+          "testResourceMatcher_path",
+          "testResourceMatcher_dynamic",
+          "testResourceMatcher_wildcards_as_delimiters"
+        ],
+        "sourcePath": "oracle/pdp/src/TestResourceMatcher.java",
+        "sourceSha256": "fe98f7efa4f08c54ecba64ae24d9062f53873a63b67014e1c4328c737bc0cea3",
+        "evidence": [
+          "oracle/pdp/verify-pdp",
+          "oracle/pdp/sources.sha256",
+          "oracle/upstream-fixtures.sha256"
+        ],
+        "commandRefs": [
+          "registered-pdp"
+        ],
+        "sourceChanged": false
+      },
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testResourceMatcher_default",
+        "testResourceMatcher_path",
+        "testResourceMatcher_dynamic",
+        "testResourceMatcher_wildcards_as_delimiters"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.service.TestRangerBasePlugin",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/service/TestRangerBasePlugin.java",
+      "sourceSha256": "21cd2af025b0c4fb82b5f95d38c2d1ccdfbb5101a9ee2f8a64fa1642d845491d",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/service/TestRangerBasePlugin.java",
+      "declaredMethods": [
+        "testBasePluginHive"
+      ],
+      "declaredMethodCount": 1,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [
+        "/plugin/test_base_plugin_hive.json"
+      ],
+      "greenplumApplicability": "plugin-lifecycle",
+      "applicabilityBasis": "Исходный plugin lifecycle на Hive fixture не запускается. Значимы принятие политик/обогащения/решения, Java plugin API сам не передаётся через HTTP.",
+      "goNavigation": [
+        "internal/policystore",
+        "internal/refresher"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testBasePluginHive"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.service.TestRangerBasePluginRaceCondition",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/service/TestRangerBasePluginRaceCondition.java",
+      "sourceSha256": "21e47c0511fe5309231802eff343ce52c7219703d135e3906d4d881d54b14f9a",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/service/TestRangerBasePluginRaceCondition.java",
+      "declaredMethods": [
+        "testVisibilityOfPolicyEngine"
+      ],
+      "declaredMethodCount": 1,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "publication-concurrency",
+      "applicabilityBasis": "Java visibilityOfPolicyEngine. В Go нужны atomic generation, held View и race tests. Неизменённый Java test пока не запущен, Java memory model не заменяет проверку Go публикации.",
+      "goNavigation": [
+        "internal/policystore",
+        "internal/refresher"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testVisibilityOfPolicyEngine"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.util.MacroProcessorTest",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/util/MacroProcessorTest.java",
+      "sourceSha256": "bcf56944378d5ba828b760dedcff11d27af35a6ea587b9fc03754e7edac636fe",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/util/MacroProcessorTest.java",
+      "declaredMethods": [
+        "testMacros"
+      ],
+      "declaredMethodCount": 1,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "public-policy-condition",
+      "applicabilityBasis": "Достижимо через условия/шаблоны политик, сопоставлять ACCESS,permissions и typed obligations, включая ctx.result и ошибки.",
+      "goNavigation": [
+        "internal/policyevaluator",
+        "internal/scriptcheck"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testMacros"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.util.PasswordUtilsTest",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/util/PasswordUtilsTest.java",
+      "sourceSha256": "8779220c9288e15539c6b86b473e8d82ed2de3208cf76ffc31de6fdbff4d2c35",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/util/PasswordUtilsTest.java",
+      "declaredMethods": [
+        "testEncrypt",
+        "testDecrypt",
+        "testEncryptWithExplicitDefaultWeakAlgorithm",
+        "testEncryptWithSHA1AndDESede",
+        "testEncryptWithSHA512AndAES128",
+        "testEncryptWithSHA512AndAES128WithMultipleComasInPass",
+        "testEncryptWithSHA512AndAES128WithSingleComaInPass",
+        "testEncryptWithSHA512AndAES128EndingWithSingleComa",
+        "testEncryptWithSHA512AndAES128StartingWithSingleComa",
+        "testEncryptWithSHA512AndAES128MultipleComasInTheEnd",
+        "testEncryptWithSHA512AndAES128MultipleComasSurroundingText",
+        "testEncryptWithSHA512AndAES128MultipleComasBeforeText",
+        "testEncryptWithSHA512AndAES128MultipleComasOnlyPassword",
+        "testEncryptWithSHA512AndAES128SingleComaOnlyPassword",
+        "testDecryptEmptyResultInNull"
+      ],
+      "declaredMethodCount": 15,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "java-secret-encoding",
+      "applicabilityBasis": "Проверяет15 ветвей Java encrypt/decrypt алгоритмов, не решения доступа. Go CLI не объявляет Java PasswordUtils wire encoding публичным PDP методом.",
+      "goNavigation": [
+        "internal/adminclient",
+        "cmd/ranger-pdp"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testEncrypt",
+        "testDecrypt",
+        "testEncryptWithExplicitDefaultWeakAlgorithm",
+        "testEncryptWithSHA1AndDESede",
+        "testEncryptWithSHA512AndAES128",
+        "testEncryptWithSHA512AndAES128WithMultipleComasInPass",
+        "testEncryptWithSHA512AndAES128WithSingleComaInPass",
+        "testEncryptWithSHA512AndAES128EndingWithSingleComa",
+        "testEncryptWithSHA512AndAES128StartingWithSingleComa",
+        "testEncryptWithSHA512AndAES128MultipleComasInTheEnd",
+        "testEncryptWithSHA512AndAES128MultipleComasSurroundingText",
+        "testEncryptWithSHA512AndAES128MultipleComasBeforeText",
+        "testEncryptWithSHA512AndAES128MultipleComasOnlyPassword",
+        "testEncryptWithSHA512AndAES128SingleComaOnlyPassword",
+        "testDecryptEmptyResultInNull"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.util.RangerActionListMatcherTest",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/util/RangerActionListMatcherTest.java",
+      "sourceSha256": "12e397f0294889d5264ac9799c3a5705ef24703f62ffcfb0469c3c32270b0816",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/util/RangerActionListMatcherTest.java",
+      "declaredMethods": [
+        "testNullActionsMatchAll",
+        "testEmptyActionsMatchAll",
+        "testUniversalWildcard",
+        "testBareWildcardWithSpaces",
+        "testExactMatchCaseInsensitive",
+        "testMultipleExactActions",
+        "testSinglePrefixWildcard",
+        "testMultiplePrefixWildcards",
+        "testMixedExactAndPrefix",
+        "testPrefixOptimizationRedundantPrefixes",
+        "testPrefixOptimizationNonRedundant",
+        "testDuplicatePrefixes",
+        "testBlankRequestActionDoesNotMatchWhenActionsSpecified",
+        "testBlankRequestActionStillMatchesWhenNoActionsSpecified",
+        "testBlankEntriesInActionsIgnored",
+        "testAllBlankActionsMatchAll",
+        "testPrefixWildcardCaseInsensitive",
+        "testWildcardAmongOtherActions",
+        "testSingleCharacterPrefix",
+        "testAllOzoneS3Actions"
+      ],
+      "declaredMethodCount": 20,
+      "baselineStatus": "all-declared-methods-executed",
+      "baselineExecutedMethods": [
+        "testNullActionsMatchAll",
+        "testEmptyActionsMatchAll",
+        "testUniversalWildcard",
+        "testBareWildcardWithSpaces",
+        "testExactMatchCaseInsensitive",
+        "testMultipleExactActions",
+        "testSinglePrefixWildcard",
+        "testMultiplePrefixWildcards",
+        "testMixedExactAndPrefix",
+        "testPrefixOptimizationRedundantPrefixes",
+        "testPrefixOptimizationNonRedundant",
+        "testDuplicatePrefixes",
+        "testBlankRequestActionDoesNotMatchWhenActionsSpecified",
+        "testBlankRequestActionStillMatchesWhenNoActionsSpecified",
+        "testBlankEntriesInActionsIgnored",
+        "testAllBlankActionsMatchAll",
+        "testPrefixWildcardCaseInsensitive",
+        "testWildcardAmongOtherActions",
+        "testSingleCharacterPrefix",
+        "testAllOzoneS3Actions"
+      ],
+      "baselineEvidence": [
+        "oracle/pdp/verify-pdp",
+        "oracle/Oracle.java"
+      ],
+      "baselineNote": "Запускается исходный класс либо все его методы в закреплённом штатном runner. Счётчик методов относится к декларациям @Test, не к числу assertions/параметров.",
+      "literalFixtures": [],
+      "greenplumApplicability": "runtime-indirect",
+      "applicabilityBasis": "Рассматривается по методам и наблюдаемым эффектам, исходный Java implementation detail не заменяет публичный differential.",
+      "goNavigation": [],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [
+        "full-parity"
+      ],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.plugin.util.RangerRequestExprResolverTest",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/util/RangerRequestExprResolverTest.java",
+      "sourceSha256": "2e7669b105d01e3a5de0ecc12cd0314577631bffaa3fc56fec85782714878ad3",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/util/RangerRequestExprResolverTest.java",
+      "declaredMethods": [
+        "testRequestAttributes"
+      ],
+      "declaredMethodCount": 1,
+      "baselineStatus": "executed-with-confirmed-upstream-expectation-difference",
+      "baselineExecutedMethods": [
+        "testRequestAttributes"
+      ],
+      "baselineEvidence": [
+        "oracle/pdp/wire/RequestExprResolverOracle.java",
+        "oracle/pdp/verify-pdp",
+        "testdata/apache/requestscripts/resolver.json"
+      ],
+      "baselineNote": "Неизменённый JUnit реально запускается и останавливается на одном из четырёх расхождений empty/undefined. Companion проверяет45 фактических ответов Rhino. 41/45 исходных expected,45/45 Java↔Go. Не помечать исходный JUnit зелёным.",
+      "literalFixtures": [],
+      "greenplumApplicability": "public-policy-condition",
+      "applicabilityBasis": "Достижимо через условия/шаблоны политик, сопоставлять ACCESS,permissions и typed obligations, включая ctx.result и ошибки.",
+      "goNavigation": [
+        "internal/policyevaluator",
+        "internal/scriptcheck"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [
+        "full-parity"
+      ],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.plugin.util.RangerTimeRangeCheckerTest",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/util/RangerTimeRangeCheckerTest.java",
+      "sourceSha256": "00e7c0fc205e47abef881fd983fc531c08cd643f4106106d7c799b3a1aaf733f",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/util/RangerTimeRangeCheckerTest.java",
+      "declaredMethods": [
+        "testAfterDate",
+        "testAfterDateHHMM",
+        "testAfterDateHHMMss",
+        "testBeforeDate",
+        "testBeforeDateHHMM",
+        "testBeforeDateHHMMss",
+        "testBetweenDate",
+        "testBetweenDateHHMM",
+        "testBetweenDateHHMMss"
+      ],
+      "declaredMethodCount": 9,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "public-policy-condition",
+      "applicabilityBasis": "Достижимо через условия/шаблоны политик, сопоставлять ACCESS,permissions и typed obligations, включая ctx.result и ошибки.",
+      "goNavigation": [
+        "internal/policyevaluator",
+        "internal/scriptcheck"
+      ],
+      "nextCandidatePriority": "freeze1-available",
+      "additionalFreeze": {
+        "status": "original-methods-passed-in-isolated-Docker",
+        "methods": [
+          "testAfterDate",
+          "testAfterDateHHMM",
+          "testAfterDateHHMMss",
+          "testBeforeDate",
+          "testBeforeDateHHMM",
+          "testBeforeDateHHMMss",
+          "testBetweenDate",
+          "testBetweenDateHHMM",
+          "testBetweenDateHHMMss"
+        ],
+        "sourcePath": "oracle/pdp/src/RangerTimeRangeCheckerTest.java",
+        "sourceSha256": "00e7c0fc205e47abef881fd983fc531c08cd643f4106106d7c799b3a1aaf733f",
+        "evidence": [
+          "oracle/pdp/verify-pdp",
+          "oracle/pdp/sources.sha256",
+          "oracle/upstream-fixtures.sha256"
+        ],
+        "commandRefs": [
+          "registered-pdp"
+        ],
+        "sourceChanged": false
+      },
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testAfterDate",
+        "testAfterDateHHMM",
+        "testAfterDateHHMMss",
+        "testBeforeDate",
+        "testBeforeDateHHMM",
+        "testBeforeDateHHMMss",
+        "testBetweenDate",
+        "testBetweenDateHHMM",
+        "testBetweenDateHHMMss"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.util.ServiceDefUtilTest",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/util/ServiceDefUtilTest.java",
+      "sourceSha256": "29176335452a660b32e34841e1b391bc662ffec00f121e0de394935722a4ecce",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/util/ServiceDefUtilTest.java",
+      "declaredMethods": [
+        "testNoUserGroupAttrRef",
+        "testResourceUserGroupAttrRef",
+        "testPolicyConditionUserGroupAttrRef",
+        "testPolicyItemConditionUserGroupRef",
+        "testPolicyItemRowFilterExprUserGroupRef",
+        "testNormalizeAccessTypeDefs",
+        "testAccessTypeMarkers"
+      ],
+      "declaredMethodCount": 7,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [
+        "/test_servicedef-normalize.json"
+      ],
+      "greenplumApplicability": "core-policy-or-update",
+      "applicabilityBasis": "Автоматическое добавление UserStoreEnricher по ресурсам/условиям/mask/filter/full/delta/zone и нормализация accessTypes. Требуется сравнение с snapshot normalization Go.",
+      "goNavigation": [
+        "internal/policystore/enrichers.go",
+        "internal/snapshot",
+        "internal/policystore/store.go"
+      ],
+      "nextCandidatePriority": "high",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testNoUserGroupAttrRef",
+        "testResourceUserGroupAttrRef",
+        "testPolicyConditionUserGroupAttrRef",
+        "testPolicyItemConditionUserGroupRef",
+        "testPolicyItemRowFilterExprUserGroupRef",
+        "testNormalizeAccessTypeDefs",
+        "testAccessTypeMarkers"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.util.TestRangerDefaultHostnameVerifier",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/util/TestRangerDefaultHostnameVerifier.java",
+      "sourceSha256": "0fa84746af0144cfff9bd35f58985943d7d9e34f12332c364c9ba1aa05e40001",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/util/TestRangerDefaultHostnameVerifier.java",
+      "declaredMethods": [
+        "rejectsCertificateIssuedForDifferentHostname",
+        "acceptsCertificateMatchingHostname",
+        "acceptsWildcardSanForSingleLabel",
+        "rejectsWildcardSanForMultiLabel",
+        "rejectsNullHostnameOrSession"
+      ],
+      "declaredMethodCount": 5,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "snapshot-source-or-http-client",
+      "applicabilityBasis": "Источник снимков, refresh/остановка или HTTP/TLS. Java threading/Hadoop login не переносится дословно, но наблюдаемые коды,версии,cache и TLS требуют Go регрессии.",
+      "goNavigation": [
+        "internal/refresher",
+        "internal/adminclient"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "rejectsCertificateIssuedForDifferentHostname",
+        "acceptsCertificateMatchingHostname",
+        "acceptsWildcardSanForSingleLabel",
+        "rejectsWildcardSanForMultiLabel",
+        "rejectsNullHostnameOrSession"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.util.TestRangerRESTClient",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/util/TestRangerRESTClient.java",
+      "sourceSha256": "b0c684049519c14c8d743a218f00c0f449923ca790ff2c6eb6301484f4c84deb",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/util/TestRangerRESTClient.java",
+      "declaredMethods": [
+        "testPluginInit_WithNoUrl_ThrowsException",
+        "testPluginInit_WithValidUrl_Succeeds"
+      ],
+      "declaredMethodCount": 2,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "snapshot-source-or-http-client",
+      "applicabilityBasis": "Источник снимков, refresh/остановка или HTTP/TLS. Java threading/Hadoop login не переносится дословно, но наблюдаемые коды,версии,cache и TLS требуют Go регрессии.",
+      "goNavigation": [
+        "internal/refresher",
+        "internal/adminclient"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testPluginInit_WithNoUrl_ThrowsException",
+        "testPluginInit_WithValidUrl_Succeeds"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.plugin.util.TestServiceTags",
+      "sourcePath": "agents-common/src/test/java/org/apache/ranger/plugin/util/TestServiceTags.java",
+      "sourceSha256": "f3d4d0a4590af443911143d7d0619e1d4ddb9fd21668ed46d0864aa5e285ce3f",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/util/TestServiceTags.java",
+      "declaredMethods": [
+        "testDedupEmpty",
+        "testDedup_NoDupTagsNoAttr",
+        "testDedup_NoDupTagsWithAttr",
+        "testDedup_DupTagsNoAttr",
+        "testDedup_DupTagsWithAttr",
+        "testDedup_DupTagsWithAttr_MultipleCalls",
+        "testDedupTags_DuplicateTagWithHigherId",
+        "testDedupTags_HigherIdTagAfterLowerIdRemoval",
+        "testDedupTags_DuplicateResourceToTagIds"
+      ],
+      "declaredMethodCount": 9,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "core-policy-or-update",
+      "applicabilityBasis": "Девять методов дедупликации тегов/назначений и повторных вызовов. Влияет на materialized ServiceTags, исходный JUnit не запускается.",
+      "goNavigation": [
+        "internal/model/servicetags_compat.go",
+        "internal/tagenricher",
+        "internal/refresher"
+      ],
+      "nextCandidatePriority": "high",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testDedupEmpty",
+        "testDedup_NoDupTagsNoAttr",
+        "testDedup_NoDupTagsWithAttr",
+        "testDedup_DupTagsNoAttr",
+        "testDedup_DupTagsWithAttr",
+        "testDedup_DupTagsWithAttr_MultipleCalls",
+        "testDedupTags_DuplicateTagWithHigherId",
+        "testDedupTags_HigherIdTagAfterLowerIdRemoval",
+        "testDedupTags_DuplicateResourceToTagIds"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.authz.DummyAuthorizer",
+      "sourcePath": "authz-api/src/test/java/org/apache/ranger/authz/DummyAuthorizer.java",
+      "sourceSha256": "1d31c8fd326bcb986ccef916570ba0673b3d7313a6ce2f71c8b67d01f34d1bd9",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/authz-api/src/test/java/org/apache/ranger/authz/DummyAuthorizer.java",
+      "declaredMethods": [],
+      "declaredMethodCount": 0,
+      "baselineStatus": "support-file-no-test-methods",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "В исходнике нет декларации @Test. Этот файл нельзя считать отдельно исполняемым JUnit-набором.",
+      "literalFixtures": [],
+      "greenplumApplicability": "public-pdp-or-configuration",
+      "applicabilityBasis": "Вспомогательная реализация Authorizer для TestAuthorizerFactory, не самостоятельный JUnit.",
+      "goNavigation": [
+        "internal/pdprest",
+        "internal/authz",
+        "cmd/ranger-pdp"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.authz.api.TestAuthorizerFactory",
+      "sourcePath": "authz-api/src/test/java/org/apache/ranger/authz/api/TestAuthorizerFactory.java",
+      "sourceSha256": "0858ed84b243f39e43bbd13e6698b8a38e451f23b02bdd3720d907ce56dd134e",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/authz-api/src/test/java/org/apache/ranger/authz/api/TestAuthorizerFactory.java",
+      "declaredMethods": [
+        "testFactoryNullProperties",
+        "testFactoryEmptyProperties",
+        "testInvalidAuthorizer",
+        "testCustomAuthorizer"
+      ],
+      "declaredMethodCount": 4,
+      "baselineStatus": "all-declared-methods-executed",
+      "baselineExecutedMethods": [
+        "testFactoryNullProperties",
+        "testFactoryEmptyProperties",
+        "testInvalidAuthorizer",
+        "testCustomAuthorizer"
+      ],
+      "baselineEvidence": [
+        "oracle/pdp/verify-pdp",
+        "oracle/Oracle.java"
+      ],
+      "baselineNote": "Запускается исходный класс либо все его методы в закреплённом штатном runner. Счётчик методов относится к декларациям @Test, не к числу assertions/параметров.",
+      "literalFixtures": [],
+      "greenplumApplicability": "public-pdp-or-configuration",
+      "applicabilityBasis": "Публичный transport/model/configuration контракт либо Java factory wiring. Конкретный Greenplum результат дополнительно проверяет EmbeddedHttpOracle.",
+      "goNavigation": [
+        "internal/pdprest",
+        "internal/authz",
+        "cmd/ranger-pdp"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [
+        "full-parity"
+      ],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.authz.api.TestAuthzApiErrorCode",
+      "sourcePath": "authz-api/src/test/java/org/apache/ranger/authz/api/TestAuthzApiErrorCode.java",
+      "sourceSha256": "9cb1431d0cc420b2d610997a40489ae2cf46f84caf5f8cbd1358a9d6b6bc04c8",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/authz-api/src/test/java/org/apache/ranger/authz/api/TestAuthzApiErrorCode.java",
+      "declaredMethods": [
+        "testAuthzApiErrorCodeMessages"
+      ],
+      "declaredMethodCount": 1,
+      "baselineStatus": "all-declared-methods-executed",
+      "baselineExecutedMethods": [
+        "testAuthzApiErrorCodeMessages"
+      ],
+      "baselineEvidence": [
+        "oracle/pdp/verify-pdp",
+        "oracle/Oracle.java"
+      ],
+      "baselineNote": "Запускается исходный класс либо все его методы в закреплённом штатном runner. Счётчик методов относится к декларациям @Test, не к числу assertions/параметров.",
+      "literalFixtures": [],
+      "greenplumApplicability": "public-pdp-or-configuration",
+      "applicabilityBasis": "Публичный transport/model/configuration контракт либо Java factory wiring. Конкретный Greenplum результат дополнительно проверяет EmbeddedHttpOracle.",
+      "goNavigation": [
+        "internal/pdprest",
+        "internal/authz",
+        "cmd/ranger-pdp"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [
+        "full-parity"
+      ],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.authz.api.TestAuthzException",
+      "sourcePath": "authz-api/src/test/java/org/apache/ranger/authz/api/TestAuthzException.java",
+      "sourceSha256": "fa3fc3963f7784913d6f4b1bb49a24552ceb949a4d21f9ba193548a93c4a423d",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/authz-api/src/test/java/org/apache/ranger/authz/api/TestAuthzException.java",
+      "declaredMethods": [
+        "testAuthzApiExceptionMessage"
+      ],
+      "declaredMethodCount": 1,
+      "baselineStatus": "all-declared-methods-executed",
+      "baselineExecutedMethods": [
+        "testAuthzApiExceptionMessage"
+      ],
+      "baselineEvidence": [
+        "oracle/pdp/verify-pdp",
+        "oracle/Oracle.java"
+      ],
+      "baselineNote": "Запускается исходный класс либо все его методы в закреплённом штатном runner. Счётчик методов относится к декларациям @Test, не к числу assertions/параметров.",
+      "literalFixtures": [],
+      "greenplumApplicability": "public-pdp-or-configuration",
+      "applicabilityBasis": "Публичный transport/model/configuration контракт либо Java factory wiring. Конкретный Greenplum результат дополнительно проверяет EmbeddedHttpOracle.",
+      "goNavigation": [
+        "internal/pdprest",
+        "internal/authz",
+        "cmd/ranger-pdp"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [
+        "full-parity"
+      ],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.authz.util.TestRangerResourceNameParser",
+      "sourcePath": "authz-api/src/test/java/org/apache/ranger/authz/util/TestRangerResourceNameParser.java",
+      "sourceSha256": "2f6e2d7566a48ff7f46e6aa08753bd43d0f2819795b643a0b46af8df6fc8c19a",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/authz-api/src/test/java/org/apache/ranger/authz/util/TestRangerResourceNameParser.java",
+      "declaredMethods": [
+        "testValidTemplates",
+        "testInvalidTemplates",
+        "testParseHiveResources",
+        "testParseS3Resources",
+        "testParseAdlsGen2Resources",
+        "testParseTrinoResources",
+        "testResourceNameFromMapHive",
+        "testResourceNameFromMapS3",
+        "testResourceNameFromArrayHive",
+        "testResourceNameFromArrayS3"
+      ],
+      "declaredMethodCount": 10,
+      "baselineStatus": "all-declared-methods-executed",
+      "baselineExecutedMethods": [
+        "testValidTemplates",
+        "testInvalidTemplates",
+        "testParseHiveResources",
+        "testParseS3Resources",
+        "testParseAdlsGen2Resources",
+        "testParseTrinoResources",
+        "testResourceNameFromMapHive",
+        "testResourceNameFromMapS3",
+        "testResourceNameFromArrayHive",
+        "testResourceNameFromArrayS3"
+      ],
+      "baselineEvidence": [
+        "oracle/pdp/verify-pdp",
+        "oracle/Oracle.java"
+      ],
+      "baselineNote": "Запускается исходный класс либо все его методы в закреплённом штатном runner. Счётчик методов относится к декларациям @Test, не к числу assertions/параметров.",
+      "literalFixtures": [],
+      "greenplumApplicability": "public-pdp-or-configuration",
+      "applicabilityBasis": "Публичный transport/model/configuration контракт либо Java factory wiring. Конкретный Greenplum результат дополнительно проверяет EmbeddedHttpOracle.",
+      "goNavigation": [
+        "internal/pdprest",
+        "internal/authz",
+        "cmd/ranger-pdp"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [
+        "full-parity"
+      ],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.authz.embedded.TestEmbeddedAuthorizer",
+      "sourcePath": "authz-embedded/src/test/java/org/apache/ranger/authz/embedded/TestEmbeddedAuthorizer.java",
+      "sourceSha256": "d376dd983fb4bc93528b4b094889a8adb569f15ab0a45bc3156981e1b4ba2e2e",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/authz-embedded/src/test/java/org/apache/ranger/authz/embedded/TestEmbeddedAuthorizer.java",
+      "declaredMethods": [
+        "testAuthzS3",
+        "testMultiAuthzS3",
+        "testResourcePermissionsS3",
+        "testAuthzHive",
+        "testResourcePermissionsHive"
+      ],
+      "declaredMethodCount": 5,
+      "baselineStatus": "partial-original-methods",
+      "baselineExecutedMethods": [
+        "testAuthzHive",
+        "testResourcePermissionsHive"
+      ],
+      "baselineEvidence": [
+        "oracle/AuthorizationOracle.java#releaseEmbeddedTests",
+        "oracle/Oracle.java"
+      ],
+      "baselineNote": "Два исходных метода вызываются из JUnit companion. testAuthzS3,testMultiAuthzS3,testResourcePermissionsS3 не запускаются этим срезом. Greenplum Store не реализует сервис S3.",
+      "literalFixtures": [
+        "/ranger-embedded-authz.properties",
+        "/tests_authz.json",
+        "/tests_multi_authz.json",
+        "/tests_resource_permissions.json"
+      ],
+      "greenplumApplicability": "runtime-indirect",
+      "applicabilityBasis": "Рассматривается по методам и наблюдаемым эффектам, исходный Java implementation detail не заменяет публичный differential.",
+      "goNavigation": [],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [
+        "full-parity"
+      ],
+      "uncoveredDeclaredMethods": [
+        "testAuthzS3",
+        "testMultiAuthzS3",
+        "testResourcePermissionsS3"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.authz.embedded.TestRangerAuthzConfig",
+      "sourcePath": "authz-embedded/src/test/java/org/apache/ranger/authz/embedded/TestRangerAuthzConfig.java",
+      "sourceSha256": "64459f5c4c8c005ede21a05cf2887ec120ab8d237dff7ccbd5546f095968b083",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/authz-embedded/src/test/java/org/apache/ranger/authz/embedded/TestRangerAuthzConfig.java",
+      "declaredMethods": [
+        "testEmptyConfig",
+        "testDefaultConfigs",
+        "testLegacyConfigs",
+        "testAuditConfigsV2",
+        "testAuditConfigsV3",
+        "testAllAuthzConfigs",
+        "testLegacyAuditConfigs"
+      ],
+      "declaredMethodCount": 7,
+      "baselineStatus": "all-declared-methods-executed",
+      "baselineExecutedMethods": [
+        "testEmptyConfig",
+        "testDefaultConfigs",
+        "testLegacyConfigs",
+        "testAuditConfigsV2",
+        "testAuditConfigsV3",
+        "testAllAuthzConfigs",
+        "testLegacyAuditConfigs"
+      ],
+      "baselineEvidence": [
+        "oracle/pdp/verify-pdp",
+        "oracle/Oracle.java"
+      ],
+      "baselineNote": "Запускается исходный класс либо все его методы в закреплённом штатном runner. Счётчик методов относится к декларациям @Test, не к числу assertions/параметров.",
+      "literalFixtures": [
+        "/etc/hive/conf/ranger-policymgr-ssl.xml"
+      ],
+      "greenplumApplicability": "public-pdp-or-configuration",
+      "applicabilityBasis": "Публичный transport/model/configuration контракт либо Java factory wiring. Конкретный Greenplum результат дополнительно проверяет EmbeddedHttpOracle.",
+      "goNavigation": [
+        "internal/pdprest",
+        "internal/authz",
+        "cmd/ranger-pdp"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [
+        "full-parity"
+      ],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.authz.remote.TestRemoteAuthorizer",
+      "sourcePath": "authz-remote/src/test/java/org/apache/ranger/authz/remote/TestRemoteAuthorizer.java",
+      "sourceSha256": "cb93c59c43f5b8b784627ec1ec8e1bb8672788a2f2c73b0db6feb0d5b3e57657",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/authz-remote/src/test/java/org/apache/ranger/authz/remote/TestRemoteAuthorizer.java",
+      "declaredMethods": [
+        "testAuthorizeOverTlsUsesConfiguredHeaders",
+        "testAuthorizeMulti",
+        "testGetResourcePermissions",
+        "testAuthorizeWithJwtFromFile",
+        "testRemoteErrorIncludesPdpMessage",
+        "testKerberosConfigRequiresPrincipalAndKeytab",
+        "testJwtConfigRequiresSource",
+        "testUnsupportedAuthType"
+      ],
+      "declaredMethodCount": 8,
+      "baselineStatus": "not-in-bae9b38-runner",
+      "baselineExecutedMethods": [],
+      "baselineEvidence": [],
+      "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
+      "literalFixtures": [],
+      "greenplumApplicability": "remote-java-client-interoperability",
+      "applicabilityBasis": "Исходный Java HTTP(S)/JWT/Kerberos клиент. Его запросы пригодны для самостоятельной проверки совместимости Go-сервера, все8 методов пока отсутствуют в runner.",
+      "goNavigation": [
+        "internal/pdprest",
+        "internal/adminclient"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [],
+      "uncoveredDeclaredMethods": [
+        "testAuthorizeOverTlsUsesConfiguredHeaders",
+        "testAuthorizeMulti",
+        "testGetResourcePermissions",
+        "testAuthorizeWithJwtFromFile",
+        "testRemoteErrorIncludesPdpMessage",
+        "testKerberosConfigRequiresPrincipalAndKeytab",
+        "testJwtConfigRequiresSource",
+        "testUnsupportedAuthType"
+      ]
+    },
+    {
+      "class": "org.apache.ranger.pdp.RangerPdpStatsTest",
+      "sourcePath": "pdp/src/test/java/org/apache/ranger/pdp/RangerPdpStatsTest.java",
+      "sourceSha256": "d41dbe3a142643dec2d97cc78b71618cb6d441f3f46c47a011b433101cd19cd7",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/pdp/src/test/java/org/apache/ranger/pdp/RangerPdpStatsTest.java",
+      "declaredMethods": [
+        "testRequestCountersAndAverageLatency",
+        "testNegativeLatencyIsClampedToZero"
+      ],
+      "declaredMethodCount": 2,
+      "baselineStatus": "all-declared-methods-executed",
+      "baselineExecutedMethods": [
+        "testRequestCountersAndAverageLatency",
+        "testNegativeLatencyIsClampedToZero"
+      ],
+      "baselineEvidence": [
+        "oracle/pdp/verify-pdp",
+        "oracle/Oracle.java"
+      ],
+      "baselineNote": "Запускается исходный класс либо все его методы в закреплённом штатном runner. Счётчик методов относится к декларациям @Test, не к числу assertions/параметров.",
+      "literalFixtures": [],
+      "greenplumApplicability": "public-pdp-or-configuration",
+      "applicabilityBasis": "Публичный transport/model/configuration контракт либо Java factory wiring. Конкретный Greenplum результат дополнительно проверяет EmbeddedHttpOracle.",
+      "goNavigation": [
+        "internal/pdprest",
+        "internal/authz",
+        "cmd/ranger-pdp"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [
+        "full-parity"
+      ],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.pdp.RangerPdpStatusServletTest",
+      "sourcePath": "pdp/src/test/java/org/apache/ranger/pdp/RangerPdpStatusServletTest.java",
+      "sourceSha256": "2b28197dfc40a9a98b5ee6ba1180fe98d099304559882003a75b8f59e8fea6c9",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/pdp/src/test/java/org/apache/ranger/pdp/RangerPdpStatusServletTest.java",
+      "declaredMethods": [
+        "testMetricsEndpointRendersCounters",
+        "testLoadedServicesCount"
+      ],
+      "declaredMethodCount": 2,
+      "baselineStatus": "all-declared-methods-executed",
+      "baselineExecutedMethods": [
+        "testMetricsEndpointRendersCounters",
+        "testLoadedServicesCount"
+      ],
+      "baselineEvidence": [
+        "oracle/pdp/verify-pdp",
+        "oracle/Oracle.java"
+      ],
+      "baselineNote": "Запускается исходный класс либо все его методы в закреплённом штатном runner. Счётчик методов относится к декларациям @Test, не к числу assertions/параметров.",
+      "literalFixtures": [],
+      "greenplumApplicability": "public-pdp-or-configuration",
+      "applicabilityBasis": "Публичный transport/model/configuration контракт либо Java factory wiring. Конкретный Greenplum результат дополнительно проверяет EmbeddedHttpOracle.",
+      "goNavigation": [
+        "internal/pdprest",
+        "internal/authz",
+        "cmd/ranger-pdp"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [
+        "full-parity"
+      ],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.pdp.config.RangerPdpConfigTest",
+      "sourcePath": "pdp/src/test/java/org/apache/ranger/pdp/config/RangerPdpConfigTest.java",
+      "sourceSha256": "823e8f6dc3686b9235f4673418bcf12a5172acdaccf82105e172dfa7e9007ac0",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/pdp/src/test/java/org/apache/ranger/pdp/config/RangerPdpConfigTest.java",
+      "declaredMethods": [
+        "testHeaderUserNameCanBeOverriddenBySystemProperty",
+        "testInvalidPortFallsBackToDefault"
+      ],
+      "declaredMethodCount": 2,
+      "baselineStatus": "all-declared-methods-executed",
+      "baselineExecutedMethods": [
+        "testHeaderUserNameCanBeOverriddenBySystemProperty",
+        "testInvalidPortFallsBackToDefault"
+      ],
+      "baselineEvidence": [
+        "oracle/pdp/verify-pdp",
+        "oracle/Oracle.java"
+      ],
+      "baselineNote": "Запускается исходный класс либо все его методы в закреплённом штатном runner. Счётчик методов относится к декларациям @Test, не к числу assertions/параметров.",
+      "literalFixtures": [],
+      "greenplumApplicability": "public-pdp-or-configuration",
+      "applicabilityBasis": "Публичный transport/model/configuration контракт либо Java factory wiring. Конкретный Greenplum результат дополнительно проверяет EmbeddedHttpOracle.",
+      "goNavigation": [
+        "internal/pdprest",
+        "internal/authz",
+        "cmd/ranger-pdp"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [
+        "full-parity"
+      ],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.pdp.rest.RangerPdpRESTTest",
+      "sourcePath": "pdp/src/test/java/org/apache/ranger/pdp/rest/RangerPdpRESTTest.java",
+      "sourceSha256": "a6034be5b884e4b2a4456a2c77dd1b979e174a30381797741cc03df64c2aef1e",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/pdp/src/test/java/org/apache/ranger/pdp/rest/RangerPdpRESTTest.java",
+      "declaredMethods": [
+        "testAuthorizeReturnsUnauthorizedWhenCallerMissing",
+        "testAuthorizeReturnsForbiddenWhenCallerNotAllowed",
+        "testAuthorizeReturnsOkAndRecordsSuccess",
+        "testAuthorizeReturnsBadRequestOnAuthzException",
+        "testAuthorizeMultiReturnsUnauthorizedWhenCallerMissing",
+        "testAuthorizeMultiReturnsForbiddenWhenCallerNotAllowed",
+        "testAuthorizeMultiReturnsOkAndRecordsSuccess",
+        "testAuthorizeMultiReturnsBadRequestOnAuthzException",
+        "testGetResourcePermissionsReturnsUnauthorizedWhenCallerMissing",
+        "testGetResourcePermissionsReturnsForbiddenWhenCallerNotAllowed",
+        "testGetResourcePermissionsReturnsOkAndRecordsSuccess",
+        "testGetResourcePermissionsReturnsBadRequestOnAuthzException"
+      ],
+      "declaredMethodCount": 12,
+      "baselineStatus": "all-declared-methods-executed",
+      "baselineExecutedMethods": [
+        "testAuthorizeReturnsUnauthorizedWhenCallerMissing",
+        "testAuthorizeReturnsForbiddenWhenCallerNotAllowed",
+        "testAuthorizeReturnsOkAndRecordsSuccess",
+        "testAuthorizeReturnsBadRequestOnAuthzException",
+        "testAuthorizeMultiReturnsUnauthorizedWhenCallerMissing",
+        "testAuthorizeMultiReturnsForbiddenWhenCallerNotAllowed",
+        "testAuthorizeMultiReturnsOkAndRecordsSuccess",
+        "testAuthorizeMultiReturnsBadRequestOnAuthzException",
+        "testGetResourcePermissionsReturnsUnauthorizedWhenCallerMissing",
+        "testGetResourcePermissionsReturnsForbiddenWhenCallerNotAllowed",
+        "testGetResourcePermissionsReturnsOkAndRecordsSuccess",
+        "testGetResourcePermissionsReturnsBadRequestOnAuthzException"
+      ],
+      "baselineEvidence": [
+        "oracle/pdp/verify-pdp",
+        "oracle/Oracle.java"
+      ],
+      "baselineNote": "Запускается исходный класс либо все его методы в закреплённом штатном runner. Счётчик методов относится к декларациям @Test, не к числу assertions/параметров.",
+      "literalFixtures": [],
+      "greenplumApplicability": "public-pdp-or-configuration",
+      "applicabilityBasis": "Публичный transport/model/configuration контракт либо Java factory wiring. Конкретный Greenplum результат дополнительно проверяет EmbeddedHttpOracle.",
+      "goNavigation": [
+        "internal/pdprest",
+        "internal/authz",
+        "cmd/ranger-pdp"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [
+        "full-parity"
+      ],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.pdp.security.HttpHeaderAuthNHandlerTest",
+      "sourcePath": "pdp/src/test/java/org/apache/ranger/pdp/security/HttpHeaderAuthNHandlerTest.java",
+      "sourceSha256": "424c6d5ef9b1723e65f91700d324fb1f8ecfbd73ac202cfe7c998ca883a55ee5",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/pdp/src/test/java/org/apache/ranger/pdp/security/HttpHeaderAuthNHandlerTest.java",
+      "declaredMethods": [
+        "testAuthenticate_usesNoHeaderName",
+        "testAuthenticate_usesConfiguredHeaderName"
+      ],
+      "declaredMethodCount": 2,
+      "baselineStatus": "all-declared-methods-executed",
+      "baselineExecutedMethods": [
+        "testAuthenticate_usesNoHeaderName",
+        "testAuthenticate_usesConfiguredHeaderName"
+      ],
+      "baselineEvidence": [
+        "oracle/pdp/verify-pdp",
+        "oracle/Oracle.java"
+      ],
+      "baselineNote": "Запускается исходный класс либо все его методы в закреплённом штатном runner. Счётчик методов относится к декларациям @Test, не к числу assertions/параметров.",
+      "literalFixtures": [],
+      "greenplumApplicability": "public-pdp-or-configuration",
+      "applicabilityBasis": "Публичный transport/model/configuration контракт либо Java factory wiring. Конкретный Greenplum результат дополнительно проверяет EmbeddedHttpOracle.",
+      "goNavigation": [
+        "internal/pdprest",
+        "internal/authz",
+        "cmd/ranger-pdp"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [
+        "full-parity"
+      ],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.pdp.security.KerberosAuthHandlerTest",
+      "sourcePath": "pdp/src/test/java/org/apache/ranger/pdp/security/KerberosAuthHandlerTest.java",
+      "sourceSha256": "8437e4e4e5bdca13151fab2305414bc96206cf0430d6004608dd622be91ec996",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/pdp/src/test/java/org/apache/ranger/pdp/security/KerberosAuthHandlerTest.java",
+      "declaredMethods": [
+        "testApplyNameRules_usesConfiguredRules",
+        "testApplyNameRules_fallsBackForInvalidPrincipal"
+      ],
+      "declaredMethodCount": 2,
+      "baselineStatus": "all-declared-methods-executed",
+      "baselineExecutedMethods": [
+        "testApplyNameRules_usesConfiguredRules",
+        "testApplyNameRules_fallsBackForInvalidPrincipal"
+      ],
+      "baselineEvidence": [
+        "oracle/pdp/verify-pdp",
+        "oracle/Oracle.java"
+      ],
+      "baselineNote": "Запускается исходный класс либо все его методы в закреплённом штатном runner. Счётчик методов относится к декларациям @Test, не к числу assertions/параметров.",
+      "literalFixtures": [],
+      "greenplumApplicability": "public-pdp-or-configuration",
+      "applicabilityBasis": "Публичный transport/model/configuration контракт либо Java factory wiring. Конкретный Greenplum результат дополнительно проверяет EmbeddedHttpOracle.",
+      "goNavigation": [
+        "internal/pdprest",
+        "internal/authz",
+        "cmd/ranger-pdp"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [
+        "full-parity"
+      ],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.pdp.security.RangerPdpAuthNFilterTest",
+      "sourcePath": "pdp/src/test/java/org/apache/ranger/pdp/security/RangerPdpAuthNFilterTest.java",
+      "sourceSha256": "74c18fbdee85991890cadf730b58b6e623b711bff8a75cc9a8c8d676cff9b600",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/pdp/src/test/java/org/apache/ranger/pdp/security/RangerPdpAuthNFilterTest.java",
+      "declaredMethods": [
+        "testInit_skipsHeaderHandlerWhenDisabled",
+        "testInit_registersHeaderHandlerWhenEnabled"
+      ],
+      "declaredMethodCount": 2,
+      "baselineStatus": "all-declared-methods-executed",
+      "baselineExecutedMethods": [
+        "testInit_skipsHeaderHandlerWhenDisabled",
+        "testInit_registersHeaderHandlerWhenEnabled"
+      ],
+      "baselineEvidence": [
+        "oracle/pdp/verify-pdp",
+        "oracle/Oracle.java"
+      ],
+      "baselineNote": "Запускается исходный класс либо все его методы в закреплённом штатном runner. Счётчик методов относится к декларациям @Test, не к числу assertions/параметров.",
+      "literalFixtures": [],
+      "greenplumApplicability": "public-pdp-or-configuration",
+      "applicabilityBasis": "Публичный transport/model/configuration контракт либо Java factory wiring. Конкретный Greenplum результат дополнительно проверяет EmbeddedHttpOracle.",
+      "goNavigation": [
+        "internal/pdprest",
+        "internal/authz",
+        "cmd/ranger-pdp"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [
+        "full-parity"
+      ],
+      "uncoveredDeclaredMethods": []
+    },
+    {
+      "class": "org.apache.ranger.pdp.security.RangerPdpRequestContextFilterTest",
+      "sourcePath": "pdp/src/test/java/org/apache/ranger/pdp/security/RangerPdpRequestContextFilterTest.java",
+      "sourceSha256": "bb369a39fdeae3960c37aece46307fd2bbaf3827aa715e0198d7e96ccfeff7b6",
+      "sourceUrl": "https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/pdp/src/test/java/org/apache/ranger/pdp/security/RangerPdpRequestContextFilterTest.java",
+      "declaredMethods": [
+        "testUsesIncomingRequestIdAndClearsMdc",
+        "testGeneratesRequestIdWhenMissing"
+      ],
+      "declaredMethodCount": 2,
+      "baselineStatus": "all-declared-methods-executed",
+      "baselineExecutedMethods": [
+        "testUsesIncomingRequestIdAndClearsMdc",
+        "testGeneratesRequestIdWhenMissing"
+      ],
+      "baselineEvidence": [
+        "oracle/pdp/verify-pdp",
+        "oracle/Oracle.java"
+      ],
+      "baselineNote": "Запускается исходный класс либо все его методы в закреплённом штатном runner. Счётчик методов относится к декларациям @Test, не к числу assertions/параметров.",
+      "literalFixtures": [],
+      "greenplumApplicability": "public-pdp-or-configuration",
+      "applicabilityBasis": "Публичный transport/model/configuration контракт либо Java factory wiring. Конкретный Greenplum результат дополнительно проверяет EmbeddedHttpOracle.",
+      "goNavigation": [
+        "internal/pdprest",
+        "internal/authz",
+        "cmd/ranger-pdp"
+      ],
+      "nextCandidatePriority": "review-by-method",
+      "additionalFreeze": null,
+      "baselineCommandRefs": [
+        "full-parity"
+      ],
+      "uncoveredDeclaredMethods": []
+    }
+  ],
+  "baselineSummary": {
+    "wholeOriginalClasses": 21,
+    "partialOriginalClasses": 1,
+    "partialExecutedMethods": [
+      "TestEmbeddedAuthorizer.testAuthzHive",
+      "TestEmbeddedAuthorizer.testResourcePermissionsHive"
+    ],
+    "originalClassWithExpectedAssertionDifference": "RangerRequestExprResolverTest.testRequestAttributes",
+    "expressionCompanionWithoutOriginalClass": "RangerRequestScriptEvaluatorTest",
+    "classesNotRegistered": 43
+  },
+  "additionalRegisteredSuites": {
+    "scope": "Beyond the bae9b38 baseline, kept separate from baseline counts",
+    "originalClasses": 11,
+    "declaredMethodsPassed": 35,
+    "sourceAndFixtureBytesChanged": false,
+    "patchSha256": "849014f7af62de4f7803ab855c22528ef67bcfc312e678f290968a5b0428b953",
+    "verification": "Eleven original classes passed in one JVM. Registered verify-pdp also exited0. This is Java execution evidence, not a claim that every input has a Go public differential."
+  },
+  "commands": {
+    "full-parity": "docker compose --profile verification run --rm --build parity",
+    "registered-pdp": "docker compose --profile verification run --rm --build --entrypoint sh parity -ec 'verify-pdp'",
+    "go-race": "docker compose run --rm dev sh -ec 'apk add --no-cache gcc musl-dev >/dev/null && CGO_ENABLED=1 go test -race ./cmd/... ./internal/...'"
+  },
+  "pendingComparisons": [
+    {
+      "area": "Derived Greenplum ACL39 and plain missing JS identifier",
+      "status": "Separate work, not integrated coverage in this ledger",
+      "reason": "One original mask/filter snapshot has condition test. Native installation currently diagnoses an unknown binding. Do not discard its12 public resources or count them as matching. A future change must preserve host/class/ctx restrictions and compare ACCESS,permissions,typed obligations and error state."
+    }
+  ]
+}

@@ -196,7 +196,7 @@
   },
   {
     "name": "eval declaration",
-    "goDiagnostic": "var declarations in direct eval have different scope",
+    "goDiagnostic": "direct eval require a literal in an ordinary caller function",
     "template": "A${{eval(\"var x=2;\")}}B",
     "expected": "AundefinedB"
   }

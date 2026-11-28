@@ -11,6 +11,14 @@ import (
 )
 
 func TestRuntimeEvalGeneration(t *testing.T) {
+	checkEvalGeneration(t, "runtime-lifecycle.json", 25)
+}
+
+func TestEvalDeclarationsAcrossTenants(t *testing.T) {
+	checkEvalGeneration(t, "declaration-isolation.json", 14)
+}
+
+func checkEvalGeneration(t *testing.T, name string, expected int) {
 	const base = "../../testdata/greenplum/"
 	type stage struct {
 		Version int64
@@ -18,7 +26,7 @@ func TestRuntimeEvalGeneration(t *testing.T) {
 		Rows    [][]json.RawMessage
 	}
 	var stages []stage
-	data, err := os.ReadFile(base + "requestscripts/runtime-lifecycle.json")
+	data, err := os.ReadFile(base + "requestscripts/" + name)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,8 +66,18 @@ func TestRuntimeEvalGeneration(t *testing.T) {
 				t.Fatal(err)
 			}
 			q := authz.Request{User: &authz.User{Name: "alice"}, Access: &authz.Access{Resource: &authz.Resource{Name: "database:dynamic"}, Permissions: []string{"select"}}, Context: &authz.Context{ServiceName: "gpdb_dev", AdditionalInfo: map[string]any{"code": source}}}
+			if len(row) > 2 && row[2][0] == '{' {
+				var caller struct {
+					User   string
+					Groups []string
+				}
+				if err := json.Unmarshal(row[2], &caller); err != nil {
+					t.Fatal(err)
+				}
+				q.User = &authz.User{Name: caller.User, Groups: caller.Groups}
+			}
 			res, err := authz.Authorize(v, "gpdb_dev", q)
-			if len(row) > 2 {
+			if len(row) > 2 && row[2][0] == '"' {
 				var reason string
 				if err := json.Unmarshal(row[2], &reason); err != nil {
 					t.Fatal(err)
@@ -99,7 +117,7 @@ func TestRuntimeEvalGeneration(t *testing.T) {
 		count += check(s.View(), st)
 	}
 	count += check(previous, stages[0])
-	if count != 25 {
+	if count != expected {
 		t.Fatal(count)
 	}
 	// A bad static binding still aborts publication. A bad dynamic binding in
@@ -108,5 +126,5 @@ func TestRuntimeEvalGeneration(t *testing.T) {
 	if err := s.Install(policy(invalid), nil); err == nil {
 		t.Fatal("invalid outer policy published")
 	}
-	check(s.View(), stages[2])
+	check(s.View(), stages[len(stages)-1])
 }

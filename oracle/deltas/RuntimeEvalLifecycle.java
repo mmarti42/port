@@ -47,7 +47,11 @@ public class RuntimeEvalLifecycle {
     int version = stage.get("version").asInt();
     for (JsonNode row : stage.get("rows")) {
       ObjectNode request = mapper.createObjectNode();
-      request.putObject("user").put("name", "alice");
+      ObjectNode user = request.putObject("user").put("name", "alice");
+      if (row.path(2).isObject()) {
+        user.put("name", row.get(2).get("user").asText());
+        user.set("groups", row.get(2).get("groups"));
+      }
       ObjectNode access = request.putObject("access");
       access.putArray("permissions").add("select");
       access.putObject("resource").put("name", "database:dynamic");
@@ -74,8 +78,16 @@ public class RuntimeEvalLifecycle {
 
   @Test
   public void perRequestAndGeneration() throws Exception {
-    JsonNode stages =
-        mapper.readTree(fixtures.resolve("requestscripts/runtime-lifecycle.json").toFile());
+    verify("runtime-lifecycle.json", 25);
+  }
+
+  @Test
+  public void declaredLocalsAcrossTenants() throws Exception {
+    verify("declaration-isolation.json", 14);
+  }
+
+  private void verify(String suite, int expected) throws Exception {
+    JsonNode stages = mapper.readTree(fixtures.resolve("requestscripts").resolve(suite).toFile());
     Properties props = new Properties();
     props.setProperty("ranger.authz.service." + SERVICE + ".servicetype", "greenplum");
     props.setProperty(
@@ -91,7 +103,7 @@ public class RuntimeEvalLifecycle {
         count += check(current, validator, stage);
       }
       count += check(previous, validator, stages.get(0));
-      assertEquals(25, count);
+      assertEquals(expected, count);
     } finally {
       current.cleanup();
       previous.cleanup();

@@ -28,7 +28,16 @@ func TestRuntimeEvalUsesScriptDeadline(t *testing.T) {
 }
 
 func TestRuntimeEvalRequestIsolation(t *testing.T) {
-	p, err := compileScript("shared", "function f(name){return eval(String(ctx.getRequestData()));} f('staff')")
+	checkConcurrentEval(t, "function f(name){return eval(String(ctx.getRequestData()));} f('staff')")
+}
+
+func TestEvalDeclarationRequestIsolation(t *testing.T) {
+	checkConcurrentEval(t, "function f(name){eval('var allowed=ctx.isInGroup(name);function lookup(){return allowed}');return lookup()};f('staff')")
+	checkConcurrentEval(t, "function f(name){'use strict';var allowed=false;eval('var allowed=ctx.isInGroup(name)');return allowed};f('staff')")
+}
+
+func checkConcurrentEval(t *testing.T, source string) {
+	p, err := compileScript("shared", source)
 	if err != nil {
 		t.Fatal(err)
 	}

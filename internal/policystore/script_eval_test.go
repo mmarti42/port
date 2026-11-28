@@ -15,6 +15,7 @@ func TestGreenplumLiteralEval(t *testing.T)           { checkEvalPolicies(t, "di
 func TestGreenplumRuntimeEval(t *testing.T)           { checkEvalPolicies(t, "runtime-eval.json") }
 func TestGreenplumEvalArguments(t *testing.T)         { checkEvalPolicies(t, "eval-arguments.json") }
 func TestGreenplumStaticConditionSyntax(t *testing.T) { checkEvalPolicies(t, "static-syntax.json") }
+func TestGreenplumEvalDeclarations(t *testing.T)      { checkEvalPolicies(t, "eval-declarations.json") }
 
 func checkEvalPolicies(t *testing.T, name string) {
 	var cases []struct {

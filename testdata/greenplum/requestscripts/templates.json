@@ -25,5 +25,7 @@
   {"method":"argument spread in fragment","profile":"attributes","template":"${{eval(...[])}}","expected":""},
   {"method":"a failed fragment leaves the existing result","profile":"attributes","template":"${{ctx.setResult(true);1}}-${{ctx.setResult(false);var n=;}}-${{ctx.getResult()}}","expected":"1--true"},
   {"method":"spread fragment cannot mutate a shared lexical binding","profile":"attributes","template":"${{var n=1;n}}/${{n=9;Math.max(...[1])}}/${{eval('n')}}","expected":"1//1"},
-  {"method":"missing RHS of shared variable assignment","profile":"attributes","template":"${{var n=2;n}}/${{n+=;}}/${{n}}","expected":"2//2"}
+  {"method":"missing RHS of shared variable assignment","profile":"attributes","template":"${{var n=2;n}}/${{n+=;}}/${{n}}","expected":"2//2"},
+  {"method":"eval-declared lookup isolated per function call","profile":"attributes","template":"${{function qualifies(group){eval('var member=ctx.isInGroup(group);function get(){return member}');return get()};qualifies('test-group1')}}/${{qualifies('other')}}","expected":"true/false"},
+  {"method":"strict eval updates a fresh parameter per template invocation","profile":"attributes","template":"${{function add(n){'use strict';eval('var n=n+2'); return n};add(3)}}/${{add(9)}}","expected":"5/11"}
 ]
