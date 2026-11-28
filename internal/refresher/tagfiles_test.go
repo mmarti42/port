@@ -15,6 +15,52 @@ import (
 	"github.com/mmarti42/port/internal/policystore"
 )
 
+func TestDisabledRetrieversSkipAdminDownloads(t *testing.T) {
+	policies, err := os.ReadFile("../../testdata/greenplum/evaluator-state/full.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var downloads atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.Contains(r.URL.Path, "/tags/"), strings.Contains(r.URL.Path, "/xusers/"):
+			downloads.Add(1)
+			http.Error(w, "disabled retriever endpoint", http.StatusForbidden)
+		case strings.Contains(r.URL.Path, "/policies/download/") && r.URL.Query().Get("lastKnownVersion") == "-1":
+			w.Write(policies)
+		default:
+			w.WriteHeader(http.StatusNotModified)
+		}
+	}))
+	defer server.Close()
+	client, err := adminclient.New(adminclient.Config{BaseURL: server.URL, ServiceName: "gpdb_dev"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := policystore.NewWithOptions("gpdb_dev", policystore.Options{DisableTagRetriever: true, DisableUserStoreRetriever: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	refresher := New(client, store)
+	for i := 0; i < 2; i++ {
+		if err := refresher.Refresh(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if downloads.Load() != 0 || store.Versions().Tags != -1 {
+		t.Fatal(downloads.Load(), store.Versions())
+	}
+	for _, q := range []struct {
+		db, user string
+		id       int64
+	}{{"plain", "reader", 1900}, {"classified", "tag_reader", -1}} {
+		result, err := store.Evaluate(model.AccessRequest{User: q.user, AccessType: "select", Resource: model.AccessResource{Elements: map[string]string{"database": q.db}}})
+		if err != nil || result.PolicyID != q.id {
+			t.Fatal(q, result, err)
+		}
+	}
+}
+
 // The public Ranger file retriever returns its document once per instance,
 // even when tagFileCount is nonzero. A newly initialized repository sees the
 // current file. Use real tag and resource policies to observe both decisions.

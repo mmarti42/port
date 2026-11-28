@@ -43,8 +43,8 @@ type generation struct {
 	fileTags             map[string]json.RawMessage
 	usesAdminTags        bool
 	suppressImplicitTags bool
-	tagsCanEnrich        bool
-	lastFileTagVersion   *int64
+	requiresTagSource    bool
+	localTagVersion      *int64
 	superPrincipals      model.SuperPrincipals
 	cached               cachedDocuments
 	options              Options
@@ -83,6 +83,8 @@ type Options struct {
 	DisableCustomConditions                                           bool
 	DisableTagPolicyEvaluation                                        bool
 	DisableContextEnrichers                                           bool
+	DisableTagRetriever                                               bool
+	DisableUserStoreRetriever                                         bool
 	UserStoreFromAdmin                                                bool
 	DisableUserStoreStringDedup                                       bool
 	NameTransformation, ConvertEmailToUsername, UseForwardedIPAddress bool
@@ -320,7 +322,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 		tagRepo := *doc.TagPolicies
 		tagDefinition := *tagRepo.ServiceDef
 		tagDefinition.DisableCustomConditions = s.options.DisableCustomConditions
-		tagDefinition.ContextEnrichers, err = consumeSnapshotEnrichers(tagDefinition.ContextEnrichers, s.options.DisableContextEnrichers)
+		tagDefinition.ContextEnrichers, err = consumeSnapshotEnrichers(tagDefinition.ContextEnrichers, s.options)
 		if err != nil {
 			return err
 		}
@@ -331,7 +333,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 	if err != nil {
 		return err
 	}
-	if next.tagSource != nil {
+	if next.tagSource != nil && !(s.options.DisableTagRetriever && next.tagsFromAdmin) {
 		next.enricher, err = tagenricher.New(def, next.tagSource)
 		if err != nil {
 			return err
@@ -380,7 +382,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 	if err != nil {
 		return err
 	}
-	if next.tagsCanEnrich && next.tagSource == nil && len(next.fileTags) == 0 && (next.needsTags || next.tagAudit.HasFilters()) {
+	if next.requiresTagSource && next.tagSource == nil && len(next.fileTags) == 0 && (next.needsTags || next.tagAudit.HasFilters()) {
 		return errors.New("a full ServiceTags snapshot is required for tagPolicies on initial load")
 	}
 	next.processor, err = requestprocessor.New(requestprocessor.Options{
@@ -428,7 +430,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 func (s *Store) repositoryDefinition(def model.ServiceDef) (model.ServiceDef, error) {
 	def.Options = maps.Clone(def.Options)
 	delete(def.Options, "enableTagBasedPolicies")
-	enrichers, err := consumeSnapshotEnrichers(def.ContextEnrichers, s.options.DisableContextEnrichers)
+	enrichers, err := consumeSnapshotEnrichers(def.ContextEnrichers, s.options)
 	def.ContextEnrichers = enrichers
 	return def, err
 }
@@ -551,13 +553,15 @@ func (s *Store) Evaluate(req model.AccessRequest) (model.AccessResult, error) {
 // View pins one installed generation for all access, masking and row-filter
 // checks in a compound request, including checks on different subresources.
 type View struct {
-	disableTagPolicies      bool
-	disableContextEnrichers bool
-	defaultService          string
-	auditGroup              *audit.Group
-	skipAudit               bool
-	state                   *generation
-	delegatedRoles          []string
+	disableTagPolicies        bool
+	disableContextEnrichers   bool
+	disableTagRetriever       bool
+	disableUserStoreRetriever bool
+	defaultService            string
+	auditGroup                *audit.Group
+	skipAudit                 bool
+	state                     *generation
+	delegatedRoles            []string
 }
 
 // HasUserStoreDocument lets a file-backed refresh retain an unchanged user
@@ -567,7 +571,13 @@ func (v View) HasUserStoreDocument(raw []byte) bool {
 }
 
 func (s *Store) View() View {
-	v := View{state: s.active.Load(), disableTagPolicies: s.options.DisableTagPolicyEvaluation, disableContextEnrichers: s.options.DisableContextEnrichers}
+	v := View{
+		state:                     s.active.Load(),
+		disableTagPolicies:        s.options.DisableTagPolicyEvaluation,
+		disableContextEnrichers:   s.options.DisableContextEnrichers,
+		disableTagRetriever:       s.options.DisableTagRetriever,
+		disableUserStoreRetriever: s.options.DisableUserStoreRetriever,
+	}
 	if s.options.DefaultServiceForType {
 		v.defaultService = s.service
 	}
@@ -629,8 +639,8 @@ func (view View) Versions() Versions {
 			v.Roles = *g.roleVersion
 		}
 		if !g.usesAdminTags {
-			if g.lastFileTagVersion != nil {
-				v.Tags = *g.lastFileTagVersion
+			if g.localTagVersion != nil {
+				v.Tags = *g.localTagVersion
 			}
 		} else if g.tagSource != nil && g.tagSource.TagVersion != nil {
 			v.Tags = *g.tagSource.TagVersion

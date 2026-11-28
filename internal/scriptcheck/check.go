@@ -1,0 +1,704 @@
+package scriptcheck
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/dop251/goja/ast"
+	"github.com/dop251/goja/parser"
+	"github.com/dop251/goja/token"
+	"github.com/dop251/goja/unistring"
+)
+
+// Checker validates Ranger bindings in a prepared policy script. One checker
+// can be reused for a template whose expressions share their lexical environment.
+type Checker struct{ scriptCheck }
+
+func New(haveRoles bool) *Checker {
+	return &Checker{scriptCheck{haveRoles: haveRoles, scope: newScriptScope(nil)}}
+}
+
+// Parse validates all branches, including literal direct eval bodies, and
+// attaches validated bodies to their specific Goja call sites.
+func (c *Checker) Parse(name, source string, condition bool) (*ast.Program, error) {
+	p, err := parser.ParseFile(nil, name, source, 0, parser.WithDisableSourceMaps)
+	if err != nil {
+		return nil, err
+	}
+	return p, c.Validate(p, condition)
+}
+
+func (c *Checker) Validate(p *ast.Program, condition bool) error {
+	kind, err := c.statements(p.Body)
+	if err != nil {
+		return err
+	}
+	if !condition && !(portableScalar(kind) || kind == hostText || kind == jsValue || kind == jsObject) {
+		return errors.New("expected a scalar request expression")
+	}
+	return nil
+}
+
+type scriptCheck struct {
+	haveRoles  bool
+	scope      *scriptScope
+	inFunction bool
+	evalTop    bool
+}
+
+type valueKind int
+
+const (
+	void valueKind = iota
+	boolean
+	text
+	hostText
+	number
+	attributeMap
+	groupMap
+	groupAggregate
+	multiValueMap
+	textList
+	null
+	requestContext
+	requestFields
+	javaMap
+	javaTagsList
+	javaList
+	javaSet
+	javaDate
+	javaTag
+	scalar
+	localFunction
+	scalarList
+	caughtError
+	jsValue
+	jsObject
+	standardBuiltin
+)
+
+func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
+	switch node := expr.(type) {
+	case *ast.BooleanLiteral:
+		return boolean, nil
+	case *ast.NumberLiteral:
+		return number, nil
+	case *ast.NullLiteral:
+		return null, nil
+	case *ast.ArrayLiteral:
+		kind := textList
+		for _, item := range node.Value {
+			if item == nil {
+				kind = scalarList
+				continue
+			}
+			itemKind, err := c.expression(item)
+			if err != nil {
+				return void, err
+			}
+			if !c.portable(itemKind) {
+				return void, errors.New("convert Java host values before storing them in an array")
+			}
+			if itemKind != text {
+				kind = scalarList
+			}
+		}
+		return kind, nil
+	case *ast.ObjectLiteral:
+		return c.objectLiteral(node)
+	case *ast.SpreadElement:
+		return c.expression(node.Expression)
+	case *ast.OptionalChain:
+		return c.expression(node.Expression)
+	case *ast.Optional:
+		k, err := c.expression(node.Expression)
+		if err == nil && !c.portable(k) {
+			return void, errors.New("optional chaining requires JavaScript data")
+		}
+		return k, err
+	case *ast.RegExpLiteral:
+		return jsValue, nil
+	case *ast.ThisExpression:
+		if !c.inFunction {
+			return void, errors.New("a global JavaScript receiver is unsupported")
+		}
+		return jsValue, nil
+	case *ast.NewExpression:
+		k, err := c.expression(node.Callee)
+		if err != nil {
+			return void, err
+		}
+		if k != standardBuiltin && k != localFunction && k != jsValue {
+			return void, errors.New("expected an ECMAScript constructor")
+		}
+		return c.localCall(node.ArgumentList)
+	case *ast.Identifier:
+		if kind, ok := c.scope.lookup(node.Name.String()); ok {
+			return kind, nil
+		}
+		if standardGlobal(node.Name.String()) {
+			return standardBuiltin, nil
+		}
+		switch node.Name.String() {
+		case "tag":
+			return javaTag, nil
+		case "tagAttr":
+			return javaMap, nil
+		case "undefined":
+			return null, nil
+		case "_ctx":
+			return requestContext, nil
+		case "REQ":
+			return requestFields, nil
+		case "USER", "RES", "TAG":
+			return attributeMap, nil
+		case "UG", "TAGS":
+			return groupMap, nil
+		case "UGA":
+			return groupAggregate, nil
+		case "UGNAMES", "TAGNAMES":
+			return textList, nil
+		case "URNAMES":
+			if !c.haveRoles {
+				return void, errors.New("a role snapshot is required for role membership")
+			}
+			return textList, nil
+		}
+		return void, fmt.Errorf("unknown Ranger script binding %q", node.Name.String())
+	case *ast.DotExpression:
+		return c.property(node.Left, node.Identifier.Name.String())
+	case *ast.BracketExpression:
+		if literal, ok := node.Member.(*ast.StringLiteral); ok {
+			if _, err := c.expression(literal); err != nil {
+				return void, err
+			}
+			return c.property(node.Left, literal.Value.String())
+		}
+		left, err := c.expression(node.Left)
+		if err != nil {
+			return void, err
+		}
+		if !c.portable(left) {
+			return void, errors.New("expected a literal attribute name on the Ranger binding")
+		}
+		_, err = c.expression(node.Member)
+		return jsValue, err
+	case *ast.StringLiteral:
+		return text, nil
+	case *ast.CallExpression:
+		return c.call(node)
+	case *ast.UnaryExpression:
+		switch node.Operator {
+		case token.NOT:
+			_, err := c.expression(node.Operand)
+			return boolean, err
+		case token.INCREMENT, token.DECREMENT:
+			if _, ok := node.Operand.(*ast.Identifier); ok {
+				if _, err := c.localTarget(node.Operand); err != nil {
+					return void, err
+				}
+			}
+			return number, c.coercibleOperand(node.Operand)
+		case token.MINUS, token.PLUS:
+			return number, c.coercibleOperand(node.Operand)
+		case token.TYPEOF:
+			if id, ok := node.Operand.(*ast.Identifier); ok && id.Name.String() == "eval" && c.scope.owner("eval") == nil {
+				return text, nil
+			}
+			_, err := c.expression(node.Operand)
+			return text, err
+		case token.VOID:
+			_, err := c.expression(node.Operand)
+			return null, err
+		case token.DELETE:
+			_, err := c.expression(node.Operand)
+			return boolean, err
+		case token.BITWISE_NOT:
+			_, err := c.expression(node.Operand)
+			return number, err
+		}
+		return void, fmt.Errorf("unsupported unary operator %s", node.Operator)
+	case *ast.BinaryExpression:
+		switch node.Operator {
+		case token.LOGICAL_AND, token.LOGICAL_OR:
+			return c.alternatives(node.Left, node.Right)
+		case token.EQUAL, token.NOT_EQUAL, token.STRICT_EQUAL, token.STRICT_NOT_EQUAL:
+			left, err := c.expression(node.Left)
+			if err != nil {
+				return void, err
+			}
+			if left == void {
+				return void, errors.New("cannot compare a void result")
+			}
+			right, err := c.expression(node.Right)
+			if err != nil {
+				return void, err
+			}
+			// Two independent Java host returns may refer to the same interned
+			// String. Only the Java object/primitive boundary is portable.
+			if left == hostText && right == hostText && (node.Operator == token.STRICT_EQUAL || node.Operator == token.STRICT_NOT_EQUAL) {
+				return void, errors.New("comparing identities of two Java string objects is unsupported; use equals")
+			}
+			if right == void {
+				return void, errors.New("cannot compare a void result")
+			}
+			return boolean, nil
+		case token.INSTANCEOF:
+			kind, err := c.expression(node.Left)
+			if err != nil {
+				return void, err
+			}
+			id, ok := node.Right.(*ast.Identifier)
+			if ok && id.Name.String() == "String" && (portableScalar(kind) || kind == hostText) {
+				return boolean, nil
+			}
+			if !c.portable(kind) {
+				return void, errors.New("unsupported instanceof receiver")
+			}
+			_, err = c.expression(node.Right)
+			return boolean, err
+		case token.LESS, token.LESS_OR_EQUAL, token.GREATER, token.GREATER_OR_EQUAL:
+			for _, operand := range []ast.Expression{node.Left, node.Right} {
+				k, err := c.expression(operand)
+				if err != nil {
+					return void, err
+				}
+				if !c.portable(k) && k != hostText {
+					return void, errors.New("expected a numeric or text operand")
+				}
+			}
+			return boolean, nil
+		case token.PLUS:
+			l, err := c.expression(node.Left)
+			if err != nil {
+				return void, err
+			}
+			r, err := c.expression(node.Right)
+			if err != nil {
+				return void, err
+			}
+			if l == text || r == text {
+				return text, nil
+			}
+			if l == number && r == number {
+				return number, nil
+			}
+			if c.portable(l) && c.portable(r) {
+				return jsValue, nil
+			}
+			return void, errors.New("expected scalar operands to +")
+		case token.MINUS, token.MULTIPLY, token.SLASH, token.REMAINDER:
+			if err := c.coercibleOperand(node.Left); err != nil {
+				return void, err
+			}
+			return number, c.coercibleOperand(node.Right)
+		default:
+			for _, e := range []ast.Expression{node.Left, node.Right} {
+				k, err := c.expression(e)
+				if err != nil {
+					return void, err
+				}
+				if !c.portable(k) {
+					return void, fmt.Errorf("unsupported Java operand to %s", node.Operator)
+				}
+			}
+			return jsValue, nil
+		}
+	case *ast.AssignExpression:
+		return c.assignment(node)
+	case *ast.ConditionalExpression:
+		if _, err := c.expression(node.Test); err != nil {
+			return void, err
+		}
+		return c.alternatives(node.Consequent, node.Alternate)
+	case *ast.SequenceExpression:
+		return c.expressions(node.Sequence)
+	case *ast.TemplateLiteral:
+		if node.Tag != nil {
+			k, err := c.expression(node.Tag)
+			if err != nil {
+				return void, err
+			}
+			if k != jsValue && k != localFunction {
+				return void, errors.New("expected a JavaScript template tag")
+			}
+			return c.localCall(node.Expressions)
+		}
+		_, err := c.expressions(node.Expressions)
+		return text, err
+	case *ast.FunctionLiteral:
+		if node.Async || node.Generator {
+			return void, errors.New("expected synchronous function")
+		}
+		return localFunction, c.function(node.ParameterList, node.Body, node.Name)
+	case *ast.ArrowFunctionLiteral:
+		if node.Async {
+			return void, errors.New("expected synchronous function")
+		}
+		return localFunction, c.function(node.ParameterList, node.Body, nil)
+	default:
+		return void, fmt.Errorf("unsupported expression %T", expr)
+	}
+}
+
+func (c scriptCheck) property(left ast.Expression, key string) (valueKind, error) {
+	if root, ok := left.(*ast.Identifier); ok && root.Name.String() == "ctx" && key == "result" {
+		return boolean, nil
+	}
+	if forbiddenMember(key) {
+		return void, fmt.Errorf("unsupported attribute name %q", key)
+	}
+	parent, err := c.expression(left)
+	if err != nil {
+		return void, err
+	}
+	if root, ok := left.(*ast.Identifier); ok && standardGlobal(root.Name.String()) && c.scope.owner(root.Name.String()) == nil {
+		if err := checkStandardMember(root.Name.String(), key); err != nil {
+			return void, err
+		}
+	}
+	switch parent {
+	case javaTag:
+		switch key {
+		case "type":
+			return hostText, nil
+		case "attributes":
+			return javaMap, nil
+		}
+	case javaMap:
+		return hostText, nil
+	case caughtError:
+		if key == "name" || key == "message" {
+			return text, nil
+		}
+	case requestContext:
+		switch key {
+		case "request":
+			return requestFields, nil
+		case "tags":
+			return groupMap, nil
+		case "tagNames":
+			return textList, nil
+		case "tag":
+			return attributeMap, nil
+		}
+	case requestFields:
+		switch key {
+		case "accessTime":
+			return number, nil
+		case "userGroups", "forwardedAddresses":
+			return textList, nil
+		case "userRoles":
+			if !c.haveRoles {
+				return void, errors.New("a role snapshot is required for role membership")
+			}
+			return textList, nil
+		case "resource", "userAttributes":
+			return attributeMap, nil
+		case "userGroupAttributes":
+			return groupMap, nil
+		case "uga":
+			return groupAggregate, nil
+		case "accessType", "action", "clientIPAddress", "clientType", "clusterName", "clusterType", "remoteIPAddress", "requestData", "resourceMatchingScope", "user":
+			return text, nil
+		}
+	case attributeMap:
+		return text, nil
+	case groupMap:
+		return attributeMap, nil
+	case multiValueMap:
+		return textList, nil
+	case groupAggregate:
+		switch key {
+		case "sVal":
+			return attributeMap, nil
+		case "mVal":
+			return multiValueMap, nil
+		}
+	case textList, scalarList, text, scalar:
+		if key == "length" {
+			return number, nil
+		}
+	}
+	if c.portable(parent) {
+		return jsValue, nil
+	}
+	return void, fmt.Errorf("unsupported property %q", key)
+}
+
+func (c scriptCheck) expect(expr ast.Expression, want valueKind) error {
+	got, err := c.expression(expr)
+	if err != nil {
+		return err
+	}
+	if got != want && got != jsValue && !(got == scalar && portableScalar(want)) && !(want == text && got == hostText) {
+		return errors.New("unsupported operand or argument type")
+	}
+	return nil
+}
+
+func (c scriptCheck) coercibleOperand(expr ast.Expression) error {
+	k, err := c.expression(expr)
+	if err == nil && !c.portable(k) && k != hostText {
+		return errors.New("expected a JavaScript operand or Java string")
+	}
+	return err
+}
+
+func (c scriptCheck) call(call *ast.CallExpression) (valueKind, error) {
+	args := call.ArgumentList
+	if member, ok := call.Callee.(*ast.DotExpression); ok {
+		key := member.Identifier.Name.String()
+		if root, ok := member.Left.(*ast.Identifier); ok && root.Name.String() == "ctx" {
+			return c.hostCall(key, args)
+		}
+		if forbiddenMember(key) {
+			return void, fmt.Errorf("unsupported attribute %q", key)
+		}
+		receiver, err := c.expression(member.Left)
+		if err != nil {
+			return void, err
+		}
+		switch receiver {
+		case javaMap, javaList, javaTagsList, javaSet, javaDate, javaTag:
+			return c.javaCall(receiver, key, args)
+		case hostText:
+			if key == "length" && len(args) == 0 {
+				return number, nil
+			}
+			if len(args) == 1 {
+				switch key {
+				case "equals", "equalsIgnoreCase", "contains", "startsWith", "endsWith":
+					return boolean, c.expect(args[0], text)
+				}
+			}
+			return void, fmt.Errorf("unsupported Java String method %q", key)
+		}
+		if root, ok := member.Left.(*ast.Identifier); ok && standardGlobal(root.Name.String()) {
+			if err := checkStandardMember(root.Name.String(), key); err != nil {
+				return void, err
+			}
+		}
+		if !c.portable(receiver) {
+			return void, fmt.Errorf("unsupported method %q on Ranger object", key)
+		}
+		return c.localCall(args)
+	}
+	if id, ok := call.Callee.(*ast.Identifier); ok && c.scope.owner(id.Name.String()) == nil {
+		switch id.Name.String() {
+		case "eval":
+			return c.directEval(call)
+		case "String", "Number", "Boolean", "J":
+			if _, err := c.expressions(args); err != nil {
+				return void, err
+			}
+			switch id.Name.String() {
+			case "Number":
+				return number, nil
+			case "Boolean":
+				return boolean, nil
+			default:
+				return text, nil
+			}
+		}
+	}
+	binding, err := c.expression(call.Callee)
+	if err != nil {
+		return void, err
+	}
+	if binding != localFunction && binding != jsValue && binding != standardBuiltin {
+		return void, errors.New("expected a portable function")
+	}
+	return c.localCall(args)
+}
+
+func (c scriptCheck) directEval(call *ast.CallExpression) (valueKind, error) {
+	if len(call.ArgumentList) == 0 {
+		return null, nil
+	}
+	if len(call.ArgumentList) != 1 {
+		return void, errors.New("direct eval expects a single checked argument")
+	}
+	arg := call.ArgumentList[0]
+	lit, ok := arg.(*ast.StringLiteral)
+	if !ok {
+		kind, err := c.expression(arg)
+		if err != nil {
+			return void, err
+		}
+		switch kind {
+		case boolean, number, null, jsObject, textList, scalarList, hostText:
+			// ECMAScript eval returns a non-string unchanged. The runtime
+			// guard still rejects any unchecked argument that is a JS string.
+			return kind, nil
+		}
+		return void, errors.New("direct eval of JavaScript source requires a string literal")
+	}
+	// Ranger already expanded the outer source. Parsing the decoded literal
+	// a second time must not expand escaped macros or change JSON bindings.
+	source := lit.Value.String()
+	if strings.ContainsRune(source, '\uFFFD') && lit.Value != unistring.NewFromString(source) {
+		return void, errors.New("direct eval literal contains an unpaired UTF-16 surrogate")
+	}
+	p, err := parser.ParseFile(nil, "<eval>", source, 0, parser.WithDisableSourceMaps)
+	if err != nil {
+		return void, fmt.Errorf("invalid direct eval literal: %w", err)
+	}
+	inner := c.child()
+	inner.evalTop = true
+	kind, err := inner.statements(p.Body)
+	if err != nil {
+		return void, fmt.Errorf("direct eval literal: %w", err)
+	}
+	call.CheckedEval = p
+	if kind == void {
+		kind = null
+	}
+	return kind, nil
+}
+
+func (c scriptCheck) javaCall(kind valueKind, method string, args []ast.Expression) (valueKind, error) {
+	if len(args) == 0 {
+		switch kind {
+		case javaList, javaTagsList, javaMap, javaSet:
+			switch method {
+			case "size":
+				return number, nil
+			case "isEmpty":
+				return boolean, nil
+			}
+			if kind == javaMap && method == "keySet" {
+				return javaSet, nil
+			}
+			if kind != javaMap && method == "toArray" {
+				if kind == javaTagsList {
+					return void, errors.New("tag maps require explicit list indexing")
+				}
+				return textList, nil
+			}
+		case javaTag:
+			switch method {
+			case "getType", "getMatchType":
+				return hostText, nil
+			case "getAttributes":
+				return javaMap, nil
+			}
+		case javaDate:
+			if method == "getTime" {
+				return number, nil
+			}
+		}
+	}
+	if len(args) == 1 {
+		arg := args[0]
+		switch kind {
+		case javaDate:
+			switch method {
+			case "before", "after", "equals":
+				return boolean, c.expect(arg, javaDate)
+			case "compareTo":
+				return number, c.expect(arg, javaDate)
+			}
+		case javaList, javaSet:
+			if method == "contains" {
+				return boolean, c.expect(arg, text)
+			}
+			if method == "get" && kind == javaList {
+				return hostText, c.expect(arg, number)
+			}
+		case javaTagsList:
+			if method == "get" {
+				return javaMap, c.expect(arg, number)
+			}
+		case javaMap:
+			switch method {
+			case "get":
+				return hostText, c.expect(arg, text)
+			case "containsKey":
+				return boolean, c.expect(arg, text)
+			}
+		}
+	}
+	return void, fmt.Errorf("unsupported Java method %q or arguments", method)
+}
+
+// Ranger scalar host methods have a fixed arity except for its family of
+// CSV formatting methods, which expose the release's Object... parameters.
+func (c scriptCheck) hostCall(method string, args []ast.Expression) (valueKind, error) {
+	if !c.haveRoles && (method == "isInRole" || method == "isInAnyRole" || method == "getUserRoles" || strings.HasPrefix(method, "urNames")) {
+		return void, errors.New("a role snapshot is required for role membership")
+	}
+	result, min, max := boolean, 0, 0
+	switch method {
+	case "isAccessedAfter", "isAccessedBefore", "isAccessTimeAfter", "isAccessTimeBefore":
+		min, max = 1, 2
+	case "isAccessTimeBetween":
+		min, max = 2, 3
+	case "isInGroup", "isInRole", "hasUserAttr", "hasUgAttr", "hasTag", "hasTagAttr":
+		min, max = 1, 1
+	case "hasAnyTag", "isInAnyGroup", "isInAnyRole", "isAccessTypeAny", "isAccessTypeDelegatedAdmin", "getResult":
+	case "getUser", "getClientIPAddress", "getClientType", "getAction", "getSessionId", "getRequestData", "getCurrentTagType", "getResource", "getResourceZone":
+		result = hostText
+	case "getUserRoles", "getUserGroups", "getResourceZones", "getAllTagTypes":
+		result = javaSet
+	case "getAccessTime":
+		result = javaDate
+	case "getAsDate":
+		result, min, max = javaDate, 1, 1
+	case "getTagAttributeAsDate":
+		result, min, max = javaDate, 2, 2
+	case "getCurrentTag":
+		result = javaTag
+	case "getTagAttributes":
+		result, min, max = javaMap, 1, 1
+	case "getTagAttributesForAllMatchingTags":
+		result, min, max = javaTagsList, 1, 1
+	case "getAttributeValueForAllMatchingTags":
+		result, min, max = javaList, 2, 2
+	case "getAttributeNames":
+		result, min, max = javaSet, 1, 1
+	case "getRequestContextAttribute":
+		result, min, max = hostText, 1, 1
+	case "getAttributeValue":
+		result, min, max = hostText, 1, 2
+	case "setResult":
+		if len(args) == 1 {
+			return void, c.expect(args[0], boolean)
+		}
+		return void, errors.New("expected one boolean argument to ctx.setResult")
+	default:
+		base := strings.TrimSuffix(method, "Q")
+		legacy := strings.HasSuffix(base, "Csv")
+		base = strings.TrimSuffix(base, "Csv")
+		switch base {
+		case "tagNames", "tagAttrNames", "ugNames", "ugAttrNames", "urNames", "userAttrNames":
+		case "tagAttr", "ugAttr":
+			min = 1
+		case "userAttr":
+			if legacy {
+				return void, fmt.Errorf("unsupported ctx method %q", method)
+			}
+			min = 1
+		default:
+			return void, fmt.Errorf("unsupported ctx method %q", method)
+		}
+		result, max = hostText, -1
+		if legacy {
+			max = min
+		}
+	}
+	if len(args) < min || max >= 0 && len(args) > max {
+		return void, fmt.Errorf("unsupported number of arguments to ctx.%s", method)
+	}
+	for _, expr := range args {
+		k, err := c.expression(expr)
+		if err != nil {
+			return void, err
+		}
+		if k != text && k != hostText && k != null && k != scalar && k != jsValue {
+			return void, fmt.Errorf("expected a string or null argument to ctx.%s", method)
+		}
+	}
+	return result, nil
+}

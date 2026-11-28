@@ -16,12 +16,7 @@ import (
 //go:embed grapheme17.json.gz
 var graphemeTable []byte
 
-// Form one atomic Java extended grapheme cluster from the current input
-// position. All sets come from the pinned JDK rather than the host's Unicode
-// version. GB11 in this release keeps its pictographic state when the first
-// character of the cluster was pictographic, including across spacing marks.
-// A prepend starts a cluster without that state.
-var graphemeAtom = sync.OnceValue(func() string {
+var graphemeSets = sync.OnceValue(func() map[string]runeSet {
 	reader, err := gzip.NewReader(bytes.NewReader(graphemeTable))
 	if err != nil {
 		panic(err)
@@ -31,15 +26,23 @@ var graphemeAtom = sync.OnceValue(func() string {
 	if err = json.NewDecoder(reader).Decode(&data); err != nil {
 		panic(err)
 	}
+	sets := make(map[string]runeSet, len(data.Sets))
+	for name, ranges := range data.Sets {
+		for i := 0; i < len(ranges); i += 2 {
+			sets[name] = append(sets[name], runeSpan{ranges[i], ranges[i+1]})
+		}
+	}
+	return sets
+})
+
+// Form one atomic Java extended grapheme cluster from the current input
+// position. GB11 preserves pictographic state across spacing marks in this
+// JDK. A prepend starts a cluster without that state.
+var graphemeAtom = sync.OnceValue(func() string {
 	set := func(names ...string) runeSet {
 		var result runeSet
 		for _, name := range names {
-			var current runeSet
-			ranges := data.Sets[name]
-			for i := 0; i < len(ranges); i += 2 {
-				current = append(current, runeSpan{ranges[i], ranges[i+1]})
-			}
-			result = union(result, current)
+			result = union(result, graphemeSets()[name])
 		}
 		return result
 	}
@@ -72,7 +75,7 @@ func (rule replacementRule) checkGraphemeSearch(input []rune, start int, m *rege
 	}
 	for _, r := range input[start:end] {
 		if r > 0xffff {
-			return fmt.Errorf("%w: grapheme search would retry inside a UTF-16 surrogate pair", ErrUnsupportedRegex)
+			return fmt.Errorf("%w: Java search can retry inside a UTF-16 surrogate pair", ErrUnsupportedRegex)
 		}
 	}
 	return nil

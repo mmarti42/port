@@ -9,5 +9,9 @@
   {"method":"function and captures","profile":"attributes","template":"${{var n=0;function next(){return ++n;}next()}}/${{next()}}/${{next()}}","expected":"1/2/3"},
   {"method":"standard methods","profile":"attributes","template":"${{JSON.stringify(Object.keys({x:1,y:2}).sort())}}","expected":"[\"x\",\"y\"]"},
   {"method":"Set union","profile":"attributes","template":"n=${{new Set([1]).union(new Set([2])).size}}","expected":"n=2"},
-  {"method":"Map grouping by parity","profile":"attributes","template":"${{Map.groupBy([1,2,3],x=>x%2).get(1).join(',')}}","expected":"1,3"}
+  {"method":"Map grouping by parity","profile":"attributes","template":"${{Map.groupBy([1,2,3],x=>x%2).get(1).join(',')}}","expected":"1,3"},
+  {"method":"literal eval value","profile":"attributes","template":"${{eval('1+2')}}","expected":"3"},
+  {"method":"eval retained lexical value","profile":"attributes","template":"${{var n=4;n}}/${{eval('n+1')}}","expected":"4/5"},
+  {"method":"eval mutation in shared template","profile":"attributes","template":"${{var n=4;n}}/${{eval('n+=3')}}/${{n}}","expected":"4/7/7"},
+  {"method":"eval native closure","profile":"attributes","template":"${{var n=2;function f(n){return eval('n*5');}f(3)}}/${{n}}","expected":"15/2"}
 ]

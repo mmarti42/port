@@ -89,7 +89,7 @@ func TestRejectUnimplementedScriptBeforePublication(t *testing.T) {
 		"ctx['isInGroup']('lab_group')",
 		"ctx.getUser.constructor('return true')()",
 		"(0,IS_IN_GROUP)('lab_group')",
-		"eval('true')",
+		"eval(String(ctx.getUser()))",
 		"ctx.isInAnyRole()",
 		`IS_IN_GR\u004fUP('lab_group')`,
 		"IS_IN_ROLE('leaf')",

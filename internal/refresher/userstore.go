@@ -84,7 +84,7 @@ func (r *Refresher) fetchUsers(ctx context.Context, base policystore.View, docs 
 	if roleErr != nil && !hasMulti {
 		return nil, componentError("roles", roleErr)
 	}
-	if r.client != nil && slices.ContainsFunc(sources, func(source policystore.UserStoreSource) bool { return source.Key == "" }) {
+	if r.client != nil && slices.ContainsFunc(sources, func(source policystore.UserStoreSource) bool { return source.Key == "" && !source.MaterializedOnly }) {
 		version, activation := base.AdminUserStoreVersion(), r.activated.UserStore
 		if version < 0 {
 			activation = 0

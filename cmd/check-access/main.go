@@ -31,6 +31,8 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 	disableCustomConditions := flags.Bool("disable-custom-conditions", false, "disable Ranger custom policy and item condition evaluators")
 	disableTagPolicies := flags.Bool("disable-tag-policy-evaluation", false, "disable the Ranger tag policy repository on full policy loads")
 	disableContext := flags.Bool("disable-context-enrichers", false, "disable Ranger request context enrichment")
+	disableTagRetriever := flags.Bool("disable-tag-retriever", false, "disable automatic tag retrieval and accept explicit tag assignments")
+	disableUserRetriever := flags.Bool("disable-userstore-retriever", false, "disable automatic user-store retrieval and accept explicit user attributes")
 	onlyGroups := flags.Bool("use-only-ranger-groups", false, "with -use-ranger-groups, replace the request groups")
 	kind := flags.String("type", "access", "Ranger evaluation: access, datamask, rowfilter or acl")
 	if err := flags.Parse(args); err != nil {
@@ -44,6 +46,8 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 		DisableUserStoreStringDedup: !*dedupStrings, DisableCustomConditions: *disableCustomConditions,
 		DisableTagPolicyEvaluation: *disableTagPolicies,
 		DisableContextEnrichers:    *disableContext,
+		DisableTagRetriever:        *disableTagRetriever,
+		DisableUserStoreRetriever:  *disableUserRetriever,
 		ResolveACLRoles:            !*disableRoleResolution,
 	})
 	if err != nil {

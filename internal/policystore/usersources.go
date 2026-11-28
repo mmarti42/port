@@ -13,19 +13,21 @@ import (
 	"github.com/mmarti42/port/internal/snapshot"
 )
 
-// UserStoreSource identifies one declared retriever. Empty Key is the Admin
-// document; multi-source keys include declaration position, options and their
+// UserStoreSource identifies one declared retriever. An empty Key normally
+// selects the Admin document; MaterializedOnly selects an explicitly supplied
+// snapshot instead. Multi-source keys include declaration position, options and their
 // original JSON iteration order. Returned maps/slices belong to the caller.
 type UserStoreSource struct {
-	Key         string
-	Options     map[string]*string
-	OptionOrder []string
+	MaterializedOnly bool
+	Key              string
+	Options          map[string]*string
+	OptionOrder      []string
 }
 
 func (v View) UserStoreSources(policies []byte) ([]UserStoreSource, error) {
 	if policies == nil {
 		if v.state == nil {
-			return (enricherDefinitions{implicitUsers: !v.disableContextEnrichers}).userStoreSources()
+			return (enricherDefinitions{implicitUsers: !v.disableContextEnrichers}).userStoreSources(v.disableUserStoreRetriever)
 		}
 		return v.state.userStoreSources(v.state.policySource)
 	}
@@ -33,16 +35,16 @@ func (v View) UserStoreSources(policies []byte) ([]UserStoreSource, error) {
 	if err != nil {
 		return nil, err
 	}
-	return active.userStoreSources()
+	return active.userStoreSources(v.disableUserStoreRetriever)
 }
 func (g *generation) userStoreSources(doc *snapshot.ServicePolicies) ([]UserStoreSource, error) {
 	active, err := documentEnrichers(doc, !g.suppressImplicitTags, g.options.DisableContextEnrichers)
 	if err != nil {
 		return nil, err
 	}
-	return active.userStoreSources()
+	return active.userStoreSources(g.options.DisableUserStoreRetriever)
 }
-func (d enricherDefinitions) userStoreSources() ([]UserStoreSource, error) {
+func (d enricherDefinitions) userStoreSources(disableRetriever bool) ([]UserStoreSource, error) {
 	var result []UserStoreSource
 	for scope, definitions := range [][]json.RawMessage{d.tag, d.resource} {
 		for ordinal, raw := range definitions {
@@ -51,6 +53,10 @@ func (d enricherDefinitions) userStoreSources() ([]UserStoreSource, error) {
 				return nil, err
 			}
 			if def.Enricher != userEnricherClass {
+				continue
+			}
+			if disableRetriever {
+				result = append(result, UserStoreSource{MaterializedOnly: true})
 				continue
 			}
 			if err := validateRetriever(def); err != nil {
@@ -79,7 +85,7 @@ func (d enricherDefinitions) userStoreSources() ([]UserStoreSource, error) {
 		}
 	}
 	if len(result) == 0 && d.implicitUsers {
-		result = []UserStoreSource{{}}
+		result = []UserStoreSource{{MaterializedOnly: disableRetriever}}
 	}
 	return result, nil
 }
@@ -273,13 +279,13 @@ func (g *generation) installUserStores(doc *snapshot.ServicePolicies, previous *
 		return err
 	}
 	for _, source := range sources {
-		if source.Key == "" {
+		if source.Key == "" && !source.MaterializedOnly {
 			g.usesAdminUserStore = true
 		}
 	}
 	// Restore the actual last non-null publication, not whichever declaration
 	// happens to occur last. The document can outlive a removed retriever.
-	if install.restoring && install.savedNormalizationRaw != nil {
+	if install.restoring && install.savedNormalizationRaw != nil && (!g.options.DisableUserStoreRetriever || install.savedNormalizationKey == "materialized") {
 		users, err := model.ParseRangerUserStore(install.savedNormalizationRaw)
 		if err != nil {
 			return fmt.Errorf("normalization user store cache: %w", err)
@@ -323,6 +329,9 @@ func (g *generation) installUserStores(doc *snapshot.ServicePolicies, previous *
 	return nil
 }
 func (g *generation) userStoreForSource(source UserStoreSource) (*model.RangerUserStore, json.RawMessage, error) {
+	if source.MaterializedOnly && !g.manualUserStore {
+		return nil, nil, nil
+	}
 	if source.Key == "" || g.manualUserStore && g.adminUserSource != nil {
 		return g.adminUserSource, g.adminUserRaw, nil
 	}

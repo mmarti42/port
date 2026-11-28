@@ -7,6 +7,7 @@ import (
 
 	"github.com/dop251/goja"
 	"github.com/mmarti42/port/internal/model"
+	"github.com/mmarti42/port/internal/scriptcheck"
 )
 
 // Java Pattern's dot excludes line terminators, including CR and Unicode separators.
@@ -37,9 +38,18 @@ type expressionTemplate struct {
 func compileTemplate(text string) (expressionTemplate, error) {
 	t := expressionTemplate{text: text}
 	t.needsJSON = jsonVariables.MatchString(text)
+	var checker *scriptcheck.Checker
+	if mayCallEval(text) {
+		for _, source := range RequestExpressions(text) {
+			if mayCallEval(source) && callsEval("request-expression", PrepareScript(source)) {
+				checker = scriptcheck.New(true)
+				break
+			}
+		}
+	}
 	for _, pos := range expressionPattern.FindAllStringSubmatchIndex(text, -1) {
 		source := text[pos[2]:pos[3]]
-		p, err := compileScript("request-expression", source)
+		p, err := compileScriptWith("request-expression", source, checker)
 		if err != nil {
 			return t, fmt.Errorf("invalid Ranger request expression %q: %w", source, err)
 		}

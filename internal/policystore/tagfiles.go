@@ -32,6 +32,9 @@ func tagFile(def geolocation.Definition) (string, bool) {
 // a delta header). A 304 retains the last accepted choice. The ordinary
 // externally supplied ServiceTags contract applies when no retriever is named.
 func (v View) NeedsAdminTags(policies []byte) (bool, error) {
+	if v.disableTagRetriever {
+		return false, nil
+	}
 	if policies == nil {
 		return v.UsesAdminTags(), nil
 	}
@@ -57,7 +60,17 @@ func (v View) NeedsAdminTags(policies []byte) (bool, error) {
 }
 
 func (v View) UsesAdminTags() bool {
-	return v.state == nil || v.state.usesAdminTags
+	return !v.disableTagRetriever && (v.state == nil || v.state.usesAdminTags)
+}
+
+// A disabled retriever still leaves an active RangerTagEnricher. An explicit
+// local ServiceTags packet has the same role as RangerTagEnricher.setServiceTags.
+func (g *generation) materializedTagStage() tagStage {
+	if g.tagsFromAdmin || g.tagSource == nil {
+		return tagStage{}
+	}
+	g.localTagVersion = g.tagSource.TagVersion
+	return tagStage{g.enricher}
 }
 
 // RangerFileBasedTagRetriever checks a regular local file before the Java
@@ -98,7 +111,7 @@ type tagFileLoad struct {
 // New full repositories reinitialize it; membership/tag-only refreshes and
 // shared delta repositories keep the same immutable bytes.
 func (g *generation) fileTagStage(path string, resources model.ServiceDef, files tagFileLoad) (tagStage, error) {
-	g.lastFileTagVersion = nil
+	g.localTagVersion = nil
 	raw, known := files.saved[path]
 	if bytes.Equal(raw, []byte("null")) {
 		raw = nil
@@ -116,13 +129,7 @@ func (g *generation) fileTagStage(path string, resources model.ServiceDef, files
 	if raw == nil {
 		// An explicitly materialized offline snapshot can provide classpath
 		// resources. An Admin tag response belongs only to an Admin retriever.
-		if !g.tagsFromAdmin {
-			if g.tagSource != nil {
-				g.lastFileTagVersion = g.tagSource.TagVersion
-			}
-			return tagStage{g.enricher}, nil
-		}
-		return tagStage{}, nil
+		return g.materializedTagStage(), nil
 	}
 	// The Java file retriever passes the file straight to RangerTagEnricher;
 	// its serviceName is informational (upstream fixtures exercise this).
@@ -134,7 +141,7 @@ func (g *generation) fileTagStage(path string, resources model.ServiceDef, files
 	if err != nil {
 		return tagStage{}, fmt.Errorf("tag file %q: %w", path, err)
 	}
-	g.lastFileTagVersion = version
+	g.localTagVersion = version
 	return tagStage{enricher}, nil
 }
 

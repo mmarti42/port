@@ -72,3 +72,18 @@ Go [cmd/parity](../../cmd/parity/main.go) читает наблюдения и �
 Новая ветка принимается после реального Java-доказательства и Go-регрессии на одинаковом входе, проверки публичной достижимости и затронутых стадий обновления. Затем в [матрице](../GREENPLUM-6-COVERAGE.md) и [статусе](../status.md) указываются подтверждённые и открытые границы.
 
 Критерий полного порта по матрице охватывает допустимые сочетания политик, контекстов и методов GP6, включая поведение во время изменений. Подтверждение отдельных классов или успешный HTTP smoke не подтверждает оставшиеся native/SQL точки и исполнение обязательств внешним расширением.
+
+## Проверки прямого eval, загрузчиков и канонических классов
+
+Следующие команды проверяют реальный путь принятия политики с direct `eval`, защиту исполнения и переключатели источников.
+
+```sh
+docker compose run --rm dev go test ./internal/policystore -run 'TestGreenplumLiteralEval|TestTagRetrieverSwitch' -count=1
+docker compose run --rm dev go test ./internal/policyevaluator -run 'TestLiteralEvalRuntimeGuard|TestConcurrentCheckedEval' -count=1
+docker compose run --rm dev go test ./internal/refresher -run TestUserRetrieverSwitch -count=1
+docker compose run --rm dev go test ./internal/requestprocessor -run 'TestCanonicalOracle|TestGeneratedJavaPatternCorpus' -count=1
+```
+
+В [DirectEvalOracle](../../oracle/condition/DirectEvalOracle.java) настоящий embedded authorizer получает те же 62 скрипта. Go воспроизводит 41 допустимый ответ и требует точную диагностику для остальных 21 входа. Подстановка шаблонов проверяется отдельно. При расширении direct `eval` сравнивать Rhino и Goja на вложенных вызовах, lexical state, типах Java/JavaScript и отказах, которые скрипт пытается перехватить через `try/catch`.
+
+Происхождение канонических классов описано в [корпусе RegEx](../../testdata/apache/requestprocessor/README.md). Закреплённые счётчики 310 007/5 049 защищают уже перенесённые случаи. Новое совпадение нужно сначала получить в оригинальном Java, затем переклассифицировать конкретный вектор и обновить счётчик.

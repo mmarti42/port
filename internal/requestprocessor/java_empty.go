@@ -33,7 +33,7 @@ func compileZeroWidth(pattern string, whole bool) *javaZeroWidth {
 	// pattern has already been validated by the ordinary Java syntax parser.
 	for strings.HasPrefix(pattern, "(?") {
 		n := 2
-		for n < len(pattern) && strings.ContainsRune("idmsuUx-", rune(pattern[n])) {
+		for n < len(pattern) && strings.ContainsRune("cidmsuUx-", rune(pattern[n])) {
 			n++
 		}
 		if n == len(pattern) || (pattern[n] != ')' && pattern[n] != ':') {

@@ -71,8 +71,8 @@ func documentEnrichers(doc *snapshot.ServicePolicies, implicitTags, disabled boo
 // Snapshot-backed tag/user retrievers never execute Java classes or follow
 // URLs from service definitions. Admin and local sources supply their accepted
 // full documents through the same Store installation boundary.
-func consumeSnapshotEnrichers(definitions []json.RawMessage, disabled bool) ([]json.RawMessage, error) {
-	active, err := selectEnrichers(definitions, nil, true, disabled)
+func consumeSnapshotEnrichers(definitions []json.RawMessage, options Options) ([]json.RawMessage, error) {
+	active, err := selectEnrichers(definitions, nil, true, options.DisableContextEnrichers)
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +85,7 @@ func consumeSnapshotEnrichers(definitions []json.RawMessage, disabled bool) ([]j
 		switch def.Enricher {
 		case geolocation.ProviderClass:
 		case tagEnricherClass, userEnricherClass:
-			if err := validateRetriever(def); err != nil {
+			if err := options.validateRetriever(def); err != nil {
 				return nil, err
 			}
 		default:
@@ -93,6 +93,12 @@ func consumeSnapshotEnrichers(definitions []json.RawMessage, disabled bool) ([]j
 		}
 	}
 	return remaining, nil
+}
+func (opts Options) validateRetriever(def geolocation.Definition) error {
+	if def.Enricher == tagEnricherClass && opts.DisableTagRetriever || def.Enricher == userEnricherClass && opts.DisableUserStoreRetriever {
+		return nil
+	}
+	return validateRetriever(def)
 }
 func validateRetriever(def geolocation.Definition) error {
 	key := "tagRetrieverClassName"
@@ -130,7 +136,7 @@ func compileContextEnrichers(doc *snapshot.ServicePolicies, state, previous *gen
 	geoStages := locations.Enrichers()
 	geoIndex := 0
 	var stages []requestprocessor.ContextEnricher
-	userSources, err := active.userStoreSources()
+	userSources, err := active.userStoreSources(state.options.DisableUserStoreRetriever)
 	if err != nil {
 		return nil, err
 	}
@@ -143,7 +149,7 @@ func compileContextEnrichers(doc *snapshot.ServicePolicies, state, previous *gen
 			return nil, err
 		}
 		if def.Enricher == tagEnricherClass || def.Enricher == userEnricherClass {
-			if err := validateRetriever(def); err != nil {
+			if err := state.options.validateRetriever(def); err != nil {
 				return nil, err
 			}
 		}
@@ -153,7 +159,9 @@ func compileContextEnrichers(doc *snapshot.ServicePolicies, state, previous *gen
 			geoIndex++
 		case tagEnricherClass:
 			stage := tagStage{state.enricher}
-			if path, file := tagFile(def); file {
+			if state.options.DisableTagRetriever {
+				stage = state.materializedTagStage()
+			} else if path, file := tagFile(def); file {
 				stage, err = state.fileTagStage(path, doc.ServiceDef.ServiceDef, files)
 				if err != nil {
 					return nil, err
@@ -173,12 +181,16 @@ func compileContextEnrichers(doc *snapshot.ServicePolicies, state, previous *gen
 		}
 	}
 	implicitTags := !hasTags && active.implicitTags
-	state.tagsCanEnrich = hasTags || implicitTags
-	state.usesAdminTags = state.usesAdminTags || implicitTags
+	state.requiresTagSource = (hasTags || implicitTags) && !state.options.DisableTagRetriever
+	state.usesAdminTags = state.usesAdminTags || (implicitTags && !state.options.DisableTagRetriever)
 	// Existing offline snapshots may supply ServiceTags directly without a Java
 	// retriever definition. Keep that explicit installation API working.
 	if implicitTags && state.enricher != nil {
-		stages = append([]requestprocessor.ContextEnricher{tagStage{state.enricher}}, stages...)
+		stage := tagStage{state.enricher}
+		if state.options.DisableTagRetriever {
+			stage = state.materializedTagStage()
+		}
+		stages = append([]requestprocessor.ContextEnricher{stage}, stages...)
 	}
 	if userIndex == 0 && active.implicitUsers {
 		users, _, err := state.userStoreForSource(userSources[0])

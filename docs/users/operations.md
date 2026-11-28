@@ -90,6 +90,8 @@ docker compose --profile pdp run --rm pdp -h
 | `-fallback-supported` | Вернуть NOT_DETERMINED там, где включён штатный fallback |
 | `-disable-custom-conditions` | По умолчанию `false`. Пропустить условия политик и записей |
 | `-disable-context-enrichers` | С `3df4178`. По умолчанию `false`. `true` отключает объявленные обработчики контекста |
+| `-disable-tag-retriever` | По умолчанию `false`. Остановить автоматическое получение назначений тегов |
+| `-disable-userstore-retriever` | По умолчанию `false`. Остановить автоматическое получение пользовательских атрибутов |
 | `-disable-role-resolution` | По умолчанию `true`. `false` раскрывает роли в ACL |
 | `-disable-tag-policy-evaluation` | По умолчанию `false`. Влияет на построение тегового репозитория |
 | `-audit-file` | JSON Lines аудит. `-` означает stdout |
@@ -102,6 +104,20 @@ docker compose --profile pdp run --rm pdp -h
 При `-disable-tag-policy-evaluation` полная загрузка/восстановление пропускает теговый репозиторий и объявленные в нём enrichers. В Ranger 2.9.0 последующая дельта создания теговой политики может включить её применение. Следующий полный restart с тем же флагом опять её пропустит. Обработчик тегов в определении самого ресурса имеет отдельный жизненный цикл. [Эталонные стадии](../../testdata/greenplum/evaluator-state/tag-repository.json)
 
 Срез `3df4178` поддерживает штатное свойство `ranger.plugin.greenplum.policyengine.option.disable.context.enrichers` через `-disable-context-enrichers`. Оно отключает объявленные обработчики контекста в ресурсном и теговом сервисах. Для одного объявления задаётся `"IsEnabled": "false"` в `enricherOptions`. Сравнение не учитывает регистр и сохраняет пробелы. Значение `"FaLsE"` отключает обработчик. Значение `" false "` оставляет его включённым. Это влияет на теги, пользовательские атрибуты и геолокацию. [Проверка переключений](../../internal/policystore/provider_switch_test.go)
+
+### Фиксированные снимки без автоматических загрузчиков
+
+Оба CLI принимают `-disable-tag-retriever` и `-disable-userstore-retriever`. Они соответствуют свойствам Ranger `ranger.plugin.greenplum.policyengine.option.disable.tag.retriever` и `ranger.plugin.greenplum.policyengine.option.disable.userstore.retriever`. Оба значения по умолчанию — `false`.
+
+При включении флага соответствующий обработчик продолжает обогащать запрос из явно переданного снимка. Автоматическое чтение его источника останавливается. Назначения можно передать через `-tags`, атрибуты через `-userstore` или авторитетный online-файл `-userstore-source-file`. В программном интерфейсе используются `Documents.Tags` и материализованный `Documents.UserStore`. При восстановлении кеша сохраняется происхождение документа. Ранее автоматически полученный документ не становится ручным из-за смены флага.
+
+Следующая команда выбирает ту же маску `301/17` с явно переданными назначениями.
+
+```sh
+docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies testdata/greenplum/greenplum_transforms.json -tags docs/examples/transform-tags.json -disable-tag-retriever -disable-userstore-retriever -type datamask < docs/examples/mask.json'
+```
+
+Полное отключение обработчиков через `-disable-context-enrichers` или `IsEnabled=false` имеет другую область действия. Эти настройки исключают само объявление обогащения. [Эталон тегов](../../oracle/deltas/TagRetrieverSwitchOracle.java) и [эталон атрибутов](../../oracle/deltas/UserRetrieverSwitchOracle.java) проверяют автоматический источник, пустой или заменённый явный документ и повторный запуск.
 
 ## Входная аутентификация
 

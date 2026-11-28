@@ -77,6 +77,7 @@ public final class Oracle {
         runSuite(MultiSourceUserStoreOracle.class, "fileRoleAndHttpSources");
         runSuite(UserStoreDedupOracle.class, "publicDecisionsAcrossReadersAndCache");
         runSuite(CollectionPoliciesOracle.class, "greenplumCollectionPolicies");
+        runSuite(DirectEvalOracle.class, "greenplumLiteralEvalPolicies");
         runSuite(TestPolicyEngineForDeltas.class, "testPolicyEngine_hdfs_incremental_delete");
         DeltaOracle.capture();
         runSuite(EvaluatorStateOracle.class, "unchangedEvaluatorState");
@@ -85,6 +86,8 @@ public final class Oracle {
         runSuite(TagRepositoryOracle.class, "repositoryTransitions");
         runSuite(TagRepositoryOracle.class, "tagAssignmentsFollowEnricherOwner");
         runSuite(ProviderSwitchOracle.class, "assignmentsAndDecisions");
+        runSuite(TagRetrieverSwitchOracle.class, "automaticAndExplicitAssignments");
+        runSuite(org.apache.ranger.authz.embedded.UserRetrieverSwitchOracle.class, "automaticAndExplicitUserAttributes");
         runSuite(TestPolicyEngine.class, "testPolicyEngine_hdfs_incremental_update_for_wildcard_evaluators");
         SnapshotUpdateOracle.capture("test_policyengine_hdfs_incremental_update_for_wildcard_evaluators.json");
         SnapshotUpdateOracle.capture("greenplum_wildcard_tag_zone_update.json");
@@ -137,6 +140,8 @@ public final class Oracle {
         runSuite(BackreferenceOracle.class, "greenplumMappedPrincipals");
         runSuite(EmptyAssertionOracle.class, "utf16PositionsAndReplacements");
         runSuite(EmptyAssertionOracle.class, "greenplumAssertionPrincipals");
+        runSuite(CanonicalOracle.class, "canonicalClasses");
+        runSuite(CanonicalOracle.class, "greenplumCanonicalPrincipals");
         runSuite(GeolocationOracle.class, "localLookupAndReload");
         runSuite(org.apache.ranger.authz.embedded.PermissionsOracle.class, "resourcePermissions");
         runSuite(org.apache.ranger.authz.embedded.RoleResolutionOracle.class, "summariesFollowEvaluatorLifetime");

@@ -26,6 +26,7 @@ type replacementRule struct {
 	invalid                          bool
 	bmpBoundary                      bool
 	zeroWidth                        *javaZeroWidth
+	canonicalLeaf                    *canonicalLeaf
 	graphemeBoundary, graphemeSearch bool
 }
 
@@ -48,7 +49,7 @@ func newMapper(handlerKey, base string, config map[string]*string) (*mapper, err
 	if value := config[RegexSeparator]; value != nil {
 		separator = *value
 	}
-	parserSource, _, _, _, _, err := javaPattern("s" + separator + "([^" + separator + "]*)" + separator + "([^" + separator + "]*)" + separator + "(g)?")
+	parserSource, _, err := javaPattern("s" + separator + "([^" + separator + "]*)" + separator + "([^" + separator + "]*)" + separator + "(g)?")
 	if err != nil {
 		if errors.Is(err, ErrUnsupportedRegex) {
 			return nil, err
@@ -164,6 +165,9 @@ func (rule replacementRule) replace(value string, all bool) (string, error) {
 	if nonBMP && rule.zeroWidth != nil {
 		return rule.replaceUTF16Assertions(value, all)
 	}
+	if nonBMP && rule.canonicalLeaf != nil {
+		return rule.canonicalLeaf.replace(value, rule.replacement, all)
+	}
 	match, err := rule.regex.FindStringMatch(value)
 	if err != nil {
 		return "", err
@@ -206,40 +210,60 @@ func (rule replacementRule) replace(value string, all bool) (string, error) {
 }
 
 func javaReplacement(text string, match *regexp2.Match, names map[string]int, count int) (string, error) {
+	if !strings.ContainsAny(text, `\$`) {
+		return text, nil
+	}
 	var result strings.Builder
+	err := emitJavaReplacement(text, names, count, func(s string) { result.WriteString(s) }, func(group int) bool {
+		capture := match.GroupByNumber(group)
+		if capture == nil {
+			return false
+		}
+		result.WriteString(capture.String())
+		return true
+	})
+	if err != nil {
+		return "", err
+	}
+	return result.String(), nil
+}
+
+func emitJavaReplacement(text string, names map[string]int, count int, writeLiteral func(string), writeGroup func(int) bool) error {
+	var literal strings.Builder
+
 	for index := 0; index < len(text); index++ {
 		switch text[index] {
 		case '\\':
 			index++
 			if index == len(text) {
-				return "", errReplacement
+				return errReplacement
 			}
-			result.WriteByte(text[index])
+			literal.WriteByte(text[index])
 		case '$':
 			index++
 			if index == len(text) {
-				return "", errReplacement
+				return errReplacement
 			}
 			group := -1
 			if text[index] == '{' {
 				end := strings.IndexByte(text[index+1:], '}')
 				if end < 0 {
-					return "", errReplacement
+					return errReplacement
 				}
 				name := text[index+1 : index+1+end]
 				var ok bool
 				group, ok = names[name]
 				if !ok {
-					return "", errReplacement
+					return errReplacement
 				}
 				index += end + 1
 			} else {
 				if text[index] < '0' || text[index] > '9' {
-					return "", errReplacement
+					return errReplacement
 				}
 				group = int(text[index] - '0')
 				if group > count {
-					return "", errReplacement
+					return errReplacement
 				}
 				for index+1 < len(text) && text[index+1] >= '0' && text[index+1] <= '9' {
 					candidate := group*10 + int(text[index+1]-'0')
@@ -250,16 +274,17 @@ func javaReplacement(text string, match *regexp2.Match, names map[string]int, co
 					index++
 				}
 			}
-			captured := match.GroupByNumber(group)
-			if captured == nil {
-				return "", errReplacement
+			writeLiteral(literal.String())
+			literal.Reset()
+			if !writeGroup(group) {
+				return errReplacement
 			}
-			result.WriteString(captured.String())
 		default:
-			result.WriteByte(text[index])
+			literal.WriteByte(text[index])
 		}
 	}
-	return result.String(), nil
+	writeLiteral(literal.String())
+	return nil
 }
 
 func validGroupName(name string) bool {

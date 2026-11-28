@@ -16,6 +16,10 @@ func TestGreenplumAssertionPrincipals(t *testing.T) {
 	checkMappedPrincipals(t, "assertion_access.json")
 }
 
+func TestGreenplumCanonicalPrincipals(t *testing.T) {
+	checkMappedPrincipals(t, "canonical_access.json")
+}
+
 func checkMappedPrincipals(t *testing.T, fixtureName string) {
 	t.Helper()
 	raw, err := os.ReadFile("../../testdata/greenplum/requestprocessor/" + fixtureName)

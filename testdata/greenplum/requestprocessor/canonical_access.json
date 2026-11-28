@@ -1,0 +1,36 @@
+{
+  "serviceName":"gpdb_dev",
+  "policyVersion":1,
+  "serviceDef":{
+    "name":"greenplum",
+    "resources":[{"itemId":1,"name":"database","type":"string","level":1,"isValidLeaf":true}],
+    "accessTypes":[{"itemId":1,"name":"select"}]
+  },
+  "serviceConfig":{
+    "ranger.plugins.conf.mapping.username.handler":"org.apache.ranger.ugsyncutil.transform.RegEx",
+    "ranger.plugins.conf.mapping.regex.separator":"~",
+    "ranger.plugins.conf.mapping.username.regex":"s~^(?c:[é])$~accent_reader~",
+    "ranger.plugins.conf.mapping.username.regex.1":"s~^(?c)Å$~literal_reader~",
+    "ranger.plugins.conf.mapping.username.regex.2":"s~^(?c:[각])$~hangul_reader~",
+    "ranger.plugins.conf.mapping.username.regex.3":"s~^(?c:[ÅǺ])(?-c:\\p{M})$~prefix_reader~"
+  },
+  "policies":[{
+    "id":290021,"version":1,"name":"canonical principal readers","isAuditEnabled":true,
+    "resources":{"database":{"values":["orders"]}},
+    "policyItems":[{"users":["accent_reader","literal_reader","hangul_reader","prefix_reader"],"accesses":[{"type":"select","isAllowed":true}]}]
+  }],
+  "tests":[
+    {"principal":"é","effective":"accent_reader","policyId":290021},
+    {"principal":"é","effective":"accent_reader","policyId":290021},
+    {"principal":"ȩ́","effective":"ȩ́","policyId":-1},
+    {"principal":"Å","effective":"literal_reader","policyId":290021},
+    {"principal":"Å","effective":"Å","policyId":-1},
+    {"principal":"Å","effective":"Å","policyId":-1},
+    {"principal":"각","effective":"hangul_reader","policyId":290021},
+    {"principal":"각","effective":"hangul_reader","policyId":290021},
+    {"principal":"각","effective":"hangul_reader","policyId":290021},
+    {"principal":"Ǻ","effective":"prefix_reader","policyId":290021},
+    {"principal":"Ǻ","effective":"Ǻ","policyId":-1},
+    {"principal":"😀é","effective":"😀é","policyId":-1}
+  ]
+}

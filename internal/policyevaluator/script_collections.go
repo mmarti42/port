@@ -93,43 +93,69 @@ func collectionCallSites(name, source string) collectionSites {
 		if err != nil {
 			return sites
 		}
-		seen := map[ast.Node]bool{}
-		var walk func(reflect.Value)
-		walk = func(v reflect.Value) {
-			switch v.Kind() {
-			case reflect.Interface, reflect.Pointer:
-				if v.IsNil() {
+		walkScriptNodes(p, func(n ast.Node) {
+			if c, ok := n.(*ast.CallExpression); ok && len(c.ArgumentList) > 0 {
+				sites[p.File.Position(int(c.LeftParenthesis)-p.File.Base())] = c.ArgumentList[0]
+			}
+		})
+		return sites
+	})
+}
+
+func callsEval(name, source string) bool {
+	p, err := parser.ParseFile(nil, name, source, 0, parser.WithDisableSourceMaps)
+	if err != nil {
+		return false
+	}
+	return hasDirectEval(p)
+}
+
+func hasDirectEval(p *ast.Program) bool {
+	found := false
+	walkScriptNodes(p, func(n ast.Node) {
+		if c, ok := n.(*ast.CallExpression); ok {
+			if id, ok := c.Callee.(*ast.Identifier); ok && id.Name.String() == "eval" {
+				found = true
+			}
+		}
+	})
+	return found
+}
+
+func walkScriptNodes(p *ast.Program, visit func(ast.Node)) {
+	seen := map[ast.Node]bool{}
+	var walk func(reflect.Value)
+	walk = func(v reflect.Value) {
+		switch v.Kind() {
+		case reflect.Interface, reflect.Pointer:
+			if v.IsNil() {
+				return
+			}
+			if v.Kind() == reflect.Pointer {
+				n, ok := v.Interface().(ast.Node)
+				if !ok || seen[n] {
 					return
 				}
-				if v.Kind() == reflect.Pointer {
-					n, ok := v.Interface().(ast.Node)
-					if !ok || seen[n] {
-						return
-					}
-					seen[n] = true
-					if c, ok := n.(*ast.CallExpression); ok && len(c.ArgumentList) > 0 {
-						sites[p.File.Position(int(c.LeftParenthesis)-p.File.Base())] = c.ArgumentList[0]
-					}
-				}
-				walk(v.Elem())
-			case reflect.Slice:
-				for i := 0; i < v.Len(); i++ {
-					walk(v.Index(i))
-				}
-			case reflect.Struct:
-				if v.Type().PkgPath() != "github.com/dop251/goja/ast" {
-					return
-				}
-				for i := 0; i < v.NumField(); i++ {
-					if v.Field(i).CanInterface() {
-						walk(v.Field(i))
-					}
+				seen[n] = true
+				visit(n)
+			}
+			walk(v.Elem())
+		case reflect.Slice:
+			for i := 0; i < v.Len(); i++ {
+				walk(v.Index(i))
+			}
+		case reflect.Struct:
+			if v.Type().PkgPath() != "github.com/dop251/goja/ast" {
+				return
+			}
+			for i := 0; i < v.NumField(); i++ {
+				if v.Field(i).CanInterface() {
+					walk(v.Field(i))
 				}
 			}
 		}
-		walk(reflect.ValueOf(p.Body))
-		return sites
-	})
+	}
+	walk(reflect.ValueOf(p.Body))
 }
 
 func (c *scriptContext) groupKeyMode(source string) map[string]any {

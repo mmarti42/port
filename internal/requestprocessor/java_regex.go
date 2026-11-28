@@ -15,9 +15,13 @@ func compileJavaRule(pattern string, whole bool) (replacementRule, error) {
 		// replacements are handled by replaceGraphemeBoundaries.
 		sourcePattern = "^"
 	}
-	source, names, groups, bmpBoundary, hasGrapheme, err := javaPattern(sourcePattern)
+	source, parser, err := javaPattern(sourcePattern)
 	if err != nil {
 		return replacementRule{}, err
+	}
+	var leaf *canonicalLeaf
+	if !whole && parser.canonicalSurrogates && parser.canonicalVersion == 1 && parser.groups == 0 {
+		leaf = parser.standaloneCanonical(pattern, source)
 	}
 	if whole {
 		source = `\A(?:` + source + `)\z`
@@ -29,10 +33,11 @@ func compileJavaRule(pattern string, whole bool) (replacementRule, error) {
 	re.MatchTimeout = time.Second
 	re.CaseInsensitiveBackref = compareJavaBackreference
 	var zeroWidth *javaZeroWidth
-	if !standaloneBoundary && groups == 0 {
+	if !standaloneBoundary && parser.groups == 0 {
 		zeroWidth = compileZeroWidth(pattern, whole)
 	}
-	return replacementRule{pattern: pattern, regex: re, names: names, groups: groups, bmpBoundary: bmpBoundary, zeroWidth: zeroWidth, graphemeBoundary: standaloneBoundary && !whole, graphemeSearch: hasGrapheme && !whole}, nil
+	checkSearch := parser.graphemeVersion > 0 || parser.canonicalSurrogates && leaf == nil
+	return replacementRule{pattern: pattern, regex: re, names: parser.names, groups: parser.groups, bmpBoundary: parser.bmpBoundary, zeroWidth: zeroWidth, canonicalLeaf: leaf, graphemeBoundary: standaloneBoundary && !whole, graphemeSearch: checkSearch && !whole}, nil
 }
 
 // JavaPattern compiles the same Java Pattern dialect as Ranger's name mapper.
@@ -57,6 +62,10 @@ func (p *JavaPattern) Matches(value string) (bool, error) {
 		_, positions, err := p.rule.zeroPositions(value, true)
 		return len(positions) != 0, err
 	}
+	if p.rule.canonicalLeaf != nil && nonBMP {
+		_, hits := p.rule.canonicalLeaf.search(value, true)
+		return len(hits) > 0, nil
+	}
 	if !p.rule.graphemeSearch || !nonBMP {
 		return p.rule.regex.MatchString(value)
 	}
@@ -77,6 +86,15 @@ func (p *JavaPattern) Find(value string) (string, bool, error) {
 	if p.rule.zeroWidth != nil && nonBMP {
 		_, positions, err := p.rule.zeroPositions(value, true)
 		return "", len(positions) != 0, err
+	}
+	if p.rule.canonicalLeaf != nil && nonBMP {
+		units, hits := p.rule.canonicalLeaf.search(value, true)
+		if len(hits) == 0 {
+			return "", false, nil
+		}
+		hit := hits[0]
+		result, err := checkedUTF16(units[hit.from:hit.to])
+		return result, err == nil, err
 	}
 	match, err := p.rule.regex.FindStringMatch(value)
 	if err == nil && p.rule.graphemeSearch && nonBMP {

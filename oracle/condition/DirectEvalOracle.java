@@ -1,0 +1,89 @@
+package org.apache.ranger.plugin.policyengine;
+
+import static org.junit.Assert.assertEquals;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Properties;
+import org.apache.ranger.authz.embedded.RangerEmbeddedAuthorizer;
+import org.apache.ranger.authz.model.RangerAuthzRequest;
+import org.junit.Test;
+
+public class DirectEvalOracle {
+  @Test
+  public void greenplumLiteralEvalPolicies() throws Exception {
+    var json = new ObjectMapper();
+    var cases = json.readTree(Path.of("/fixtures/requestscripts/direct-eval.json").toFile());
+    var snapshot =
+        (ObjectNode) json.readTree(Path.of("/fixtures/greenplum_programs.json").toFile());
+    ObjectNode policy = (ObjectNode) snapshot.path("policies").get(0);
+    ArrayNode policies = snapshot.putArray("policies");
+    ArrayNode defs = (ArrayNode) snapshot.at("/serviceDef/policyConditions");
+    for (boolean enabled : new boolean[] {false, true}) {
+      ObjectNode def = ((ObjectNode) defs.get(0)).deepCopy();
+      def.put("name", "eval_json_" + enabled);
+      def.putObject("evaluatorOptions").put("enableJsonCtx", String.valueOf(enabled));
+      defs.add(def);
+    }
+    for (int i = 0; i < cases.size(); i++) {
+      JsonNode row = cases.get(i);
+      ObjectNode p = policy.deepCopy().put("id", 2000 + i).put("name", row.path("name").asText());
+      ((ArrayNode) p.at("/resources/database/values")).removeAll().add("literal_" + i);
+      ((ArrayNode) p.at("/policyItems/0/conditions/0/values"))
+          .removeAll()
+          .add(row.path("script").asText());
+      if (row.has("json")) {
+        ((ObjectNode) p.at("/policyItems/0/conditions/0"))
+            .put("type", "eval_json_" + row.get("json").asBoolean());
+      }
+      policies.add(p);
+    }
+    snapshot.remove("tests");
+    String service = snapshot.path("serviceName").asText();
+    Path dir = Files.createTempDirectory(Path.of("/oracle/resources"), "literal-eval-");
+    json.writeValue(dir.resolve(service + ".json").toFile(), snapshot);
+    for (String suffix : new String[] {"_roles", "_tag", "_userstore"})
+      Files.writeString(dir.resolve(service + suffix + ".json"), "{}");
+    var config = new Properties();
+    config.setProperty("ranger.authz.init.services", service);
+    config.setProperty("ranger.authz.service." + service + ".servicetype", "greenplum");
+    config.setProperty(
+        "ranger.authz.default.policy.source.impl",
+        "org.apache.ranger.admin.client.EmbeddedResourcePolicySource");
+    config.setProperty(
+        "ranger.authz.default.policy.source.embedded_resource.path", "/" + dir.getFileName());
+    config.setProperty("ranger.authz.audit.is.enabled", "false");
+    var authorizer = new RangerEmbeddedAuthorizer(config);
+    try {
+      authorizer.init();
+      var differences = new ArrayList<String>();
+      for (int i = 0; i < cases.size(); i++) {
+        var row = cases.get(i);
+        var req = json.createObjectNode();
+        req.putObject("user").put("name", "alice").putArray("groups").add("staff");
+        var access = req.putObject("access").put("action", "alice");
+        access.putObject("resource").put("name", "database:literal_" + i);
+        access.putArray("permissions").add("select");
+        var ctx = req.putObject("context").put("serviceName", service);
+        if (row.has("code")) ctx.putObject("additionalInfo").put("code", row.get("code").asText());
+        var wire = json.readValue(json.writeValueAsBytes(req), RangerAuthzRequest.class);
+        JsonNode result = json.valueToTree(authorizer.authorize(wire));
+        boolean allow = row.path("allow").asBoolean();
+        String name = row.path("name").asText();
+        if (!(allow ? "ALLOW" : "DENY").equals(result.path("decision").asText())
+            || result.at("/permissions/select/access/policy/id").asInt()
+                != (allow ? i + 2000 : -1)) {
+          differences.add(name + " -> " + result);
+        }
+      }
+      assertEquals(String.join("\n", differences), 0, differences.size());
+    } finally {
+      authorizer.close();
+    }
+  }
+}

@@ -56,6 +56,8 @@ func run(ctx context.Context, args []string) error {
 	disableCustomConditions := flags.Bool("disable-custom-conditions", false, "disable Ranger custom policy and item condition evaluators")
 	disableTagPolicies := flags.Bool("disable-tag-policy-evaluation", false, "disable the Ranger tag policy repository on full policy loads")
 	disableContext := flags.Bool("disable-context-enrichers", false, "disable Ranger request context enrichment")
+	disableTagRetriever := flags.Bool("disable-tag-retriever", false, "disable automatic tag retrieval and accept explicit tag assignments")
+	disableUserRetriever := flags.Bool("disable-userstore-retriever", false, "disable automatic user-store retrieval and accept explicit user attributes")
 	onlyGroups := flags.Bool("use-only-ranger-groups", false, "when using Ranger groups, replace request groups")
 	normalizeNames := flags.Bool("name-transformation", false, "apply built-in name case and RegEx mappings from serviceConfig")
 	emailNames := flags.Bool("convert-email-to-user", false, "map email through Ranger user store, falling back to its local part")
@@ -153,6 +155,8 @@ func run(ctx context.Context, args []string) error {
 	options.DisableCustomConditions = *disableCustomConditions
 	options.DisableTagPolicyEvaluation = *disableTagPolicies
 	options.DisableContextEnrichers = *disableContext
+	options.DisableTagRetriever = *disableTagRetriever
+	options.DisableUserStoreRetriever = *disableUserRetriever
 	options.SuperUsers, options.SuperGroups = names(*su), names(*sg)
 	options.DefaultServiceForType = *defaultService
 	options.ResolveACLRoles = !*disableRoleResolution

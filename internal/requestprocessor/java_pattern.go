@@ -7,16 +7,22 @@ import (
 	"unicode/utf16"
 )
 
-type javaFlags struct{ insensitive, unicodeCase, unicodeClass, dotAll, multiline, unix, comments bool }
+type javaFlags struct{ insensitive, unicodeCase, unicodeClass, dotAll, multiline, unix, comments, canonical bool }
 type patternParser struct {
-	input                           []rune
-	index, groups                   int
-	names                           map[string]int
-	flags                           javaFlags
-	bmpBoundary                     bool
-	unicodeBackrefs                 map[int]bool
-	variableVersion, backrefVersion int
-	graphemeVersion                 int
+	input                                []rune
+	index, groups                        int
+	names                                map[string]int
+	flags                                javaFlags
+	bmpBoundary                          bool
+	unicodeBackrefs                      map[int]bool
+	variableVersion, backrefVersion      int
+	graphemeVersion                      int
+	canonicalVersion                     int
+	canonicalSurrogates                  bool
+	lastCanonicalAtom                    string
+	lastCanonicalSet                     runeSet
+	lastCanonicalStart, lastCanonicalEnd int
+	negativeProperty                     bool
 }
 type patternAtom struct {
 	regex          string
@@ -25,7 +31,7 @@ type patternAtom struct {
 	set            runeSet
 }
 
-func javaPattern(pattern string) (string, map[string]int, int, bool, bool, error) {
+func javaPattern(pattern string) (string, *patternParser, error) {
 	input := []rune(expandJavaQuotes(pattern))
 	p := &patternParser{input: input, names: make(map[string]int), unicodeBackrefs: make(map[int]bool)}
 	result, err := p.expression(false)
@@ -36,7 +42,7 @@ func javaPattern(pattern string) (string, map[string]int, int, bool, bool, error
 		p = &patternParser{input: input, names: make(map[string]int), unicodeBackrefs: p.unicodeBackrefs}
 		result, err = p.expression(false)
 	}
-	return result, p.names, p.groups, p.bmpBoundary, p.graphemeVersion > 0, err
+	return result, p, err
 }
 func expandJavaQuotes(pattern string) string {
 	var result strings.Builder
@@ -184,6 +190,7 @@ func (p *patternParser) sequence() (string, error) {
 	return result.String(), nil
 }
 func (p *patternParser) atom() (patternAtom, error) {
+	start := p.index
 	cp := p.take()
 	switch cp {
 	case '(':
@@ -191,7 +198,10 @@ func (p *patternParser) atom() (patternAtom, error) {
 	case '[':
 		p.index--
 		set, err := p.class()
-		return setAtom(set), err
+		if p.flags.canonical {
+			p.lastCanonicalStart, p.lastCanonicalEnd = start, p.index
+		}
+		return p.propertyAtom(set, true), err
 	case '.':
 		set := span(0, 0x10ffff)
 		if !p.flags.dotAll {
@@ -215,7 +225,12 @@ func (p *patternParser) atom() (patternAtom, error) {
 	case '$':
 		return patternAtom{regex: p.endAnchor(p.flags.multiline)}, nil
 	case '\\':
-		return p.escape(false)
+		version := p.canonicalVersion
+		atom, err := p.escape(false)
+		if version != p.canonicalVersion {
+			p.lastCanonicalStart, p.lastCanonicalEnd = start, p.index
+		}
+		return atom, err
 	case '*', '+', '?', '{':
 		return patternAtom{}, fmt.Errorf("dangling Java quantifier")
 	case -1:
@@ -311,7 +326,7 @@ func (p *patternParser) group() (patternAtom, error) {
 				case 'x':
 					p.flags.comments = enable
 				case 'c':
-					return patternAtom{}, fmt.Errorf("%w: canonical equivalence", ErrUnsupportedRegex)
+					p.flags.canonical = enable
 				default:
 					return patternAtom{}, fmt.Errorf("invalid Java inline flags")
 				}
@@ -323,12 +338,27 @@ func (p *patternParser) group() (patternAtom, error) {
 		prefix = "?<" + strconv.Itoa(p.groups) + ">"
 	}
 	beforeGroups, beforeVariables, beforeRefs, beforeGraphemes := p.groups, p.variableVersion, p.backrefVersion, p.graphemeVersion
+	beforeCanonical := p.canonicalVersion
+	beforeSurrogates := p.canonicalSurrogates
+	bodyStart := p.index
 	body, err := p.expression(true)
 	p.flags = saved
 	if err != nil {
 		return patternAtom{}, err
 	}
 	if prefix == "?<=" || prefix == "?<!" {
+		if p.canonicalVersion != beforeCanonical {
+			// The JDK assigns min width one and max width zero to a single
+			// NFCCharProperty. Behind's search interval is therefore empty.
+			if p.canonicalVersion == beforeCanonical+1 && p.canonicalBetweenLiterals(bodyStart, p.index-1) {
+				p.canonicalVersion, p.canonicalSurrogates = beforeCanonical, beforeSurrogates
+				if prefix == "?<!" {
+					return patternAtom{regex: "(?=)"}, nil
+				}
+				return patternAtom{regex: "(?!)"}, nil
+			}
+			return patternAtom{}, fmt.Errorf("%w: canonical character class in Java lookbehind", ErrUnsupportedRegex)
+		}
 		if p.graphemeVersion != beforeGraphemes {
 			return patternAtom{}, fmt.Errorf("%w: Java grapheme in lookbehind", ErrUnsupportedRegex)
 		}
@@ -480,9 +510,10 @@ func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 		}
 		set, err := propertySet(name.String(), p.flags)
 		if cp == 'P' {
+			p.negativeProperty = true
 			set = complement(set)
 		}
-		return setAtom(set), err
+		return p.propertyAtom(set, !inClass), err
 	}
 	if cp >= '1' && cp <= '9' && !inClass {
 		p.backrefVersion++

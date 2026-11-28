@@ -9,7 +9,10 @@ import (
 	"time"
 
 	"github.com/dop251/goja"
+	"github.com/dop251/goja/ast"
+	"github.com/dop251/goja/parser"
 	"github.com/mmarti42/port/internal/model"
+	"github.com/mmarti42/port/internal/scriptcheck"
 )
 
 // RangerScriptConditionEvaluator uses the first condition value as a JavaScript
@@ -84,6 +87,14 @@ type compiledScript struct {
 }
 
 func compileScript(name, source string) (*compiledScript, error) {
+	return compileScriptWith(name, source, nil)
+}
+
+func mayCallEval(source string) bool {
+	return strings.Contains(source, "eval") || strings.Contains(source, "\\u")
+}
+
+func compileScriptWith(name, source string, checker *scriptcheck.Checker) (*compiledScript, error) {
 	source = PrepareScript(source)
 	if strings.Contains(source, ".intersects(") {
 		source = `if (!Array.prototype.intersects) Object.defineProperty(Array.prototype, 'intersects', {
@@ -92,7 +103,25 @@ func compileScript(name, source string) (*compiledScript, error) {
 		  }
 		});` + source
 	}
-	code, err := compileHostComparisons(name, source)
+	var code *goja.Program
+	var err error
+	if checker != nil || mayCallEval(source) {
+		p, parseErr := parser.ParseFile(nil, name, source, 0, parser.WithDisableSourceMaps)
+		if parseErr != nil {
+			return nil, parseErr
+		}
+		if checker == nil && hasDirectEval(p) {
+			checker = scriptcheck.New(true)
+		}
+		if checker != nil {
+			if err := checker.Validate(p, true); err != nil {
+				return nil, err
+			}
+		}
+		code, err = compileRangerAST(p)
+	} else {
+		code, err = compileHostComparisons(name, source)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -237,7 +266,14 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 	ctor := vm.Get("Function").ToObject(vm)
 	ctx.functionConstructor = ctor
 	_ = ctor.Get("prototype").ToObject(vm).DefineDataProperty("constructor", blockDynamic, goja.FLAG_FALSE, goja.FLAG_FALSE, goja.FLAG_FALSE)
-	_ = vm.Set("eval", blockDynamic)
+	vm.SetParserOptions(parser.WithDisableSourceMaps)
+	vm.SetEvalGuard(func(source goja.String, direct bool, body *ast.Program) error {
+		if !direct || body == nil || !source.StrictEquals(vm.ToValue(body.File.Source())) {
+			ctx.err = fmt.Errorf("dynamically compiled policy code is unsupported")
+			return ctx.err
+		}
+		return nil
+	})
 	_ = vm.Set("Function", blockDynamic)
 	users := request.UserStore
 	badUsers := users != nil && (users.UserAttrMapping == nil || len(request.UserGroups) > 0 && users.GroupAttrMapping == nil)

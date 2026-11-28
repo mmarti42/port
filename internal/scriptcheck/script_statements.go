@@ -1,4 +1,4 @@
-package policystore
+package scriptcheck
 
 import (
 	"errors"
@@ -176,6 +176,9 @@ func (c scriptCheck) memberAssignment(base, key, value ast.Expression) (valueKin
 }
 
 func (c scriptCheck) declare(target ast.BindingTarget, kind valueKind, varScoped bool) error {
+	if c.evalTop && varScoped {
+		return errors.New("var declarations in direct eval have different scope in Ranger Rhino")
+	}
 	id, ok := target.(*ast.Identifier)
 	if !ok {
 		if !c.portable(kind) {
@@ -217,6 +220,7 @@ func (c scriptCheck) function(params *ast.ParameterList, body ast.ConciseBody, n
 	child := c.child()
 	child.scope.function = true
 	child.inFunction = true
+	child.evalTop = false
 	child.scope.vars["arguments"] = scalarList
 	if name != nil {
 		if err := child.declare(name, localFunction, false); err != nil {
@@ -337,6 +341,9 @@ func (c scriptCheck) statements(body []ast.Statement) (valueKind, error) {
 	for _, s := range body {
 		switch decl := s.(type) {
 		case *ast.FunctionDeclaration:
+			if c.evalTop {
+				return void, errors.New("function declarations in direct eval require Rhino declaration semantics")
+			}
 			if err := c.declare(decl.Function.Name, localFunction, false); err != nil {
 				return void, err
 			}
@@ -349,6 +356,9 @@ func (c scriptCheck) statements(body []ast.Statement) (valueKind, error) {
 				}
 			}
 		case *ast.LexicalDeclaration:
+			if c.evalTop {
+				return void, errors.New("lexical declarations in direct eval have different scope in Ranger Rhino")
+			}
 			for _, b := range decl.List {
 				if id, ok := b.Target.(*ast.Identifier); ok {
 					if err := c.declare(id, jsValue, false); err != nil {

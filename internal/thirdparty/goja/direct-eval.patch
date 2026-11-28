@@ -1,0 +1,175 @@
+--- a/ast/node.go
++++ b/ast/node.go
+@@ -115,6 +115,9 @@
+ 		LeftParenthesis  file.Idx
+ 		ArgumentList     []Expression
+ 		RightParenthesis file.Idx
++		// CheckedEval holds a direct eval's literal AST validated by a host.
++		// The JavaScript parser never populates this field.
++		CheckedEval *Program
+ 	}
+ 
+ 	ConditionalExpression struct {
+--- a/builtin_function.go
++++ b/builtin_function.go
+@@ -35,7 +35,7 @@
+ 	}
+ 	sb.WriteString(asciiString("\n})"))
+ 
+-	ret := r.toObject(r.eval(sb.String(), false, false))
++	ret := r.toObject(r.eval(sb.String(), false, false, nil))
+ 	ret.self.setProto(proto, true)
+ 	return ret
+ }
+--- a/compiler_expr.go
++++ b/compiler_expr.go
+@@ -26,8 +26,9 @@
+ 
+ type compiledCallExpr struct {
+ 	baseCompiledExpr
+-	args   []compiledExpr
+-	callee compiledExpr
++	args        []compiledExpr
++	callee      compiledExpr
++	checkedEval *ast.Program
+ 
+ 	isVariadic bool
+ }
+@@ -3168,7 +3169,9 @@
+ 			sc.dynLookup = true
+ 		}
+ 
+-		if e.c.scope.strict {
++		if e.checkedEval != nil && !e.isVariadic && len(e.args) == 1 {
++			e.c.emit(callCheckedEval{body: e.checkedEval, strict: e.c.scope.strict})
++		} else if e.c.scope.strict {
+ 			if e.isVariadic {
+ 				e.c.emit(callEvalVariadicStrict)
+ 			} else {
+@@ -3239,9 +3242,10 @@
+ 	}
+ 
+ 	r := &compiledCallExpr{
+-		args:       args,
+-		callee:     c.compileCallee(v.Callee),
+-		isVariadic: isVariadic,
++		args:        args,
++		callee:      c.compileCallee(v.Callee),
++		checkedEval: v.CheckedEval,
++		isVariadic:  isVariadic,
+ 	}
+ 	r.init(c, v.LeftParenthesis)
+ 	return r
+--- a/runtime.go
++++ b/runtime.go
+@@ -185,6 +185,7 @@
+ 	now             Now
+ 	_collator       *collate.Collator
+ 	parserOptions   []parser.Option
++	evalGuard       func(source String, direct bool, checked *js_ast.Program) error
+ 
+ 	symbolRegistry map[unistring.String]*Symbol
+ 
+@@ -915,7 +916,19 @@
+ 	return nil
+ }
+ 
+-func (r *Runtime) eval(srcVal String, direct, strict bool) Value {
++// SetEvalGuard controls string eval calls in this Runtime. With a nil guard
++// eval always parses its input normally. A non-nil guard may reject the call,
++// or accept the prevalidated AST attached to a direct call by the host.
++func (r *Runtime) SetEvalGuard(guard func(source String, direct bool, checked *js_ast.Program) error) {
++	r.evalGuard = guard
++}
++
++func (r *Runtime) eval(srcVal String, direct, strict bool, checked *js_ast.Program) Value {
++	if r.evalGuard == nil {
++		checked = nil
++	} else if err := r.evalGuard(srcVal, direct, checked); err != nil {
++		panic(r.NewTypeError(err.Error()))
++	}
+ 	src := escapeInvalidUtf16(srcVal)
+ 	vm := r.vm
+ 	inGlobal := true
+@@ -937,7 +950,14 @@
+ 			funcObj = vm.stack[sb-1]
+ 		}
+ 	}
+-	p, err := r.compile("<eval>", src, strict, inGlobal, r.vm)
++	var p *Program
++	var err error
++	if checked == nil {
++		p, err = r.compile("<eval>", src, strict, inGlobal, r.vm)
++	} else {
++		p, err = compileAST(checked, strict, inGlobal, r.vm)
++		err = r.compileException(err)
++	}
+ 	if err != nil {
+ 		panic(err)
+ 	}
+@@ -964,7 +984,7 @@
+ 		return _undefined
+ 	}
+ 	if str, ok := call.Arguments[0].(String); ok {
+-		return r.eval(str, false, false)
++		return r.eval(str, false, false, nil)
+ 	}
+ 	return call.Arguments[0]
+ }
+@@ -1377,6 +1397,11 @@
+ 
+ func (r *Runtime) compile(name, src string, strict, inGlobal bool, evalVm *vm) (p *Program, err error) {
+ 	p, err = compile(name, src, strict, inGlobal, evalVm, r.parserOptions...)
++	err = r.compileException(err)
++	return
++}
++
++func (r *Runtime) compileException(err error) error {
+ 	if err != nil {
+ 		switch x1 := err.(type) {
+ 		case *CompilerSyntaxError:
+@@ -1389,7 +1414,7 @@
+ 			} // TODO proper message
+ 		}
+ 	}
+-	return
++	return err
+ }
+ 
+ // RunString executes the given string in the global context.
+--- a/vm.go
++++ b/vm.go
+@@ -10,6 +10,7 @@
+ 	"sync/atomic"
+ 	"time"
+ 
++	"github.com/dop251/goja/ast"
+ 	"github.com/dop251/goja/unistring"
+ )
+ 
+@@ -3526,11 +3527,24 @@
+ }
+ 
+ func (vm *vm) callEval(n int, strict bool) {
++	vm.callEvalProgram(n, strict, nil)
++}
++
++type callCheckedEval struct {
++	body   *ast.Program
++	strict bool
++}
++
++func (c callCheckedEval) exec(vm *vm) {
++	vm.callEvalProgram(1, c.strict, c.body)
++}
++
++func (vm *vm) callEvalProgram(n int, strict bool, body *ast.Program) {
+ 	if vm.r.toObject(vm.stack[vm.sp-n-1]) == vm.r.global.Eval {
+ 		if n > 0 {
+ 			srcVal := vm.stack[vm.sp-n]
+ 			if src, ok := srcVal.(String); ok {
+-				ret := vm.r.eval(src, true, strict)
++				ret := vm.r.eval(src, true, strict, body)
+ 				vm.stack[vm.sp-n-2] = ret
+ 			} else {
+ 				vm.stack[vm.sp-n-2] = srcVal
