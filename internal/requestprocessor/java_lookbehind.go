@@ -15,7 +15,7 @@ type lookWidth struct {
 
 func (atom patternAtom) lookWidth() lookWidth {
 	if atom.literal != nil {
-		return lookWidth{min: 1, max: 1, singleChar: true, broad: *atom.literal > 0xffff}
+		return lookWidth{min: 1, max: 1, singleChar: true, broad: requiresSupplementaryNode(*atom.literal)}
 	}
 	if atom.isSet {
 		return lookWidth{min: 1, max: 1, singleChar: true, broad: len(atom.set) > 0 && (atom.set[len(atom.set)-1].hi > 0xffff || len(intersect(atom.set, span(0xd800, 0xdfff))) > 0)}

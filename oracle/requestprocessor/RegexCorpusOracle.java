@@ -16,7 +16,7 @@ import static org.junit.Assert.assertEquals;
 /** Deterministic adversarial/property corpus, evaluated by Ranger's own RegEx. */
 public final class RegexCorpusOracle {
     private static final Gson JSON=new GsonBuilder().disableHtmlEscaping().create();
-    private static final List<String> UNSUPPORTED=List.of("\\uD83D");
+
     public static void main(String[] args)throws Exception {
         Logger logger=(Logger)LoggerFactory.getLogger("org.apache.ranger.ugsyncutil.transform");Level previous=logger.getLevel();logger.setLevel(Level.OFF);
         try(var writer=new OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(Path.of(args[0]))),java.nio.charset.StandardCharsets.UTF_8)){JSON.toJson(generate(),writer);}finally{logger.setLevel(previous);}
@@ -30,9 +30,8 @@ public final class RegexCorpusOracle {
             JsonObject test=element.getAsJsonObject();String actual=transform(test.get("pattern").getAsString(),test.get("replacement").getAsString(),test.get("input").getAsString());
             assertEquals(test.get("pattern")+" "+test.get("input"),test.get("expectedUTF16"),units(actual));
         }
-        // Java can address each UTF-16 code unit of a surrogate pair inside a
-        // lookbehind. The normal UTF-8 identity wire format cannot encode an
-        // isolated half. Keep this explicit boundary even for named escapes.
+        // The same escaped atom behaves differently at a normal code-point
+        // boundary, on an unpaired unit, and inside lookbehind.
         var low = Pattern.compile("\\N{LOW SURROGATES DE00}");
         assertEquals(true, low.matcher("\uDE00").matches());
         assertEquals(false, low.matcher("😀").find());
@@ -51,7 +50,7 @@ public final class RegexCorpusOracle {
         patterns.addAll(List.of("\\N{LATIN CAPITAL LETTER A}","[\\N{LATIN CAPITAL LETTER A}]"));
         patterns.addAll(List.of("\\X","\\b{g}"));
         patterns.add("(?c)a");
-        patterns.addAll(UNSUPPORTED);
+        patterns.add("\\uD83D");
         patterns.addAll(List.of("(?<=(a+))b","(?<=(aa|a))b","(a)(?<=\\1)b"));
         List<String> inputs=new ArrayList<>(List.of("","a","b","ab","aba","aab","abab","aaab","aa","aA","Aa","AA","banana","abcdefabcdef","é","É","éÉ","éé","ı","İ","i","I","k","K","K","ſ","s","ß","ẞ","ßa","ẞa","αΑ","πΠ","a\nb","a\rb","a\r\nb","a\u0085b","a\u2028b","a\u2029b","a\n","a\r\n","abc 123","１２３","\u00a0","\u2007","\u200c","\u0301","a\u0301","_\u0301","😀","a😀b","𐐀𐐨","𐐀\u0301","\n\r\t\f\u000b","é.a #é.a #","-a]b"));
         Random random=new Random(2900);String alphabet="abcAB 09éÉıİkKßẞαπ\n\r\u0301";
@@ -85,7 +84,7 @@ public final class RegexCorpusOracle {
             "\\N{BASIC LATIN 41}", "\\N{NO SUCH NAME}", "\\N{}", "\\N", "\\N{", "[\\N{", "\\N{NO SUCH NAME}a",
             "\\N{HIGH SURROGATES D83D}", "[\\N{LOW SURROGATES DE00}]");
         for (String pattern : patterns) {
-            boolean isolatedSurrogate = pattern.contains("SURROGATES");
+
             for (String input : List.of("AaIıiſ", "ßaẞa", "😀😸😀", "一丁丂七", "가각", "\ue001\ue002", "\udbff\udffd", "")) {
                 for (String replacement : List.of("X", "<$0>")) {
                     JsonObject test = new JsonObject();
@@ -93,15 +92,15 @@ public final class RegexCorpusOracle {
                     test.addProperty("replacement", replacement);
                     test.addProperty("input", input);
                     test.add("expectedUTF16", units(transform(pattern, replacement, input)));
-                    test.addProperty("compatibilityBoundary", isolatedSurrogate ? "pattern" : "");
-                    counts.merge(isolatedSurrogate ? "unsupported" : "matched", 1, Integer::sum);
+                    test.addProperty("compatibilityBoundary", "");
+                    counts.merge("matched", 1, Integer::sum);
                     cases.add(test);
                 }
             }
         }
     }
     private static String boundary(String pattern,String replacement,String input,String mapped) {
-        if(UNSUPPORTED.contains(pattern))return "pattern";
+
         if(pattern.equals("\\b{g}"))return "";
         if(input.codePoints().noneMatch(cp->cp>0xffff))return "";
         if(Set.of("^","$","\\A","\\Z","\\z","\\b","\\B","(?=a)").contains(pattern)) {

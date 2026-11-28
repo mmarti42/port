@@ -181,7 +181,6 @@ func compileContextEnrichers(doc *snapshot.ServicePolicies, state, previous *gen
 		}
 	}
 	implicitTags := !hasTags && active.implicitTags
-	state.requiresTagSource = (hasTags || implicitTags) && !state.options.DisableTagRetriever
 	state.usesAdminTags = state.usesAdminTags || (implicitTags && !state.options.DisableTagRetriever)
 	// Existing offline snapshots may supply ServiceTags directly without a Java
 	// retriever definition. Keep that explicit installation API working.

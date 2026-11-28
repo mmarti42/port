@@ -107,9 +107,8 @@ func (s RangerUserStore) MarshalJSON() ([]byte, error) {
 	return s.marshal(false)
 }
 
-// CacheJSON follows RangerUserStore's Jackson NON_NULL inclusion rule. In
-// particular a null update date is absent in the file, so the no-arg Java
-// constructor supplies a new time when the cache is read.
+// Jackson writes RangerUserStore with NON_EMPTY inclusion. Missing top-level
+// attribute maps stay null after a restart; absent dates use the constructor default.
 func (s RangerUserStore) CacheJSON() ([]byte, error) {
 	return s.marshal(true)
 }
@@ -151,7 +150,9 @@ func (s RangerUserStore) marshal(cache bool) ([]byte, error) {
 		doc["userStoreUpdateTime"] = json.RawMessage(strconv.FormatInt(s.display.created.UnixMilli(), 10))
 	}
 	if cache {
-		maps.DeleteFunc(doc, func(_ string, value json.RawMessage) bool { return bytes.Equal(value, []byte("null")) })
+		maps.DeleteFunc(doc, func(_ string, value json.RawMessage) bool {
+			return bytes.Equal(value, []byte("null")) || bytes.Equal(value, []byte("{}"))
+		})
 	}
 	return json.Marshal(doc)
 }

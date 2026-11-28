@@ -8,6 +8,8 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+
+	"github.com/mmarti42/port/internal/model"
 )
 
 type cachedDocuments struct {
@@ -74,13 +76,25 @@ func (s *Store) RestoreCache() error {
 	return s.installLocked(Documents{Policies: d.Policies, Roles: d.Roles, Tags: d.Tags, UserStore: d.UserStore, MultiUserStores: d.MultiUserStores}, installation{restoring: true, fromAdmin: d.TagsFromAdmin, savedTagFiles: d.TagFiles, savedUserStoreOrigin: d.UserStoreOrigin, publishedUserStores: d.PublishedUserStores, savedUserStoreDigest: d.UserStoreDigest, savedNormalizationRaw: d.NormalizationUserStore, savedNormalizationKey: d.NormalizationSource})
 }
 
-// RangerUserStoreRefresher writes its cache after setRangerUserStore, when
-// the deduplication setting has already determined map and set iteration order.
-func (g *generation) cacheUserStores(previous *generation) error {
+// RangerUserStoreRefresher supplies transient publications to its receiver
+// but skips writing them to disk. A restore can read an existing cache with
+// such a document, including caches saved by an earlier Go PDP.
+func transientUserStore(users *model.RangerUserStore) bool {
+	return users != nil && (users.UserStoreVersion == nil || *users.UserStoreVersion == -1)
+}
+
+// Cache the collection order already published by setRangerUserStore.
+func (g *generation) cacheUserStores(previous *generation, restoring bool) error {
 	var err error
 	d := &g.cached
 	d.PublishedUserStores = true
-	if previous == nil || g.adminUserSource != previous.adminUserSource {
+	if (previous == nil || g.adminUserSource != previous.adminUserSource) && (restoring || !transientUserStore(g.adminUserSource)) {
+		d.UserStoreOrigin = "packet"
+		if g.userStoreFromAdmin {
+			d.UserStoreOrigin = "admin"
+		} else if g.manualUserStore {
+			d.UserStoreOrigin = "materialized"
+		}
 		d.UserStore, d.UserStoreDigest = nil, nil
 		if g.adminUserSource != nil {
 			d.UserStore, err = g.adminUserSource.CacheJSON()
@@ -90,7 +104,9 @@ func (g *generation) cacheUserStores(previous *generation) error {
 			d.UserStoreDigest = bytes.Clone(g.userStoreDigest[:])
 		}
 	}
-	if previous == nil || g.userSource != previous.userSource {
+	fromMulti := g.normalizationKey != "" && g.normalizationKey != "materialized"
+	if (previous == nil || g.userSource != previous.userSource) && (restoring || fromMulti || !transientUserStore(g.userSource)) {
+		d.NormalizationSource = g.normalizationKey
 		d.NormalizationUserStore = nil
 		if g.userSource == g.adminUserSource {
 			d.NormalizationUserStore = d.UserStore

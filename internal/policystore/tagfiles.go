@@ -32,31 +32,73 @@ func tagFile(def geolocation.Definition) (string, bool) {
 // a delta header). A 304 retains the last accepted choice. The ordinary
 // externally supplied ServiceTags contract applies when no retriever is named.
 func (v View) NeedsAdminTags(policies []byte) (bool, error) {
+	plan, err := v.TagDownload(policies)
+	return plan.Needed, err
+}
+
+// TagDownloadPlan describes the next active tag source. The implicit
+// materialized snapshot API has no Java retriever or independent tag cache.
+type TagDownloadPlan struct {
+	Needed        bool // This repository uses the Admin tag endpoint.
+	ExplicitAdmin bool // RangerAdminTagRetriever is present and enabled.
+	CachedAdmin   bool // A full assignment document from Admin exists, even with no tagVersion.
+	NewRetriever  bool // An incoming repository creates a new Java tag refresher.
+}
+
+func (v View) TagDownload(policies []byte) (TagDownloadPlan, error) {
+	var plan TagDownloadPlan
 	if v.disableTagRetriever {
-		return false, nil
+		return plan, nil
 	}
+	var active enricherDefinitions
+	var err error
 	if policies == nil {
-		return v.UsesAdminTags(), nil
+		if v.state == nil {
+			plan.Needed = v.UsesAdminTags()
+			return plan, nil
+		}
+		active, err = documentEnrichers(v.state.policySource, !v.state.suppressImplicitTags, v.disableContextEnrichers)
+	} else {
+		active, err = v.nextEnrichers(policies)
 	}
-	active, err := v.nextEnrichers(policies)
 	if err != nil {
-		return false, err
+		return plan, err
 	}
+	plan.CachedAdmin = v.state != nil && v.state.tagsFromAdmin && v.state.tagSource != nil
 	hasFile := false
 	for _, definitions := range [][]json.RawMessage{active.tag, active.resource} {
 		for _, raw := range definitions {
 			var def geolocation.Definition
 			if err := json.Unmarshal(raw, &def); err != nil {
-				return false, err
+				return plan, err
 			}
 			if _, file := tagFile(def); file {
 				hasFile = true
 			} else if def.Enricher == tagEnricherClass {
-				return true, nil
+				plan.Needed = true
+				class := def.Options["tagRetrieverClassName"]
+				if class != nil && *class == "org.apache.ranger.plugin.contextenricher.RangerAdminTagRetriever" {
+					plan.ExplicitAdmin = true
+				}
 			}
 		}
 	}
-	return active.implicitTags && !hasFile, nil
+	plan.Needed = plan.Needed || active.implicitTags && !hasFile
+	if plan.ExplicitAdmin && policies != nil {
+		var header struct{ PolicyDeltas json.RawMessage }
+		if err := json.Unmarshal(policies, &header); err != nil {
+			return plan, err
+		}
+		plan.NewRetriever = true
+		if v.state != nil && len(header.PolicyDeltas) != 0 && string(header.PolicyDeltas) != "null" {
+			previous, err := v.TagDownload(nil)
+			if err != nil {
+				return plan, err
+			}
+			plan.NewRetriever = !previous.ExplicitAdmin
+		}
+	}
+	return plan, nil
 }
 
 func (v View) UsesAdminTags() bool {

@@ -44,8 +44,12 @@ func TestNamedPatternErrors(t *testing.T) {
 		}
 	}
 	for _, source := range []string{"\\N{HIGH SURROGATES D83D}", "[\\N{LOW SURROGATES DE00}]"} {
-		if _, err := CompileJavaPattern(source, false); !errors.Is(err, ErrUnsupportedRegex) {
-			t.Errorf("%q: expected isolated UTF-16 diagnostic, got %v", source, err)
+		p, err := CompileJavaPattern(source, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, ok, err := p.Find("😀"); ok || err != nil {
+			t.Errorf("%q matched part of a scalar: %v, %v", source, ok, err)
 		}
 	}
 	// Unicode name escapes still reject an invalid UTF-8 identity input.

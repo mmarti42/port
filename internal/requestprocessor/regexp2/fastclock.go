@@ -31,11 +31,11 @@ type fastclock struct {
 	// current and clockEnd can be read via atomic loads.
 	// Reads and writes of other fields require mu to be held.
 	mu      sync.Mutex
-	start   time.Time // Time corresponding to fasttime(0)
-	running bool      // Is a clock updater running?
+	running bool // Is a clock updater running?
 }
 
 var fast fastclock
+var clockStart = time.Now()
 
 // reached returns true if current time is at or past t.
 func (t fasttime) reached() bool {
@@ -44,9 +44,10 @@ func (t fasttime) reached() bool {
 
 // makeDeadline returns a time that is approximately time.Now().Add(d)
 func makeDeadline(d time.Duration) fasttime {
-	// Increase the deadline since the clock we are reading may be
-	// just about to tick forwards.
-	end := fast.current.read() + durationToTicks(d+clockPeriod)
+	// The updater can be asleep or stopped between searches. Its last tick
+	// can be arbitrarily old. Read the monotonic time once per new search;
+	// the hot interpreter loop still checks only an atomic counter.
+	end := durationToTicks(time.Since(clockStart)) + durationToTicks(d) + durationToTicks(clockPeriod)
 
 	// Start or extend clock if necessary.
 	if end > fast.clockEnd.read() {
@@ -59,10 +60,6 @@ func makeDeadline(d time.Duration) fasttime {
 func extendClock(end fasttime) {
 	fast.mu.Lock()
 	defer fast.mu.Unlock()
-
-	if fast.start.IsZero() {
-		fast.start = time.Now()
-	}
 
 	// Extend the running time to cover end as well as a bit of slop.
 	if shutdown := end + durationToTicks(time.Second); shutdown > fast.clockEnd.read() {
@@ -117,7 +114,7 @@ func runClock() {
 		time.Sleep(clockPeriod)
 		fast.mu.Lock()
 
-		newTime := durationToTicks(time.Since(fast.start))
+		newTime := durationToTicks(time.Since(clockStart))
 		fast.current.write(newTime)
 	}
 	fast.running = false

@@ -1,0 +1,33 @@
+{
+  "plain": {
+    "decision": "ALLOW",
+    "permissions": {
+      "select": {
+        "permission": "select",
+        "access": {"decision": "ALLOW", "policy": {"id": 1900, "version": 3}},
+        "dataMask": {"maskType": "MASK_CUSTOM", "maskedValue": "'***'", "policy": {"id": 1901, "version": 3}},
+        "rowFilter": {"filterExpr": "department = 'audit'", "policy": {"id": 1902, "version": 3}}
+      }
+    }
+  },
+  "unassigned": {
+    "decision": "DENY",
+    "permissions": {
+      "select": {
+        "permission": "select",
+        "access": {"decision": "DENY", "policy": {"id": -1}}
+      }
+    }
+  },
+  "assigned": {
+    "decision": "ALLOW",
+    "permissions": {
+      "select": {
+        "permission": "select",
+        "access": {"decision": "ALLOW", "policy": {"id": 2200, "version": 3}},
+        "dataMask": {"maskType": "MASK_CUSTOM", "maskedValue": "'***'", "policy": {"id": 2201, "version": 3}},
+        "rowFilter": {"filterExpr": "department = 'audit'", "policy": {"id": 2202, "version": 3}}
+      }
+    }
+  }
+}

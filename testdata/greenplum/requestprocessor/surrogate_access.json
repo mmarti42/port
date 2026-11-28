@@ -1,0 +1,121 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 1,
+  "serviceDef": {
+    "name": "greenplum",
+    "resources": [
+      {
+        "itemId": 1,
+        "name": "database",
+        "type": "string",
+        "level": 1,
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      }
+    ]
+  },
+  "serviceConfig": {
+    "ranger.plugins.conf.mapping.username.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+    "ranger.plugins.conf.mapping.regex.separator": "~",
+    "ranger.plugins.conf.mapping.username.regex": "s~(?<=(.))x~$1~",
+    "ranger.plugins.conf.mapping.username.regex.1": "s~\\uDE00~S~",
+    "ranger.plugins.conf.mapping.username.regex.2": "s~[\\N{LOW SURROGATES DE42}]~M~"
+  },
+  "policies": [
+    {
+      "id": 290023,
+      "version": 1,
+      "name": "readers after UTF-16 name transformation",
+      "isAuditEnabled": true,
+      "resources": {
+        "database": {
+          "values": [
+            "orders"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "😀S",
+            "🙂M",
+            "aa"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "principal": "😀x",
+      "effective": "😀S",
+      "policyId": 290023
+    },
+    {
+      "principal": "🙂x",
+      "effective": "🙂M",
+      "policyId": 290023
+    },
+    {
+      "principal": "😀",
+      "effective": "😀",
+      "policyId": -1
+    },
+    {
+      "principal": "🙂",
+      "effective": "🙂",
+      "policyId": -1
+    },
+    {
+      "principal": "ax",
+      "effective": "aa",
+      "policyId": 290023
+    },
+    {
+      "principal": "ab",
+      "effective": "ab",
+      "policyId": -1
+    },
+    {
+      "principal": "😀xx",
+      "effective": "😀Sx",
+      "policyId": -1
+    },
+    {
+      "principal": "😀a",
+      "effective": "😀a",
+      "policyId": -1
+    },
+    {
+      "principal": "x",
+      "effective": "x",
+      "policyId": -1
+    },
+    {
+      "principal": "a",
+      "effective": "a",
+      "policyId": -1
+    },
+    {
+      "principal": "😀🙂x",
+      "effective": "😀🙂M",
+      "policyId": -1
+    },
+    {
+      "principal": "aa",
+      "effective": "aa",
+      "policyId": 290023
+    }
+  ]
+}

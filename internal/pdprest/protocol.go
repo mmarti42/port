@@ -300,7 +300,12 @@ func decodeEntity[T any](w http.ResponseWriter, request *http.Request) (*T, stri
 		return nil, "", false
 	}
 	normalizeWire(object)
-	bindNullableWire(request, object)
+	id, err := opaqueRequestID(object, body[:decoder.InputOffset()])
+	if err != nil {
+		parseFailure(w, err)
+		return nil, "", false
+	}
+	bindNullableWire(request, object, id)
 	data, err := json.Marshal(object)
 	if err != nil {
 		parseFailure(w, err)

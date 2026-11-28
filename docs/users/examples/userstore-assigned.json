@@ -1,0 +1,22 @@
+{
+  "userStoreVersion": 7,
+  "userStoreUpdateTime": null,
+  "userAttrMapping": {
+    "z": {
+      "team": "ops"
+    },
+    "a": {}
+  },
+  "groupAttrMapping": {
+    "z": {},
+    "a": {}
+  },
+  "userGroupMapping": {
+    "z": [
+      "z",
+      "a",
+      "z"
+    ],
+    "a": null
+  }
+}

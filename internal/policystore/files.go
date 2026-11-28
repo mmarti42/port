@@ -27,6 +27,6 @@ func ReadFiles(policies, roles, tags, users string) (Documents, error) {
 			*entry.dest = b
 		}
 	}
-	d.normalizeRoleUpdate()
+	d.normalizeOptionalUpdates()
 	return d, nil
 }

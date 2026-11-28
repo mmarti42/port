@@ -35,6 +35,11 @@ type Regexp struct {
 	// suppressed.
 	MatchTimeout time.Duration
 
+	// A nonzero UTF16SurrogateBase selects Java StartS. The miss step skips two
+	// encoded units for a scalar. The leading surrogate U+D800 is encoded at
+	// this base, followed by the remaining surrogates in code unit order.
+	UTF16SurrogateBase rune
+
 	// CaseInsensitiveBackref, if set before first use, implements a forward
 	// case-insensitive Ref opcode. group is the internal capture name; start
 	// and length describe the saved capture, position is the current input

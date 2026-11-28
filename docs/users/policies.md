@@ -137,7 +137,7 @@ docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev 
 
 При встроенном флаге Java `(?c)` класс символов `[é]` принимает `é` и последовательность `e` с комбинируемым акцентом U+0301. Поэтому правило преобразования имени `(?c)[é]` может обработать оба написания. Совпавший текст сохраняет исходное написание при подстановке `$0`.
 
-Эта семантика применяется к классам символов и Unicode-свойствам JDK 17. Результаты с одиночным суррогатом и отдельные переполнения ширины lookbehind сохраняют явную диагностику. [Закреплённые случаи и ограничения](../../testdata/apache/requestprocessor/README.md)
+Эта семантика применяется к классам символов и Unicode-свойствам JDK 17. Конечные имена с одиночным суррогатом и отдельные переполнения ширины lookbehind сохраняют явную диагностику. [Закреплённые случаи и ограничения](../../testdata/apache/requestprocessor/README.md)
 
 ## Ретроспективные проверки при преобразовании имени
 
@@ -149,4 +149,26 @@ Lookbehind проверяет текст перед текущей позици�
 
 ```sh
 docker compose run --rm dev go test ./internal/policystore -run TestGreenplumLookbehindPrincipals -count=1
+```
+
+## Цепочка правил с промежуточным UTF-16
+
+Правила преобразования имени могут временно получить непарную единицу UTF-16 и исправить её следующим правилом. В [полном снимке](../../testdata/greenplum/requestprocessor/surrogate_access.json) первое правило `(?<=(.))x` с заменой `$1` превращает `😀x` в последовательность с лишним младшим суррогатом UTF-16. Следующее правило `\uDE00` с заменой `S` получает корректное имя `😀S`. Политика `290023` разрешает ему SELECT.
+
+```sh
+docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies testdata/greenplum/requestprocessor/surrogate_access.json -name-transformation < docs/users/examples/surrogate-name.json'
+```
+
+Флаг `-name-transformation` есть у CLI и сервера. По умолчанию он выключен. Конечное имя с непарной единицей или следующее правило, которое не умеет работать с таким промежуточным значением, даёт диагностику. Проверки HTTP используют корректные Unicode-имена на входе. Произвольные непарные JSON escape в имени пользователя этим примером не подтверждаются.
+
+## Политики до первой выгрузки тегов
+
+Назначения тегов поступают отдельно от политик. При отсутствии документа, JSON `null`, `{}` или пустом снимке обработчик не находит назначений. Ресурсные политики продолжают оцениваться. Теговое разрешение срабатывает после получения подходящего назначения.
+
+В [полном примере](../../testdata/greenplum/evaluator-state/full.json) прямой доступ `reader` к базе `plain` разрешён политикой `1900`. Для `tag_reader` база `classified` разрешается политикой `2200` после передачи [назначений CLASSIFIED](../../testdata/greenplum/evaluator-state/tags.json). Три команды возвращают ALLOW, DENY и ALLOW.
+
+```sh
+docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies testdata/greenplum/evaluator-state/full.json < docs/users/examples/tags-plain.json'
+docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies testdata/greenplum/evaluator-state/full.json < docs/users/examples/tags-classified.json'
+docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies testdata/greenplum/evaluator-state/full.json -tags testdata/greenplum/evaluator-state/tags.json < docs/users/examples/tags-classified.json'
 ```

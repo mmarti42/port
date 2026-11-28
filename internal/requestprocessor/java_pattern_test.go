@@ -35,7 +35,7 @@ func TestGeneratedJavaPatternCorpus(t *testing.T) {
 	if err = json.NewDecoder(reader).Decode(&fixture); err != nil {
 		t.Fatal(err)
 	}
-	if len(fixture.Cases) != 315056 || fixture.Counts["matched"] != 313751 || fixture.Counts["unsupported"] != 1305 {
+	if len(fixture.Cases) != 315056 || fixture.Counts["matched"] != 315031 || fixture.Counts["unsupported"] != 25 {
 		t.Fatal("generated corpus coverage changed; regenerate and review explicit compatibility counts")
 	}
 	cache := make(map[[2]string]*mapper)

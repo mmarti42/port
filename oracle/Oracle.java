@@ -76,6 +76,7 @@ public final class Oracle {
         FileTagRetrieverOracle.check();
         runSuite(MultiSourceUserStoreOracle.class, "fileRoleAndHttpSources");
         runSuite(UserStoreDedupOracle.class, "publicDecisionsAcrossReadersAndCache");
+        runSuite(UserStoreDedupOracle.class, "initialUserStoreDocuments");
         runSuite(CollectionPoliciesOracle.class, "greenplumCollectionPolicies");
         runSuite(DirectEvalOracle.class, "greenplumLiteralEvalPolicies");
         runSuite(DirectEvalOracle.class, "greenplumRuntimeEval");
@@ -146,10 +147,14 @@ public final class Oracle {
         runSuite(CanonicalOracle.class, "greenplumCanonicalPrincipals");
         runSuite(LookbehindOracle.class, "forwardSearchAndCaptureLifetime");
         runSuite(LookbehindOracle.class, "greenplumLookbehindPrincipals");
+        runSuite(SurrogateOracle.class, "surrogateAtomsAndChains");
+        runSuite(SurrogateOracle.class, "greenplumRecoveredPrincipals");
         runSuite(GeolocationOracle.class, "localLookupAndReload");
         runSuite(org.apache.ranger.authz.embedded.PermissionsOracle.class, "resourcePermissions");
         runSuite(org.apache.ranger.authz.embedded.RoleResolutionOracle.class, "summariesFollowEvaluatorLifetime");
         runSuite(org.apache.ranger.authz.embedded.RoleBootstrapOracle.class, "startBeforeRoleSnapshot");
+        runSuite(org.apache.ranger.authz.embedded.TagBootstrapOracle.class, "policiesBeforeTagAssignments");
+        runSuite(org.apache.ranger.authz.embedded.TagAdminRefreshOracle.class, "conditionalTagDownloads");
         runSuite(org.apache.ranger.authz.embedded.TypedDefinitionOracle.class, "liveAndRestored");
         runSuite(org.apache.ranger.authz.embedded.AuthorizationOracle.class, "releaseEmbeddedTests");
         runSuite(org.apache.ranger.authz.embedded.AuthorizationOracle.class, "authorizationResponses");

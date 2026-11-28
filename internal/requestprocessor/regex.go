@@ -25,7 +25,7 @@ type replacementRule struct {
 	groups                           int
 	invalid                          bool
 	bmpBoundary                      bool
-	utf16Lookbehind                  bool
+	needsUTF16Input                  bool
 	zeroWidth                        *javaZeroWidth
 	canonicalLeaf                    *canonicalLeaf
 	graphemeBoundary, graphemeSearch bool
@@ -100,9 +100,10 @@ func newMapper(handlerKey, base string, config map[string]*string) (*mapper, err
 			}
 		}
 	}
+	mayHaveUnpaired := false
 	for index := range result.rules {
 		rule := &result.rules[index]
-		compiled, err := compileJavaRule(rule.pattern, false)
+		compiled, err := compileRuleWithUnitInput(rule.pattern, false, mayHaveUnpaired)
 		if errors.Is(err, ErrUnsupportedRegex) {
 			return nil, fmt.Errorf("name mapping pattern %q: %w", rule.pattern, err)
 		}
@@ -110,6 +111,7 @@ func newMapper(handlerKey, base string, config map[string]*string) (*mapper, err
 			rule.invalid = true
 			continue
 		}
+		mayHaveUnpaired = mayHaveUnpaired || compiled.zeroWidth != nil || compiled.canonicalLeaf != nil || compiled.needsUTF16Input
 		compiled.replacement = rule.replacement
 		*rule = compiled
 	}
@@ -117,18 +119,41 @@ func newMapper(handlerKey, base string, config map[string]*string) (*mapper, err
 }
 
 func (m *mapper) transform(value string) (string, error) {
+	var pending *unpairedResult
 	for _, rule := range m.rules {
 		if rule.invalid {
-			return value, nil
-		} // Java catches and stops at this rule.
-		updated, err := rule.replaceAll(value)
+			break
+		}
+		var updated string
+		var err error
+		if pending != nil {
+			if rule.utf16Regex == nil {
+				return "", fmt.Errorf("%w: cannot run next name mapping pattern %q on an intermediate unpaired surrogate", ErrUnsupportedRegex, rule.pattern)
+			}
+			var units []uint16
+			units, err = rule.replaceUnits(pending.units, true)
+			if err == nil {
+				updated, err = checkedUTF16(units)
+			}
+		} else {
+			updated, err = rule.replaceAll(value)
+		}
 		if err != nil {
+			var orphan *unpairedResult
+			if errors.As(err, &orphan) {
+				pending = orphan
+				continue
+			}
 			if errors.Is(err, errReplacement) || errors.Is(err, errJavaRefBounds) {
-				return value, nil
+				break
 			}
 			return "", fmt.Errorf("name mapping regex execution: %w", err)
 		}
 		value = updated
+		pending = nil
+	}
+	if pending != nil {
+		return "", pending
 	}
 	return value, nil
 }
@@ -152,8 +177,8 @@ func (rule replacementRule) validateInput(value string) (bool, error) {
 	if rule.bmpBoundary && nonBMP && rule.zeroWidth == nil {
 		return false, fmt.Errorf("%w: UTF-16 non-boundary on supplementary input", ErrUnsupportedRegex)
 	}
-	if rule.utf16Lookbehind && nonBMP && rule.utf16Regex == nil {
-		return false, fmt.Errorf("%w: captured Java lookbehind can start inside a UTF-16 surrogate pair", ErrUnsupportedRegex)
+	if rule.needsUTF16Input && nonBMP && rule.utf16Regex == nil {
+		return false, fmt.Errorf("%w: Java matching at individual UTF-16 units is unavailable for this compound pattern", ErrUnsupportedRegex)
 	}
 	return nonBMP, nil
 }
@@ -163,7 +188,7 @@ func (rule replacementRule) replace(value string, all bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if nonBMP && rule.utf16Regex != nil {
+	if nonBMP && rule.needsUTF16Input && rule.utf16Regex != nil {
 		return rule.replaceLookbehindUTF16(value, all)
 	}
 	if rule.graphemeBoundary {

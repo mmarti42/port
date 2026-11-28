@@ -43,6 +43,11 @@ public final class EmbeddedHttpOracle {
     props.setProperty(
         "ranger.authz.default.policy.cache.dir",
         Files.createTempDirectory("corner-cache").toString());
+    if (fixture.has("nameTransformation")) {
+      props.setProperty(
+          "ranger.authz.default.supports.name.transformation",
+          fixture.get("nameTransformation").getAsString());
+    }
     RangerEmbeddedAuthorizer authorizer = new RangerEmbeddedAuthorizer(props);
     System.setProperty("ranger.pdp.service.gpdb_dev.delegation.users", "delegate");
     RangerPdpStats stats = new RangerPdpStats();
@@ -121,7 +126,34 @@ public final class EmbeddedHttpOracle {
           if (matcher.find()) row.addProperty("title", matcher.group(1));
         }
         JsonObject expected = test.getAsJsonObject("expected");
-        for (String field : List.of("status", "contentType", "metrics", "json")) {
+        if (expected.has("requestIdUnits")) {
+          JsonElement body = row.remove("json");
+          if (type.startsWith("application/json") && (body == null || !body.isJsonObject())) {
+            throw new AssertionError(test.get("name") + " invalid JSON response");
+          }
+          JsonElement id = JsonNull.INSTANCE;
+          if (expected.has("decision") && body != null && body.isJsonObject()) {
+            row.add("decision", body.getAsJsonObject().get("decision"));
+          }
+          if (body != null && body.isJsonObject() && body.getAsJsonObject().has("requestId")) {
+            String value = body.getAsJsonObject().remove("requestId").getAsString();
+            JsonArray units = new JsonArray();
+            value.chars().forEach(unit -> units.add(unit));
+            id = units;
+          }
+          // rawBody retains Jackson's actual escapes. Write only numeric units
+          // from the decoded ID to prevent loss through UTF-8 serialization.
+          row.add("requestIdUnits", id);
+          if (containsRequestId(body)) {
+            throw new AssertionError(test.get("name") + " nested requestId");
+          }
+          if (expected.has("absentText")
+              && response.body().contains(expected.get("absentText").getAsString())) {
+            throw new AssertionError(test.get("name") + " unexpected reflected text");
+          }
+        }
+        for (String field :
+            List.of("status", "contentType", "metrics", "json", "decision", "requestIdUnits")) {
           if (expected.has(field) && !expected.get(field).equals(row.get(field))) {
             throw new AssertionError(
                 test.get("name")
@@ -151,6 +183,18 @@ public final class EmbeddedHttpOracle {
     }
     Files.writeString(Path.of(args[2]), JSON.toJson(observations) + "\n");
     System.out.println("REAL_EMBEDDED_HTTP " + observations.size() + " observations");
+  }
+
+  private static boolean containsRequestId(JsonElement value) {
+    if (value == null) return false;
+    if (value.isJsonObject()) {
+      for (var field : value.getAsJsonObject().entrySet()) {
+        if (field.getKey().equals("requestId") || containsRequestId(field.getValue())) return true;
+      }
+    } else if (value.isJsonArray()) {
+      for (var entry : value.getAsJsonArray()) if (containsRequestId(entry)) return true;
+    }
+    return false;
   }
 
   private static long[] counters(RangerPdpStats stats) {

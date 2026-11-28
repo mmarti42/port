@@ -36,3 +36,7 @@ java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     org.apache.ranger.pdp.wire.HttpProtocolOracle /fixtures/pdp/http-protocol.json /results/java-http-protocol.json
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     EmbeddedHttpOracle /fixtures/pdp/http-corners.json /fixtures/greenplum_access.json /results/java-http-corners.json
+java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+    EmbeddedHttpOracle /fixtures/requestprocessor/surrogate_http.json /fixtures/requestprocessor/surrogate_access.json /results/java-http-surrogate-names.json
+java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+    EmbeddedHttpOracle /fixtures/pdp/http-request-ids.json /fixtures/greenplum_access.json /results/java-http-request-ids.json

@@ -5,11 +5,15 @@ import (
 	"unicode/utf16"
 )
 
-// In this grammar Java uses Start (unit-by-unit search) and Behind. Literal
-// supplementary characters, negative classes, and escapes can instead select
-// StartS or BehindS. Those need different advance rules at failed candidates.
+func requiresSupplementaryNode(cp rune) bool {
+	return cp >= 0xd800 && cp <= 0xdfff || cp > 0xffff
+}
+
+// A literal supplementary character selects BehindS for any enclosing
+// lookbehind. This unit program implements ordinary Behind. Regex escapes
+// and canonical atoms with special matching rules are tracked by the parser.
 func canRenderLookbehindUTF16(pattern string) bool {
-	return !strings.ContainsAny(pattern, `[\`) && strings.IndexFunc(pattern, func(r rune) bool { return r > 0xffff }) < 0
+	return strings.IndexFunc(pattern, func(cp rune) bool { return cp > 0xffff }) < 0
 }
 
 // regexp2/syntax interns charsets using a UTF-8 key. Two different sets
@@ -63,6 +67,9 @@ func (p *patternParser) renderSet(set runeSet) string {
 
 func lookbehindUnits(value string) ([]uint16, []rune) {
 	raw := utf16.Encode([]rune(value))
+	return raw, widenUnits(raw)
+}
+func widenUnits(raw []uint16) []rune {
 	input := make([]rune, len(raw))
 	for i, unit := range raw {
 		input[i] = rune(unit)
@@ -70,15 +77,24 @@ func lookbehindUnits(value string) ([]uint16, []rune) {
 			input[i] = surrogateBase + rune(unit) - 0xd800
 		}
 	}
-	return raw, input
+	return input
 }
 
 func (rule replacementRule) replaceLookbehindUTF16(value string, all bool) (string, error) {
-	raw, input := lookbehindUnits(value)
+	raw := utf16.Encode([]rune(value))
+	out, err := rule.replaceUnits(raw, all)
+	if err != nil {
+		return "", err
+	}
+	return checkedUTF16(out)
+}
+
+func (rule replacementRule) replaceUnits(raw []uint16, all bool) ([]uint16, error) {
+	input := widenUnits(raw)
 	re := rule.utf16Regex
 	hit, err := re.FindRunesMatch(input)
 	if err != nil || hit == nil {
-		return value, err
+		return raw, err
 	}
 	var out []uint16
 	last := 0
@@ -95,7 +111,7 @@ func (rule replacementRule) replaceLookbehindUTF16(value string, all bool) (stri
 			return true
 		})
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		last = hit.Index + hit.Length
 		if !all {
@@ -103,8 +119,8 @@ func (rule replacementRule) replaceLookbehindUTF16(value string, all bool) (stri
 		}
 		hit, err = re.FindNextMatch(hit)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 	}
-	return checkedUTF16(append(out, raw[last:]...))
+	return append(out, raw[last:]...), nil
 }

@@ -1,7 +1,6 @@
 package requestprocessor
 
 import (
-	"fmt"
 	"strings"
 	"sync"
 	"unicode/utf16"
@@ -190,16 +189,13 @@ func (rule replacementRule) replaceUTF16Assertions(value string, all bool) (stri
 	if err != nil || insert == "" {
 		return value, err
 	}
-	var result strings.Builder
-	var start int
+	insertUnits := utf16.Encode([]rune(insert))
+	result := make([]uint16, 0, len(units))
+	start := 0
 	for _, at := range positions {
-		if at < len(units) && units[at] >= 0xdc00 && units[at] <= 0xdfff {
-			return "", fmt.Errorf("%w: replacement inserts text between UTF-16 surrogate units at offset %d", ErrUnsupportedRegex, at)
-		}
-		result.WriteString(string(utf16.Decode(units[start:at])))
-		result.WriteString(insert)
+		result = append(result, units[start:at]...)
+		result = append(result, insertUnits...)
 		start = at
 	}
-	result.WriteString(string(utf16.Decode(units[start:])))
-	return result.String(), nil
+	return checkedUTF16(append(result, units[start:]...))
 }

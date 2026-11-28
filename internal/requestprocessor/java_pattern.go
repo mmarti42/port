@@ -25,6 +25,8 @@ type patternParser struct {
 	lastWidth                            lookWidth
 	lookbehindEnds                       map[string][]string
 	utf16Lookbehind, utf16Mode           bool
+	isolatedSurrogates, codePointSearch  bool
+	unitUnsupported                      bool
 }
 type patternAtom struct {
 	regex          string
@@ -158,6 +160,9 @@ func (p *patternParser) sequence() (string, error) {
 	var literals []rune
 	runFlags := p.flags
 	flush := func() {
+		if len(literals) == 1 && requiresSupplementaryNode(literals[0]) {
+			p.codePointSearch = true
+		}
 		for _, cp := range literals {
 			result.WriteString(p.renderSet(foldLiteral(cp, runFlags, len(literals) > 1)))
 		}
@@ -192,6 +197,9 @@ func (p *patternParser) sequence() (string, error) {
 			text = p.renderSet(atom.set)
 		}
 		if atom.literal != nil {
+			if requiresSupplementaryNode(*atom.literal) {
+				p.codePointSearch = true
+			}
 			text = p.renderSet(foldLiteral(*atom.literal, flags, false))
 		}
 		if possessive {
@@ -213,6 +221,9 @@ func (p *patternParser) atom() (patternAtom, error) {
 	case '[':
 		p.index--
 		set, err := p.class()
+		if len(intersect(set, span(0xd800, 0xdfff))) > 0 || len(set) > 0 && set[len(set)-1].hi > 0xffff {
+			p.codePointSearch = true
+		}
 		if p.flags.canonical {
 			p.lastCanonicalStart, p.lastCanonicalEnd = start, p.index
 		}
@@ -452,6 +463,9 @@ func (p *patternParser) quantifier() (string, bool, error) {
 }
 func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 	cp := p.raw()
+	if cp != 'u' && cp != 'x' && cp != 'N' {
+		p.unitUnsupported = true
+	}
 	if cp < 0 {
 		return patternAtom{}, fmt.Errorf("trailing Java escape")
 	}
@@ -469,8 +483,11 @@ func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 			if !ok {
 				return patternAtom{}, fmt.Errorf("unknown Java character name %q", name)
 			}
+			if value > 0xffff {
+				p.unitUnsupported = true
+			}
 			if value >= 0xd800 && value <= 0xdfff {
-				return patternAtom{}, fmt.Errorf("%w: isolated UTF-16 surrogate", ErrUnsupportedRegex)
+				p.isolatedSurrogates = true
 			}
 			return literalAtom(value), nil
 		}
@@ -631,15 +648,18 @@ func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 			return patternAtom{}, fmt.Errorf("invalid Java hex escape")
 		}
 		r := rune(value)
-		if r >= 0xd800 && r <= 0xdbff && p.index+6 <= len(p.input) && string(p.input[p.index:p.index+2]) == `\u` {
+		if cp == 'u' && r >= 0xd800 && r <= 0xdbff && p.index+6 <= len(p.input) && string(p.input[p.index:p.index+2]) == `\u` {
 			low, err := strconv.ParseUint(string(p.input[p.index+2:p.index+6]), 16, 16)
 			if err == nil && low >= 0xdc00 && low <= 0xdfff {
 				p.index += 6
 				r = utf16.DecodeRune(r, rune(low))
 			}
 		}
+		if r > 0xffff {
+			p.unitUnsupported = true
+		}
 		if r >= 0xd800 && r <= 0xdfff {
-			return patternAtom{}, fmt.Errorf("%w: isolated UTF-16 surrogate", ErrUnsupportedRegex)
+			p.isolatedSurrogates = true
 		}
 		return literalAtom(r), nil
 	case '0':
@@ -719,6 +739,7 @@ func (p *patternParser) class() (runeSet, error) {
 		return nil, fmt.Errorf("unclosed Java character class")
 	}
 	if negative {
+		p.codePointSearch = true
 		result = complement(result)
 	}
 	return result, nil

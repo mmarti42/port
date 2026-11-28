@@ -11,6 +11,27 @@ import (
 	"github.com/mmarti42/port/internal/model"
 )
 
+func TestGreenplumNameMappingCommand(t *testing.T) {
+	args := []string{"-service", "gpdb_dev", "-policies", filepath.Join("..", "..", "testdata", "greenplum", "requestprocessor", "surrogate_access.json")}
+	const input = `{"user":"😀x","resource":{"elements":{"database":"orders"}},"accessType":"select"}`
+	for _, enabled := range []bool{false, true} {
+		if enabled {
+			args = append(args, "-name-transformation")
+		}
+		var out bytes.Buffer
+		if err := run(args, strings.NewReader(input), &out, io.Discard); err != nil {
+			t.Fatal(err)
+		}
+		var decision model.AccessResult
+		if err := json.Unmarshal(out.Bytes(), &decision); err != nil {
+			t.Fatal(err)
+		}
+		if decision.IsAllowed != enabled || enabled && decision.PolicyID != 290023 {
+			t.Fatalf("name transformation %v: %+v", enabled, decision)
+		}
+	}
+}
+
 func TestGreenplumAccessCommand(t *testing.T) {
 	args := []string{"-service", "gpdb_dev", "-policies", filepath.Join("..", "..", "testdata", "greenplum", "greenplum_access.json")}
 	const request = `{"user":"alice","resource":{"elements":{"database":"analytics","schema":"public","table":"orders"}},"accessType":"select"}`

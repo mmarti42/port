@@ -30,6 +30,36 @@ public class UserStoreDedupOracle {
         }
     }
 
+    @Test public void initialUserStoreDocuments() throws Exception {
+        Path fixtures = Path.of("/fixtures/userstore");
+        JsonNode suite = JSON.readTree(fixtures.resolve("dedup.json").toFile());
+        for (var row : suite.get("bootstrap")) {
+            String name = row.path("name").asText();
+            Path resources = Files.createTempDirectory(Path.of("/oracle/resources"), "user-bootstrap-");
+            Files.copy(fixtures.resolve("dedup-policies.json"), resources.resolve(SERVICE + ".json"));
+            for (String suffix : List.of("_roles", "_tag"))
+                Files.writeString(resources.resolve(SERVICE + suffix + ".json"), "{}");
+            Path userFile = resources.resolve(SERVICE + "_userstore.json");
+            JsonNode packet = name.equals("assigned") ? suite.get("store") : row.get("document");
+            var config = new Properties();
+            config.setProperty("ranger.authz.init.services", SERVICE);
+            config.setProperty("ranger.authz.service." + SERVICE + ".servicetype", "greenplum");
+            config.setProperty("ranger.authz.default.policy.cache.dir", Files.createTempDirectory("user-cache-").toString());
+            config.setProperty("ranger.authz.default.policy.source.embedded_resource.path", "/" + resources.getFileName());
+            config.setProperty("ranger.authz.default.policy.source.impl", EmbeddedResourcePolicySource.class.getName());
+            config.setProperty("ranger.authz.audit.is.enabled", "false");
+            if (row.path("seedAssigned").asBoolean()) {
+                JSON.writeValue(userFile.toFile(), suite.get("store"));
+                check(config, true, row.get("restoredAllow"), name + " seeded cache");
+            }
+            if (packet != null) JSON.writeValue(userFile.toFile(), packet);
+            check(config, true, row.get("allow"), name, row.path("attributeError").asBoolean());
+            Files.writeString(userFile, "null");
+            check(config, true, row.has("restoredAllow") ? row.get("restoredAllow") : row.get("allow"),
+                    name + " after restart with null", row.path("restoredAttributeError").asBoolean());
+        }
+    }
+
     @Test public void publicDecisionsAcrossReadersAndCache() throws Exception {
         Path fixtures = Path.of("/fixtures/userstore");
         JsonNode suite = JSON.readTree(fixtures.resolve("dedup.json").toFile());
@@ -93,6 +123,10 @@ public class UserStoreDedupOracle {
     }
 
     private static void check(Properties props, boolean dedup, JsonNode allow, String source) throws Exception {
+        check(props, dedup, allow, source, false);
+    }
+
+    private static void check(Properties props, boolean dedup, JsonNode allow, String source, boolean attributeError) throws Exception {
         props.setProperty("ranger.authz.service." + SERVICE + ".dedup.strings", Boolean.toString(dedup));
         var authz = new RangerEmbeddedAuthorizer(props);
         try {
@@ -105,7 +139,14 @@ public class UserStoreDedupOracle {
                 access.putObject("resource").put("name", "database:" + resource);
                 access.putArray("permissions").add("select");
                 request.putObject("context").put("serviceName", SERVICE);
-                JsonNode result = JSON.valueToTree(authz.authorize(JSON.treeToValue(request, RangerAuthzRequest.class)));
+                var typedRequest = JSON.treeToValue(request, RangerAuthzRequest.class);
+                if (attributeError && resource.equals("attribute")) {
+                    var error = assertThrows(source, NullPointerException.class, () -> authz.authorize(typedRequest));
+                    assertTrue(source + ": " + error, error.getMessage().contains("userAttrMapping"));
+                    id++;
+                    continue;
+                }
+                JsonNode result = JSON.valueToTree(authz.authorize(typedRequest));
                 boolean allowed = JSON.convertValue(allow, List.class).contains(resource);
                 String expected = allowed ? "ALLOW" : "DENY";
                 String label = source + " dedup=" + dedup + " " + resource + " " + result;

@@ -236,7 +236,7 @@ func (g *generation) installUserStores(doc *snapshot.ServicePolicies, previous *
 				fromAdmin, manual = false, true
 			}
 		}
-		if previous != nil && previous.adminUserSource != nil && previous.manualUserStore == manual && previous.userStoreFromAdmin == fromAdmin && (manual || previous.usesAdminUserStore) {
+		if !transientUserStore(users) && previous != nil && previous.adminUserSource != nil && previous.manualUserStore == manual && previous.userStoreFromAdmin == fromAdmin && (manual || previous.usesAdminUserStore) {
 			if err := checkVersion("user store", users.UserStoreVersion, previous.adminUserSource.UserStoreVersion); err != nil {
 				return err
 			}

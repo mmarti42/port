@@ -160,7 +160,7 @@ func (h *Handler) authorize(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		out, err := authz.Authorize(h.store.View(), h.service, *input)
-		reply(w, out, err)
+		reply(w, echoRequestID(r, out), err)
 	})
 }
 
@@ -184,7 +184,7 @@ func (h *Handler) multi(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		out, err := authz.AuthorizeMulti(h.store.View(), h.service, *input)
-		reply(w, out, err)
+		reply(w, echoRequestID(r, out), err)
 	})
 }
 

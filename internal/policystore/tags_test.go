@@ -3,7 +3,6 @@ package policystore
 import (
 	"encoding/json"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/mmarti42/port/internal/model"
@@ -28,7 +27,7 @@ func TestTagUpdateIsAtomicAndVersioned(t *testing.T) {
 		t.Fatal(err)
 	}
 	store, _ := New("gpdb_dev")
-	if err := store.Install(data, nil); err == nil || !strings.Contains(err.Error(), "ServiceTags") {
+	if err := store.Install(data, nil); err != nil {
 		t.Fatalf("initial load with missing assignments: %v", err)
 	}
 	if err := store.InstallDocuments(Documents{Policies: data, Tags: tagData}); err != nil {

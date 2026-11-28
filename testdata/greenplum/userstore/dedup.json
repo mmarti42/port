@@ -1,5 +1,16 @@
 {
   "store":{"userStoreVersion":7,"userStoreUpdateTime":null,"userAttrMapping":{"z":{"team":"ops"},"a":{}},"groupAttrMapping":{"z":{},"a":{}},"userGroupMapping":{"z":["z","a","z"],"a":null}},
+  "bootstrap":[
+    {"name":"missing","version":-1,"allow":[]},
+    {"name":"null","document":null,"version":-1,"allow":[]},
+    {"name":"unversioned","document":{},"version":-1,"allow":[],"attributeError":true},
+    {"name":"versioned without maps","document":{"userStoreVersion":0},"version":0,"allow":[],"attributeError":true,"restoredAttributeError":true},
+    {"name":"versioned empty maps","document":{"userStoreVersion":0,"userAttrMapping":{},"groupAttrMapping":{},"userGroupMapping":{}},"version":0,"allow":[],"restoredAttributeError":true},
+    {"name":"transient assignment","document":{"userStoreVersion":-1,"userAttrMapping":{"z":{"team":"ops"}},"groupAttrMapping":{},"userGroupMapping":{}},"version":-1,"allow":["attribute"],"restoredAllow":[]},
+    {"name":"null version","document":{"userStoreVersion":null,"userAttrMapping":{"z":{"team":"ops"}},"groupAttrMapping":{},"userGroupMapping":{}},"version":-1,"allow":["attribute"],"restoredAllow":[]},
+    {"name":"transient over cached assignment","seedAssigned":true,"document":{"userStoreVersion":-1,"userAttrMapping":{"z":{"team":"sales"}},"groupAttrMapping":{},"userGroupMapping":{}},"version":-1,"allow":[],"restoredAllow":["attribute"],"restoredVersion":7},
+    {"name":"assigned","version":7,"allow":["attribute"]}
+  ],
   "cases":[
     {"source":"embedded","dedup":true, "allow":["attribute"],"restoreTrue":["attribute"],"restoreFalse":["attribute"]},
     {"source":"embedded","dedup":false,"allow":["names","membership","attribute"],"restoreTrue":["attribute"],"restoreFalse":["names","attribute"]},

@@ -61,7 +61,7 @@ func fetch[T any](call func(context.Context, int64, int64) (adminclient.Result[T
 
 // Refresh retains unchanged documents after 304 and advances the version used
 // in the next GET only after the entire candidate generation is published.
-func (r *Refresher) Refresh(ctx context.Context) error {
+func (r *Refresher) Refresh(ctx context.Context) (result error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	base := r.store.View()
@@ -75,6 +75,13 @@ func (r *Refresher) Refresh(ctx context.Context) error {
 		return errors.Join(diagnostic, r.store.InstallUpdate(base, docs))
 	}
 	var errs [3]error
+	var tagDiagnostic error
+	var initializedFromTagCache bool
+	defer func() {
+		if tagDiagnostic != nil {
+			result = errors.Join(result, componentError("tags", tagDiagnostic))
+		}
+	}()
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		if r.deltas.Policies {
@@ -83,7 +90,7 @@ func (r *Refresher) Refresh(ctx context.Context) error {
 			errs[0] = fetch(r.client.Policies, ctx, versions.Policies, r.activated.Policies, &docs.Policies)
 		}
 		if errs[0] == nil {
-			errs[2] = r.fetchTags(ctx, base, docs.Policies, &docs.Tags)
+			initializedFromTagCache, tagDiagnostic, errs[2] = r.fetchTags(ctx, base, docs.Policies, &docs.Tags)
 		}
 	})
 	wg.Go(func() { errs[1] = fetch(r.client.Roles, ctx, versions.Roles, r.activated.Roles, &docs.Roles) })
@@ -102,6 +109,9 @@ func (r *Refresher) Refresh(ctx context.Context) error {
 	if docs.Policies == nil && docs.Roles == nil && docs.Tags == nil && docs.UserStore == nil && docs.MultiUserStores == nil {
 		if !r.store.Ready() {
 			return policystore.ErrNotReady
+		}
+		if initializedFromTagCache {
+			r.activated.Tags = time.Now().UnixMilli()
 		}
 		return diagnostic
 	}
@@ -135,8 +145,10 @@ func (r *Refresher) Refresh(ctx context.Context) error {
 			if !needTags {
 				docs.Tags, replaceTags = nil, false
 			} else if !replaceTags && docs.Tags == nil {
-				if err := r.fetchTags(ctx, base, docs.Policies, &docs.Tags); err != nil {
-					return err
+				var tagErr error
+				initializedFromTagCache, tagDiagnostic, tagErr = r.fetchTags(ctx, base, docs.Policies, &docs.Tags)
+				if tagErr != nil {
+					return componentError("tags", tagErr)
 				}
 			}
 		}
@@ -158,7 +170,7 @@ func (r *Refresher) Refresh(ctx context.Context) error {
 	if docs.Roles != nil {
 		r.activated.Roles = now
 	}
-	if docs.Tags != nil {
+	if docs.Tags != nil || initializedFromTagCache {
 		r.activated.Tags = now
 	}
 	if docs.UserStore != nil {
@@ -174,19 +186,29 @@ func componentError(component string, err error) error {
 	return fmt.Errorf("refresh %s: %w", component, err)
 }
 
-func (r *Refresher) fetchTags(ctx context.Context, base policystore.View, policies []byte, out *[]byte) error {
-	need, err := base.NeedsAdminTags(policies)
-	if err != nil || !need {
-		return err
+func (r *Refresher) fetchTags(ctx context.Context, base policystore.View, policies []byte, out *[]byte) (loadedCache bool, diagnostic, fatal error) {
+	plan, err := base.TagDownload(policies)
+	if err != nil || !plan.Needed {
+		return false, nil, err
 	}
 	tags := r.client.Tags
 	version, activation := base.Versions().Tags, r.activated.Tags
-	if !base.UsesAdminTags() {
+	newRetriever := plan.ExplicitAdmin && (plan.NewRetriever || activation == 0)
+	if !base.UsesAdminTags() || newRetriever {
 		version, activation = -1, 0
-	} else if r.deltas.Tags {
+	}
+	if r.deltas.Tags && (plan.ExplicitAdmin || base.UsesAdminTags()) {
 		tags = r.client.TagChanges
 	}
-	return fetch(tags, ctx, version, activation, out)
+	err = fetch(tags, ctx, version, activation, out)
+	loadedCache = newRetriever && plan.CachedAdmin && *out == nil
+	var failure *adminclient.HTTPError
+	if plan.ExplicitAdmin && plan.CachedAdmin && errors.As(err, &failure) {
+		// RangerAdminTagRetriever retains its last ServiceTags; a full policy
+		// repository can use the cached tags when its own first poll fails.
+		return loadedCache, err, nil
+	}
+	return loadedCache && err == nil, nil, err
 }
 
 // Run attempts an immediate download followed by periodic conditional

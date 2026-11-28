@@ -24,16 +24,13 @@ type zoneRepositories struct {
 
 // compileZoneRepositories is the installation hook for Store. The caller
 // supplies the same service definition after consuming context enrichers and
-// options. needsTags tells the caller whether initial installation requires a
-// physical ServiceTags snapshot. Publishing the resulting pointer remains one
-// atomic generation update in Store.
-func (s *Store) compileZoneRepositories(incoming model.ServiceDef, doc *snapshot.ServicePolicies, haveRoles bool, previous *zoneRepositories) (*zoneRepositories, bool, error) {
+// options. A tag policy can be compiled before tag assignments arrive.
+func (s *Store) compileZoneRepositories(incoming model.ServiceDef, doc *snapshot.ServicePolicies, haveRoles bool, previous *zoneRepositories) (*zoneRepositories, error) {
 	matcher, err := securityzone.New(incoming, doc.SecurityZones)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	zones := &zoneRepositories{matcher: matcher, repositories: make(map[string]*policyengine.RangerPolicyEngine), transforms: make(map[string]*transformpolicy.Engine), definitions: make(map[string]model.ServiceDef)}
-	var needsTags bool
 	for _, zoneName := range append([]string{""}, matcher.Names()...) {
 		def := incoming
 		if previous != nil {
@@ -53,7 +50,7 @@ func (s *Store) compileZoneRepositories(incoming model.ServiceDef, doc *snapshot
 				continue
 			}
 			if err := validatePolicy(policy, haveRoles, s.service, def); err != nil {
-				return nil, false, fmt.Errorf("zone %q policy %d: %w", zoneName, policy.ID, err)
+				return nil, fmt.Errorf("zone %q policy %d: %w", zoneName, policy.ID, err)
 			}
 			compiled := policy.Policy
 			// Repository membership determines resource policy zone scope.
@@ -84,24 +81,23 @@ func (s *Store) compileZoneRepositories(incoming model.ServiceDef, doc *snapshot
 				validated := policy
 				validated.Policy = selected
 				if err := validatePolicy(validated, haveRoles, doc.TagPolicies.ServiceName, doc.TagPolicies.ServiceDef.ServiceDef); err != nil {
-					return nil, false, fmt.Errorf("zone %q tag policy %d: %w", zoneName, policy.ID, err)
+					return nil, fmt.Errorf("zone %q tag policy %d: %w", zoneName, policy.ID, err)
 				}
 				selected.ZoneName = ""
 				tagPolicies = append(tagPolicies, selected)
 			}
-			needsTags = needsTags || len(tagPolicies) > 0
 			engine, err = policyengine.NewWithTags(def, policies, nil, nil, doc.TagPolicies.ServiceDef.ServiceDef, tagPolicies)
 			if err == nil {
 				transforms, err = transformpolicy.NewWithTags(def, policies, nil, nil, doc.TagPolicies.ServiceDef.ServiceDef, tagPolicies)
 			}
 		}
 		if err != nil {
-			return nil, false, fmt.Errorf("zone %q: %w", zoneName, err)
+			return nil, fmt.Errorf("zone %q: %w", zoneName, err)
 		}
 		zones.repositories[zoneName] = engine
 		zones.transforms[zoneName] = transforms
 	}
-	return zones, needsTags, nil
+	return zones, nil
 }
 
 // Ranger has one tag repository. Every zone without an associated tag service

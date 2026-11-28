@@ -16,13 +16,14 @@ type nullableWireKey struct{}
 type nullableWire struct {
 	mapKeyError  string
 	subResources []any
+	requestID    json.RawMessage
 }
 
 // The public Go request structs deliberately retain their []string fields.
 // Jackson additionally permits null String-set elements on the HTTP boundary.
 // Keep that transport distinction in a private request-context value; input
 // context/additionalInfo cannot create or overwrite it.
-func bindNullableWire(request *http.Request, object map[string]any) {
+func bindNullableWire(request *http.Request, object map[string]any, requestID json.RawMessage) {
 	state := nullableWire{}
 	path, _ := resourcePath(request)
 	if path == "/authz/v1/permissions" {
@@ -32,6 +33,7 @@ func bindNullableWire(request *http.Request, object map[string]any) {
 			}
 		}
 	} else {
+		state.requestID = requestID
 		var accesses []any
 		multi := path == "/authz/v1/authorizeMulti"
 		if multi {
@@ -73,7 +75,7 @@ func bindNullableWire(request *http.Request, object map[string]any) {
 			}
 		}
 	}
-	if state.mapKeyError != "" || state.subResources != nil {
+	if state.mapKeyError != "" || state.subResources != nil || state.requestID != nil {
 		*request = *request.WithContext(context.WithValue(request.Context(), nullableWireKey{}, state))
 	}
 }
@@ -120,7 +122,7 @@ func nullableStringSet(values []any) []any {
 
 func nullableWireWriter(w http.ResponseWriter, request *http.Request) http.ResponseWriter {
 	state, ok := request.Context().Value(nullableWireKey{}).(nullableWire)
-	if !ok {
+	if !ok || state.mapKeyError == "" && state.subResources == nil {
 		return w
 	}
 	return &nullableResponseWriter{ResponseWriter: w, state: state}

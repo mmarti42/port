@@ -43,13 +43,11 @@ type generation struct {
 	fileTags             map[string]json.RawMessage
 	usesAdminTags        bool
 	suppressImplicitTags bool
-	requiresTagSource    bool
 	localTagVersion      *int64
 	superPrincipals      model.SuperPrincipals
 	cached               cachedDocuments
 	options              Options
 	zones                *zoneRepositories
-	needsTags            bool
 	policyVersion        *int64
 	roles                *model.RoleIndex
 	roleVersion          *int64
@@ -129,10 +127,12 @@ type Documents struct {
 	MaterializedUserStore            bool
 }
 
-// EmbeddedResourcePolicySource returns no role update for JSON null.
-func (d *Documents) normalizeRoleUpdate() {
-	if bytes.Equal(bytes.TrimSpace(d.Roles), []byte("null")) {
-		d.Roles = nil
+// EmbeddedResourcePolicySource returns no update for a null optional document.
+func (d *Documents) normalizeOptionalUpdates() {
+	for _, packet := range []*[]byte{&d.Roles, &d.Tags, &d.UserStore} {
+		if bytes.Equal(bytes.TrimSpace(*packet), []byte("null")) {
+			*packet = nil
+		}
 	}
 }
 
@@ -208,7 +208,7 @@ func (s *Store) InstallUpdate(base View, input Documents) error {
 }
 
 func (s *Store) installLocked(input Documents, install installation) error {
-	input.normalizeRoleUpdate()
+	input.normalizeOptionalUpdates()
 	next := &generation{options: s.options}
 	previous := s.active.Load()
 	if previous != nil {
@@ -305,7 +305,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 		if tags.IsDelta {
 			return errors.New("tag delta requires a full ServiceTags document")
 		}
-		if tags.ServiceName != s.service {
+		if tags.ServiceName != "" && tags.ServiceName != s.service {
 			return fmt.Errorf("tags serviceName %q does not match %q", tags.ServiceName, s.service)
 		}
 		if next.tagSource != nil && !(install.fromAdmin && previous != nil && !previous.usesAdminTags) {
@@ -361,7 +361,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 	if previous != nil && doc == previous.policySource {
 		// Ranger delivers role, tag and user-store updates to the existing
 		// policy engine. Keep its lazily initialized permission filters.
-		next.zones, next.needsTags = previous.zones, previous.needsTags
+		next.zones = previous.zones
 	} else {
 		matcherDef := def
 		if previousZones != nil {
@@ -370,7 +370,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 				return err
 			}
 		}
-		next.zones, next.needsTags, err = s.compileZoneRepositories(matcherDef, &compiledDoc, next.roles != nil, previousZones)
+		next.zones, err = s.compileZoneRepositories(matcherDef, &compiledDoc, next.roles != nil, previousZones)
 		if err != nil {
 			return err
 		}
@@ -391,9 +391,6 @@ func (s *Store) installLocked(input Documents, install installation) error {
 	environment.ContextEnrichers, err = compileContextEnrichers(doc, next, previous, tagFileLoad{saved: files, reload: input.Policies != nil && !install.delta, restoring: install.restoring})
 	if err != nil {
 		return err
-	}
-	if next.requiresTagSource && next.tagSource == nil && len(next.fileTags) == 0 && (next.needsTags || next.tagAudit.HasFilters()) {
-		return errors.New("a full ServiceTags snapshot is required for tagPolicies on initial load")
 	}
 	next.processor, err = requestprocessor.New(requestprocessor.Options{
 		NameTransformation: s.options.NameTransformation, ConvertEmailToUsername: s.options.ConvertEmailToUsername,
@@ -417,16 +414,9 @@ func (s *Store) installLocked(input Documents, install installation) error {
 		}
 		next.cached.merge(input)
 		next.cached.TagFiles, next.cached.TagsFromAdmin = next.fileTags, next.tagsFromAdmin
-		if err := next.cacheUserStores(previous); err != nil {
+		if err := next.cacheUserStores(previous, install.restoring); err != nil {
 			return err
 		}
-		next.cached.UserStoreOrigin = "packet"
-		if next.userStoreFromAdmin {
-			next.cached.UserStoreOrigin = "admin"
-		} else if next.manualUserStore {
-			next.cached.UserStoreOrigin = "materialized"
-		}
-		next.cached.NormalizationSource = next.normalizationKey
 		if !install.restoring || next.cached.userStoresChanged(input, install) || !maps.EqualFunc(install.savedTagFiles, next.fileTags, func(a, b json.RawMessage) bool { return bytes.Equal(a, b) }) {
 			if err := saveCache(s.options.CacheFile, s.service, next.cached); err != nil {
 				return err

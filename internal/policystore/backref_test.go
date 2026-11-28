@@ -58,3 +58,7 @@ func checkMappedPrincipals(t *testing.T, fixtureName string) {
 func TestGreenplumLookbehindPrincipals(t *testing.T) {
 	checkMappedPrincipals(t, "lookbehind_access.json")
 }
+
+func TestGreenplumRecoveredSurrogatePrincipals(t *testing.T) {
+	checkMappedPrincipals(t, "surrogate_access.json")
+}

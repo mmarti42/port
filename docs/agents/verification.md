@@ -96,7 +96,7 @@ docker compose run --rm dev go test ./internal/refresher -run TestFirstRoleReply
 docker compose run --rm dev go test ./internal/requestprocessor -run 'TestJavaLookbehind|TestLookbehindRunnerOptIn|TestLookbehindUTF16SearchAndSubstitution|TestGeneratedJavaPatternCorpus' -count=1
 ```
 
-Java-эталоны находятся в [RoleBootstrapOracle](../../oracle/deltas/RoleBootstrapOracle.java) и [LookbehindOracle](../../oracle/requestprocessor/LookbehindOracle.java). Для ролей сравнивать прямой grant, обычную запись роли, `isInRole`, его отрицание, макрос и раскрытие ACL. Отдельно моделировать холодный 304 и ошибки endpoint. Для lookbehind сохранять порядок mapper-правил, захваты после проигранных альтернатив, UTF-16 позиции, реальные ошибки JDK и результат остановки цепочки. Новые счётчики основного корпуса равны 313 751/1 305. Исторические протоколы других деревьев сохраняют свои числа.
+Java-эталоны находятся в [RoleBootstrapOracle](../../oracle/deltas/RoleBootstrapOracle.java) и [LookbehindOracle](../../oracle/requestprocessor/LookbehindOracle.java). Для ролей сравнивать прямой grant, обычную запись роли, `isInRole`, его отрицание, макрос и раскрытие ACL. Отдельно моделировать холодный 304 и ошибки endpoint. Для lookbehind сохранять порядок mapper-правил, захваты после проигранных альтернатив, UTF-16 позиции, реальные ошибки JDK и результат остановки цепочки. Счётчики основного корпуса берутся из [его описания](../../testdata/apache/requestprocessor/README.md). Исторические протоколы других деревьев сохраняют свои числа.
 
 ## Проверки runtime eval
 
@@ -105,3 +105,29 @@ docker compose run --rm dev go test ./internal/policystore -run 'TestGreenplumLi
 ```
 
 Сопоставлять [runtime-eval](../../testdata/greenplum/requestscripts/runtime-eval.json), [runtime-lifecycle](../../testdata/greenplum/requestscripts/runtime-lifecycle.json) и [runtime-roles](../../testdata/greenplum/requestscripts/runtime-roles.json) через настоящий Java-authorizer. Проверять неисполненные ветки, попытку скрыть ошибку через `catch`, сохранение статического типа locals и pinned generation после смены политик/ролей. Ошибка выполнения должна оставлять рабочую версию Store неизменной.
+
+## Проверки requestId, UTF-16 и первого назначения тегов
+
+```sh
+docker compose run --rm dev go test ./internal/pdprest -run 'TestGenuineEmbeddedHTTPRequestIDs|TestGreenplumNameMappingHTTP' -count=1
+docker compose run --rm dev go test ./cmd/check-access -run TestGreenplumNameMappingCommand -count=1
+docker compose run --rm dev go test ./internal/requestprocessor -run 'TestJavaSurrogateAtomsAndChains|TestGeneratedJavaPatternCorpus' -count=1
+docker compose run --rm dev go test ./internal/policystore -run 'TestPoliciesBeforeTagAssignments|TestGreenplumRecoveredSurrogatePrincipals' -count=1
+docker compose run --rm dev go test ./internal/refresher -run 'TestPublicUserStoreDedup/bootstrap' -count=1
+docker compose run --rm dev go test ./internal/refresher -run TestExplicitTagAdminPolls -count=1
+docker compose run --rm dev go test ./internal/policystore -run TestTagDownloadEffectiveProvider -count=1
+```
+
+Для opaque `requestId` сравнивать `String.chars()` Java с JSON-токеном Go до декодирования в обычную строку Go. Иначе одиночный суррогат и настоящий U+FFFD станут неразличимы. Побайтовую форму JSON записывать отдельно от равенства UTF-16. Для цепочки mapper сохранять промежуточные единицы и различать исправленный конечный результат, непарное конечное имя и следующий неподдержанный matcher. Для тегов проверять ресурсный и теговый enricher, пустой старт, последующее назначение, held View и cache restart.
+
+Для UserStore выполнять оба метода [UserStoreDedupOracle](../../oracle/userstore/UserStoreDedupOracle.java). Подтверждать отдельно текущий документ и то, что Java реально записывает для следующего старта. Отсутствие атрибутов не подменяет ошибку null-карты. Исторические протоколы сохраняют результаты своих исходных деревьев.
+
+Для tag network сравнивать политику, версию назначений, решение и ошибку опроса отдельно. Открытые cold 403/500 не превращать в зелёный паритет. Полный пустой v8 снимает назначение, 304 сохраняет его. Отдельно проверять held View и разницу между tag-only 404 и service-not-found на policy endpoint. [Java-эталон](../../oracle/deltas/TagAdminRefreshOracle.java) использует настоящий retriever.
+
+Отдельный эталон Java после сборки `parity` можно повторить следующей командой.
+
+```sh
+docker compose --profile verification run --rm --entrypoint sh parity -ec 'java -Duser.timezone=UTC -cp "/oracle/pdp/classes:/oracle/pdp/lib/*:/oracle/classes:/oracle/resources:/oracle/extra:/oracle/delta-resources:/oracle/lib/*:/oracle/jupiter.jar" org.junit.runner.JUnitCore org.apache.ranger.authz.embedded.TagAdminRefreshOracle'
+```
+
+Для собственных парных fixtures различайте определения сервиса стабильным `updateTime`. Статический кеш `RangerServiceDefHelper` использует имя и эту дату. На исходном дереве `06242b1` mixed JUnit со значениями `updateTime=null` дал NPE `leafResourceDef`. После добавления даты `2025-07-19` в два тестовых файла тот же прогон прошёл четыре теста. Дополнение закреплено деревом `556a474e7245e2304378b1b5ce5f87618b79cbb2`, исходники PDP не менялись. Штатный pipeline и отдельные JVM также прошли. При добавлении oracle фиксировать порядок запуска и проверять общий runner.

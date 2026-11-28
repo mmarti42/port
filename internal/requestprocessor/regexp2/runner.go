@@ -136,7 +136,7 @@ func (r *runner) scan(rt []rune, textstart int, quick bool, timeout time.Duratio
 			fmt.Printf("Firstchar search starting at %v stopping at %v\n", r.runtextpos, stoppos)
 		}
 
-		if len(r.re.lookbehindEnds) > 0 || r.findFirstChar() {
+		if r.re.UTF16SurrogateBase != 0 || len(r.re.lookbehindEnds) > 0 || r.findFirstChar() {
 			if err := r.checkTimeout(); err != nil {
 				return nil, err
 			}
@@ -176,6 +176,12 @@ func (r *runner) scan(rt []rune, textstart int, quick bool, timeout time.Duratio
 
 		// r.bump by one and start again
 
+		if base := r.re.UTF16SurrogateBase; base != 0 && bump > 0 && r.runtextpos+1 < r.runtextend {
+			high, low := r.runtext[r.runtextpos]-base, r.runtext[r.runtextpos+1]-base
+			if high >= 0 && high < 1024 && low >= 1024 && low < 2048 {
+				r.runtextpos++
+			}
+		}
 		r.runtextpos += bump
 	}
 	// We never get here

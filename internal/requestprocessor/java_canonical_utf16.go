@@ -104,13 +104,23 @@ func (leaf *canonicalLeaf) search(value string, first bool) ([]uint16, []canonic
 	return units, hits
 }
 
+type unpairedResult struct {
+	units  []uint16
+	offset int
+}
+
+func (e *unpairedResult) Error() string {
+	return fmt.Sprintf("%v: Java result contains an unpaired UTF-16 surrogate at offset %d", ErrUnsupportedRegex, e.offset)
+}
+func (e *unpairedResult) Unwrap() error { return ErrUnsupportedRegex }
+
 func checkedUTF16(units []uint16) (string, error) {
 	for i := 0; i < len(units); i++ {
 		if units[i] < 0xd800 || units[i] > 0xdfff {
 			continue
 		}
 		if units[i] > 0xdbff || i+1 == len(units) || units[i+1] < 0xdc00 || units[i+1] > 0xdfff {
-			return "", fmt.Errorf("%w: Java result contains an unpaired UTF-16 surrogate at offset %d", ErrUnsupportedRegex, i)
+			return "", &unpairedResult{units, i}
 		}
 		i++
 	}

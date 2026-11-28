@@ -2,9 +2,13 @@
 
 The five Go source files in this directory come from Doug Clark's `github.com/dlclark/regexp2` v1.11.4. The upstream files total 62,698 bytes and 2,663 lines. The original MIT license and third-party attributions accompany the files. [Upstream release](https://github.com/dlclark/regexp2/tree/v1.11.4) · [License](LICENSE) · [Attributions](ATTRIB)
 
-`regexp.go` adds the optional `CaseInsensitiveBackref` callback. `runner.go` calls it when the regex interpreter reaches a forward, case-insensitive reference to a captured group. The callback can indicate a mismatch, advance the input or report a Java-style operation error. With a nil callback the runner uses the original comparison. `match.go`, `fastclock.go` and `replace.go` retain their original contents.
+`regexp.go` adds the optional `CaseInsensitiveBackref` callback. `runner.go` calls it when the regex interpreter reaches a forward, case-insensitive reference to a captured group. The callback can indicate a mismatch, advance the input or report a Java-style operation error. With a nil callback the runner uses the original comparison.
+
+`fastclock.go` measures each new deadline from monotonic time. The background counter can stop between searches. Computing a new deadline from its last tick could consume part or all of the timeout before the next match started. Checks inside the interpreter use the existing atomic counter.
 
 Name mapping also uses the optional `SetLookbehindEnds` registration. A generated empty capture marks the required end of the forward lookbehind body. Its reference compares the current input position and commits the body's capture offsets when it succeeds. The offsets survive failed alternatives and search candidates, and reset for each new search. Registered engines visit every candidate so a prefix optimization cannot skip a capture with an observable later reference. Engines without registered groups keep the upstream search behavior.
+
+For the UTF-16 name-mapping interpreter, a nonzero UTF16SurrogateBase enables the JDK StartS rule. After a failed search candidate the scanner skips a complete surrogate pair. After an empty match the next search starts one unit later. UTF-16 units use a private one-to-one encoding so the upstream syntax tables can distinguish high and low surrogate ranges.
 
 The parser, bytecode, prefix search and character classes come from the original pinned `github.com/dlclark/regexp2/syntax` package. The Go implementation of the Java comparison and the JDK tables live in the parent directory. Other dependencies, including Goja, continue to import the upstream regexp2 package.
 

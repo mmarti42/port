@@ -135,6 +135,7 @@ func (p *patternParser) propertyAtom(set runeSet, outsideClass bool) patternAtom
 	if !outsideClass || !p.flags.canonical {
 		return setAtom(set)
 	}
+	p.unitUnsupported = true
 	p.canonicalVersion++
 	p.lastCanonicalSet = set
 	if len(intersect(set, span(0xdc00, 0xdfff))) != 0 {
