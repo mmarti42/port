@@ -1,0 +1,32 @@
+{
+  "serviceName":"gpdb_dev",
+  "policyVersion":1,
+  "serviceDef":{
+    "name":"greenplum",
+    "resources":[{"itemId":1,"name":"database","type":"string","level":1,"isValidLeaf":true}],
+    "accessTypes":[{"itemId":1,"name":"select"}]
+  },
+  "serviceConfig":{
+    "ranger.plugins.conf.mapping.username.handler":"org.apache.ranger.ugsyncutil.transform.RegEx",
+    "ranger.plugins.conf.mapping.regex.separator":"~",
+    "ranger.plugins.conf.mapping.username.regex":"s~\\B~$0~",
+    "ranger.plugins.conf.mapping.username.regex.1":"s~^~gp:~",
+    "ranger.plugins.conf.mapping.username.regex.2":"s~\\b~|~",
+    "ranger.plugins.conf.mapping.username.regex.3":"s~(?=a)~^~"
+  },
+  "policies":[{
+    "id":290020,"version":1,"name":"mapped assertion readers","isAuditEnabled":true,
+    "resources":{"database":{"values":["orders"]}},
+    "policyItems":[{"users":["|gp|:|𐐀|","|gp|:😀|^a|","|gp|:😀|_|"],"accesses":[{"type":"select","isAllowed":true}]}]
+  }],
+  "tests":[
+    {"principal":"𐐀","effective":"|gp|:|𐐀|","policyId":290020},
+    {"principal":"😀","effective":"|gp|:😀","policyId":-1},
+    {"principal":"a😀","effective":"|gp|:|^a|😀","policyId":-1},
+    {"principal":"😀a","effective":"|gp|:😀|^a|","policyId":290020},
+    {"principal":"ab","effective":"|gp|:|^ab|","policyId":-1},
+    {"principal":"𐐀́","effective":"|gp|:|𐐀|́","policyId":-1},
+    {"principal":"😀_","effective":"|gp|:😀|_|","policyId":290020},
+    {"principal":"𝅧","effective":"|gp|:𝅧","policyId":-1}
+  ]
+}

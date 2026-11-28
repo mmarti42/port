@@ -142,7 +142,6 @@ func TestFailedInstallKeepsPoliciesAndRoles(t *testing.T) {
 		{"custom transformer", replace(`"policies":[`, `"serviceConfig":{"ranger.plugins.conf.mapping.groupname.handler":"custom.Mapper"},"policies":[`), string(roleDoc(4, "new")), "serviceConfig"},
 		{"unknown audit mode", replace(`"policies":[`, `"auditMode":"invalid","policies":[`), string(roleDoc(4, "new")), "auditMode"},
 		{"policy deltas", replace(`"policies":[`, `"policyDeltas":[],"policies":[`), string(roleDoc(4, "new")), "policyDeltas"},
-		{"mask without service definition", replace(`"policyItems":[`, `"policyType":1,"policyItems":[`), string(roleDoc(4, "new")), "policy 11"},
 		{"mask items in access", replace(`"policyItems":[`, `"dataMaskPolicyItems":[{}],"policyItems":[`), string(roleDoc(4, "new")), "data masks"},
 		{"invalid policy options", replace(`"policyItems":[`, `"options":["extension"],"policyItems":[`), string(roleDoc(4, "new")), "policy options"},
 		{"wrong role service", base, `{"serviceName":"another"}`, "roles serviceName"},

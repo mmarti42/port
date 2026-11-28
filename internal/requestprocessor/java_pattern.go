@@ -208,7 +208,7 @@ func (p *patternParser) atom() (patternAtom, error) {
 			if p.flags.unix {
 				text = `(?!\z)(?:\A|(?<=\n))`
 			} else {
-				text = `(?!\z)(?:\A|(?<=\n)|(?<=[\r\x85\u2028\u2029])(?!\n))`
+				text = `(?!\z)(?:\A|(?<=[\n\x85\u2028\u2029])|(?<=\r)(?!\n))`
 			}
 		}
 		return patternAtom{regex: text}, nil

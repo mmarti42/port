@@ -28,20 +28,13 @@ func New(def model.ServiceDef, policies []model.Policy, userRoles, groupRoles ma
 	}
 	e := &Engine{schema: base, roles: model.NewRoleMappings(userRoles, groupRoles), hasPolicies: len(policies) > 0, policies: map[int][]*policyevaluator.TransformPolicy{}}
 	for _, kind := range []int{model.DataMask, model.RowFilter} {
-		typedDef := def.DataMaskDef
-		if kind == model.RowFilter {
-			typedDef = def.RowFilterDef
-		}
 		var schema *policyevaluator.ServiceSchema
 		for _, p := range policies {
 			if p.PolicyType != kind || (p.IsEnabled != nil && !*p.IsEnabled) {
 				continue
 			}
 			if schema == nil {
-				if typedDef == nil || len(typedDef.Resources) == 0 {
-					return nil, fmt.Errorf("policy %d has no corresponding resource definition for type %d", p.ID, kind)
-				}
-				schema, err = policyevaluator.NewServiceSchema(MergeServiceDef(def, *typedDef))
+				schema, err = policyevaluator.NewServiceSchema(DefinitionForPolicyType(def, kind))
 				if err != nil {
 					return nil, fmt.Errorf("policy type %d: %w", kind, err)
 				}
@@ -55,6 +48,26 @@ func New(def model.ServiceDef, policies []model.Policy, userRoles, groupRoles ma
 		slices.SortStableFunc(e.policies[kind], policyevaluator.CompareTransform)
 	}
 	return e, nil
+}
+
+// DefinitionForPolicyType selects the resource hierarchy used to find policy
+// candidates. A missing component typed definition has no matching resources.
+func DefinitionForPolicyType(def model.ServiceDef, kind int) model.ServiceDef {
+	// RangerPolicyRepository indexes tag candidates by the base tag resource
+	// definition. A RangerTagAccessRequest supplies its match type directly,
+	// even when the tag service has no mask/filter resource hierarchy.
+	if def.Name == "tag" || kind != model.DataMask && kind != model.RowFilter {
+		return def
+	}
+	spec := def.DataMaskDef
+	if kind == model.RowFilter {
+		spec = def.RowFilterDef
+	}
+	if spec == nil {
+		def.Resources = nil
+		return def
+	}
+	return MergeServiceDef(def, *spec)
 }
 
 // MergeServiceDef implements the resource and access overlays of ServiceDefUtil.

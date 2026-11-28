@@ -64,17 +64,7 @@ func (r *Repository) add(def model.ServiceDef, policies []model.Policy, tag bool
 			return fmt.Errorf("policy %d has unsupported type %d", p.ID, kind)
 		}
 		if schemas[kind] == nil {
-			selected := def
-			if kind != 0 {
-				typed := def.DataMaskDef
-				if kind == model.RowFilter {
-					typed = def.RowFilterDef
-				}
-				if typed == nil {
-					return fmt.Errorf("policy %d has no service definition for type %d", p.ID, kind)
-				}
-				selected = transformpolicy.MergeServiceDef(def, *typed)
-			}
+			selected := transformpolicy.DefinitionForPolicyType(def, kind)
 			var err error
 			if schemas[kind], err = policyevaluator.NewServiceSchema(selected); err != nil {
 				return err

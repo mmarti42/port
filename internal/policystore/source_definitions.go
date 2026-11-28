@@ -2,6 +2,14 @@ package policystore
 
 import "encoding/json"
 
+func (v View) nextEnrichers(raw []byte) (enricherDefinitions, error) {
+	resource, tag, implicit, err := v.sourceDefinitions(raw)
+	if err != nil {
+		return enricherDefinitions{}, err
+	}
+	return selectEnrichers(resource, tag, implicit, v.disableContextEnrichers)
+}
+
 // Inspect the definitions that the next live repository will use before the
 // refresher contacts any retriever. Full loads and delta clones can differ.
 func (v View) sourceDefinitions(policies []byte) (resource, tag []json.RawMessage, implicitTags bool, err error) {

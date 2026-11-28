@@ -2,13 +2,23 @@ package policystore
 
 import (
 	"encoding/json"
-	"github.com/mmarti42/port/internal/model"
 	"os"
 	"testing"
+
+	"github.com/mmarti42/port/internal/model"
 )
 
 func TestGreenplumBackreferencePrincipals(t *testing.T) {
-	raw, err := os.ReadFile("../../testdata/greenplum/requestprocessor/backreference_access.json")
+	checkMappedPrincipals(t, "backreference_access.json")
+}
+
+func TestGreenplumAssertionPrincipals(t *testing.T) {
+	checkMappedPrincipals(t, "assertion_access.json")
+}
+
+func checkMappedPrincipals(t *testing.T, fixtureName string) {
+	t.Helper()
+	raw, err := os.ReadFile("../../testdata/greenplum/requestprocessor/" + fixtureName)
 	if err != nil {
 		t.Fatal(err)
 	}

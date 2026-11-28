@@ -1,6 +1,7 @@
 package policystore
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -16,12 +17,67 @@ const tagEnricherClass = "org.apache.ranger.plugin.contextenricher.RangerTagEnri
 const userEnricherClass = "org.apache.ranger.plugin.contextenricher.RangerUserStoreEnricher"
 const multiUserRetriever = "org.apache.ranger.plugin.contextenricher.externalretrievers.RangerMultiSourceUserStoreRetriever"
 
+type enricherDefinitions struct {
+	resource, tag               []json.RawMessage
+	implicitTags, implicitUsers bool
+}
+
+// Ranger checks IsEnabled on each declaration before constructing its class.
+// An explicitly disabled declaration cannot fall back to the offline source.
+func selectEnrichers(resource, tag []json.RawMessage, implicitTags, disabled bool) (enricherDefinitions, error) {
+	var result enricherDefinitions
+	if disabled {
+		return result, nil
+	}
+	result.implicitTags, result.implicitUsers = implicitTags, true
+	for i, source := range [][]json.RawMessage{resource, tag} {
+		var active []json.RawMessage
+		for _, raw := range source {
+			if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+				continue
+			}
+			var def geolocation.Definition
+			if err := json.Unmarshal(raw, &def); err != nil {
+				return result, err
+			}
+			if value := def.Options["IsEnabled"]; value != nil && strings.EqualFold(*value, "false") {
+				switch def.Enricher {
+				case tagEnricherClass:
+					result.implicitTags = false
+				case userEnricherClass:
+					result.implicitUsers = false
+				}
+				continue
+			}
+			active = append(active, raw)
+		}
+		if i == 0 {
+			result.resource = active
+		} else {
+			result.tag = active
+		}
+	}
+	return result, nil
+}
+
+func documentEnrichers(doc *snapshot.ServicePolicies, implicitTags, disabled bool) (enricherDefinitions, error) {
+	var tag []json.RawMessage
+	if doc.TagPolicies != nil {
+		tag = doc.TagPolicies.ServiceDef.ContextEnrichers
+	}
+	return selectEnrichers(doc.ServiceDef.ContextEnrichers, tag, implicitTags, disabled)
+}
+
 // Snapshot-backed tag/user retrievers never execute Java classes or follow
 // URLs from service definitions. Admin and local sources supply their accepted
 // full documents through the same Store installation boundary.
-func consumeSnapshotEnrichers(definitions []json.RawMessage) ([]json.RawMessage, error) {
+func consumeSnapshotEnrichers(definitions []json.RawMessage, disabled bool) ([]json.RawMessage, error) {
+	active, err := selectEnrichers(definitions, nil, true, disabled)
+	if err != nil {
+		return nil, err
+	}
 	var remaining []json.RawMessage
-	for _, raw := range definitions {
+	for _, raw := range active.resource {
 		var def geolocation.Definition
 		if err := json.Unmarshal(raw, &def); err != nil {
 			return nil, err
@@ -57,11 +113,11 @@ func validateRetriever(def geolocation.Definition) error {
 }
 
 func compileContextEnrichers(doc *snapshot.ServicePolicies, state, previous *generation, files tagFileLoad) ([]requestprocessor.ContextEnricher, error) {
-	var definitions []json.RawMessage
-	if doc.TagPolicies != nil {
-		definitions = append(definitions, doc.TagPolicies.ServiceDef.ContextEnrichers...)
+	active, err := documentEnrichers(doc, !state.suppressImplicitTags, state.options.DisableContextEnrichers)
+	if err != nil {
+		return nil, err
 	}
-	definitions = append(definitions, doc.ServiceDef.ContextEnrichers...)
+	definitions := append(active.tag, active.resource...)
 	var cached *geolocation.Providers
 	if previous != nil {
 		cached = previous.geolocation
@@ -74,7 +130,7 @@ func compileContextEnrichers(doc *snapshot.ServicePolicies, state, previous *gen
 	geoStages := locations.Enrichers()
 	geoIndex := 0
 	var stages []requestprocessor.ContextEnricher
-	userSources, err := userStoreSources(doc)
+	userSources, err := active.userStoreSources()
 	if err != nil {
 		return nil, err
 	}
@@ -116,14 +172,15 @@ func compileContextEnrichers(doc *snapshot.ServicePolicies, state, previous *gen
 			userIndex++
 		}
 	}
-	implicitTags := !hasTags && !state.suppressImplicitTags
+	implicitTags := !hasTags && active.implicitTags
+	state.tagsCanEnrich = hasTags || implicitTags
 	state.usesAdminTags = state.usesAdminTags || implicitTags
 	// Existing offline snapshots may supply ServiceTags directly without a Java
 	// retriever definition. Keep that explicit installation API working.
 	if implicitTags && state.enricher != nil {
 		stages = append([]requestprocessor.ContextEnricher{tagStage{state.enricher}}, stages...)
 	}
-	if userIndex == 0 {
+	if userIndex == 0 && active.implicitUsers {
 		users, _, err := state.userStoreForSource(userSources[0])
 		if err != nil {
 			return nil, err

@@ -25,26 +25,26 @@ type UserStoreSource struct {
 func (v View) UserStoreSources(policies []byte) ([]UserStoreSource, error) {
 	if policies == nil {
 		if v.state == nil {
-			return []UserStoreSource{{}}, nil
+			return (enricherDefinitions{implicitUsers: !v.disableContextEnrichers}).userStoreSources()
 		}
-		return userStoreSources(v.state.policySource)
+		return v.state.userStoreSources(v.state.policySource)
 	}
-	resource, tag, _, err := v.sourceDefinitions(policies)
+	active, err := v.nextEnrichers(policies)
 	if err != nil {
 		return nil, err
 	}
-	return sourcesFromDefinitions(tag, resource)
+	return active.userStoreSources()
 }
-func userStoreSources(doc *snapshot.ServicePolicies) ([]UserStoreSource, error) {
-	var tag []json.RawMessage
-	if doc.TagPolicies != nil {
-		tag = doc.TagPolicies.ServiceDef.ContextEnrichers
+func (g *generation) userStoreSources(doc *snapshot.ServicePolicies) ([]UserStoreSource, error) {
+	active, err := documentEnrichers(doc, !g.suppressImplicitTags, g.options.DisableContextEnrichers)
+	if err != nil {
+		return nil, err
 	}
-	return sourcesFromDefinitions(tag, doc.ServiceDef.ContextEnrichers)
+	return active.userStoreSources()
 }
-func sourcesFromDefinitions(tag, resource []json.RawMessage) ([]UserStoreSource, error) {
+func (d enricherDefinitions) userStoreSources() ([]UserStoreSource, error) {
 	var result []UserStoreSource
-	for scope, definitions := range [][]json.RawMessage{tag, resource} {
+	for scope, definitions := range [][]json.RawMessage{d.tag, d.resource} {
 		for ordinal, raw := range definitions {
 			var def geolocation.Definition
 			if err := json.Unmarshal(raw, &def); err != nil {
@@ -78,7 +78,7 @@ func sourcesFromDefinitions(tag, resource []json.RawMessage) ([]UserStoreSource,
 			result = append(result, source)
 		}
 	}
-	if len(result) == 0 {
+	if len(result) == 0 && d.implicitUsers {
 		result = []UserStoreSource{{}}
 	}
 	return result, nil
@@ -268,7 +268,7 @@ func (g *generation) installUserStores(doc *snapshot.ServicePolicies, previous *
 		}
 		g.multiUserSources[key] = g.prepareUserStore(users, false, install)
 	}
-	sources, err := userStoreSources(doc)
+	sources, err := g.userStoreSources(doc)
 	if err != nil {
 		return err
 	}

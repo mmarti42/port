@@ -31,7 +31,10 @@ public class BackreferenceOracle {
         }
     }
     @Test public void greenplumMappedPrincipals()throws Exception {
-        var data=gson.fromJson(Files.readString(Path.of("/fixtures/requestprocessor/backreference_access.json")),JsonObject.class);
+        checkMappedPrincipals("backreference_access.json");
+    }
+    static void checkMappedPrincipals(String filename)throws Exception {
+        var data=gson.fromJson(Files.readString(Path.of("/fixtures/requestprocessor",filename)),JsonObject.class);
         var policies=gson.fromJson(data,ServicePolicies.class);
         var props=new Properties();props.setProperty("ranger.plugin.greenplum.supports.name.transformation","true");
         var context=new RangerPluginContext(new RangerPluginConfig("greenplum",policies.getServiceName(),"backreference",props));

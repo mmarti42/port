@@ -25,6 +25,7 @@ type replacementRule struct {
 	groups                           int
 	invalid                          bool
 	bmpBoundary                      bool
+	zeroWidth                        *javaZeroWidth
 	graphemeBoundary, graphemeSearch bool
 }
 
@@ -146,7 +147,7 @@ func (rule replacementRule) validateInput(value string) (bool, error) {
 			nonBMP = true
 		}
 	}
-	if rule.bmpBoundary && nonBMP {
+	if rule.bmpBoundary && nonBMP && rule.zeroWidth == nil {
 		return false, fmt.Errorf("%w: UTF-16 non-boundary on supplementary input", ErrUnsupportedRegex)
 	}
 	return nonBMP, nil
@@ -159,6 +160,9 @@ func (rule replacementRule) replace(value string, all bool) (string, error) {
 	}
 	if rule.graphemeBoundary {
 		return rule.replaceGraphemeBoundaries(value, all)
+	}
+	if nonBMP && rule.zeroWidth != nil {
+		return rule.replaceUTF16Assertions(value, all)
 	}
 	match, err := rule.regex.FindStringMatch(value)
 	if err != nil {

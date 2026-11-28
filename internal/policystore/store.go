@@ -43,6 +43,7 @@ type generation struct {
 	fileTags             map[string]json.RawMessage
 	usesAdminTags        bool
 	suppressImplicitTags bool
+	tagsCanEnrich        bool
 	lastFileTagVersion   *int64
 	superPrincipals      model.SuperPrincipals
 	cached               cachedDocuments
@@ -81,6 +82,7 @@ func New(serviceName string) (*Store, error) {
 type Options struct {
 	DisableCustomConditions                                           bool
 	DisableTagPolicyEvaluation                                        bool
+	DisableContextEnrichers                                           bool
 	UserStoreFromAdmin                                                bool
 	DisableUserStoreStringDedup                                       bool
 	NameTransformation, ConvertEmailToUsername, UseForwardedIPAddress bool
@@ -308,7 +310,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 	}
 	// AbstractServiceStore uses this capability when preparing the service
 	// definition. The actual tag-policy repository is validated separately.
-	def, err := repositoryDefinition(doc.ServiceDef.ServiceDef)
+	def, err := s.repositoryDefinition(doc.ServiceDef.ServiceDef)
 	if err != nil {
 		return err
 	}
@@ -318,7 +320,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 		tagRepo := *doc.TagPolicies
 		tagDefinition := *tagRepo.ServiceDef
 		tagDefinition.DisableCustomConditions = s.options.DisableCustomConditions
-		tagDefinition.ContextEnrichers, err = consumeSnapshotEnrichers(tagDefinition.ContextEnrichers)
+		tagDefinition.ContextEnrichers, err = consumeSnapshotEnrichers(tagDefinition.ContextEnrichers, s.options.DisableContextEnrichers)
 		if err != nil {
 			return err
 		}
@@ -351,7 +353,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 	} else {
 		matcherDef := def
 		if previousZones != nil {
-			matcherDef, err = repositoryDefinition(incomingDef)
+			matcherDef, err = s.repositoryDefinition(incomingDef)
 			if err != nil {
 				return err
 			}
@@ -378,7 +380,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 	if err != nil {
 		return err
 	}
-	if next.tagSource == nil && len(next.fileTags) == 0 && (next.needsTags || next.tagAudit.HasFilters()) {
+	if next.tagsCanEnrich && next.tagSource == nil && len(next.fileTags) == 0 && (next.needsTags || next.tagAudit.HasFilters()) {
 		return errors.New("a full ServiceTags snapshot is required for tagPolicies on initial load")
 	}
 	next.processor, err = requestprocessor.New(requestprocessor.Options{
@@ -423,10 +425,10 @@ func (s *Store) installLocked(input Documents, install installation) error {
 	return nil
 }
 
-func repositoryDefinition(def model.ServiceDef) (model.ServiceDef, error) {
+func (s *Store) repositoryDefinition(def model.ServiceDef) (model.ServiceDef, error) {
 	def.Options = maps.Clone(def.Options)
 	delete(def.Options, "enableTagBasedPolicies")
-	enrichers, err := consumeSnapshotEnrichers(def.ContextEnrichers)
+	enrichers, err := consumeSnapshotEnrichers(def.ContextEnrichers, s.options.DisableContextEnrichers)
 	def.ContextEnrichers = enrichers
 	return def, err
 }
@@ -492,13 +494,7 @@ func validatePolicy(p snapshot.Policy, haveRoles bool, service string, def model
 	if p.PolicyType < 0 || p.PolicyType > model.RowFilter {
 		return fmt.Errorf("unknown policy type %d", p.PolicyType)
 	}
-	resourceDef := def
-	if p.PolicyType == model.DataMask && def.DataMaskDef != nil {
-		resourceDef = transformpolicy.MergeServiceDef(def, *def.DataMaskDef)
-	}
-	if p.PolicyType == model.RowFilter && def.RowFilterDef != nil {
-		resourceDef = transformpolicy.MergeServiceDef(def, *def.RowFilterDef)
-	}
+	resourceDef := transformpolicy.DefinitionForPolicyType(def, p.PolicyType)
 	for _, fields := range append([]map[string]model.PolicyResource{p.Resources}, p.AdditionalResources...) {
 		if err := validateResourceExpressions(fields, resourceDef, haveRoles); err != nil {
 			return err
@@ -555,12 +551,13 @@ func (s *Store) Evaluate(req model.AccessRequest) (model.AccessResult, error) {
 // View pins one installed generation for all access, masking and row-filter
 // checks in a compound request, including checks on different subresources.
 type View struct {
-	disableTagPolicies bool
-	defaultService     string
-	auditGroup         *audit.Group
-	skipAudit          bool
-	state              *generation
-	delegatedRoles     []string
+	disableTagPolicies      bool
+	disableContextEnrichers bool
+	defaultService          string
+	auditGroup              *audit.Group
+	skipAudit               bool
+	state                   *generation
+	delegatedRoles          []string
 }
 
 // HasUserStoreDocument lets a file-backed refresh retain an unchanged user
@@ -570,7 +567,7 @@ func (v View) HasUserStoreDocument(raw []byte) bool {
 }
 
 func (s *Store) View() View {
-	v := View{state: s.active.Load(), disableTagPolicies: s.options.DisableTagPolicyEvaluation}
+	v := View{state: s.active.Load(), disableTagPolicies: s.options.DisableTagPolicyEvaluation, disableContextEnrichers: s.options.DisableContextEnrichers}
 	if s.options.DefaultServiceForType {
 		v.defaultService = s.service
 	}

@@ -35,12 +35,12 @@ func (v View) NeedsAdminTags(policies []byte) (bool, error) {
 	if policies == nil {
 		return v.UsesAdminTags(), nil
 	}
-	resource, tag, implicit, err := v.sourceDefinitions(policies)
+	active, err := v.nextEnrichers(policies)
 	if err != nil {
 		return false, err
 	}
 	hasFile := false
-	for _, definitions := range [][]json.RawMessage{tag, resource} {
+	for _, definitions := range [][]json.RawMessage{active.tag, active.resource} {
 		for _, raw := range definitions {
 			var def geolocation.Definition
 			if err := json.Unmarshal(raw, &def); err != nil {
@@ -53,7 +53,7 @@ func (v View) NeedsAdminTags(policies []byte) (bool, error) {
 			}
 		}
 	}
-	return implicit && !hasFile, nil
+	return active.implicitTags && !hasFile, nil
 }
 
 func (v View) UsesAdminTags() bool {

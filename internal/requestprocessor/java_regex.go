@@ -28,7 +28,11 @@ func compileJavaRule(pattern string, whole bool) (replacementRule, error) {
 	}
 	re.MatchTimeout = time.Second
 	re.CaseInsensitiveBackref = compareJavaBackreference
-	return replacementRule{pattern: pattern, regex: re, names: names, groups: groups, bmpBoundary: bmpBoundary, graphemeBoundary: standaloneBoundary && !whole, graphemeSearch: hasGrapheme && !whole}, nil
+	var zeroWidth *javaZeroWidth
+	if !standaloneBoundary && groups == 0 {
+		zeroWidth = compileZeroWidth(pattern, whole)
+	}
+	return replacementRule{pattern: pattern, regex: re, names: names, groups: groups, bmpBoundary: bmpBoundary, zeroWidth: zeroWidth, graphemeBoundary: standaloneBoundary && !whole, graphemeSearch: hasGrapheme && !whole}, nil
 }
 
 // JavaPattern compiles the same Java Pattern dialect as Ranger's name mapper.
@@ -49,6 +53,10 @@ func (p *JavaPattern) Matches(value string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	if p.rule.zeroWidth != nil && nonBMP {
+		_, positions, err := p.rule.zeroPositions(value, true)
+		return len(positions) != 0, err
+	}
 	if !p.rule.graphemeSearch || !nonBMP {
 		return p.rule.regex.MatchString(value)
 	}
@@ -65,6 +73,10 @@ func (p *JavaPattern) Find(value string) (string, bool, error) {
 	nonBMP, err := p.rule.validateInput(value)
 	if err != nil {
 		return "", false, err
+	}
+	if p.rule.zeroWidth != nil && nonBMP {
+		_, positions, err := p.rule.zeroPositions(value, true)
+		return "", len(positions) != 0, err
 	}
 	match, err := p.rule.regex.FindStringMatch(value)
 	if err == nil && p.rule.graphemeSearch && nonBMP {

@@ -58,8 +58,9 @@ public final class RegexCorpusOracle {
         JsonArray cases=new JsonArray();
         Map<String,Integer> counts=new TreeMap<>();counts.put("matched",0);counts.put("unsupported",0);
         for(String pattern:patterns)for(String replacement:List.of("X","<$0>","$1!","$12","$01","$99","\\$1","\\\\$0","${x}","$&","$","\\"))for(String input:inputs) {
-            JsonObject test=new JsonObject();test.addProperty("pattern",pattern);test.addProperty("replacement",replacement);test.addProperty("input",input);test.add("expectedUTF16",units(transform(pattern,replacement,input)));
-            String boundary=boundary(pattern,replacement,input);test.addProperty("compatibilityBoundary",boundary);counts.merge(boundary.isEmpty()?"matched":"unsupported",1,Integer::sum);cases.add(test);
+            String mapped=transform(pattern,replacement,input);
+            JsonObject test=new JsonObject();test.addProperty("pattern",pattern);test.addProperty("replacement",replacement);test.addProperty("input",input);test.add("expectedUTF16",units(mapped));
+            String boundary=boundary(pattern,replacement,input,mapped);test.addProperty("compatibilityBoundary",boundary);counts.merge(boundary.isEmpty()?"matched":"unsupported",1,Integer::sum);cases.add(test);
         }
         addNamedCharacterCases(cases, counts);
         JsonObject result=new JsonObject();result.addProperty("source","Ranger 2.9.0 RegEx; deterministic seed 2900");result.addProperty("javaVersion",System.getProperty("java.runtime.version"));result.add("counts",JSON.toJsonTree(counts));result.add("cases",cases);System.out.println("JAVA_PATTERN_GENERATED "+cases.size()+" "+counts);return result;
@@ -97,10 +98,13 @@ public final class RegexCorpusOracle {
             }
         }
     }
-    private static String boundary(String pattern,String replacement,String input) {
+    private static String boundary(String pattern,String replacement,String input,String mapped) {
         if(UNSUPPORTED.contains(pattern))return "pattern";
         if(pattern.equals("\\b{g}"))return "";
         if(input.codePoints().noneMatch(cp->cp>0xffff))return "";
+        if(Set.of("^","$","\\A","\\Z","\\z","\\b","\\B","(?=a)").contains(pattern)) {
+            return mapped.codePoints().anyMatch(cp -> cp >= 0xd800 && cp <= 0xdfff) ? "UTF16-unpaired-result" : "";
+        }
         if(pattern.contains("\\B"))return "UTF16-nonboundary";
         if(!replacement.isEmpty())try {Matcher m=Pattern.compile(pattern).matcher(input);while(m.find())if(m.start()==m.end())return "UTF16-empty-match";}catch(PatternSyntaxException ignored){}
         return "";

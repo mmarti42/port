@@ -70,8 +70,19 @@ func compilePolicy(p model.Policy, schema *ServiceSchema) (*RangerDefaultPolicyE
 	}
 	var err error
 	dynamic := false
+resourceSets:
 	for _, fields := range append([]map[string]model.PolicyResource{p.Resources}, p.AdditionalResources...) {
 		if err := validateHierarchy(schema, fields); err != nil {
+			// A restored snapshot can retain a mask/filter policy after its
+			// resource hierarchy was removed. Ranger leaves this individual
+			// matcher inactive; other resource sets on the same policy remain usable.
+			if p.PolicyType == model.DataMask || p.PolicyType == model.RowFilter {
+				for name := range fields {
+					if _, known := schema.resources[name]; !known {
+						continue resourceSets
+					}
+				}
+			}
 			return nil, err
 		}
 		set := resourceSet{}

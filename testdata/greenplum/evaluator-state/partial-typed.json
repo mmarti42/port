@@ -1,0 +1,17 @@
+{
+  "serviceName":"gpdb_dev","serviceId":200,"policyVersion":8,
+  "serviceDef":{"id":100,"name":"greenplum",
+    "resources":[{"itemId":1,"name":"database","type":"string","level":1,"isValidLeaf":true},{"itemId":2,"name":"external","type":"string","level":2,"isValidLeaf":true}],
+    "accessTypes":[{"itemId":1,"name":"select"}],
+    "dataMaskDef":{"resources":[{"name":"database"}],"accessTypes":[],"maskTypes":[]},
+    "rowFilterDef":{"resources":[{"name":"external"}]}
+  },
+  "policies":[
+    {"id":300,"version":1,"name":"database access","resources":{"database":{"values":["*"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select"}]}]},
+    {"id":301,"version":1,"name":"external access","resources":{"external":{"values":["*"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select"}]}]},
+    {"id":310,"version":1,"policyType":1,"name":"inactive primary and valid alternate","resources":{"external":{"values":["retired"]}},"additionalResources":[{"database":{"values":["alt"]}}],"dataMaskPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"}],"dataMaskInfo":{"dataMaskType":"MASK_CUSTOM","valueExpr":"'***'"}}]},
+    {"id":311,"version":1,"policyType":1,"name":"valid primary and inactive alternate","resources":{"database":{"values":["primary"]}},"additionalResources":[{"external":{"values":["retired"]}}],"dataMaskPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"}],"dataMaskInfo":{"dataMaskType":"MASK_CUSTOM","valueExpr":"'***'"}}]},
+    {"id":312,"version":1,"policyType":1,"name":"old selector only","resources":{"external":{"values":["retired"]}},"dataMaskPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"}],"dataMaskInfo":{"dataMaskType":"MASK_CUSTOM","valueExpr":"'***'"}}]},
+    {"id":320,"version":1,"policyType":2,"name":"row filter on surviving hierarchy","resources":{"database":{"values":["primary"]}},"additionalResources":[{"external":{"values":["retired"]}}],"rowFilterPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"}],"rowFilterInfo":{"filterExpr":"active"}}]}
+  ]
+}
