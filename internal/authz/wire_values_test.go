@@ -3,6 +3,7 @@ package authz
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -12,17 +13,6 @@ import (
 // AuthorizationOracle.authorize runs these requests with the release
 // RangerEmbeddedAuthorizer, a Jackson read and the same ServicePolicies.
 func TestJavaWireValueDecisions(t *testing.T) {
-	data, err := os.ReadFile("../../testdata/greenplum/embedded/wire_values.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	s, err := policystore.New("gpdb_dev")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = s.Install(data, nil); err != nil {
-		t.Fatal(err)
-	}
 	tests, err := os.ReadFile("../../testdata/greenplum/embedded/cases.json")
 	if err != nil {
 		t.Fatal(err)
@@ -37,11 +27,22 @@ func TestJavaWireValueDecisions(t *testing.T) {
 	}
 	count := 0
 	for _, suite := range suites {
-		if suite.Snapshot != "embedded/wire_values.json" {
+		if suite.ExpectedDenials == nil {
 			continue
 		}
+		s, err := policystore.New("gpdb_dev")
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(filepath.Join("../../testdata/greenplum", suite.Snapshot))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = s.Install(data, nil); err != nil {
+			t.Fatal(err)
+		}
 		for _, row := range suite.Cases {
-			var req Request
+			req := Request{Context: &Context{ServiceName: "gpdb_dev", AccessTime: 1738368000000}}
 			if err = json.Unmarshal(row, &req); err != nil {
 				t.Fatal(err)
 			}

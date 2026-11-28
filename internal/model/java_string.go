@@ -14,6 +14,11 @@ func JavaBlank(s string) bool {
 	}) == ""
 }
 
+// JavaTrim removes the leading and trailing characters removed by String.trim().
+func JavaTrim(s string) string {
+	return strings.TrimFunc(s, func(r rune) bool { return r <= 0x20 })
+}
+
 // CompareJavaStrings orders valid UTF-8 names as Java String.compareTo orders
 // UTF-16 code units. A surrogate pair sorts before the high BMP characters.
 func CompareJavaStrings(a, b string) int {

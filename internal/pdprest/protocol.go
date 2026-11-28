@@ -300,6 +300,7 @@ func decodeEntity[T any](w http.ResponseWriter, request *http.Request) (*T, stri
 		return nil, "", false
 	}
 	normalizeWire(object)
+	bindNullableWire(request, object)
 	data, err := json.Marshal(object)
 	if err != nil {
 		parseFailure(w, err)

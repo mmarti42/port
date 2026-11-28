@@ -76,6 +76,7 @@ public final class Oracle {
         FileTagRetrieverOracle.check();
         runSuite(MultiSourceUserStoreOracle.class, "fileRoleAndHttpSources");
         runSuite(UserStoreDedupOracle.class, "publicDecisionsAcrossReadersAndCache");
+        runSuite(CollectionPoliciesOracle.class, "greenplumCollectionPolicies");
         runSuite(TestPolicyEngineForDeltas.class, "testPolicyEngine_hdfs_incremental_delete");
         DeltaOracle.capture();
         runSuite(EvaluatorStateOracle.class, "unchangedEvaluatorState");
@@ -128,6 +129,7 @@ public final class Oracle {
         runSuite(KerberosNameOracle.class, "authToLocal");
         runSuite(RequestProcessorOracle.class, "preprocessingAndRegex");
         runSuite(RegexCorpusOracle.class, "generatedJavaPatternCorpus");
+        runSuite(GraphemeOracle.class, "graphemeOffsetsAndReplacements");
         runSuite(GeolocationOracle.class, "localLookupAndReload");
         runSuite(org.apache.ranger.authz.embedded.PermissionsOracle.class, "resourcePermissions");
         runSuite(org.apache.ranger.authz.embedded.AuthorizationOracle.class, "releaseEmbeddedTests");

@@ -28,8 +28,6 @@ var rhinoOnlyMembers = map[string][]string{
 	"Error.prototype":       {"fileName", "lineNumber", "toSource"},
 	"Math":                  {"toSource", "f16round"},
 	"JSON":                  {"toSource"},
-	"Map":                   {"groupBy"},
-	"Set.prototype":         {"intersection", "union", "difference", "symmetricDifference", "isSubsetOf", "isSupersetOf", "isDisjointFrom"},
 	"Symbol":                {"isRegExp"},
 	"ArrayBuffer.prototype": {"transfer", "transferToFixedLength", "detached"},
 	"BigInt.prototype":      {"toSource"},
@@ -42,6 +40,9 @@ var gojaOnlyDataViewMethods = []string{"getBigInt64", "getBigUint64", "setBigInt
 
 var extensionNames = sync.OnceValue(func() []string {
 	names := map[string]bool{"arity": true, "arguments": true, "hasOwnProperty": true, "propertyIsEnumerable": true}
+	for _, key := range strings.Fields("Set Map union intersection difference symmetricDifference isSubsetOf isSupersetOf isDisjointFrom groupBy") {
+		names[key] = true
+	}
 	for _, key := range gojaOnlyDataViewMethods {
 		names[key] = true
 	}
@@ -73,6 +74,7 @@ func mayInspectIntrinsics(source string) bool {
 
 func (c *scriptContext) installIntrinsicGuards() {
 	vm := c.vm
+	c.installCollectionMethods()
 	guard := func(obj *goja.Object, label, key string) {
 		get := vm.ToValue(func(goja.FunctionCall) goja.Value {
 			c.err = fmt.Errorf("unsupported Ranger Rhino intrinsic %s.%s", label, key)

@@ -2,6 +2,7 @@
 package authz
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -49,9 +50,14 @@ type Access struct {
 	Action          string    `json:"action,omitempty"`
 	Permissions     []string  `json:"permissions"`
 	actionSpecified bool
+	jsonNull        bool
 }
 
 func (a *Access) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		*a = Access{jsonNull: true}
+		return nil
+	}
 	type plain Access
 	var wire struct {
 		plain
@@ -214,7 +220,7 @@ func validateContext(ctx *Context, service, defaultService string) error {
 }
 
 func validateAccess(access *Access) error {
-	if access == nil {
+	if access == nil || access.jsonNull {
 		return errors.New("AUTHZ-400-00-004: missing access info")
 	}
 	if err := validateResource(access.Resource); err != nil {

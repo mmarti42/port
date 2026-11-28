@@ -7,5 +7,7 @@
   {"method":"raw object class string","profile":"attributes","template":"${{({toString:function(){return 'other';} })}}","expected":"[object Object]"},
   {"method":"array pipeline","profile":"attributes","template":"${{['row','column'].map(function(x){return x.toUpperCase();}).join('|')}}","expected":"ROW|COLUMN"},
   {"method":"function and captures","profile":"attributes","template":"${{var n=0;function next(){return ++n;}next()}}/${{next()}}/${{next()}}","expected":"1/2/3"},
-  {"method":"standard methods","profile":"attributes","template":"${{JSON.stringify(Object.keys({x:1,y:2}).sort())}}","expected":"[\"x\",\"y\"]"}
+  {"method":"standard methods","profile":"attributes","template":"${{JSON.stringify(Object.keys({x:1,y:2}).sort())}}","expected":"[\"x\",\"y\"]"},
+  {"method":"Set union","profile":"attributes","template":"n=${{new Set([1]).union(new Set([2])).size}}","expected":"n=2"},
+  {"method":"Map grouping by parity","profile":"attributes","template":"${{Map.groupBy([1,2,3],x=>x%2).get(1).join(',')}}","expected":"1,3"}
 ]

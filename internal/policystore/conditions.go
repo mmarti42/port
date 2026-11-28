@@ -17,19 +17,19 @@ import (
 func validateConditions(conditions []model.Condition, haveRoles bool, def model.ServiceDef) error {
 nextCondition:
 	for _, condition := range conditions {
-		// RangerScriptConditionEvaluator reads the first value only.
-		if len(condition.Values) == 0 || strings.TrimSpace(condition.Values[0]) == "" {
-			continue
-		}
-		source := condition.Values[0]
+		var definition model.ConditionDef
 		for _, decl := range def.PolicyConditions {
-			if decl.Name == condition.Type && policyevaluator.IsStandardCondition(decl.Evaluator) {
-				continue nextCondition
-			}
-			if decl.Name == condition.Type && decl.Evaluator == "org.apache.ranger.plugin.conditionevaluator.RangerScriptTemplateConditionEvaluator" {
-				source = decl.EvaluatorOptions["scriptTemplate"]
+			if decl.Name == condition.Type {
+				if policyevaluator.IsStandardCondition(decl.Evaluator) {
+					continue nextCondition
+				}
+				definition = decl
 				break
 			}
+		}
+		source, _ := policyevaluator.ConditionScript(definition, condition.Values)
+		if model.JavaBlank(source) {
+			continue
 		}
 		if err := validateProgram(source, haveRoles, true); err != nil {
 			return fmt.Errorf("condition %q: %w", condition.Type, err)

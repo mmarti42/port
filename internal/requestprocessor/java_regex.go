@@ -8,7 +8,14 @@ import (
 )
 
 func compileJavaRule(pattern string, whole bool) (replacementRule, error) {
-	source, names, groups, asciiRefs, bmpBoundary, err := javaPattern(pattern)
+	standaloneBoundary := pattern == "\\b{g}"
+	sourcePattern := pattern
+	if standaloneBoundary {
+		// The first find is always the empty match at the beginning. Subsequent
+		// replacements are handled by replaceGraphemeBoundaries.
+		sourcePattern = "^"
+	}
+	source, names, groups, asciiRefs, bmpBoundary, hasGrapheme, err := javaPattern(sourcePattern)
 	if err != nil {
 		return replacementRule{}, err
 	}
@@ -20,7 +27,7 @@ func compileJavaRule(pattern string, whole bool) (replacementRule, error) {
 		return replacementRule{}, err
 	}
 	re.MatchTimeout = time.Second
-	return replacementRule{pattern: pattern, regex: re, names: names, groups: groups, asciiBackrefs: asciiRefs, bmpBoundary: bmpBoundary}, nil
+	return replacementRule{pattern: pattern, regex: re, names: names, groups: groups, asciiBackrefs: asciiRefs, bmpBoundary: bmpBoundary, graphemeBoundary: standaloneBoundary && !whole, graphemeSearch: hasGrapheme && !whole}, nil
 }
 
 // JavaPattern compiles the same Java Pattern dialect as Ranger's name mapper.
@@ -37,19 +44,31 @@ func CompileJavaPattern(pattern string, wholeInput bool) (*JavaPattern, error) {
 }
 
 func (p *JavaPattern) Matches(value string) (bool, error) {
-	if _, err := p.rule.validateInput(value); err != nil {
+	nonBMP, err := p.rule.validateInput(value)
+	if err != nil {
 		return false, err
 	}
-	return p.rule.regex.MatchString(value)
+	if !p.rule.graphemeSearch || !nonBMP {
+		return p.rule.regex.MatchString(value)
+	}
+	match, err := p.rule.regex.FindStringMatch(value)
+	if err == nil {
+		err = p.rule.checkGraphemeSearch([]rune(value), 0, match)
+	}
+	return match != nil && err == nil, err
 }
 
 // Find returns the first matched substring, preserving the input's original
 // characters. A successful empty match is distinct from no match.
 func (p *JavaPattern) Find(value string) (string, bool, error) {
-	if _, err := p.rule.validateInput(value); err != nil {
+	nonBMP, err := p.rule.validateInput(value)
+	if err != nil {
 		return "", false, err
 	}
 	match, err := p.rule.regex.FindStringMatch(value)
+	if err == nil && p.rule.graphemeSearch && nonBMP {
+		err = p.rule.checkGraphemeSearch([]rune(value), 0, match)
+	}
 	if err != nil || match == nil {
 		return "", false, err
 	}

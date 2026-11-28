@@ -22,6 +22,19 @@ type scriptCondition struct {
 type conditionMatcher func(model.AccessRequest) (bool, error)
 type conditions []conditionMatcher
 
+// ConditionScript mirrors getScript and the template evaluator's reverseResult.
+func ConditionScript(def model.ConditionDef, values []string) (source string, invert bool) {
+	if len(values) == 0 || model.JavaBlank(values[0]) {
+		return "", false
+	}
+	source = values[0]
+	if def.Evaluator == templateEvaluator {
+		invert = strings.EqualFold(source, "no") || strings.EqualFold(source, "false")
+		source = def.EvaluatorOptions["scriptTemplate"]
+	}
+	return model.JavaTrim(source), invert
+}
+
 func compileConditions(raw []model.Condition, s *ServiceSchema) (conditions, error) {
 	var result conditions
 	for _, c := range raw {
@@ -37,14 +50,12 @@ func compileConditions(raw []model.Condition, s *ServiceSchema) (conditions, err
 			result = append(result, m)
 			continue
 		}
-		if len(c.Values) == 0 || strings.TrimSpace(c.Values[0]) == "" {
+		source, reverse := ConditionScript(def, c.Values)
+		if model.JavaBlank(source) {
+			if reverse {
+				result = append(result, func(model.AccessRequest) (bool, error) { return false, nil })
+			}
 			continue
-		}
-		source := c.Values[0]
-		reverse := false
-		if def.Evaluator == templateEvaluator {
-			reverse = strings.EqualFold(source, "no") || strings.EqualFold(source, "false")
-			source = def.EvaluatorOptions["scriptTemplate"]
 		}
 		program, err := compileScript(c.Type, source)
 		if err != nil {
@@ -66,6 +77,7 @@ func compileConditions(raw []model.Condition, s *ServiceSchema) (conditions, err
 type compiledScript struct {
 	code              *goja.Program
 	inspectIntrinsics bool
+	collectionSites   collectionSites
 }
 
 func compileScript(name, source string) (*compiledScript, error) {
@@ -81,7 +93,7 @@ func compileScript(name, source string) (*compiledScript, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &compiledScript{code: code, inspectIntrinsics: mayInspectIntrinsics(source)}, nil
+	return &compiledScript{code: code, inspectIntrinsics: mayInspectIntrinsics(source), collectionSites: collectionCallSites(name, source)}, nil
 }
 
 func (c conditions) match(r model.AccessRequest) (bool, error) {
@@ -98,6 +110,8 @@ func (c conditions) match(r model.AccessRequest) (bool, error) {
 // An absent Ranger binding is an implementation error even if the script catches
 // a JavaScript exception. An authorization result cannot depend on that absence.
 type scriptContext struct {
+	activeProgram       *compiledScript
+	multiplePrograms    bool
 	functionConstructor *goja.Object
 	methods             map[string]goja.Value
 	wrapped             map[string]goja.Value
@@ -278,6 +292,10 @@ func (state *scriptRuntime) ensureIntrinsics() {
 
 func (state *scriptRuntime) run(program *compiledScript) (goja.Value, bool, error) {
 	vm, ctx := state.vm, state.ctx
+	if ctx.activeProgram != nil && ctx.activeProgram != program {
+		ctx.multiplePrograms = true
+	}
+	ctx.activeProgram = program
 	if program.inspectIntrinsics {
 		state.ensureIntrinsics()
 	}

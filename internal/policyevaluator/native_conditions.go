@@ -11,6 +11,8 @@ import (
 
 	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/validityschedule"
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
 )
 
 const conditionPackage = "org.apache.ranger.plugin.conditionevaluator."
@@ -70,7 +72,7 @@ func compileStandardCondition(def model.ConditionDef, values []string) (conditio
 			if !ok {
 				return false, fmt.Errorf("RangerSimpleMatcher context %s is not a string", key)
 			}
-			return strings.TrimSpace(text) != "" && slices.ContainsFunc(patterns, func(re *regexp.Regexp) bool { return re.MatchString(text) }), nil
+			return !model.JavaBlank(text) && slices.ContainsFunc(patterns, func(re *regexp.Regexp) bool { return re.MatchString(text) }), nil
 		}, nil
 	case "RangerIpMatcher":
 		return ipMatcher(values), nil
@@ -107,14 +109,14 @@ func compileStandardCondition(def model.ConditionDef, values []string) (conditio
 		negative := strings.Contains(name, "NotFrom")
 		useType := strings.Contains(name, "ClusterType")
 		return func(r model.AccessRequest) (bool, error) {
-			value := r.ClusterName
+			value, specified := r.ClusterName, r.ClusterNameSpecified
 			if useType {
-				value = r.ClusterType
+				value, specified = r.ClusterType, r.ClusterTypeSpecified
 			}
 			if len(values) == 0 {
 				return true, nil
 			}
-			present := value != "" && slices.Contains(values, value)
+			present := (specified || value != "") && slices.Contains(values, value)
 			return present != negative, nil
 		}, nil
 	default:
@@ -124,7 +126,7 @@ func compileStandardCondition(def model.ConditionDef, values []string) (conditio
 
 func tagCondition(name string, values []string) conditionMatcher {
 	for i := range values {
-		values[i] = strings.TrimSpace(values[i])
+		values[i] = model.JavaTrim(values[i])
 	}
 	return func(r model.AccessRequest) (bool, error) {
 		has := func(v string) bool {
@@ -180,12 +182,12 @@ func actionMatcher(values []string) conditionMatcher {
 	var prefixes []string
 	anyAction := false
 	for _, v := range values {
-		action := strings.ToLower(strings.TrimSpace(v))
+		action := cases.Lower(language.Und).String(model.JavaTrim(v))
 		if action == "" {
 			continue
 		}
 		if prefix, ok := strings.CutSuffix(action, "*"); ok {
-			prefix = strings.TrimSpace(prefix)
+			prefix = model.JavaTrim(prefix)
 			if prefix == "" {
 				anyAction = true
 			}
@@ -196,8 +198,11 @@ func actionMatcher(values []string) conditionMatcher {
 	}
 	anyAction = anyAction || len(prefixes)+len(exact) == 0
 	return func(r model.AccessRequest) (bool, error) {
-		action := strings.ToLower(r.Action)
-		return anyAction || strings.TrimSpace(action) != "" && (exact[action] || slices.ContainsFunc(prefixes, func(p string) bool { return strings.HasPrefix(action, p) })), nil
+		if anyAction || model.JavaBlank(r.Action) {
+			return anyAction, nil
+		}
+		action := cases.Lower(language.Und).String(r.Action)
+		return exact[action] || slices.ContainsFunc(prefixes, func(p string) bool { return strings.HasPrefix(action, p) }), nil
 	}
 }
 

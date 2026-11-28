@@ -65,7 +65,7 @@ func TestExtensionDiagnostics(t *testing.T) {
 	}
 	// Java exposes this method. An access decision must never treat it as
 	// absent merely because the Go runtime lacks the implementation.
-	if err := store.Install(scriptPolicy("var key='uni'+'on'; typeof (new Set())[key]==='undefined'"), nil); err != nil {
+	if err := store.Install(scriptPolicy("var key='to'+'Source'; typeof [1,2][key]==='undefined'"), nil); err != nil {
 		t.Fatal(err)
 	}
 	got, err := store.Evaluate(functionRequest())

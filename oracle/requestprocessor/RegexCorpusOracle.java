@@ -16,7 +16,7 @@ import static org.junit.Assert.assertEquals;
 /** Deterministic adversarial/property corpus, evaluated by Ranger's own RegEx. */
 public final class RegexCorpusOracle {
     private static final Gson JSON=new GsonBuilder().disableHtmlEscaping().create();
-    private static final List<String> UNSUPPORTED=List.of("(?c)a","\\X","\\b{g}","\\uD83D","(?<=(a+))b","(?<=(aa|a))b","(a)(?<=\\1)b");
+    private static final List<String> UNSUPPORTED=List.of("(?c)a","\\uD83D","(?<=(a+))b","(?<=(aa|a))b","(a)(?<=\\1)b");
     public static void main(String[] args)throws Exception {
         Logger logger=(Logger)LoggerFactory.getLogger("org.apache.ranger.ugsyncutil.transform");Level previous=logger.getLevel();logger.setLevel(Level.OFF);
         try(var writer=new OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(Path.of(args[0]))),java.nio.charset.StandardCharsets.UTF_8)){JSON.toJson(generate(),writer);}finally{logger.setLevel(previous);}
@@ -49,6 +49,7 @@ public final class RegexCorpusOracle {
         for(String property:List.of("javaLowerCase","javaUpperCase","javaTitleCase","javaAlphabetic","javaIdeographic","javaDigit","javaDefined","javaLetter","javaLetterOrDigit","javaJavaIdentifierStart","javaJavaIdentifierPart","javaUnicodeIdentifierStart","javaUnicodeIdentifierPart","javaIdentifierIgnorable","javaSpaceChar","javaWhitespace","javaISOControl","javaMirrored","Lu","Ll","Lt","Lm","Lo","Mn","Me","Mc","Nd","Nl","No","Zs","Zl","Zp","Cc","Cf","Co","Cs","Cn","Pd","Ps","Pe","Pc","Po","Sm","Sc","Sk","So","Pi","Pf","LC","LD","L1","all"))patterns.add("\\p{"+property+"}+");
         patterns.addAll(List.of("(?x)a{ 1 , 2 }","(?x)\\u 0041","(?x)\\x 41","(?<=(a{2}))b","(?<=(a))b","(?<=a+)b","(?i-m:ab)|(?m-i:^a$)"));
         patterns.addAll(List.of("\\N{LATIN CAPITAL LETTER A}","[\\N{LATIN CAPITAL LETTER A}]"));
+        patterns.addAll(List.of("\\X","\\b{g}"));
         patterns.addAll(UNSUPPORTED);
         List<String> inputs=new ArrayList<>(List.of("","a","b","ab","aba","aab","abab","aaab","aa","aA","Aa","AA","banana","abcdefabcdef","é","É","éÉ","éé","ı","İ","i","I","k","K","K","ſ","s","ß","ẞ","ßa","ẞa","αΑ","πΠ","a\nb","a\rb","a\r\nb","a\u0085b","a\u2028b","a\u2029b","a\n","a\r\n","abc 123","１２３","\u00a0","\u2007","\u200c","\u0301","a\u0301","_\u0301","😀","a😀b","𐐀𐐨","𐐀\u0301","\n\r\t\f\u000b","é.a #é.a #","-a]b"));
         Random random=new Random(2900);String alphabet="abcAB 09éÉıİkKßẞαπ\n\r\u0301";
@@ -98,6 +99,7 @@ public final class RegexCorpusOracle {
     }
     private static String boundary(String pattern,String replacement,String input) {
         if(UNSUPPORTED.contains(pattern))return "pattern";
+        if(pattern.equals("\\b{g}"))return "";
         if((pattern.equals("(?i)(a)\\1")||pattern.equals("(?iu)(é)\\1"))&&input.codePoints().anyMatch(cp->cp>127))return "case-insensitive-backreference";
         if(input.codePoints().noneMatch(cp->cp>0xffff))return "";
         if(pattern.contains("\\B"))return "UTF16-nonboundary";

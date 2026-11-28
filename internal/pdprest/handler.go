@@ -149,7 +149,7 @@ func (h *Handler) authorize(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	h.stats.observe(mediaWriter{w, media}, func(w http.ResponseWriter) {
+	h.stats.observe(mediaWriter{nullableWireWriter(w, r), media}, func(w http.ResponseWriter) {
 		var user *authz.User
 		var context *authz.Context
 		var access *authz.Access
@@ -169,7 +169,7 @@ func (h *Handler) multi(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	h.stats.observe(mediaWriter{w, media}, func(w http.ResponseWriter) {
+	h.stats.observe(mediaWriter{nullableWireWriter(w, r), media}, func(w http.ResponseWriter) {
 		var user *authz.User
 		var context *authz.Context
 		var accesses []*authz.Access
@@ -193,7 +193,7 @@ func (h *Handler) permissions(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	h.stats.observe(mediaWriter{w, media}, func(w http.ResponseWriter) {
+	h.stats.observe(mediaWriter{nullableWireWriter(w, r), media}, func(w http.ResponseWriter) {
 		caller := h.caller(r)
 		if model.JavaBlank(caller) {
 			failure(w, http.StatusUnauthorized, "Authentication required")

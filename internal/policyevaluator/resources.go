@@ -44,7 +44,7 @@ func NewServiceSchema(def model.ServiceDef) (*ServiceSchema, error) {
 	if len(def.ContextEnrichers) != 0 {
 		return nil, fmt.Errorf("context enrichers are unsupported")
 	}
-	if value, exists := def.Options["enableDenyAndExceptionsInPolicies"]; exists {
+	if value := def.Options["enableDenyAndExceptionsInPolicies"]; value != "" {
 		s.enableDeny = strings.EqualFold(value, "true")
 	}
 	for _, field := range def.Resources {
@@ -142,12 +142,8 @@ func NewServiceSchema(def model.ServiceDef) (*ServiceSchema, error) {
 		if condition.Evaluator != scriptEvaluator && condition.Evaluator != templateEvaluator {
 			return nil, fmt.Errorf("unsupported condition evaluator for %q", condition.Name)
 		}
-		for key, value := range condition.EvaluatorOptions {
-			if key == "enableJsonCtx" || strings.HasPrefix(key, "ui.") || (key == "engineName" && strings.EqualFold(value, "JavaScript")) || (key == "scriptTemplate" && condition.Evaluator == templateEvaluator) {
-				continue
-			}
-			return nil, fmt.Errorf("unsupported script option %q on %s", key, condition.Name)
-		}
+		// Ranger selects the script engine by service type. It logs engineName
+		// and reads only enableJsonCtx and (for templates) scriptTemplate.
 		s.conditions[condition.Name] = condition
 	}
 	return s, nil

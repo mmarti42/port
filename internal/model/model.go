@@ -9,30 +9,33 @@ import (
 	"time"
 )
 
-// StringOptions accepts the boolean and string option encodings used by Ranger.
+// StringOptions holds the string-valued maps on RangerServiceDef. Both Ranger
+// JSON readers coerce scalar values to text. Null selects the option's default.
 type StringOptions map[string]string
 
 func (o *StringOptions) UnmarshalJSON(data []byte) error {
-	var values map[string]json.RawMessage
-	if err := json.Unmarshal(data, &values); err != nil {
+	var values map[string]any
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	if err := decoder.Decode(&values); err != nil {
 		return err
 	}
 	var decoded StringOptions
 	if values != nil {
 		decoded = make(StringOptions, len(values))
 	}
-	for key, raw := range values {
-		var value any
-		if err := json.Unmarshal(raw, &value); err != nil {
-			return err
-		}
+	for key, value := range values {
 		switch v := value.(type) {
 		case string:
 			decoded[key] = v
 		case bool:
 			decoded[key] = strconv.FormatBool(v)
+		case json.Number:
+			decoded[key] = v.String()
+		case nil:
+			continue
 		default:
-			return fmt.Errorf("option %q must be a string or boolean", key)
+			return fmt.Errorf("option %q must be a scalar", key)
 		}
 	}
 	*o = decoded

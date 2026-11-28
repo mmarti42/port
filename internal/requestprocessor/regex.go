@@ -18,13 +18,14 @@ import (
 // syntax: $0/$1/${name} and backslash escaping have different meanings there.
 type mapper struct{ rules []replacementRule }
 type replacementRule struct {
-	pattern                    string
-	replacement                string
-	regex                      *regexp2.Regexp
-	names                      map[string]int
-	groups                     int
-	invalid                    bool
-	asciiBackrefs, bmpBoundary bool
+	pattern                          string
+	replacement                      string
+	regex                            *regexp2.Regexp
+	names                            map[string]int
+	groups                           int
+	invalid                          bool
+	asciiBackrefs, bmpBoundary       bool
+	graphemeBoundary, graphemeSearch bool
 }
 
 var ErrUnsupportedRegex = errors.New("unsupported Java regular-expression construct")
@@ -46,7 +47,7 @@ func newMapper(handlerKey, base string, config map[string]*string) (*mapper, err
 	if value := config[RegexSeparator]; value != nil {
 		separator = *value
 	}
-	parserSource, _, _, _, _, err := javaPattern("s" + separator + "([^" + separator + "]*)" + separator + "([^" + separator + "]*)" + separator + "(g)?")
+	parserSource, _, _, _, _, _, err := javaPattern("s" + separator + "([^" + separator + "]*)" + separator + "([^" + separator + "]*)" + separator + "(g)?")
 	if err != nil {
 		if errors.Is(err, ErrUnsupportedRegex) {
 			return nil, err
@@ -158,17 +159,28 @@ func (rule replacementRule) replace(value string, all bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if rule.graphemeBoundary {
+		return rule.replaceGraphemeBoundaries(value, all)
+	}
 	match, err := rule.regex.FindStringMatch(value)
 	if err != nil {
 		return "", err
 	}
-	if match == nil {
+	if match == nil && !rule.graphemeSearch {
 		return value, nil
 	}
 	runes := []rune(value)
 	var result strings.Builder
 	last := 0
-	for match != nil {
+	for {
+		if rule.graphemeSearch && nonBMP {
+			if err := rule.checkGraphemeSearch(runes, last, match); err != nil {
+				return "", err
+			}
+		}
+		if match == nil {
+			break
+		}
 		if all && match.Length == 0 && nonBMP && rule.replacement != "" {
 			return "", fmt.Errorf("%w: UTF-16 empty-match advancement on supplementary input", ErrUnsupportedRegex)
 		}

@@ -63,6 +63,9 @@ var intrinsicMembers = sync.OnceValue(func() map[string]map[string]bool {
 })
 
 func checkStandardMember(name, key string) error {
+	if name == "Map" && key == "groupBy" {
+		return nil
+	}
 	if !intrinsicMembers()[name][key] {
 		return fmt.Errorf("%s.%s is not a shared JavaScript intrinsic", name, key)
 	}

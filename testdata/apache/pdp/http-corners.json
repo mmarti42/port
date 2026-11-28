@@ -1,0 +1,5639 @@
+{
+  "cases": [
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-valid",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-root-null",
+      "body": "null",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "missing user info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-root-empty",
+      "body": "{}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "missing user info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-context-null",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":null,\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "delegate is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-context-omitted",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "delegate is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-context-empty",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "delegate is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-resource-null",
+      "body": "{\"access\":{\"permissions\":[\"select\"],\"resource\":null},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-005: missing resource info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-resource-omitted",
+      "body": "{\"access\":{\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-005: missing resource info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-resource-empty",
+      "body": "{\"access\":{\"permissions\":[\"select\"],\"resource\":{}},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-006: missing resource name"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-resource-name-null",
+      "body": "{\"access\":{\"resource\":{\"name\":null},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-006: missing resource name"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-resource-name-empty",
+      "body": "{\"access\":{\"resource\":{\"name\":\"\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-006: missing resource name"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-resource-name-space",
+      "body": "{\"access\":{\"resource\":{\"name\":\" \"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-009:  : resource type not found"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-resource-name-tab",
+      "body": "{\"access\":{\"resource\":{\"name\":\"\\t\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-009: \t: resource type not found"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-resource-name-java-space",
+      "body": "{\"access\":{\"resource\":{\"name\":\"\\u001c\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-009: \u001c: resource type not found"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-resource-name-nbsp",
+      "body": "{\"access\":{\"resource\":{\"name\":\" \"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-009:  : resource type not found"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-resource-name-no-value",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-016: invalid resource - empty"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-resource-name-valid",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-subresources-null",
+      "body": "{\"access\":{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":null},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-subresources-empty",
+      "body": "{\"access\":{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":[]},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-subresources-one-null",
+      "body": "{\"access\":{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":[null]},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "body": "Null key for a Map not allowed in JSON (use a converting NullKeySerializer?) (through reference chain: org.apache.ranger.authz.model.RangerAuthzResult[\"permissions\"]->java.util.HashMap[\"select\"]->org.apache.ranger.authz.model.RangerAuthzResult$PermissionResult[\"subResources\"]->java.util.HashMap[\"null\"])"
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-subresources-one-empty",
+      "body": "{\"access\":{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":[\"\"]},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              },
+              "subResources": {
+                "": {
+                  "access": {
+                    "decision": "DENY",
+                    "policy": {
+                      "id": -1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-subresources-one-space",
+      "body": "{\"access\":{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":[\" \"]},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              },
+              "subResources": {
+                " ": {
+                  "access": {
+                    "decision": "DENY",
+                    "policy": {
+                      "id": -1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-subresources-duplicates",
+      "body": "{\"access\":{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":[\"table:orders\",\"table:orders\"]},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              },
+              "subResources": {
+                "table:orders": {
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-subresources-null-first",
+      "body": "{\"access\":{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":[null,\"table:orders\"]},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "body": "Null key for a Map not allowed in JSON (use a converting NullKeySerializer?) (through reference chain: org.apache.ranger.authz.model.RangerAuthzResult[\"permissions\"]->java.util.HashMap[\"select\"]->org.apache.ranger.authz.model.RangerAuthzResult$PermissionResult[\"subResources\"]->java.util.HashMap[\"null\"])"
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-subresources-null-last",
+      "body": "{\"access\":{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":[\"table:orders\",null]},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "body": "Null key for a Map not allowed in JSON (use a converting NullKeySerializer?) (through reference chain: org.apache.ranger.authz.model.RangerAuthzResult[\"permissions\"]->java.util.HashMap[\"select\"]->org.apache.ranger.authz.model.RangerAuthzResult$PermissionResult[\"subResources\"]->java.util.HashMap[\"null\"])"
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-subresources-two",
+      "body": "{\"access\":{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":[\"table:orders\",\"table:missing\"]},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              },
+              "subResources": {
+                "table:orders": {
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                },
+                "table:missing": {
+                  "access": {
+                    "decision": "DENY",
+                    "policy": {
+                      "id": -1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-request-id-null",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"},\"requestId\":null}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-request-id-empty",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"},\"requestId\":\"\"}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-request-id-value",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"},\"requestId\":\"corr\"}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "requestId": "corr",
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-permissions-null",
+      "body": "{\"access\":{\"permissions\":null,\"resource\":{\"name\":\"table:analytics/public/orders\"}},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-012: permissions is empty. Nothing to authorize"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-permissions-empty",
+      "body": "{\"access\":{\"permissions\":[],\"resource\":{\"name\":\"table:analytics/public/orders\"}},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-012: permissions is empty. Nothing to authorize"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-permissions-one-null",
+      "body": "{\"access\":{\"permissions\":[null],\"resource\":{\"name\":\"table:analytics/public/orders\"}},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "body": "Null key for a Map not allowed in JSON (use a converting NullKeySerializer?) (through reference chain: org.apache.ranger.authz.model.RangerAuthzResult[\"permissions\"]->java.util.HashMap[\"null\"])"
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-permissions-one-empty",
+      "body": "{\"access\":{\"permissions\":[\"\"],\"resource\":{\"name\":\"table:analytics/public/orders\"}},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "": {
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-permissions-one-space",
+      "body": "{\"access\":{\"permissions\":[\" \"],\"resource\":{\"name\":\"table:analytics/public/orders\"}},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            " ": {
+              "permission": " ",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-permissions-duplicates",
+      "body": "{\"access\":{\"permissions\":[\"select\",\"select\"],\"resource\":{\"name\":\"table:analytics/public/orders\"}},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-permissions-null-first",
+      "body": "{\"access\":{\"permissions\":[null,\"select\"],\"resource\":{\"name\":\"table:analytics/public/orders\"}},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "body": "Null key for a Map not allowed in JSON (use a converting NullKeySerializer?) (through reference chain: org.apache.ranger.authz.model.RangerAuthzResult[\"permissions\"]->java.util.HashMap[\"null\"])"
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-permissions-null-last",
+      "body": "{\"access\":{\"permissions\":[\"select\",null],\"resource\":{\"name\":\"table:analytics/public/orders\"}},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "body": "Null key for a Map not allowed in JSON (use a converting NullKeySerializer?) (through reference chain: org.apache.ranger.authz.model.RangerAuthzResult[\"permissions\"]->java.util.HashMap[\"null\"])"
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-permissions-two",
+      "body": "{\"access\":{\"permissions\":[\"select\",\"insert\"],\"resource\":{\"name\":\"table:analytics/public/orders\"}},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "insert": {
+              "permission": "insert",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            },
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-permissions-two-duplicates",
+      "body": "{\"access\":{\"permissions\":[\"select\",\"insert\",\"select\",\"insert\"],\"resource\":{\"name\":\"table:analytics/public/orders\"}},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "insert": {
+              "permission": "insert",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            },
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-permissions-omitted",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"}},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-012: permissions is empty. Nothing to authorize"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-identity-omitted",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "missing user info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-identity-null",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":null}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "missing user info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-identity-empty",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "missing user info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-identity-null-name",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":null}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "missing user info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-identity-empty-name",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "missing user info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-identity-space-name",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\" \"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "missing user info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-identity-other-name",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"bob\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "alice is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-identity-groups-null",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":null}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-delegated-identity-groups-null",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":null}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-identity-groups-empty",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[]}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-delegated-identity-groups-empty",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[]}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-identity-groups-one-null",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[null]}}",
+      "caller": "alice",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "alice is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-delegated-identity-groups-one-null",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[null]}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-identity-groups-duplicates",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"x\",\"x\"]}}",
+      "caller": "alice",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "alice is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-delegated-identity-groups-duplicates",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"x\",\"x\"]}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-identity-roles-null",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"roles\":null}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-delegated-identity-roles-null",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"roles\":null}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-identity-roles-empty",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"roles\":[]}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-delegated-identity-roles-empty",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"roles\":[]}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-identity-roles-one-null",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"roles\":[null]}}",
+      "caller": "alice",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "alice is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-delegated-identity-roles-one-null",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"roles\":[null]}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-identity-roles-duplicates",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"roles\":[\"x\",\"x\"]}}",
+      "caller": "alice",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "alice is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-delegated-identity-roles-duplicates",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"roles\":[\"x\",\"x\"]}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-identity-attributes-null",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"attributes\":null}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-delegated-identity-attributes-null",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"attributes\":null}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-identity-attributes-empty",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"attributes\":{}}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-delegated-identity-attributes-empty",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"attributes\":{}}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-valid",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-root-null",
+      "body": "null",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "missing user info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-root-empty",
+      "body": "{}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "missing user info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-context-null",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":null,\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "delegate is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-context-omitted",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "delegate is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-context-empty",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "delegate is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-resource-null",
+      "body": "{\"accesses\":[{\"permissions\":[\"select\"],\"resource\":null}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-005: missing resource info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-resource-omitted",
+      "body": "{\"accesses\":[{\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-005: missing resource info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-resource-empty",
+      "body": "{\"accesses\":[{\"permissions\":[\"select\"],\"resource\":{}}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-006: missing resource name"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-resource-name-null",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":null},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-006: missing resource name"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-resource-name-empty",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-006: missing resource name"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-resource-name-space",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\" \"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-009:  : resource type not found"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-resource-name-tab",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"\\t\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-009: \t: resource type not found"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-resource-name-java-space",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"\\u001c\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-009: \u001c: resource type not found"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-resource-name-nbsp",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\" \"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-009:  : resource type not found"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-resource-name-no-value",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-016: invalid resource - empty"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-resource-name-valid",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-subresources-null",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":null},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "DENY",
+          "accesses": [
+            {
+              "decision": "DENY",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "DENY",
+                    "policy": {
+                      "id": -1
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-subresources-empty",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":[]},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "DENY",
+          "accesses": [
+            {
+              "decision": "DENY",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "DENY",
+                    "policy": {
+                      "id": -1
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-subresources-one-null",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":[null]},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "body": "Null key for a Map not allowed in JSON (use a converting NullKeySerializer?) (through reference chain: org.apache.ranger.authz.model.RangerMultiAuthzResult[\"accesses\"]->java.util.ArrayList[0]->org.apache.ranger.authz.model.RangerAuthzResult[\"permissions\"]->java.util.HashMap[\"select\"]->org.apache.ranger.authz.model.RangerAuthzResult$PermissionResult[\"subResources\"]->java.util.HashMap[\"null\"])"
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-subresources-one-empty",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":[\"\"]},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "DENY",
+          "accesses": [
+            {
+              "decision": "DENY",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "DENY",
+                    "policy": {
+                      "id": -1
+                    }
+                  },
+                  "subResources": {
+                    "": {
+                      "access": {
+                        "decision": "DENY",
+                        "policy": {
+                          "id": -1
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-subresources-one-space",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":[\" \"]},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "DENY",
+          "accesses": [
+            {
+              "decision": "DENY",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "DENY",
+                    "policy": {
+                      "id": -1
+                    }
+                  },
+                  "subResources": {
+                    " ": {
+                      "access": {
+                        "decision": "DENY",
+                        "policy": {
+                          "id": -1
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-subresources-duplicates",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":[\"table:orders\",\"table:orders\"]},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  },
+                  "subResources": {
+                    "table:orders": {
+                      "access": {
+                        "decision": "ALLOW",
+                        "policy": {
+                          "id": 101,
+                          "version": 7
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-subresources-null-first",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":[null,\"table:orders\"]},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "body": "Null key for a Map not allowed in JSON (use a converting NullKeySerializer?) (through reference chain: org.apache.ranger.authz.model.RangerMultiAuthzResult[\"accesses\"]->java.util.ArrayList[0]->org.apache.ranger.authz.model.RangerAuthzResult[\"permissions\"]->java.util.HashMap[\"select\"]->org.apache.ranger.authz.model.RangerAuthzResult$PermissionResult[\"subResources\"]->java.util.HashMap[\"null\"])"
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-subresources-null-last",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":[\"table:orders\",null]},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "body": "Null key for a Map not allowed in JSON (use a converting NullKeySerializer?) (through reference chain: org.apache.ranger.authz.model.RangerMultiAuthzResult[\"accesses\"]->java.util.ArrayList[0]->org.apache.ranger.authz.model.RangerAuthzResult[\"permissions\"]->java.util.HashMap[\"select\"]->org.apache.ranger.authz.model.RangerAuthzResult$PermissionResult[\"subResources\"]->java.util.HashMap[\"null\"])"
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-subresources-two",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":[\"table:orders\",\"table:missing\"]},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "DENY",
+          "accesses": [
+            {
+              "decision": "DENY",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "DENY",
+                    "policy": {
+                      "id": -1
+                    }
+                  },
+                  "subResources": {
+                    "table:orders": {
+                      "access": {
+                        "decision": "ALLOW",
+                        "policy": {
+                          "id": 101,
+                          "version": 7
+                        }
+                      }
+                    },
+                    "table:missing": {
+                      "access": {
+                        "decision": "DENY",
+                        "policy": {
+                          "id": -1
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-request-id-null",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"},\"requestId\":null}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-request-id-empty",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"},\"requestId\":\"\"}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-request-id-value",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"},\"requestId\":\"corr\"}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "requestId": "corr",
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-permissions-null",
+      "body": "{\"accesses\":[{\"permissions\":null,\"resource\":{\"name\":\"table:analytics/public/orders\"}}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-012: permissions is empty. Nothing to authorize"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-permissions-empty",
+      "body": "{\"accesses\":[{\"permissions\":[],\"resource\":{\"name\":\"table:analytics/public/orders\"}}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-012: permissions is empty. Nothing to authorize"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-permissions-one-null",
+      "body": "{\"accesses\":[{\"permissions\":[null],\"resource\":{\"name\":\"table:analytics/public/orders\"}}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "body": "Null key for a Map not allowed in JSON (use a converting NullKeySerializer?) (through reference chain: org.apache.ranger.authz.model.RangerMultiAuthzResult[\"accesses\"]->java.util.ArrayList[0]->org.apache.ranger.authz.model.RangerAuthzResult[\"permissions\"]->java.util.HashMap[\"null\"])"
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-permissions-one-empty",
+      "body": "{\"accesses\":[{\"permissions\":[\"\"],\"resource\":{\"name\":\"table:analytics/public/orders\"}}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "": {
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-permissions-one-space",
+      "body": "{\"accesses\":[{\"permissions\":[\" \"],\"resource\":{\"name\":\"table:analytics/public/orders\"}}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "DENY",
+          "accesses": [
+            {
+              "decision": "DENY",
+              "permissions": {
+                " ": {
+                  "permission": " ",
+                  "access": {
+                    "decision": "DENY",
+                    "policy": {
+                      "id": -1
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-permissions-duplicates",
+      "body": "{\"accesses\":[{\"permissions\":[\"select\",\"select\"],\"resource\":{\"name\":\"table:analytics/public/orders\"}}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-permissions-null-first",
+      "body": "{\"accesses\":[{\"permissions\":[null,\"select\"],\"resource\":{\"name\":\"table:analytics/public/orders\"}}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "body": "Null key for a Map not allowed in JSON (use a converting NullKeySerializer?) (through reference chain: org.apache.ranger.authz.model.RangerMultiAuthzResult[\"accesses\"]->java.util.ArrayList[0]->org.apache.ranger.authz.model.RangerAuthzResult[\"permissions\"]->java.util.HashMap[\"null\"])"
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-permissions-null-last",
+      "body": "{\"accesses\":[{\"permissions\":[\"select\",null],\"resource\":{\"name\":\"table:analytics/public/orders\"}}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "body": "Null key for a Map not allowed in JSON (use a converting NullKeySerializer?) (through reference chain: org.apache.ranger.authz.model.RangerMultiAuthzResult[\"accesses\"]->java.util.ArrayList[0]->org.apache.ranger.authz.model.RangerAuthzResult[\"permissions\"]->java.util.HashMap[\"null\"])"
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-permissions-two",
+      "body": "{\"accesses\":[{\"permissions\":[\"select\",\"insert\"],\"resource\":{\"name\":\"table:analytics/public/orders\"}}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "DENY",
+          "accesses": [
+            {
+              "decision": "DENY",
+              "permissions": {
+                "insert": {
+                  "permission": "insert",
+                  "access": {
+                    "decision": "DENY",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                },
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-permissions-two-duplicates",
+      "body": "{\"accesses\":[{\"permissions\":[\"select\",\"insert\",\"select\",\"insert\"],\"resource\":{\"name\":\"table:analytics/public/orders\"}}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "DENY",
+          "accesses": [
+            {
+              "decision": "DENY",
+              "permissions": {
+                "insert": {
+                  "permission": "insert",
+                  "access": {
+                    "decision": "DENY",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                },
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-permissions-omitted",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"}}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-012: permissions is empty. Nothing to authorize"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-identity-omitted",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "missing user info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-identity-null",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":null}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "missing user info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-identity-empty",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "missing user info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-identity-null-name",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":null}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "missing user info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-identity-empty-name",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "missing user info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-identity-space-name",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\" \"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "missing user info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-identity-other-name",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"bob\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "alice is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-identity-groups-null",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":null}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-delegated-identity-groups-null",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":null}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-identity-groups-empty",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[]}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-delegated-identity-groups-empty",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[]}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-identity-groups-one-null",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[null]}}",
+      "caller": "alice",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "alice is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-delegated-identity-groups-one-null",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[null]}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-identity-groups-duplicates",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"x\",\"x\"]}}",
+      "caller": "alice",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "alice is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-delegated-identity-groups-duplicates",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"x\",\"x\"]}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-identity-roles-null",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"roles\":null}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-delegated-identity-roles-null",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"roles\":null}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-identity-roles-empty",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"roles\":[]}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-delegated-identity-roles-empty",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"roles\":[]}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-identity-roles-one-null",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"roles\":[null]}}",
+      "caller": "alice",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "alice is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-delegated-identity-roles-one-null",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"roles\":[null]}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-identity-roles-duplicates",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"roles\":[\"x\",\"x\"]}}",
+      "caller": "alice",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "alice is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-delegated-identity-roles-duplicates",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"roles\":[\"x\",\"x\"]}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-identity-attributes-null",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"attributes\":null}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-delegated-identity-attributes-null",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"attributes\":null}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-identity-attributes-empty",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"attributes\":{}}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-delegated-identity-attributes-empty",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"attributes\":{}}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-valid",
+      "body": "{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "resource": {
+            "name": "table:analytics/public/orders"
+          },
+          "users": {
+            "alice": {
+              "select": {
+                "permission": "select",
+                "access": {
+                  "decision": "ALLOW",
+                  "policy": {
+                    "id": 101,
+                    "version": 7
+                  }
+                }
+              },
+              "insert": {
+                "permission": "insert",
+                "access": {
+                  "decision": "DENY",
+                  "policy": {
+                    "id": 101,
+                    "version": 7
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-root-null",
+      "body": "null",
+      "caller": "delegate",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "delegate is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-root-empty",
+      "body": "{}",
+      "caller": "delegate",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "delegate is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-context-null",
+      "body": "{\"context\":null,\"resource\":{\"name\":\"table:analytics/public/orders\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "delegate is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-context-omitted",
+      "body": "{\"resource\":{\"name\":\"table:analytics/public/orders\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "delegate is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-context-empty",
+      "body": "{\"context\":{},\"resource\":{\"name\":\"table:analytics/public/orders\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "delegate is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-resource-null",
+      "body": "{\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"resource\":null}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-005: missing resource info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-resource-omitted",
+      "body": "{\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-005: missing resource info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-resource-empty",
+      "body": "{\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"resource\":{}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-006: missing resource name"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-resource-name-null",
+      "body": "{\"resource\":{\"name\":null},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-006: missing resource name"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-resource-name-empty",
+      "body": "{\"resource\":{\"name\":\"\"},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-006: missing resource name"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-resource-name-space",
+      "body": "{\"resource\":{\"name\":\" \"},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-009:  : resource type not found"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-resource-name-tab",
+      "body": "{\"resource\":{\"name\":\"\\t\"},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-009: \t: resource type not found"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-resource-name-java-space",
+      "body": "{\"resource\":{\"name\":\"\\u001c\"},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-009: \u001c: resource type not found"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-resource-name-nbsp",
+      "body": "{\"resource\":{\"name\":\" \"},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-009:  : resource type not found"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-resource-name-no-value",
+      "body": "{\"resource\":{\"name\":\"table:\"},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-016: invalid resource - empty"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-resource-name-valid",
+      "body": "{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "resource": {
+            "name": "table:analytics/public/orders"
+          },
+          "users": {
+            "alice": {
+              "select": {
+                "permission": "select",
+                "access": {
+                  "decision": "ALLOW",
+                  "policy": {
+                    "id": 101,
+                    "version": 7
+                  }
+                }
+              },
+              "insert": {
+                "permission": "insert",
+                "access": {
+                  "decision": "DENY",
+                  "policy": {
+                    "id": 101,
+                    "version": 7
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-subresources-null",
+      "body": "{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":null},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "resource": {
+            "name": "schema:analytics/public"
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-subresources-empty",
+      "body": "{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":[]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "resource": {
+            "name": "schema:analytics/public"
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-subresources-one-null",
+      "body": "{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":[null]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "resource": {
+            "name": "schema:analytics/public",
+            "subResources": [
+              null
+            ]
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-subresources-one-empty",
+      "body": "{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":[\"\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "resource": {
+            "name": "schema:analytics/public",
+            "subResources": [
+              ""
+            ]
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-subresources-one-space",
+      "body": "{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":[\" \"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "resource": {
+            "name": "schema:analytics/public",
+            "subResources": [
+              " "
+            ]
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-subresources-duplicates",
+      "body": "{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":[\"table:orders\",\"table:orders\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "resource": {
+            "name": "schema:analytics/public",
+            "subResources": [
+              "table:orders"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-subresources-null-first",
+      "body": "{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":[null,\"table:orders\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "resource": {
+            "name": "schema:analytics/public",
+            "subResources": [
+              null,
+              "table:orders"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-subresources-null-last",
+      "body": "{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":[\"table:orders\",null]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "resource": {
+            "name": "schema:analytics/public",
+            "subResources": [
+              null,
+              "table:orders"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-subresources-two",
+      "body": "{\"resource\":{\"name\":\"schema:analytics/public\",\"subResources\":[\"table:orders\",\"table:missing\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "resource": {
+            "name": "schema:analytics/public",
+            "subResources": [
+              "table:orders",
+              "table:missing"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-request-id-null",
+      "body": "{\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"requestId\":null,\"resource\":{\"name\":\"table:analytics/public/orders\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "resource": {
+            "name": "table:analytics/public/orders"
+          },
+          "users": {
+            "alice": {
+              "select": {
+                "permission": "select",
+                "access": {
+                  "decision": "ALLOW",
+                  "policy": {
+                    "id": 101,
+                    "version": 7
+                  }
+                }
+              },
+              "insert": {
+                "permission": "insert",
+                "access": {
+                  "decision": "DENY",
+                  "policy": {
+                    "id": 101,
+                    "version": 7
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-request-id-empty",
+      "body": "{\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"requestId\":\"\",\"resource\":{\"name\":\"table:analytics/public/orders\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "resource": {
+            "name": "table:analytics/public/orders"
+          },
+          "users": {
+            "alice": {
+              "select": {
+                "permission": "select",
+                "access": {
+                  "decision": "ALLOW",
+                  "policy": {
+                    "id": 101,
+                    "version": 7
+                  }
+                }
+              },
+              "insert": {
+                "permission": "insert",
+                "access": {
+                  "decision": "DENY",
+                  "policy": {
+                    "id": 101,
+                    "version": 7
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-request-id-value",
+      "body": "{\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"requestId\":\"corr\",\"resource\":{\"name\":\"table:analytics/public/orders\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "resource": {
+            "name": "table:analytics/public/orders"
+          },
+          "users": {
+            "alice": {
+              "select": {
+                "permission": "select",
+                "access": {
+                  "decision": "ALLOW",
+                  "policy": {
+                    "id": 101,
+                    "version": 7
+                  }
+                }
+              },
+              "insert": {
+                "permission": "insert",
+                "access": {
+                  "decision": "DENY",
+                  "policy": {
+                    "id": 101,
+                    "version": 7
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-accesses-null",
+      "body": "{\"accesses\":null,\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-004: missing access info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-accesses-empty",
+      "body": "{\"accesses\":[],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-004: missing access info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-accesses-one-null",
+      "body": "{\"accesses\":[null],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-004: missing access info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-accesses-null-first",
+      "body": "{\"accesses\":[null,{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-004: missing access info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-accesses-null-last",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},null],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-004: missing access info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-accesses-two",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-accesses-omitted",
+      "body": "{\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-004: missing access info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-duplicate-context-null-last",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"},\"context\":null}",
+      "caller": "delegate",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "delegate is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-duplicate-context-value-last",
+      "body": "{\"context\":null,\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-duplicate-user-null-last",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"},\"user\":null}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "missing user info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-duplicate-user-value-last",
+      "body": "{\"user\":null,\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-duplicate-context-null-last",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"},\"context\":null}",
+      "caller": "delegate",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "delegate is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-duplicate-context-value-last",
+      "body": "{\"context\":null,\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-duplicate-user-null-last",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"},\"user\":null}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "missing user info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-duplicate-user-value-last",
+      "body": "{\"user\":null,\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-duplicate-context-null-last",
+      "body": "{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"context\":null}",
+      "caller": "delegate",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "delegate is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-duplicate-context-value-last",
+      "body": "{\"context\":null,\"resource\":{\"name\":\"table:analytics/public/orders\"},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "resource": {
+            "name": "table:analytics/public/orders"
+          },
+          "users": {
+            "alice": {
+              "select": {
+                "permission": "select",
+                "access": {
+                  "decision": "ALLOW",
+                  "policy": {
+                    "id": 101,
+                    "version": 7
+                  }
+                }
+              },
+              "insert": {
+                "permission": "insert",
+                "access": {
+                  "decision": "DENY",
+                  "policy": {
+                    "id": 101,
+                    "version": 7
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-null-item-priority-unknown-resource",
+      "body": "{\"access\":{\"permissions\":[null],\"resource\":{\"name\":\"missing:x\"}},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-009: missing: resource type not found"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-null-item-priority-missing-context",
+      "body": "{\"access\":{\"permissions\":[null],\"resource\":{\"name\":\"table:analytics/public/orders\"}},\"context\":null,\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "delegate is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-null-item-priority-forbidden-caller",
+      "body": "{\"access\":{\"permissions\":[null],\"resource\":{\"name\":\"table:analytics/public/orders\"}},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "bob",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "bob is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-null-item-priority-wrong-scope",
+      "body": "{\"access\":{\"permissions\":[\"select\"],\"resource\":{\"subResources\":[null],\"name\":\"table:analytics/public/orders\",\"nameMatchScope\":\"SELF_OR_ANY_CHILD\"}},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-007: invalid name match scope SELF_OR_ANY_CHILD. For {1}, valid scopes are [{2}]"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-permissions-null-then-empty",
+      "body": "{\"access\":{\"permissions\":[null,\"\"],\"resource\":{\"name\":\"table:analytics/public/orders\"}},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "body": "Null key for a Map not allowed in JSON (use a converting NullKeySerializer?) (through reference chain: org.apache.ranger.authz.model.RangerAuthzResult[\"permissions\"]->java.util.HashMap[\"null\"])"
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-permissions-empty-then-null",
+      "body": "{\"access\":{\"permissions\":[\"\",null],\"resource\":{\"name\":\"table:analytics/public/orders\"}},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "body": "Null key for a Map not allowed in JSON (use a converting NullKeySerializer?) (through reference chain: org.apache.ranger.authz.model.RangerAuthzResult[\"permissions\"]->java.util.HashMap[\"null\"])"
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-permissions-repeated-null",
+      "body": "{\"access\":{\"permissions\":[null,null],\"resource\":{\"name\":\"table:analytics/public/orders\"}},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "body": "Null key for a Map not allowed in JSON (use a converting NullKeySerializer?) (through reference chain: org.apache.ranger.authz.model.RangerAuthzResult[\"permissions\"]->java.util.HashMap[\"null\"])"
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-null-item-priority-unknown-resource",
+      "body": "{\"accesses\":[{\"permissions\":[null],\"resource\":{\"name\":\"missing:x\"}}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-009: missing: resource type not found"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-null-item-priority-missing-context",
+      "body": "{\"accesses\":[{\"permissions\":[null],\"resource\":{\"name\":\"table:analytics/public/orders\"}}],\"context\":null,\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "delegate is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-null-item-priority-forbidden-caller",
+      "body": "{\"accesses\":[{\"permissions\":[null],\"resource\":{\"name\":\"table:analytics/public/orders\"}}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "bob",
+      "expected": {
+        "status": 403,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 1
+        },
+        "json": {
+          "code": "FORBIDDEN",
+          "message": "bob is not authorized"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-null-item-priority-wrong-scope",
+      "body": "{\"accesses\":[{\"permissions\":[\"select\"],\"resource\":{\"subResources\":[null],\"name\":\"table:analytics/public/orders\",\"nameMatchScope\":\"SELF_OR_ANY_CHILD\"}}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-007: invalid name match scope SELF_OR_ANY_CHILD. For {1}, valid scopes are [{2}]"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-permissions-null-then-empty",
+      "body": "{\"accesses\":[{\"permissions\":[null,\"\"],\"resource\":{\"name\":\"table:analytics/public/orders\"}}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "body": "Null key for a Map not allowed in JSON (use a converting NullKeySerializer?) (through reference chain: org.apache.ranger.authz.model.RangerMultiAuthzResult[\"accesses\"]->java.util.ArrayList[0]->org.apache.ranger.authz.model.RangerAuthzResult[\"permissions\"]->java.util.HashMap[\"null\"])"
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-permissions-empty-then-null",
+      "body": "{\"accesses\":[{\"permissions\":[\"\",null],\"resource\":{\"name\":\"table:analytics/public/orders\"}}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "body": "Null key for a Map not allowed in JSON (use a converting NullKeySerializer?) (through reference chain: org.apache.ranger.authz.model.RangerMultiAuthzResult[\"accesses\"]->java.util.ArrayList[0]->org.apache.ranger.authz.model.RangerAuthzResult[\"permissions\"]->java.util.HashMap[\"null\"])"
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-permissions-repeated-null",
+      "body": "{\"accesses\":[{\"permissions\":[null,null],\"resource\":{\"name\":\"table:analytics/public/orders\"}}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "text/plain",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "body": "Null key for a Map not allowed in JSON (use a converting NullKeySerializer?) (through reference chain: org.apache.ranger.authz.model.RangerMultiAuthzResult[\"accesses\"]->java.util.ArrayList[0]->org.apache.ranger.authz.model.RangerAuthzResult[\"permissions\"]->java.util.HashMap[\"null\"])"
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-subresources-null-then-empty",
+      "body": "{\"resource\":{\"name\":\"table:analytics/public/orders\",\"subResources\":[null,\"\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "resource": {
+            "name": "table:analytics/public/orders",
+            "subResources": [
+              null,
+              ""
+            ]
+          },
+          "users": {
+            "alice": {
+              "select": {
+                "permission": "select",
+                "access": {
+                  "decision": "ALLOW",
+                  "policy": {
+                    "id": 101,
+                    "version": 7
+                  }
+                }
+              },
+              "insert": {
+                "permission": "insert",
+                "access": {
+                  "decision": "DENY",
+                  "policy": {
+                    "id": 101,
+                    "version": 7
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-subresources-empty-then-null",
+      "body": "{\"resource\":{\"name\":\"table:analytics/public/orders\",\"subResources\":[\"\",null]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "resource": {
+            "name": "table:analytics/public/orders",
+            "subResources": [
+              "",
+              null
+            ]
+          },
+          "users": {
+            "alice": {
+              "select": {
+                "permission": "select",
+                "access": {
+                  "decision": "ALLOW",
+                  "policy": {
+                    "id": 101,
+                    "version": 7
+                  }
+                }
+              },
+              "insert": {
+                "permission": "insert",
+                "access": {
+                  "decision": "DENY",
+                  "policy": {
+                    "id": 101,
+                    "version": 7
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-subresources-repeated-null",
+      "body": "{\"resource\":{\"name\":\"table:analytics/public/orders\",\"subResources\":[null,null]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "resource": {
+            "name": "table:analytics/public/orders",
+            "subResources": [
+              null
+            ]
+          },
+          "users": {
+            "alice": {
+              "select": {
+                "permission": "select",
+                "access": {
+                  "decision": "ALLOW",
+                  "policy": {
+                    "id": 101,
+                    "version": 7
+                  }
+                }
+              },
+              "insert": {
+                "permission": "insert",
+                "access": {
+                  "decision": "DENY",
+                  "policy": {
+                    "id": 101,
+                    "version": 7
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/permissions",
+      "name": "permissions-subresources-null-and-empty-duplicates",
+      "body": "{\"resource\":{\"name\":\"table:analytics/public/orders\",\"subResources\":[null,\"\",null,\"\",\"table:orders\",\"table:orders\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"}}",
+      "caller": "delegate",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "resource": {
+            "name": "table:analytics/public/orders",
+            "subResources": [
+              null,
+              "",
+              "table:orders"
+            ]
+          },
+          "users": {
+            "alice": {
+              "select": {
+                "permission": "select",
+                "access": {
+                  "decision": "ALLOW",
+                  "policy": {
+                    "id": 101,
+                    "version": 7
+                  }
+                }
+              },
+              "insert": {
+                "permission": "insert",
+                "access": {
+                  "decision": "DENY",
+                  "policy": {
+                    "id": 101,
+                    "version": 7
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-missing-resource-before-null-access",
+      "body": "{\"accesses\":[{\"permissions\":[\"select\"]},null],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-005: missing resource info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-null-access-before-missing-resource",
+      "body": "{\"accesses\":[null,{\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-004: missing access info"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-duplicate-list-null-last",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"],\"permissions\":null},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-012: permissions is empty. Nothing to authorize"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorize",
+      "name": "authorize-duplicate-list-value-last",
+      "body": "{\"access\":{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":null,\"permissions\":[\"select\"]},\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 101,
+                  "version": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-duplicate-list-null-last",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":[\"select\"],\"permissions\":null}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 400,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 0,
+          "badRequest": 1,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "code": "BAD_REQUEST",
+          "message": "AUTHZ-400-00-012: permissions is empty. Nothing to authorize"
+        }
+      }
+    },
+    {
+      "path": "/authz/v1/authorizeMulti",
+      "name": "authorizeMulti-duplicate-list-value-last",
+      "body": "{\"accesses\":[{\"resource\":{\"name\":\"table:analytics/public/orders\"},\"permissions\":null,\"permissions\":[\"select\"]}],\"context\":{\"accessTime\":1738368000000,\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\"}}",
+      "caller": "alice",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        },
+        "json": {
+          "decision": "ALLOW",
+          "accesses": [
+            {
+              "decision": "ALLOW",
+              "permissions": {
+                "select": {
+                  "permission": "select",
+                  "access": {
+                    "decision": "ALLOW",
+                    "policy": {
+                      "id": 101,
+                      "version": 7
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "snapshot": "greenplum_access.json",
+  "source": "Apache Ranger2.9.0 0aad6958efb0bd40b1fcac28a7cab2837e80e20e; unchanged RangerEmbeddedAuthorizer and RangerPdpApplication; Jersey2.35 Tomcat9.0.115 Jackson2.17.2; actual HTTP, offline EmbeddedResourcePolicySource"
+}

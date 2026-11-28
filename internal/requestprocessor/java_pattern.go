@@ -15,6 +15,7 @@ type patternParser struct {
 	flags                           javaFlags
 	asciiBackrefs, bmpBoundary      bool
 	variableVersion, backrefVersion int
+	graphemeVersion                 int
 }
 type patternAtom struct {
 	regex          string
@@ -23,10 +24,10 @@ type patternAtom struct {
 	set            runeSet
 }
 
-func javaPattern(pattern string) (string, map[string]int, int, bool, bool, error) {
+func javaPattern(pattern string) (string, map[string]int, int, bool, bool, bool, error) {
 	p := &patternParser{input: []rune(expandJavaQuotes(pattern)), names: make(map[string]int)}
 	result, err := p.expression(false)
-	return result, p.names, p.groups, p.asciiBackrefs, p.bmpBoundary, err
+	return result, p.names, p.groups, p.asciiBackrefs, p.bmpBoundary, p.graphemeVersion > 0, err
 }
 func expandJavaQuotes(pattern string) string {
 	var result strings.Builder
@@ -312,13 +313,16 @@ func (p *patternParser) group() (patternAtom, error) {
 		p.groups++
 		prefix = "?<" + strconv.Itoa(p.groups) + ">"
 	}
-	beforeGroups, beforeVariables, beforeRefs := p.groups, p.variableVersion, p.backrefVersion
+	beforeGroups, beforeVariables, beforeRefs, beforeGraphemes := p.groups, p.variableVersion, p.backrefVersion, p.graphemeVersion
 	body, err := p.expression(true)
 	p.flags = saved
 	if err != nil {
 		return patternAtom{}, err
 	}
 	if prefix == "?<=" || prefix == "?<!" {
+		if p.graphemeVersion != beforeGraphemes {
+			return patternAtom{}, fmt.Errorf("%w: Java grapheme in lookbehind", ErrUnsupportedRegex)
+		}
 		if p.backrefVersion != beforeRefs || p.groups != beforeGroups && p.variableVersion != beforeVariables {
 			return patternAtom{}, fmt.Errorf("%w: capture-sensitive variable lookbehind", ErrUnsupportedRegex)
 		}
@@ -526,7 +530,8 @@ func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 			}
 			return patternAtom{regex: p.wordBoundary(cp == 'B')}, nil
 		case 'X':
-			return patternAtom{}, fmt.Errorf("%w: Unicode grapheme escape", ErrUnsupportedRegex)
+			p.graphemeVersion++
+			return patternAtom{regex: graphemeAtom()}, nil
 		}
 	}
 	switch cp {

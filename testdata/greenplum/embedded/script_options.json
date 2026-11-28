@@ -1,0 +1,28 @@
+{
+  "serviceName":"gpdb_dev","policyVersion":1,
+  "serviceDef":{
+    "name":"greenplum","id":100,
+    "resources":[{"itemId":1,"name":"database","type":"string","level":1,"mandatory":true,"isValidLeaf":true}],
+    "accessTypes":[{"itemId":1,"name":"select"}],
+    "policyConditions":[
+      {"itemId":1,"name":"script","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator","evaluatorOptions":{"engineName":"unused-engine-name","deployment.label":"finance","scriptTemplate":"false"}},
+      {"itemId":2,"name":"template","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerScriptTemplateConditionEvaluator","evaluatorOptions":{"engineName":"rhino","scriptTemplate":"\u001cctx.getUser() == 'reader'\u001f","operator.note":"Greenplum"}},
+      {"itemId":3,"name":"negative_template","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerScriptTemplateConditionEvaluator","evaluatorOptions":{"scriptTemplate":"false"}},
+      {"itemId":4,"name":"no_template","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerScriptTemplateConditionEvaluator","evaluatorOptions":{}},
+      {"itemId":5,"name":"blank_template","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerScriptTemplateConditionEvaluator","evaluatorOptions":{"scriptTemplate":" \t"}}
+    ]
+  },
+  "policies":[
+    {"id":2130,"version":2,"name":"configured","resources":{"database":{"values":["configured"]}},"policyItems":[{"groups":["public"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"script","values":["ctx.getUser() == 'reader'"]}]}]},
+    {"id":2131,"version":2,"name":"positive","resources":{"database":{"values":["positive"]}},"policyItems":[{"groups":["public"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"template","values":["yes"]}]}]},
+    {"id":2132,"version":2,"name":"negative","resources":{"database":{"values":["negative"]}},"policyItems":[{"groups":["public"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"template","values":["NO"]}]}]},
+    {"id":2133,"version":2,"name":"missing","resources":{"database":{"values":["missing"]}},"policyItems":[{"groups":["public"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"no_template","values":["yes"]}]}]},
+    {"id":2134,"version":2,"name":"missing_inverted","resources":{"database":{"values":["missing_inverted"]}},"policyItems":[{"groups":["public"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"no_template","values":["false"]}]}]},
+    {"id":2135,"version":2,"name":"blank_inverted","resources":{"database":{"values":["blank_inverted"]}},"policyItems":[{"groups":["public"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"blank_template","values":["no"]}]}]},
+    {"id":2136,"version":2,"name":"blank_value","resources":{"database":{"values":["blank_value"]}},"policyItems":[{"groups":["public"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"negative_template","values":["\u001c"]}]}]},
+    {"id":2137,"version":2,"name":"nbsp_value","resources":{"database":{"values":["nbsp_value"]}},"policyItems":[{"groups":["public"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"negative_template","values":["\u00a0"]}]}]},
+    {"id":2138,"version":2,"name":"trimmed_script","resources":{"database":{"values":["trimmed_script"]}},"policyItems":[{"groups":["public"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"script","values":["\u001ctrue\u001f"]}]}]},
+    {"id":2139,"version":2,"name":"first_script","resources":{"database":{"values":["first_script"]}},"policyItems":[{"groups":["public"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"script","values":["false","true"]}]}]},
+    {"id":2140,"version":2,"name":"nbsp_script","resources":{"database":{"values":["nbsp_script"]}},"policyItems":[{"groups":["public"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"script","values":["\u00a0"]}]}]}
+  ]
+}

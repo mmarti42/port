@@ -1,0 +1,27 @@
+{
+  "serviceName":"gpdb_dev","policyVersion":1,
+  "serviceDef":{
+    "id":100,"name":"greenplum","options":{"enableDenyAndExceptionsInPolicies":"","rrnResourceSepChar":null},
+    "resources":[{"itemId":1,"name":"database","type":"string","level":1,"mandatory":true,"isValidLeaf":true,
+      "matcherOptions":{"ignoreCase":null,"wildCard":null,"replaceTokens":null,"quotedCaseSensitive":true,"quoteChars":7}}],
+    "accessTypes":[{"itemId":1,"name":"select"}],
+    "policyConditions":[
+      {"itemId":1,"name":"action","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerActionMatcher"},
+      {"itemId":2,"name":"from","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerAccessedFromClusterCondition"},
+      {"itemId":3,"name":"notFromType","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerAccessedNotFromClusterTypeCondition"}
+    ]
+  },
+  "policies":[
+    {"id":2172,"version":3,"name":"action_space","resources":{"database":{"values":["action_space"]}},"policyItems":[{"groups":["public"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"action","values":["\u00a0"]}]}]},
+    {"id":2173,"version":3,"name":"locale_lower","resources":{"database":{"values":["locale_lower"]}},"policyItems":[{"groups":["public"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"action","values":["İ*"]}]}]},
+    {"id":2174,"version":3,"name":"cluster_empty","resources":{"database":{"values":["cluster_empty"]}},"policyItems":[{"groups":["public"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"from","values":[""]}]}]},
+    {"id":2175,"version":3,"name":"type_exclusion","resources":{"database":{"values":["type_exclusion"]}},"policyItems":[{"groups":["public"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"notFromType","values":[""]}]}]},
+    {"id":2176,"version":3,"name":"action_control","resources":{"database":{"values":["action_control"]}},"policyItems":[{"groups":["public"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"action","values":["\u001cSELECT\u001f"]}]}]},
+    {"id":2170,"version":3,"name":"sensitive databases","resources":{"database":{"values":["Finance*"]}},
+     "policyItems":[{"groups":["public"],"accesses":[{"type":"select","isAllowed":true}]}],
+     "denyPolicyItems":[{"users":["restricted"],"accesses":[{"type":"select","isAllowed":true}]}],
+     "allowExceptions":[{"users":["exception"],"accesses":[{"type":"select","isAllowed":true}]}]},
+    {"id":2171,"version":2,"name":"quoted resource name","resources":{"database":{"values":["7Ledger7"]}},
+     "policyItems":[{"groups":["public"],"accesses":[{"type":"select","isAllowed":true}]}]}
+  ]
+}

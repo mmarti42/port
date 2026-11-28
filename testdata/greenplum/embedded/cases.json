@@ -1,4 +1,40 @@
 [
+  {"snapshot":"embedded/service_options.json","expectedDenials":[
+    "different action","plain i has no dot","empty cluster type excluded","default cluster type",
+    "empty service option retains deny items","empty service option retains allow exceptions","numeric quote delimiter other case"
+  ],"cases":[
+    {"requestId":"nonbreaking space action","user":{"name":"reader"},"access":{"resource":{"name":"database:action_space"},"permissions":["select"],"action":"\u00a0"}},
+    {"requestId":"different action","user":{"name":"reader"},"access":{"resource":{"name":"database:action_space"},"permissions":["select"],"action":"select"}},
+    {"requestId":"root lower dotted I","user":{"name":"reader"},"access":{"resource":{"name":"database:locale_lower"},"permissions":["select"],"action":"i̇nsert"}},
+    {"requestId":"plain i has no dot","user":{"name":"reader"},"access":{"resource":{"name":"database:locale_lower"},"permissions":["select"],"action":"insert"}},
+    {"requestId":"empty cluster value","user":{"name":"reader"},"access":{"resource":{"name":"database:cluster_empty"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","additionalInfo":{"clusterName":""}}},
+    {"requestId":"default cluster value","user":{"name":"reader"},"access":{"resource":{"name":"database:cluster_empty"},"permissions":["select"]}},
+    {"requestId":"empty cluster type excluded","user":{"name":"reader"},"access":{"resource":{"name":"database:type_exclusion"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","additionalInfo":{"clusterType":""}}},
+    {"requestId":"default cluster type","user":{"name":"reader"},"access":{"resource":{"name":"database:type_exclusion"},"permissions":["select"]}},
+    {"requestId":"control characters around action","user":{"name":"reader"},"access":{"resource":{"name":"database:action_control"},"permissions":["select"],"action":"select"}},
+    {"requestId":"null wildcard and case options use defaults","user":{"name":"reader"},"access":{"resource":{"name":"database:finance_a"},"permissions":["select"]}},
+    {"requestId":"empty service option retains deny items","user":{"name":"restricted"},"access":{"resource":{"name":"database:finance_a"},"permissions":["select"]}},
+    {"requestId":"empty service option retains allow exceptions","user":{"name":"exception"},"access":{"resource":{"name":"database:finance_a"},"permissions":["select"]}},
+    {"requestId":"numeric quote delimiter exact case","user":{"name":"reader"},"access":{"resource":{"name":"database:7Ledger7"},"permissions":["select"]}},
+    {"requestId":"numeric quote delimiter other case","user":{"name":"reader"},"access":{"resource":{"name":"database:7ledger7"},"permissions":["select"]}}
+  ]},
+  {"snapshot":"embedded/script_options.json","expectedDenials":[
+    "engine option rejects colleague","template result inverted","missing template inverted","blank template inverted",
+    "nonbreaking space is a template value","first script value only","NBSP alone is a script"
+  ],"cases":[
+    {"requestId":"engine option permits reader","user":{"name":"reader"},"access":{"resource":{"name":"database:configured"},"permissions":["select"]}},
+    {"requestId":"engine option rejects colleague","user":{"name":"bob"},"access":{"resource":{"name":"database:configured"},"permissions":["select"]}},
+    {"requestId":"template enabled","user":{"name":"reader"},"access":{"resource":{"name":"database:positive"},"permissions":["select"]}},
+    {"requestId":"template result inverted","user":{"name":"reader"},"access":{"resource":{"name":"database:negative"},"permissions":["select"]}},
+    {"requestId":"template missing","user":{"name":"reader"},"access":{"resource":{"name":"database:missing"},"permissions":["select"]}},
+    {"requestId":"missing template inverted","user":{"name":"reader"},"access":{"resource":{"name":"database:missing_inverted"},"permissions":["select"]}},
+    {"requestId":"blank template inverted","user":{"name":"reader"},"access":{"resource":{"name":"database:blank_inverted"},"permissions":["select"]}},
+    {"requestId":"item value uses Java whitespace","user":{"name":"reader"},"access":{"resource":{"name":"database:blank_value"},"permissions":["select"]}},
+    {"requestId":"nonbreaking space is a template value","user":{"name":"reader"},"access":{"resource":{"name":"database:nbsp_value"},"permissions":["select"]}},
+    {"requestId":"script trimmed by Java","user":{"name":"reader"},"access":{"resource":{"name":"database:trimmed_script"},"permissions":["select"]}},
+    {"requestId":"first script value only","user":{"name":"reader"},"access":{"resource":{"name":"database:first_script"},"permissions":["select"]}},
+    {"requestId":"NBSP alone is a script","user":{"name":"reader"},"access":{"resource":{"name":"database:nbsp_script"},"permissions":["select"]}}
+  ]},
   {"snapshot":"greenplum_access.json","additionalPolicies":[
     {"id":8148,"version":1,"name":"archive-at-epoch","isEnabled":true,"resources":{"database":{"values":["archive"]},"schema":{"values":["public"]},"table":{"values":["history"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}]}],"validitySchedules":[{"startTime":"1969/12/31 23:59:58","endTime":"1970/01/01 00:00:01","timeZone":"UTC"}]}
   ],"cases":[

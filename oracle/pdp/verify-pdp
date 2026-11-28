@@ -1,11 +1,23 @@
 #!/bin/sh
 set -eu
 
+# authz-api's factory tests run on its own module classpath. In particular,
+# the default embedded implementation is absent in the original factory test.
+api_cp='/oracle/pdp/classes:/oracle/lib/*:/oracle/jupiter.jar'
+java -cp "$api_cp" org.junit.platform.console.ConsoleLauncher execute \
+    --disable-banner --disable-ansi-colors --details=summary --include-engine=junit-jupiter --fail-if-no-tests \
+    --select-class org.apache.ranger.authz.api.TestAuthorizerFactory \
+    --select-class org.apache.ranger.authz.api.TestAuthzApiErrorCode \
+    --select-class org.apache.ranger.authz.api.TestAuthzException \
+    --select-class org.apache.ranger.authz.util.TestRangerResourceNameParser
+
 # Run with the PDP's Jersey 2 and Tomcat ahead of the Ranger Admin libraries.
 cp='/oracle/pdp/classes:/oracle/pdp/lib/*:/oracle/classes:/oracle/resources:/oracle/lib/*:/oracle/jupiter.jar'
 java -cp "$cp" org.junit.platform.console.ConsoleLauncher execute \
     --disable-banner --disable-ansi-colors --details=summary --include-engine=junit-jupiter --fail-if-no-tests \
-    --select-class org.apache.ranger.authz.util.TestRangerResourceNameParser \
+    --select-class org.apache.ranger.authz.embedded.TestRangerAuthzConfig \
+    --select-class org.apache.ranger.plugin.conditionevaluator.RangerActionMatcherTest \
+    --select-class org.apache.ranger.plugin.util.RangerActionListMatcherTest \
     --select-class org.apache.ranger.pdp.RangerPdpStatsTest \
     --select-class org.apache.ranger.pdp.config.RangerPdpConfigTest \
     --select-class org.apache.ranger.pdp.security.HttpHeaderAuthNHandlerTest \
@@ -15,6 +27,12 @@ java -cp "$cp" org.junit.platform.console.ConsoleLauncher execute \
     --select-class org.apache.ranger.pdp.security.RangerPdpRequestContextFilterTest \
     --select-class org.apache.ranger.pdp.security.RangerPdpAuthNFilterTest
 
+java -cp "$cp" org.junit.runner.JUnitCore \
+    org.apache.ranger.plugin.conditionevaluator.RangerIpMatcherTest \
+    org.apache.ranger.plugin.conditionevaluator.RangerTimeOfDayMatcherTest
+
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" ServletOracle /fixtures/pdp/servlets.json
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     org.apache.ranger.pdp.wire.HttpProtocolOracle /fixtures/pdp/http-protocol.json /results/java-http-protocol.json
+java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+    EmbeddedHttpOracle /fixtures/pdp/http-corners.json /fixtures/greenplum_access.json /results/java-http-corners.json
