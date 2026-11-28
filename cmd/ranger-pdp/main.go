@@ -176,7 +176,7 @@ func run(ctx context.Context, args []string) error {
 			}
 			defer f.Close()
 		}
-		options.Audit = audit.NewJSONSink(f)
+		options.Audit = audit.NewFileSink(f)
 	}
 	store, err := policystore.NewWithOptions(*service, options)
 	if err != nil {

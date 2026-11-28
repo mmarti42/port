@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-28",
+  "sourceTree": "412f7de4602cbd8023ed343d5385607001922368",
+  "sourceTreeDescription": "Go revision used to capture the original fixtures; the registered oracle compares fresh observations on every run.",
+  "apacheCommit": "0aad6958efb0bd40b1fcac28a7cab2837e80e20e",
+  "rangerImage": "apache/ranger:2.9.0@sha256:f55eb8b17df1ff68e7cec47d51a50cfc5b09806ae5b22c1ea62407bd0d0fdea7",
+  "jdk": "17, UTF-8 default charset, UTC",
+  "oracle": "oracle/pdp/wire/AuditUTF16Oracle.java",
+  "runner": "oracle/pdp/verify-pdp",
+  "fixture": "testdata/greenplum/audit/utf16-events.json",
+  "fixtureSha256": "5bf9deff5533e6081b26663b6bf52e16559f20ca538bbf125291c145629d59fb",
+  "upstreamSources": [
+    {
+      "name": "FileAuditDestination",
+      "path": "agents-audit/core/src/main/java/org/apache/ranger/audit/destination/FileAuditDestination.java",
+      "sha256": "8d5614e9852edc0a29a08847514222bad3391249bebb47458c37551f40537709"
+    },
+    {
+      "name": "MiscUtil",
+      "path": "agents-audit/core/src/main/java/org/apache/ranger/audit/provider/MiscUtil.java",
+      "sha256": "ab7446c5e4aeaf7d3b36aa66babaac93c78e5ee82132c314ffb21f95585e62e1"
+    },
+    {
+      "name": "AuditDestination",
+      "path": "agents-audit/core/src/main/java/org/apache/ranger/audit/destination/AuditDestination.java",
+      "sha256": "e8023217eef70e105a31ac158564a55113f78f65e480304b138f89d854e72e40"
+    }
+  ],
+  "observations": {
+    "cases": 9,
+    "names": "Four distinct unpaired units,one U+FFFD,three U+FFFD,ASCII question mark,supplementary pair,ASCII",
+    "inMemoryAndMiscUtilJSON": "Exact original UTF-16 units",
+    "file": "Original FileAuditDestination.log,FileWriter UTF-8;unpaired units become ASCII question mark;log returned true",
+    "stdout": "Actual JDK System.out.println(MiscUtil.stringify(event));same replacement",
+    "goBeforeFix": "HTTP ALLOW and Event.User retainedx+D800;NewJSONSink silently serializedx+three U+FFFD",
+    "goAfterFix": "Event JSON roundtrip and NewJSONSink preserve units;NewFileSink and CLI file/stdout follow JDK UTF-8 delivery",
+    "countsAreReplaysOfSameNineCases": true
+  },
+  "dedicatedAuditFlags": {
+    "originalJUnitMethods": 5,
+    "matchingJavaGoDecisions": 75,
+    "fields": [
+      "isAccessDetermined",
+      "isAllowed",
+      "isAudited",
+      "policyId",
+      "policyVersion"
+    ],
+    "fixtureRequestsWithoutAssertions": 1,
+    "fixtures": [
+      "testdata/apache/test_policyengine_audit_exclude_users_groups_roles.json",
+      "testdata/apache/test_policyengine_audit_filter_hive.json",
+      "testdata/apache/policyengine/test_policyengine_audit_filter_hdfs.json",
+      "testdata/apache/policyengine/test_policyengine_hdfs_allaudit.json",
+      "testdata/apache/policyengine/test_policyengine_hdfs_noaudit.json"
+    ],
+    "observation": "The assertion-free Hive request is executed by original JUnit but is not a matching decision count."
+  },
+  "checks": [
+    "On the Go PDP, an audited eval DENY and ordinary ALLOW preserve result, reason (including null), policy ID and version in the delivered JSON Lines file.",
+    "Full Go ./cmd/... ./internal/... PASS after delivery change",
+    "Affected audit,HTTP,store,authz,CLI tests PASS after final Event decoder change",
+    "Affected go vet PASS",
+    "Race audit,pdprest,policystore,authz,ranger-pdp PASS",
+    "Registered verify-pdp including actual audit probe PASS",
+    "Nine complete HTTP response comparisons plus Event/JSON units PASS",
+    "Actual server run with -audit-file PATH nine cases PASS",
+    "Actual server run with -audit-file - nine cases PASS",
+    "Actual /dev/full delivery emits diagnostic;three complete HTTP responsesmatchno-sink SELECT/INSERT/mixed"
+  ],
+  "boundaries": [
+    "CLI file/stdout deliberately reproduce Java UTF-8 replacement;unpaired audit user identities may collide with a literal question mark,as in original file writer.",
+    "NewJSONSink is the programmatic pre-writer JSON boundary;it retains surrogate escapes.",
+    "No claim of arbitrary Log4j appender or non-UTF-8 default charset parity.",
+    "No built-in HDFS,Solr,ElasticSearch,CloudWatch,Log4j provider factory,rotation,async queue,retries or fsync acknowledgement.",
+    "Audit delivery errors do not change authorization decisions.",
+    "This probe compares user UTF-16 and complete HTTP results,not every event metadata default or rawbyte order.",
+    "Observed separate metadata gap:Java default cluster_name is empty string while current Go event is null;not changed by this encoding fix."
+  ],
+  "scope": "No SQL integration or JavaScript portability change."
+}

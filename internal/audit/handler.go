@@ -14,8 +14,9 @@ import (
 type Sink interface{ WriteAudit(Event) error }
 
 type jsonSink struct {
-	mu      sync.Mutex
-	encoder *json.Encoder
+	mu       sync.Mutex
+	encoder  *json.Encoder
+	fileUTF8 bool
 }
 
 // NewJSONSink writes one Ranger event per line. Concurrent requests share the sink.
@@ -24,9 +25,21 @@ func NewJSONSink(w io.Writer) Sink {
 	e.SetEscapeHTML(false)
 	return &jsonSink{encoder: e}
 }
+
+// NewFileSink delivers the JSON text through JDK17 UTF-8 writer semantics.
+// A surrogate becomes '?' at this boundary, matching FileAuditDestination.
+// Use NewJSONSink to retain exact UTF-16 in a programmatic JSON destination.
+func NewFileSink(w io.Writer) Sink {
+	sink := NewJSONSink(w).(*jsonSink)
+	sink.fileUTF8 = true
+	return sink
+}
 func (s *jsonSink) WriteAudit(e Event) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.fileUTF8 {
+		e = javaUTF8Event(e)
+	}
 	return s.encoder.Encode(e)
 }
 

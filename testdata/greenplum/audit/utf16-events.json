@@ -1,0 +1,470 @@
+[
+  {
+    "case": 0,
+    "eventUserUnits": [
+      120,
+      55296
+    ],
+    "fileLogSuccess": true,
+    "fileUserUnits": [
+      120,
+      63
+    ],
+    "jsonStringUserUnits": [
+      120,
+      55296
+    ],
+    "request": {
+      "user": {
+        "name": "x\uD800"
+      },
+      "access": {
+        "resource": {
+          "name": "database:users0"
+        },
+        "permissions": [
+          "select"
+        ]
+      },
+      "context": {
+        "serviceName": "gpdb_dev",
+        "accessTime": 1738368000000
+      }
+    },
+    "result": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 56001,
+              "version": 1
+            }
+          }
+        }
+      }
+    },
+    "stdoutUserUnits": [
+      120,
+      63
+    ]
+  },
+  {
+    "case": 1,
+    "eventUserUnits": [
+      120,
+      55297
+    ],
+    "fileLogSuccess": true,
+    "fileUserUnits": [
+      120,
+      63
+    ],
+    "jsonStringUserUnits": [
+      120,
+      55297
+    ],
+    "request": {
+      "user": {
+        "name": "x\uD801"
+      },
+      "access": {
+        "resource": {
+          "name": "database:users0"
+        },
+        "permissions": [
+          "select"
+        ]
+      },
+      "context": {
+        "serviceName": "gpdb_dev",
+        "accessTime": 1738368000000
+      }
+    },
+    "result": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    },
+    "stdoutUserUnits": [
+      120,
+      63
+    ]
+  },
+  {
+    "case": 2,
+    "eventUserUnits": [
+      120,
+      56320
+    ],
+    "fileLogSuccess": true,
+    "fileUserUnits": [
+      120,
+      63
+    ],
+    "jsonStringUserUnits": [
+      120,
+      56320
+    ],
+    "request": {
+      "user": {
+        "name": "x\uDC00"
+      },
+      "access": {
+        "resource": {
+          "name": "database:users0"
+        },
+        "permissions": [
+          "select"
+        ]
+      },
+      "context": {
+        "serviceName": "gpdb_dev",
+        "accessTime": 1738368000000
+      }
+    },
+    "result": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    },
+    "stdoutUserUnits": [
+      120,
+      63
+    ]
+  },
+  {
+    "case": 3,
+    "eventUserUnits": [
+      120,
+      57343
+    ],
+    "fileLogSuccess": true,
+    "fileUserUnits": [
+      120,
+      63
+    ],
+    "jsonStringUserUnits": [
+      120,
+      57343
+    ],
+    "request": {
+      "user": {
+        "name": "x\uDFFF"
+      },
+      "access": {
+        "resource": {
+          "name": "database:users0"
+        },
+        "permissions": [
+          "select"
+        ]
+      },
+      "context": {
+        "serviceName": "gpdb_dev",
+        "accessTime": 1738368000000
+      }
+    },
+    "result": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    },
+    "stdoutUserUnits": [
+      120,
+      63
+    ]
+  },
+  {
+    "case": 4,
+    "eventUserUnits": [
+      120,
+      65533
+    ],
+    "fileLogSuccess": true,
+    "fileUserUnits": [
+      120,
+      65533
+    ],
+    "jsonStringUserUnits": [
+      120,
+      65533
+    ],
+    "request": {
+      "user": {
+        "name": "x�"
+      },
+      "access": {
+        "resource": {
+          "name": "database:users0"
+        },
+        "permissions": [
+          "select"
+        ]
+      },
+      "context": {
+        "serviceName": "gpdb_dev",
+        "accessTime": 1738368000000
+      }
+    },
+    "result": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    },
+    "stdoutUserUnits": [
+      120,
+      65533
+    ]
+  },
+  {
+    "case": 5,
+    "eventUserUnits": [
+      120,
+      65533,
+      65533,
+      65533
+    ],
+    "fileLogSuccess": true,
+    "fileUserUnits": [
+      120,
+      65533,
+      65533,
+      65533
+    ],
+    "jsonStringUserUnits": [
+      120,
+      65533,
+      65533,
+      65533
+    ],
+    "request": {
+      "user": {
+        "name": "x���"
+      },
+      "access": {
+        "resource": {
+          "name": "database:users0"
+        },
+        "permissions": [
+          "select"
+        ]
+      },
+      "context": {
+        "serviceName": "gpdb_dev",
+        "accessTime": 1738368000000
+      }
+    },
+    "result": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    },
+    "stdoutUserUnits": [
+      120,
+      65533,
+      65533,
+      65533
+    ]
+  },
+  {
+    "case": 6,
+    "eventUserUnits": [
+      120,
+      63
+    ],
+    "fileLogSuccess": true,
+    "fileUserUnits": [
+      120,
+      63
+    ],
+    "jsonStringUserUnits": [
+      120,
+      63
+    ],
+    "request": {
+      "user": {
+        "name": "x?"
+      },
+      "access": {
+        "resource": {
+          "name": "database:users0"
+        },
+        "permissions": [
+          "select"
+        ]
+      },
+      "context": {
+        "serviceName": "gpdb_dev",
+        "accessTime": 1738368000000
+      }
+    },
+    "result": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    },
+    "stdoutUserUnits": [
+      120,
+      63
+    ]
+  },
+  {
+    "case": 7,
+    "eventUserUnits": [
+      120,
+      55357,
+      56832
+    ],
+    "fileLogSuccess": true,
+    "fileUserUnits": [
+      120,
+      55357,
+      56832
+    ],
+    "jsonStringUserUnits": [
+      120,
+      55357,
+      56832
+    ],
+    "request": {
+      "user": {
+        "name": "x\uD83D\uDE00"
+      },
+      "access": {
+        "resource": {
+          "name": "database:users0"
+        },
+        "permissions": [
+          "select"
+        ]
+      },
+      "context": {
+        "serviceName": "gpdb_dev",
+        "accessTime": 1738368000000
+      }
+    },
+    "result": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    },
+    "stdoutUserUnits": [
+      120,
+      55357,
+      56832
+    ]
+  },
+  {
+    "case": 8,
+    "eventUserUnits": [
+      120
+    ],
+    "fileLogSuccess": true,
+    "fileUserUnits": [
+      120
+    ],
+    "jsonStringUserUnits": [
+      120
+    ],
+    "request": {
+      "user": {
+        "name": "x"
+      },
+      "access": {
+        "resource": {
+          "name": "database:users0"
+        },
+        "permissions": [
+          "select"
+        ]
+      },
+      "context": {
+        "serviceName": "gpdb_dev",
+        "accessTime": 1738368000000
+      }
+    },
+    "result": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    },
+    "stdoutUserUnits": [
+      120
+    ]
+  }
+]

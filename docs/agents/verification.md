@@ -180,6 +180,15 @@ docker compose --profile verification run --rm --build --entrypoint sh parity -e
 
 Покрытие Go учитывается при сравнении одинаковых входов и результатов. Для ACL отдельно указаны области поиска, доступные только через Java API. Сверка 39 производных ACL-запросов и обработка отсутствующего JavaScript-имени продолжаются.
 
+## Аудит
+
+```sh
+docker compose run --rm dev go test -count=1 ./internal/audit ./internal/pdprest ./cmd/ranger-pdp -run 'Test.*Audit'
+docker compose --profile verification run --rm --build --entrypoint verify-pdp parity
+```
+
+`AuditUTF16Oracle` сравнивает девять полных ответов Ranger и кодовые единицы имени пользователя в событии, JSON-строке, файле и stdout. Ожидания лежат в `testdata/greenplum/audit/utf16-events.json`. При изменении доставки сохраните контроль для настоящих U+FFFD, знака вопроса и непарной UTF-16 единицы. `TestAuditFilePreservesDecisionReason` отдельно проверяет причину отказа Go, источник решения и обычное разрешение. [Состав наблюдений по Ranger](../../testdata/greenplum/audit/verification.json)
+
 ## Имена UTF-16 и Bindings в скриптах
 
 Из корня проекта следующие команды воспроизводят основной корпус Ranger RegEx, HTTP-ответы по одним и тем же политикам, подстановки и JSR-223.
