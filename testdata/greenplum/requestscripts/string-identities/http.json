@@ -1,0 +1,759 @@
+{
+  "cases": [
+    {
+      "name": "same user getter",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 61000,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_0\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "same action getter",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 61001,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_1\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "different user action",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_2\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "different user action inside function",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_3\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "different user action inequality",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 61004,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_4\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "different user action loose value",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 61005,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_5\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "different user action equals",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 61006,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_6\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "different user action String value",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 61007,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_7\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "global assigned strings",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 61008,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_8\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "same client type getter",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 61009,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_9\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "different user client type",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_10\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "different client type request data",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_11\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "same request data getter",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 61012,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_12\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "same context attribute",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 61013,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_13\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "different context attributes",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_14\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "request data versus context attribute",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 61015,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_15\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "client type versus context attribute",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 61016,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_16\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "context attr equals",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 61017,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_17\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "array retained user",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 61018,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_18\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "array different user action",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_19\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "object retained user",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 61020,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_20\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "object different user action",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_21\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "script string object identity",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_22\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "JSON primitive versus host",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_23\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "numeric context attribute repeated",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":17},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_24\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "boolean context attribute repeated",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 61025,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":true},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_25\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "null context attribute repeated",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 61026,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":null},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_26\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "empty context string repeated",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 61027,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_27\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "custom valueOf loose equality",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_28\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "custom equals method",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 61029,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_29\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "host equals custom toString object",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_30\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    },
+    {
+      "name": "shadowed ctx new String getter",
+      "expected": {
+        "status": 200,
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      },
+      "body": "{\"context\":{\"additionalInfo\":{\"requestData\":\"alice\",\"clientType\":\"alice\",\"right\":\"alice\",\"left\":\"alice\"},\"clientIpAddress\":\"192.0.2.1\",\"serviceName\":\"gpdb_dev\"},\"user\":{\"name\":\"alice\",\"groups\":[\"staff\"]},\"access\":{\"action\":\"alice\",\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity_31\"}}}",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate"
+    }
+  ]
+}

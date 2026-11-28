@@ -93,7 +93,7 @@ type collectionSites func() map[file.Position]ast.Expression
 func collectionCallSites(name, source string) collectionSites {
 	return sync.OnceValue(func() map[file.Position]ast.Expression {
 		sites := make(map[file.Position]ast.Expression)
-		p, err := parser.ParseFile(nil, name, source, 0, parser.WithDisableSourceMaps)
+		p, err := parser.ParseFile(nil, name, source, 0, parser.WithDisableSourceMaps, parser.WithRhinoExpressionClosures)
 		if err != nil {
 			return sites
 		}
@@ -122,7 +122,7 @@ func (c *scriptContext) groupKeyMode(source string) map[string]any {
 }
 
 func classifyGroupCallback(source string, input ast.Expression) (string, string) {
-	p, err := parser.ParseFile(nil, "group callback", "("+source+")", 0, parser.WithDisableSourceMaps)
+	p, err := parser.ParseFile(nil, "group callback", "("+source+")", 0, parser.WithDisableSourceMaps, parser.WithRhinoExpressionClosures)
 	if err != nil || len(p.Body) != 1 {
 		return "", ""
 	}

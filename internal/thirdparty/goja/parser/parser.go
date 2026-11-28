@@ -53,6 +53,7 @@ const (
 
 type options struct {
 	disableSourceMaps bool
+	rhinoClosures     bool
 	sourceMapLoader   func(path string) ([]byte, error)
 	recoveryTokens    func([]RecoveryToken, file.Idx)
 }
@@ -60,6 +61,10 @@ type options struct {
 // Option represents one of the options for the parser to use in the Parse methods. Currently supported are:
 // WithDisableSourceMaps and WithSourceMapLoader.
 type Option func(*options)
+
+// WithRhinoExpressionClosures accepts function(x) expression in policy source.
+// The standard parser and runtime keep the ordinary ECMAScript grammar.
+func WithRhinoExpressionClosures(opts *options) { opts.rhinoClosures = true }
 
 // RecoveryToken is a token discarded while resynchronizing after a syntax
 // error. Value is the decoded identifier or string literal, when present.
@@ -102,6 +107,7 @@ type _parser struct {
 	offset    int  // The offset after current character (may be greater than 1)
 
 	idx           file.Idx    // The index of token
+	lastTokenEnd  file.Idx    // End of the previous token, including closing parentheses.
 	token         token.Token // The token
 	literal       string      // The literal of the token, if any
 	parsedLiteral unistring.String
@@ -235,6 +241,7 @@ func (self *_parser) parse() (*ast.Program, error) {
 }
 
 func (self *_parser) next() {
+	self.lastTokenEnd = self.idxOf(self.chrOffset)
 	self.token, self.literal, self.parsedLiteral, self.idx = self.scan()
 }
 

@@ -1,0 +1,1126 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 5,
+  "serviceDef": {
+    "name": "greenplum",
+    "id": 100,
+    "options": {
+      "enableImplicitConditionExpression": "true"
+    },
+    "resources": [
+      {
+        "itemId": 1,
+        "name": "database",
+        "type": "string",
+        "level": 1,
+        "mandatory": true,
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      }
+    ],
+    "policyConditions": [
+      {
+        "itemId": 1,
+        "name": "_expression",
+        "evaluator": "org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator",
+        "evaluatorOptions": {}
+      }
+    ],
+    "updateTime": "2026-11-28T18:00:01Z"
+  },
+  "policies": [
+    {
+      "name": "same user getter",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getUser() === ctx.getUser()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61000,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_0"
+          ]
+        }
+      }
+    },
+    {
+      "name": "same action getter",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getAction() === ctx.getAction()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61001,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "different user action",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getUser() === ctx.getAction()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61002,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_2"
+          ]
+        }
+      }
+    },
+    {
+      "name": "different user action inside function",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "function f(){var a=ctx.getUser();var b=ctx.getAction();return a===b};f()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61003,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_3"
+          ]
+        }
+      }
+    },
+    {
+      "name": "different user action inequality",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getUser() !== ctx.getAction()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61004,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_4"
+          ]
+        }
+      }
+    },
+    {
+      "name": "different user action loose value",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getUser() == ctx.getAction()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61005,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_5"
+          ]
+        }
+      }
+    },
+    {
+      "name": "different user action equals",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getUser().equals(ctx.getAction())"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61006,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_6"
+          ]
+        }
+      }
+    },
+    {
+      "name": "different user action String value",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "String(ctx.getUser()) === String(ctx.getAction())"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61007,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_7"
+          ]
+        }
+      }
+    },
+    {
+      "name": "global assigned strings",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var a=ctx.getUser();var b=ctx.getAction();a===b"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61008,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_8"
+          ]
+        }
+      }
+    },
+    {
+      "name": "same client type getter",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getClientType() === ctx.getClientType()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61009,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_9"
+          ]
+        }
+      }
+    },
+    {
+      "name": "different user client type",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getUser() === ctx.getClientType()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61010,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_10"
+          ]
+        }
+      }
+    },
+    {
+      "name": "different client type request data",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getClientType() === ctx.getRequestData()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61011,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_11"
+          ]
+        }
+      }
+    },
+    {
+      "name": "same request data getter",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getRequestData() === ctx.getRequestData()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61012,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_12"
+          ]
+        }
+      }
+    },
+    {
+      "name": "same context attribute",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getRequestContextAttribute('left') === ctx.getRequestContextAttribute('left')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61013,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_13"
+          ]
+        }
+      }
+    },
+    {
+      "name": "different context attributes",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getRequestContextAttribute('left') === ctx.getRequestContextAttribute('right')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61014,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_14"
+          ]
+        }
+      }
+    },
+    {
+      "name": "request data versus context attribute",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getRequestData() === ctx.getRequestContextAttribute('requestData')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61015,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_15"
+          ]
+        }
+      }
+    },
+    {
+      "name": "client type versus context attribute",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getClientType() === ctx.getRequestContextAttribute('clientType')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61016,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_16"
+          ]
+        }
+      }
+    },
+    {
+      "name": "context attr equals",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getRequestContextAttribute('left').equals(ctx.getRequestContextAttribute('right'))"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61017,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_17"
+          ]
+        }
+      }
+    },
+    {
+      "name": "array retained user",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "function f(){var a=[ctx.getUser()];return a[0]===ctx.getUser()};f()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61018,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_18"
+          ]
+        }
+      }
+    },
+    {
+      "name": "array different user action",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "function f(){var a=[ctx.getUser()];return a[0]===ctx.getAction()};f()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61019,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_19"
+          ]
+        }
+      }
+    },
+    {
+      "name": "object retained user",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "function f(){var a={x:ctx.getUser()};return a.x===ctx.getUser()};f()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61020,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_20"
+          ]
+        }
+      }
+    },
+    {
+      "name": "object different user action",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "function f(){var a={x:ctx.getUser()};return a.x===ctx.getAction()};f()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61021,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_21"
+          ]
+        }
+      }
+    },
+    {
+      "name": "script string object identity",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "new String('alice') === new String('alice')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61022,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_22"
+          ]
+        }
+      }
+    },
+    {
+      "name": "JSON primitive versus host",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "REQ.user === ctx.getUser()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61023,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_23"
+          ]
+        }
+      }
+    },
+    {
+      "name": "numeric context attribute repeated",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getRequestContextAttribute('left') === ctx.getRequestContextAttribute('left')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61024,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_24"
+          ]
+        }
+      }
+    },
+    {
+      "name": "boolean context attribute repeated",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getRequestContextAttribute('left') === ctx.getRequestContextAttribute('left')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61025,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_25"
+          ]
+        }
+      }
+    },
+    {
+      "name": "null context attribute repeated",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getRequestContextAttribute('left') === ctx.getRequestContextAttribute('left')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61026,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_26"
+          ]
+        }
+      }
+    },
+    {
+      "name": "empty context string repeated",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getRequestContextAttribute('left') === ctx.getRequestContextAttribute('left')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61027,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_27"
+          ]
+        }
+      }
+    },
+    {
+      "name": "custom valueOf loose equality",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var v={valueOf:function(){return 'alice'}}; v == ctx.getUser()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61028,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_28"
+          ]
+        }
+      }
+    },
+    {
+      "name": "custom equals method",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var v={equals:function(x){return String(x)==='alice'}}; v.equals(ctx.getUser())"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61029,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_29"
+          ]
+        }
+      }
+    },
+    {
+      "name": "host equals custom toString object",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getUser().equals({toString:function(){return 'alice'}})"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61030,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_30"
+          ]
+        }
+      }
+    },
+    {
+      "name": "shadowed ctx new String getter",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "function f(ctx){return ctx.getUser()===ctx.getUser()};f({getUser:function(){return new String('alice')}})"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61031,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_31"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -113,9 +113,18 @@ func bindRangerMacros(c *scriptContext, r model.AccessRequest, user map[string]s
 		}
 		return c.vm.ToValue(r.CurrentTag.Type)
 	})
+	contextStrings := map[string]*goja.Object{}
 	bind("getRequestContextAttribute", func(name string) goja.Value {
 		if strings.TrimSpace(name) == "" || r.Context[name] == nil {
 			return goja.Null()
+		}
+		if text, ok := r.Context[name].(string); ok {
+			if prior := contextStrings[name]; prior != nil {
+				return prior
+			}
+			value := scriptString(c.vm, text)
+			contextStrings[name] = value
+			return value
 		}
 		return c.vm.ToValue(model.JavaValueString(r.Context[name]))
 	})

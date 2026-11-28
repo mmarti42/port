@@ -62,6 +62,9 @@ java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     EmbeddedHttpOracle /fixtures/pdp/http-request-ids.json /fixtures/greenplum_access.json /results/java-http-request-ids.json
 
+java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+    EmbeddedHttpOracle /fixtures/requestscripts/string-identities/http.json /fixtures/requestscripts/string-identities/policies.json /results/java-http-string-identities.json
+
 principal_dir=/fixtures/requestprocessor/utf16_principals
 for suite in http mapped-http store-http additional-http; do
     case "$suite" in

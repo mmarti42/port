@@ -23,7 +23,7 @@ func New(haveRoles bool) *Checker {
 // Parse validates all branches, including literal direct eval bodies, and
 // attaches validated bodies to their specific Goja call sites.
 func (c *Checker) Parse(name, source string, condition bool) (*ast.Program, error) {
-	p, err := parser.ParseFile(nil, name, source, 0, parser.WithDisableSourceMaps)
+	p, err := parser.ParseFile(nil, name, source, 0, parser.WithDisableSourceMaps, parser.WithRhinoExpressionClosures)
 	if err != nil {
 		return nil, err
 	}

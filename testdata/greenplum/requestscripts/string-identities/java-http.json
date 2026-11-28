@@ -1,0 +1,885 @@
+[
+  {
+    "name": "same user getter",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"ALLOW\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"ALLOW\",\"policy\":{\"id\":61000,\"version\":1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 61000,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "same action getter",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"ALLOW\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"ALLOW\",\"policy\":{\"id\":61001,\"version\":1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 61001,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "different user action",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"DENY\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"DENY\",\"policy\":{\"id\":-1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "different user action inside function",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"DENY\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"DENY\",\"policy\":{\"id\":-1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "different user action inequality",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"ALLOW\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"ALLOW\",\"policy\":{\"id\":61004,\"version\":1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 61004,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "different user action loose value",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"ALLOW\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"ALLOW\",\"policy\":{\"id\":61005,\"version\":1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 61005,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "different user action equals",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"ALLOW\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"ALLOW\",\"policy\":{\"id\":61006,\"version\":1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 61006,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "different user action String value",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"ALLOW\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"ALLOW\",\"policy\":{\"id\":61007,\"version\":1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 61007,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "global assigned strings",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"ALLOW\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"ALLOW\",\"policy\":{\"id\":61008,\"version\":1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 61008,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "same client type getter",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"ALLOW\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"ALLOW\",\"policy\":{\"id\":61009,\"version\":1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 61009,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "different user client type",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"DENY\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"DENY\",\"policy\":{\"id\":-1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "different client type request data",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"DENY\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"DENY\",\"policy\":{\"id\":-1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "same request data getter",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"ALLOW\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"ALLOW\",\"policy\":{\"id\":61012,\"version\":1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 61012,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "same context attribute",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"ALLOW\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"ALLOW\",\"policy\":{\"id\":61013,\"version\":1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 61013,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "different context attributes",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"DENY\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"DENY\",\"policy\":{\"id\":-1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "request data versus context attribute",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"ALLOW\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"ALLOW\",\"policy\":{\"id\":61015,\"version\":1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 61015,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "client type versus context attribute",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"ALLOW\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"ALLOW\",\"policy\":{\"id\":61016,\"version\":1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 61016,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "context attr equals",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"ALLOW\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"ALLOW\",\"policy\":{\"id\":61017,\"version\":1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 61017,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "array retained user",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"ALLOW\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"ALLOW\",\"policy\":{\"id\":61018,\"version\":1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 61018,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "array different user action",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"DENY\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"DENY\",\"policy\":{\"id\":-1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "object retained user",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"ALLOW\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"ALLOW\",\"policy\":{\"id\":61020,\"version\":1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 61020,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "object different user action",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"DENY\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"DENY\",\"policy\":{\"id\":-1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "script string object identity",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"DENY\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"DENY\",\"policy\":{\"id\":-1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "JSON primitive versus host",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"DENY\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"DENY\",\"policy\":{\"id\":-1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "numeric context attribute repeated",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"DENY\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"DENY\",\"policy\":{\"id\":-1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "boolean context attribute repeated",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"ALLOW\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"ALLOW\",\"policy\":{\"id\":61025,\"version\":1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 61025,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "null context attribute repeated",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"ALLOW\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"ALLOW\",\"policy\":{\"id\":61026,\"version\":1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 61026,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "empty context string repeated",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"ALLOW\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"ALLOW\",\"policy\":{\"id\":61027,\"version\":1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 61027,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "custom valueOf loose equality",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"DENY\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"DENY\",\"policy\":{\"id\":-1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "custom equals method",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"ALLOW\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"ALLOW\",\"policy\":{\"id\":61029,\"version\":1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 61029,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "host equals custom toString object",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"DENY\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"DENY\",\"policy\":{\"id\":-1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "shadowed ctx new String getter",
+    "status": 200,
+    "contentType": "application/json",
+    "rawBody": "{\"decision\":\"DENY\",\"permissions\":{\"select\":{\"permission\":\"select\",\"access\":{\"decision\":\"DENY\",\"policy\":{\"id\":-1}}}}}",
+    "metrics": {
+      "requests": 1,
+      "success": 1,
+      "badRequest": 0,
+      "serverError": 0,
+      "authFailure": 0
+    },
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  }
+]

@@ -216,6 +216,10 @@ docker compose --profile verification run --build --rm parity
 
 Для обращения к встроенному `eval` в применимой политике Go должен вернуть мотивированный DENY. Результаты Rhino сохраняются как независимая точка сравнения. Покрытие аудита проверяется отдельно. [Текущие границы](../users/policies.md#запрет-javascript-eval)
 
+### Короткая форма функций Rhino и идентичность строк
+
+Команда `docker compose run --rm dev go test -count=1 ./internal/policystore -run 'TestJavaStringReferenceIdentity|TestGreenplumLegacySyntax'` проверяет оба набора. Общий parity запускает `StringsIdentityOracle` для трёх способов построения Java-запроса и настоящий HTTP для тех же 32 скриптов. `DirectEvalOracle.greenplumLegacySyntax` отдельно проверяет 57 политик с короткими функциями и циклами, включая два обращения к запрещённому в Go встроенному `eval`. [Сравнение Java-строк](../../testdata/greenplum/requestscripts/string-identities/README.md) · [Профиль синтаксиса](../../testdata/greenplum/requestscripts/legacy-loops.md)
+
 ### Атрибуты и неявный RangerUserStoreEnricher
 
 В Docker `ImplicitUserStoreOracle` проверяет настоящий Java authorizer на 17 профилях. Для 29 состояний в каждом сравниваются четыре решения, версия политик и наличие объявления в кешированной схеме. Отдельно проверяются 37 входов обнаружения ссылок на атрибуты. В частности, после первой ссылки в дельте прежний обработчик остаётся активным до перестроения репозитория. Для воспроизведения выполните `docker compose run --rm dev go test ./internal/policystore -run TestImplicit -count=1`, затем общий Docker parity. [Конфигурации, эталон и классы Apache](../../testdata/greenplum/plugin_options/implicit_users/README.md)

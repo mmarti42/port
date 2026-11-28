@@ -1,0 +1,1792 @@
+[ {
+  "mode" : "json",
+  "name" : "same user getter",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61000,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "same action getter",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61001,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "different user action",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "different user action inside function",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "different user action inequality",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61004,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "different user action loose value",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61005,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "different user action equals",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61006,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "different user action String value",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61007,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "global assigned strings",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61008,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "same client type getter",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61009,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "different user client type",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "different client type request data",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "same request data getter",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61012,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "same context attribute",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61013,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "different context attributes",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "request data versus context attribute",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61015,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "client type versus context attribute",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61016,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "context attr equals",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61017,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "array retained user",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61018,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "array different user action",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "object retained user",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61020,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "object different user action",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "script string object identity",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "JSON primitive versus host",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "numeric context attribute repeated",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "boolean context attribute repeated",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61025,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "null context attribute repeated",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61026,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "empty context string repeated",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61027,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "custom valueOf loose equality",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "custom equals method",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61029,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "host equals custom toString object",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "json",
+  "name" : "shadowed ctx new String getter",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "same user getter",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61000,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "same action getter",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61001,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "different user action",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61002,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "different user action inside function",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61003,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "different user action inequality",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "different user action loose value",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61005,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "different user action equals",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61006,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "different user action String value",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61007,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "global assigned strings",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61008,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "same client type getter",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61009,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "different user client type",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61010,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "different client type request data",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61011,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "same request data getter",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61012,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "same context attribute",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61013,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "different context attributes",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61014,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "request data versus context attribute",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61015,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "client type versus context attribute",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61016,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "context attr equals",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61017,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "array retained user",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61018,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "array different user action",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61019,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "object retained user",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61020,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "object different user action",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61021,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "script string object identity",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "JSON primitive versus host",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "numeric context attribute repeated",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "boolean context attribute repeated",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61025,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "null context attribute repeated",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61026,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "empty context string repeated",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61027,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "custom valueOf loose equality",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "custom equals method",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61029,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "host equals custom toString object",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "shared",
+  "name" : "shadowed ctx new String getter",
+  "javaUserActionIdentityBeforeCall" : true,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "same user getter",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61000,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "same action getter",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61001,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "different user action",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "different user action inside function",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "different user action inequality",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61004,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "different user action loose value",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61005,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "different user action equals",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61006,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "different user action String value",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61007,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "global assigned strings",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61008,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "same client type getter",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61009,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "different user client type",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "different client type request data",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "same request data getter",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61012,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "same context attribute",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61013,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "different context attributes",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "request data versus context attribute",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61015,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "client type versus context attribute",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61016,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "context attr equals",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61017,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "array retained user",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61018,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "array different user action",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "object retained user",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61020,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "object different user action",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "script string object identity",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "JSON primitive versus host",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "numeric context attribute repeated",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "boolean context attribute repeated",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61025,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "null context attribute repeated",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61026,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "empty context string repeated",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61027,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "custom valueOf loose equality",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "custom equals method",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 61029,
+            "version" : 1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "host equals custom toString object",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+}, {
+  "mode" : "distinct",
+  "name" : "shadowed ctx new String getter",
+  "javaUserActionIdentityBeforeCall" : false,
+  "result" : {
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  }
+} ]

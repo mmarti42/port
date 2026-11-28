@@ -1,0 +1,54 @@
+{
+  "sourceTree": "3fc5adad84bd706e0a989d5a7f0188aaf5a5311f",
+  "reference": {
+    "project": "Apache Ranger",
+    "version": "2.9.0",
+    "commit": "0aad6958efb0bd40b1fcac28a7cab2837e80e20e",
+    "java": "JDK 17",
+    "engine": "Rhino 1.9.1"
+  },
+  "java": {
+    "cases": 32,
+    "programmaticModes": [
+      "json",
+      "shared",
+      "distinct"
+    ],
+    "programmaticResponses": 96,
+    "httpResponses": 32,
+    "httpStatus": 200
+  },
+  "nativeBaseline": {
+    "exact": 8,
+    "installDiagnostics": 23,
+    "runtimeDiagnostics": 1
+  },
+  "nativePatched": {
+    "exactCompleteNativeAndHTTP": 15,
+    "installDiagnostics": 14,
+    "runtimeDiagnostics": 3
+  },
+  "checked": "2026-11-28",
+  "checks": {
+    "goTest": "go test ./cmd/... ./internal/... -count=1",
+    "vet": "go vet ./cmd/... ./internal/...",
+    "parity": "docker compose --profile verification run --rm --build parity",
+    "race": "CGO_ENABLED=1 go test -race ./internal/policyevaluator ./internal/policystore ./internal/pdprest -count=1",
+    "all": "PASS",
+    "parityCounts": [
+      "1934/1934",
+      "10/10 tags",
+      "29/29 ACL",
+      "172/172 embedded"
+    ],
+    "raceImage": "port-verify-tools-race:latest",
+    "raceToolchain": "go1.25.4 linux/amd64; gcc (Alpine 14.2.0) 14.2.0"
+  },
+  "artifacts": {
+    "cases.json": "7f3342792068b135734e90b1ac3452080e8d9b39d81b46786bcd9cafb4045cb7",
+    "policies.json": "1faae4e29212e4c6dd8155ba50273e6762c45fd526edc4eb84cbe681a43a5c3f",
+    "java-native.json": "e4ac920904307a4a49327819b09eba4890d4385c28a9a03139d6145eb237a122",
+    "java-http.json": "1d7f10a2988d5a9eae31d31ad93edc08affd9fd8bc6de313dcab63ba49573313",
+    "http.json": "01e5df6efc6e950f0b70463c5f9594f2ff6f5807215eb82a4d2042232bdb987d"
+  }
+}

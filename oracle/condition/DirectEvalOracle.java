@@ -45,6 +45,11 @@ public class DirectEvalOracle {
     verify("jsr223-policies.json");
   }
 
+  @Test
+  public void greenplumLegacySyntax() throws Exception {
+    verify("legacy-loops.json");
+  }
+
   private void verify(String filename) throws Exception {
     var json = new ObjectMapper();
     var cases = json.readTree(Path.of("/fixtures/requestscripts", filename).toFile());

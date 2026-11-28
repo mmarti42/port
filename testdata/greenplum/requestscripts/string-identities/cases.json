@@ -1,0 +1,1011 @@
+[
+  {
+    "name": "same user getter",
+    "script": "ctx.getUser() === ctx.getUser()",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_0"
+        }
+      }
+    }
+  },
+  {
+    "name": "same action getter",
+    "script": "ctx.getAction() === ctx.getAction()",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_1"
+        }
+      }
+    }
+  },
+  {
+    "name": "different user action",
+    "script": "ctx.getUser() === ctx.getAction()",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_2"
+        }
+      }
+    },
+    "installDiagnostic": "comparing identities of two Java string objects is unsupported; use equals"
+  },
+  {
+    "name": "different user action inside function",
+    "script": "function f(){var a=ctx.getUser();var b=ctx.getAction();return a===b};f()",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_3"
+        }
+      }
+    },
+    "runtimeDiagnostic": "independent Java strings have indistinguishable reference identities"
+  },
+  {
+    "name": "different user action inequality",
+    "script": "ctx.getUser() !== ctx.getAction()",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_4"
+        }
+      }
+    },
+    "installDiagnostic": "comparing identities of two Java string objects is unsupported; use equals"
+  },
+  {
+    "name": "different user action loose value",
+    "script": "ctx.getUser() == ctx.getAction()",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_5"
+        }
+      }
+    }
+  },
+  {
+    "name": "different user action equals",
+    "script": "ctx.getUser().equals(ctx.getAction())",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_6"
+        }
+      }
+    }
+  },
+  {
+    "name": "different user action String value",
+    "script": "String(ctx.getUser()) === String(ctx.getAction())",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_7"
+        }
+      }
+    }
+  },
+  {
+    "name": "global assigned strings",
+    "script": "var a=ctx.getUser();var b=ctx.getAction();a===b",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_8"
+        }
+      }
+    }
+  },
+  {
+    "name": "same client type getter",
+    "script": "ctx.getClientType() === ctx.getClientType()",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_9"
+        }
+      }
+    }
+  },
+  {
+    "name": "different user client type",
+    "script": "ctx.getUser() === ctx.getClientType()",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_10"
+        }
+      }
+    },
+    "installDiagnostic": "comparing identities of two Java string objects is unsupported; use equals"
+  },
+  {
+    "name": "different client type request data",
+    "script": "ctx.getClientType() === ctx.getRequestData()",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_11"
+        }
+      }
+    },
+    "installDiagnostic": "comparing identities of two Java string objects is unsupported; use equals"
+  },
+  {
+    "name": "same request data getter",
+    "script": "ctx.getRequestData() === ctx.getRequestData()",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_12"
+        }
+      }
+    }
+  },
+  {
+    "name": "same context attribute",
+    "script": "ctx.getRequestContextAttribute('left') === ctx.getRequestContextAttribute('left')",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_13"
+        }
+      }
+    }
+  },
+  {
+    "name": "different context attributes",
+    "script": "ctx.getRequestContextAttribute('left') === ctx.getRequestContextAttribute('right')",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_14"
+        }
+      }
+    },
+    "installDiagnostic": "comparing identities of two Java string objects is unsupported; use equals"
+  },
+  {
+    "name": "request data versus context attribute",
+    "script": "ctx.getRequestData() === ctx.getRequestContextAttribute('requestData')",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_15"
+        }
+      }
+    },
+    "installDiagnostic": "comparing identities of two Java string objects is unsupported; use equals"
+  },
+  {
+    "name": "client type versus context attribute",
+    "script": "ctx.getClientType() === ctx.getRequestContextAttribute('clientType')",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_16"
+        }
+      }
+    },
+    "installDiagnostic": "comparing identities of two Java string objects is unsupported; use equals"
+  },
+  {
+    "name": "context attr equals",
+    "script": "ctx.getRequestContextAttribute('left').equals(ctx.getRequestContextAttribute('right'))",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_17"
+        }
+      }
+    }
+  },
+  {
+    "name": "array retained user",
+    "script": "function f(){var a=[ctx.getUser()];return a[0]===ctx.getUser()};f()",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_18"
+        }
+      }
+    },
+    "installDiagnostic": "convert Java host values before storing them in an array"
+  },
+  {
+    "name": "array different user action",
+    "script": "function f(){var a=[ctx.getUser()];return a[0]===ctx.getAction()};f()",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_19"
+        }
+      }
+    },
+    "installDiagnostic": "convert Java host values before storing them in an array"
+  },
+  {
+    "name": "object retained user",
+    "script": "function f(){var a={x:ctx.getUser()};return a.x===ctx.getUser()};f()",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_20"
+        }
+      }
+    },
+    "installDiagnostic": "convert Java host values before storing them in a JavaScript object"
+  },
+  {
+    "name": "object different user action",
+    "script": "function f(){var a={x:ctx.getUser()};return a.x===ctx.getAction()};f()",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_21"
+        }
+      }
+    },
+    "installDiagnostic": "convert Java host values before storing them in a JavaScript object"
+  },
+  {
+    "name": "script string object identity",
+    "script": "new String('alice') === new String('alice')",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_22"
+        }
+      }
+    }
+  },
+  {
+    "name": "JSON primitive versus host",
+    "script": "REQ.user === ctx.getUser()",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_23"
+        }
+      }
+    }
+  },
+  {
+    "name": "numeric context attribute repeated",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": 17
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_24"
+        }
+      }
+    },
+    "script": "ctx.getRequestContextAttribute('left') === ctx.getRequestContextAttribute('left')",
+    "runtimeDiagnostic": "independent Java strings have indistinguishable reference identities"
+  },
+  {
+    "name": "boolean context attribute repeated",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": true
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_25"
+        }
+      }
+    },
+    "script": "ctx.getRequestContextAttribute('left') === ctx.getRequestContextAttribute('left')",
+    "runtimeDiagnostic": "independent Java strings have indistinguishable reference identities"
+  },
+  {
+    "name": "null context attribute repeated",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": null
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_26"
+        }
+      }
+    },
+    "script": "ctx.getRequestContextAttribute('left') === ctx.getRequestContextAttribute('left')"
+  },
+  {
+    "name": "empty context string repeated",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": ""
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_27"
+        }
+      }
+    },
+    "script": "ctx.getRequestContextAttribute('left') === ctx.getRequestContextAttribute('left')"
+  },
+  {
+    "name": "custom valueOf loose equality",
+    "script": "var v={valueOf:function(){return 'alice'}}; v == ctx.getUser()",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_28"
+        }
+      }
+    }
+  },
+  {
+    "name": "custom equals method",
+    "script": "var v={equals:function(x){return String(x)==='alice'}}; v.equals(ctx.getUser())",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_29"
+        }
+      }
+    },
+    "installDiagnostic": "convert Java host values before passing them to a JavaScript function"
+  },
+  {
+    "name": "host equals custom toString object",
+    "script": "ctx.getUser().equals({toString:function(){return 'alice'}})",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_30"
+        }
+      }
+    },
+    "installDiagnostic": "unsupported operand or argument type"
+  },
+  {
+    "name": "shadowed ctx new String getter",
+    "script": "function f(ctx){return ctx.getUser()===ctx.getUser()};f({getUser:function(){return new String('alice')}})",
+    "request": {
+      "context": {
+        "additionalInfo": {
+          "requestData": "alice",
+          "clientType": "alice",
+          "right": "alice",
+          "left": "alice"
+        },
+        "clientIpAddress": "192.0.2.1",
+        "serviceName": "gpdb_dev"
+      },
+      "user": {
+        "name": "alice",
+        "groups": [
+          "staff"
+        ]
+      },
+      "access": {
+        "action": "alice",
+        "permissions": [
+          "select"
+        ],
+        "resource": {
+          "name": "database:identity_31"
+        }
+      }
+    },
+    "installDiagnostic": "local variable shadows Ranger or standard binding \"ctx\""
+  }
+]

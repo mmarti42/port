@@ -110,11 +110,11 @@ JavaScript исполняет Goja. Объекты, функции, замыка
 
 | Условие | Ranger 2.9.0 с Rhino 1.9.1 | Go PDP |
 |---|---|---|
-| Внутри функции `ctx.getUser() === ctx.getAction()`, оба поля содержат текст `alice` | DENY | Ошибка при запросе. Порт не может определить идентичность двух независимых Java-строк |
+| Внутри функции `ctx.getUser() === ctx.getAction()`, оба поля получены из JSON и содержат `alice` | DENY | Ошибка при запросе. У полей совпадает текст, а информация о Java-ссылках недоступна |
 | `var found=false; for each (var n in [1]) {found=true}; found` | ALLOW | Ошибка разбора при установке снимка |
 | `Function('return true')()` | ALLOW | Ошибка при установке снимка. Конструктор функций из текста недоступен |
 
-Если условию нужно проверить содержимое строк, используйте `.equals(...)`. Сравнение `who.equals(ctx.getUser())`, где `who` получено из `ctx.getUser()`, разрешило запрос в обеих реализациях. [Проверки Java-строк](../../testdata/greenplum/requestscripts/jsr223-policies.json) · [Конструкции Rhino](../../testdata/greenplum/requestscripts/static-syntax.json)
+Повторное чтение того же строкового поля, например `ctx.getUser() === ctx.getUser()`, сохраняет идентичность. У двух разных полей с одинаковым текстом результат в Java зависит от того, передал ли вызывающий один объект `String` или два. Для проверки содержимого используйте `ctx.getUser().equals(ctx.getAction())` или `String(ctx.getUser()) === String(ctx.getAction())`. [Нативные и HTTP-примеры Apache](../../testdata/greenplum/requestscripts/string-identities/README.md)
 
 В преобразовании имён поддержан значительный набор Java Pattern. Оставшиеся ограничения UTF-16, lookbehind и отдельных замен закреплены в [корпусе RegEx](../../testdata/apache/requestprocessor/README.md). Для неподдерживаемого правила возвращается диагностика.
 
@@ -146,7 +146,9 @@ docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev 
 
 В проверенном наборе статическая ошибка разбора не запускает ни одной инструкции условия. Например, `ctx.setResult(true); let n = ;` получает false. Политика при этом загружается. Для шаблонного условия ожидаемые значения `no` или `false` инвертируют этот результат. При обновлениях такое поведение проверено вместе с ACCESS, маской и фильтром.
 
-Некоторые конструкции Rhino остаются явными диагностиками Go, включая `for each` и expression closure. Обычное отсутствующее имя теперь даёт `ReferenceError` и допускает проверку через `typeof`. Для неизвестного метода `ctx` и недоступного API хоста снимок отклоняется при установке. [Общие условия и границы](../../testdata/greenplum/requestscripts/static-syntax.json) · [Условия с отсутствующими именами](../../testdata/greenplum/embedded/absent-identifiers.json)
+Обычные функции Rhino с телом-выражением теперь работают и в Go. Например, `function same(n) n; same(true)` разрешает доступ в обоих движках. Для `for each` Go по-прежнему сообщает об ошибке при установке снимка. В Ranger этот цикл перебирает значения перечислимых свойств, пропускает пустые позиции разреженных массивов и учитывает прототип. [Результаты и команды проверки](../../testdata/greenplum/requestscripts/legacy-loops.md)
+
+Обычное отсутствующее имя теперь даёт `ReferenceError` и допускает проверку через `typeof`. Для неизвестного метода `ctx` и недоступного API хоста снимок отклоняется при установке. [Общие условия и границы](../../testdata/greenplum/requestscripts/static-syntax.json) · [Условия с отсутствующими именами](../../testdata/greenplum/embedded/absent-identifiers.json)
 
 Ограничение распространяется и на [политику, передающую в eval текст из запроса](examples/runtime-eval-policy.json). Значение поля `code` не меняет отказ.
 

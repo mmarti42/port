@@ -344,11 +344,37 @@
  }
  
  func (o *templatedObject) getSym(s *Symbol, receiver Value) Value {
+--- a/parser/lexer.go
++++ b/parser/lexer.go
+@@ -189,6 +189,7 @@
+ 
+ type parserState struct {
+ 	idx                                file.Idx
++	lastTokenEnd                       file.Idx
+ 	tok                                token.Token
+ 	literal                            string
+ 	parsedLiteral                      unistring.String
+@@ -205,11 +206,13 @@
+ 	state.idx, state.tok, state.literal, state.parsedLiteral, state.implicitSemicolon, state.insertSemicolon, state.chr, state.chrOffset, state.offset =
+ 		self.idx, self.token, self.literal, self.parsedLiteral, self.implicitSemicolon, self.insertSemicolon, self.chr, self.chrOffset, self.offset
+ 
++	state.lastTokenEnd = self.lastTokenEnd
+ 	state.errorCount = len(self.errors)
+ 	return state
+ }
+ 
+ func (self *_parser) restore(state *parserState) {
++	self.lastTokenEnd = state.lastTokenEnd
+ 	self.idx, self.token, self.literal, self.parsedLiteral, self.implicitSemicolon, self.insertSemicolon, self.chr, self.chrOffset, self.offset =
+ 		state.idx, state.tok, state.literal, state.parsedLiteral, state.implicitSemicolon, state.insertSemicolon, state.chr, state.chrOffset, state.offset
+ 	self.errors = self.errors[:state.errorCount]
 --- a/parser/parser.go
 +++ b/parser/parser.go
-@@ -54,11 +54,26 @@
+@@ -53,13 +53,33 @@
+ 
  type options struct {
  	disableSourceMaps bool
++	rhinoClosures     bool
  	sourceMapLoader   func(path string) ([]byte, error)
 +	recoveryTokens    func([]RecoveryToken, file.Idx)
  }
@@ -356,6 +382,10 @@
  // Option represents one of the options for the parser to use in the Parse methods. Currently supported are:
  // WithDisableSourceMaps and WithSourceMapLoader.
  type Option func(*options)
+ 
++// WithRhinoExpressionClosures accepts function(x) expression in policy source.
++// The standard parser and runtime keep the ordinary ECMAScript grammar.
++func WithRhinoExpressionClosures(opts *options) { opts.rhinoClosures = true }
 +
 +// RecoveryToken is a token discarded while resynchronizing after a syntax
 +// error. Value is the decoded identifier or string literal, when present.
@@ -370,12 +400,50 @@
 +func WithRecoveryTokens(visit func([]RecoveryToken, file.Idx)) Option {
 +	return func(opts *options) { opts.recoveryTokens = visit }
 +}
- 
++
  // WithDisableSourceMaps is an option to disable source maps support. May save a bit of time when source maps
  // are not in use.
+ func WithDisableSourceMaps(opts *options) {
+@@ -87,6 +107,7 @@
+ 	offset    int  // The offset after current character (may be greater than 1)
+ 
+ 	idx           file.Idx    // The index of token
++	lastTokenEnd  file.Idx    // End of the previous token, including closing parentheses.
+ 	token         token.Token // The token
+ 	literal       string      // The literal of the token, if any
+ 	parsedLiteral unistring.String
+@@ -220,6 +241,7 @@
+ }
+ 
+ func (self *_parser) next() {
++	self.lastTokenEnd = self.idxOf(self.chrOffset)
+ 	self.token, self.literal, self.parsedLiteral, self.idx = self.scan()
+ }
+ 
 --- a/parser/statement.go
 +++ b/parser/statement.go
-@@ -1046,6 +1046,14 @@
+@@ -257,7 +257,19 @@
+ 	}
+ 
+ 	node.ParameterList = self.parseFunctionParameterList()
+-	node.Body, node.DeclarationList = self.parseFunctionBlock(async, async, self.scope.allowYield)
++	if self.opts.rhinoClosures && !async && !node.Generator && self.token != token.LEFT_BRACE {
++		self.openScope()
++		self.scope.inFunction = true
++		argument := self.parseAssignmentExpression()
++		node.DeclarationList = self.scope.declarationList
++		self.closeScope()
++		node.Body = &ast.BlockStatement{
++			LeftBrace: argument.Idx0(), RightBrace: self.lastTokenEnd - 1,
++			List: []ast.Statement{&ast.ReturnStatement{Return: argument.Idx0(), Argument: argument}},
++		}
++	} else {
++		node.Body, node.DeclarationList = self.parseFunctionBlock(async, async, self.scope.allowYield)
++	}
+ 	node.Source = self.slice(node.Idx0(), node.Idx1())
+ 
+ 	return node
+@@ -1046,6 +1058,14 @@
  
  // Find the next statement after an error (recover)
  func (self *_parser) nextStatement() {
@@ -390,7 +458,7 @@
  	for {
  		switch self.token {
  		case token.BREAK, token.CONTINUE,
-@@ -1072,6 +1080,9 @@
+@@ -1072,6 +1092,9 @@
  			// over a non-terminating parse.
  		case token.EOF:
  			return

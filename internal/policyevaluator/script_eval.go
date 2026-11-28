@@ -29,7 +29,7 @@ func UsesPotentialDisabledEval(source string) bool {
 	if !strings.Contains(source, "globalThis") && !strings.Contains(source, "this") && !strings.Contains(source, "\\u") {
 		return false
 	}
-	tree, err := parser.ParseFile(nil, "policy", source, 0, parser.WithDisableSourceMaps)
+	tree, err := parser.ParseFile(nil, "policy", source, 0, parser.WithDisableSourceMaps, parser.WithRhinoExpressionClosures)
 	if err != nil || len(tree.Body) == 0 {
 		return false
 	}
@@ -72,13 +72,13 @@ func parsePolicyScript(name, source string) (*ast.Program, bool, error) {
 				}
 				start := int(discarded[0].Offset) - 1
 				fragment := source[start : int(stop)-1]
-				tree, err := parser.ParseFile(nil, "recovered", fragment, 0, parser.WithDisableSourceMaps)
+				tree, err := parser.ParseFile(nil, "recovered", fragment, 0, parser.WithDisableSourceMaps, parser.WithRhinoExpressionClosures)
 				if err == nil {
 					discardedEval = discardedEval || referencesEval(tree)
 				} else if skippedEval(discarded[:i]) {
 					// Synchronization can stop at a return inside an object
 					// method. A complete trailing statement restores its scope.
-					trailing, trailingErr := parser.ParseFile(nil, "trailing", source[start:], 0, parser.WithDisableSourceMaps)
+					trailing, trailingErr := parser.ParseFile(nil, "trailing", source[start:], 0, parser.WithDisableSourceMaps, parser.WithRhinoExpressionClosures)
 					discardedEval = trailingErr != nil || referencesEval(trailing)
 				}
 			}
@@ -88,7 +88,7 @@ func parsePolicyScript(name, source string) (*ast.Program, bool, error) {
 			discarded = discarded[i+1:]
 		}
 	})
-	tree, err := parser.ParseFile(nil, name, source, 0, parser.WithDisableSourceMaps, recovery)
+	tree, err := parser.ParseFile(nil, name, source, 0, parser.WithDisableSourceMaps, parser.WithRhinoExpressionClosures, recovery)
 	return tree, discardedEval || tree != nil && referencesEval(tree), err
 }
 

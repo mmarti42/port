@@ -257,7 +257,19 @@ func (self *_parser) parseFunction(declaration, async bool, start file.Idx) *ast
 	}
 
 	node.ParameterList = self.parseFunctionParameterList()
-	node.Body, node.DeclarationList = self.parseFunctionBlock(async, async, self.scope.allowYield)
+	if self.opts.rhinoClosures && !async && !node.Generator && self.token != token.LEFT_BRACE {
+		self.openScope()
+		self.scope.inFunction = true
+		argument := self.parseAssignmentExpression()
+		node.DeclarationList = self.scope.declarationList
+		self.closeScope()
+		node.Body = &ast.BlockStatement{
+			LeftBrace: argument.Idx0(), RightBrace: self.lastTokenEnd - 1,
+			List: []ast.Statement{&ast.ReturnStatement{Return: argument.Idx0(), Argument: argument}},
+		}
+	} else {
+		node.Body, node.DeclarationList = self.parseFunctionBlock(async, async, self.scope.allowYield)
+	}
 	node.Source = self.slice(node.Idx0(), node.Idx1())
 
 	return node

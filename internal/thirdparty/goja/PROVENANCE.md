@@ -5,6 +5,12 @@ The PDP builds Goja from the production sources of revision
 [dop251/goja](https://github.com/dop251/goja/tree/58d95d85e9949a7bad069058977368acf30c72dd).
 The Go module version is `v0.0.0-20250630131328-58d95d85e994` and its
 module checksum is `h1:aQYWswi+hRL2zJqGacdCZx32XjKYV8ApXFGntw79XAM=`.
+The opt-in parser option `WithRhinoExpressionClosures` parses ordinary
+`function (parameters) expression` policy functions into Goja's function
+and return AST nodes. Source spans include all closing parentheses. The
+standard parser, Function constructor and Goja runtime grammar keep their
+ordinary defaults. No additional interpreter or runtime dependency is used.
+
 The Go module manifest, production dependencies inside the module, and the
 upstream copyright notices in the Go sources are included. The distribution
 includes the MIT license and the Lucene and V8 notices for `ftoa`.
