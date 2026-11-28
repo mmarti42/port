@@ -31,6 +31,7 @@ type Enricher struct {
 type compiledTag struct {
 	typeName   string
 	attributes map[string]string
+	options    map[string]json.RawMessage
 	identity   string
 	periods    []*validityschedule.Evaluator
 }
@@ -98,7 +99,7 @@ func (e *Enricher) Enrich(request model.AccessRequest) ([]model.TagForEval, erro
 		identity := matchType + ":" + tag.identity
 		if !seen[identity] {
 			seen[identity] = true
-			result = append(result, model.TagForEval{Type: tag.typeName, Attributes: maps.Clone(tag.attributes), MatchType: matchType})
+			result = append(result, model.TagForEval{Type: tag.typeName, Attributes: maps.Clone(tag.attributes), Options: cloneTagOptions(tag.options), MatchType: matchType, HasValidityPeriods: len(tag.periods) > 0})
 		}
 	}
 	if len(request.Resource.Elements) == 0 && request.IsAny() {
@@ -127,7 +128,7 @@ func (e *Enricher) Enrich(request model.AccessRequest) ([]model.TagForEval, erro
 }
 
 func compileTag(tag model.Tag) (compiledTag, error) {
-	result := compiledTag{typeName: tag.Type, attributes: maps.Clone(tag.Attributes)}
+	result := compiledTag{typeName: tag.Type, attributes: maps.Clone(tag.Attributes), options: cloneTagOptions(tag.Options)}
 	if result.attributes == nil {
 		result.attributes = make(map[string]string)
 	}
@@ -177,6 +178,17 @@ func compileTag(tag model.Tag) (compiledTag, error) {
 	}
 	result.identity = string(identity)
 	return result, nil
+}
+
+func cloneTagOptions(options map[string]json.RawMessage) map[string]json.RawMessage {
+	if options == nil {
+		return map[string]json.RawMessage{}
+	}
+	result := make(map[string]json.RawMessage, len(options))
+	for key, value := range options {
+		result[key] = slices.Clone(value)
+	}
+	return result
 }
 
 func (tag compiledTag) applicable(at time.Time) bool {

@@ -17,26 +17,22 @@ func NewWithTags(def model.ServiceDef, policies []model.Policy, userRoles, group
 	if err != nil {
 		return nil, err
 	}
-	if def.Name == "" {
-		return nil, fmt.Errorf("tag policy evaluation needs a named component service type")
+	tagDef, err = NormalizeTagServiceDef(tagDef, def.Name)
+	if err != nil {
+		return nil, err
 	}
-	for _, raw := range tagDef.ContextEnrichers {
-		var spec struct{ Enricher string }
-		if err := json.Unmarshal(raw, &spec); err != nil {
-			return nil, err
-		}
-		if spec.Enricher != "org.apache.ranger.plugin.contextenricher.RangerTagEnricher" {
-			return nil, fmt.Errorf("unsupported tag context enricher %q", spec.Enricher)
-		}
-	}
-	// EvaluateWithTags receives these results from the component tag enricher.
-	tagDef.ContextEnrichers = nil
-	tagDef.AccessTypes = componentAccessTypes(tagDef.AccessTypes, def.Name)
 	schema, err := policyevaluator.NewServiceSchema(tagDef)
 	if err != nil {
 		return nil, fmt.Errorf("tag service definition: %w", err)
 	}
 	for _, p := range tagPolicies {
+		switch p.PolicyType {
+		case model.DataMask, model.RowFilter:
+			continue
+		case 0:
+		default:
+			return nil, fmt.Errorf("unsupported tag policy type %d", p.PolicyType)
+		}
 		if p.IsEnabled != nil && !*p.IsEnabled {
 			continue
 		}
@@ -55,15 +51,67 @@ func NewWithTags(def model.ServiceDef, policies []model.Policy, userRoles, group
 	return e, nil
 }
 
+// NormalizeTagServiceDef projects the tag service vocabulary onto one component.
+func NormalizeTagServiceDef(def model.ServiceDef, component string) (model.ServiceDef, error) {
+	if component == "" {
+		return def, fmt.Errorf("tag policy evaluation needs a named component service type")
+	}
+	for _, raw := range def.ContextEnrichers {
+		var spec struct{ Enricher string }
+		if err := json.Unmarshal(raw, &spec); err != nil {
+			return def, err
+		}
+		if spec.Enricher != "org.apache.ranger.plugin.contextenricher.RangerTagEnricher" {
+			return def, fmt.Errorf("unsupported tag context enricher %q", spec.Enricher)
+		}
+	}
+	def.ContextEnrichers = nil
+	def.AccessTypes = componentAccessTypes(def.AccessTypes, component)
+	typed := func(src *model.TransformDef) *model.TransformDef {
+		if src == nil {
+			return nil
+		}
+		out := *src
+		out.AccessTypes = componentAccessTypes(src.AccessTypes, component)
+		return &out
+	}
+	def.DataMaskDef, def.RowFilterDef = typed(def.DataMaskDef), typed(def.RowFilterDef)
+	return def, nil
+}
+
 // NormalizeTagPolicy applies RangerPolicyRepository's component prefix pruning
-// to ACCESS items without modifying the input. The result flag keeps audit-only policies.
+// without modifying the input. The result flag keeps audit-only policies.
 func NormalizeTagPolicy(p model.Policy, component string) (model.Policy, bool) {
 	p.PolicyItems = componentItems(p.PolicyItems, component)
 	p.DenyPolicyItems = componentItems(p.DenyPolicyItems, component)
 	p.AllowExceptions = componentItems(p.AllowExceptions, component)
 	p.DenyExceptions = componentItems(p.DenyExceptions, component)
-	keep := p.IsAuditEnabled == nil || *p.IsAuditEnabled || len(p.PolicyItems)+len(p.DenyPolicyItems)+len(p.AllowExceptions)+len(p.DenyExceptions) > 0
+	p.DataMaskPolicyItems = componentTransforms(p.DataMaskPolicyItems, component)
+	p.RowFilterPolicyItems = componentTransforms(p.RowFilterPolicyItems, component)
+	keep := p.IsAuditEnabled == nil || *p.IsAuditEnabled || len(p.PolicyItems)+len(p.DenyPolicyItems)+len(p.AllowExceptions)+len(p.DenyExceptions)+len(p.DataMaskPolicyItems)+len(p.RowFilterPolicyItems) > 0
 	return p, keep
+}
+
+func componentTransforms(items []model.TransformItem, component string) []model.TransformItem {
+	var result []model.TransformItem
+	for _, it := range items {
+		access, ok := componentItem(it.PolicyItem, component)
+		if !ok {
+			continue
+		}
+		it.PolicyItem = access
+		if it.DataMaskInfo != nil && it.DataMaskInfo.DataMaskType != nil {
+			mask, ok := componentAccess(*it.DataMaskInfo.DataMaskType, component)
+			if !ok {
+				continue
+			}
+			info := *it.DataMaskInfo
+			info.DataMaskType = &mask
+			it.DataMaskInfo = &info
+		}
+		result = append(result, it)
+	}
+	return result
 }
 
 func componentAccess(name, component string) (string, bool) {
@@ -97,23 +145,29 @@ func componentAccessTypes(types []model.AccessTypeDef, component string) []model
 func componentItems(items []model.PolicyItem, component string) []model.PolicyItem {
 	var result []model.PolicyItem
 	for _, item := range items {
-		var selected []model.PolicyItemAccess
-		for _, a := range item.Accesses {
-			if name, ok := componentAccess(a.Type, component); ok {
-				a.Type = name
-				selected = append(selected, a)
-			}
+		if item, ok := componentItem(item, component); ok {
+			result = append(result, item)
 		}
-		if len(selected) == 0 && len(item.Accesses) > 0 && !item.DelegateAdmin {
-			continue
-		}
-		item.Accesses = selected
-		result = append(result, item)
 	}
 	return result
 }
 
-func tagScope(r model.AccessRequest, t model.TagForEval) (policyevaluator.MatchType, error) {
+func componentItem(item model.PolicyItem, component string) (model.PolicyItem, bool) {
+	var selected []model.PolicyItemAccess
+	for _, a := range item.Accesses {
+		if name, ok := componentAccess(a.Type, component); ok {
+			a.Type = name
+			selected = append(selected, a)
+		}
+	}
+	if len(selected) == 0 && len(item.Accesses) > 0 && !item.DelegateAdmin {
+		return item, false
+	}
+	item.Accesses = selected
+	return item, true
+}
+
+func TagScope(r model.AccessRequest, t model.TagForEval) (policyevaluator.MatchType, error) {
 	switch t.MatchType {
 	case "", "SELF", "SELF_AND_ALL_DESCENDANTS", "ANCESTOR":
 		// Ranger also applies tag policies inherited from ancestor resources.
@@ -127,6 +181,13 @@ func tagScope(r model.AccessRequest, t model.TagForEval) (policyevaluator.MatchT
 		return policyevaluator.None, fmt.Errorf("invalid tag match type %q", t.MatchType)
 	}
 	return policyevaluator.None, nil
+}
+
+// TagRequest mirrors RangerTagAccessRequest, including the original owner.
+func TagRequest(r model.AccessRequest, t *model.TagForEval) model.AccessRequest {
+	r.CurrentTag = t
+	r.Resource = model.AccessResource{Elements: map[string]string{"tag": t.Type}, OwnerUser: r.Resource.OwnerUser}
+	return r
 }
 
 func (e *RangerPolicyEngine) evaluateTags(r *model.AccessRequest, anyAccess *anyAccessState, at time.Time) (model.AccessResult, int, error) {
@@ -146,14 +207,16 @@ func (e *RangerPolicyEngine) evaluateTags(r *model.AccessRequest, anyAccess *any
 				return result, priority, nil
 			}
 			t := &r.Tags[i]
-			tagRequest := *r
-			tagRequest.Resource = model.AccessResource{Elements: map[string]string{"tag": t.Type}, OwnerUser: r.Resource.OwnerUser}
-			if p.ResourceMatch(tagRequest.Resource) == policyevaluator.None {
+			tagRequest := TagRequest(*r, t)
+			candidate, err := p.ResourceMatch(tagRequest)
+			if err != nil {
+				return model.AccessResult{}, 0, err
+			}
+			if candidate == policyevaluator.None {
 				continue
 			}
 			r.CurrentTag = t
-			tagRequest.CurrentTag = t
-			match, err := tagScope(*r, *t)
+			match, err := TagScope(*r, *t)
 			if err != nil {
 				return model.AccessResult{}, 0, err
 			}

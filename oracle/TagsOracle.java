@@ -20,6 +20,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -56,44 +57,74 @@ public final class TagsOracle {
 
     @Test
     public void greenplumTagPolicies() throws Exception {
+        runServiceSuite(GP_SUITE);
+    }
+
+    @Test
+    public void greenplumTransforms() throws Exception {
+        runServiceSuite("greenplum_transforms.json");
+    }
+
+    @Test
+    public void greenplumZones() throws Exception {
+        runServiceSuite("zones/greenplum_zones.json");
+    }
+
+    private static void runServiceSuite(String suite) throws Exception {
         TestPolicyEngine.setUpBeforeClass();
-        JsonObject fixture = fixture(GP_SUITE);
+        JsonObject fixture = fixture(suite);
         ServicePolicies policies = json.fromJson(fixture, ServicePolicies.class);
         RangerPluginConfig config = new RangerPluginConfig("greenplum", policies.getServiceName(), "greenplum", null, null, null);
         RangerPolicyEngine engine = new RangerPolicyEngineImpl(policies, new RangerPluginContext(config), new RangerRoles());
-        ServiceTags tagDoc = json.fromJson(fixture.get("serviceTags"), ServiceTags.class);
         ServiceTags emptyDoc = new ServiceTags();
         emptyDoc.setServiceName(policies.getServiceName());
+        ServiceTags tagDoc = fixture.has("serviceTags") ? json.fromJson(fixture.get("serviceTags"), ServiceTags.class) : emptyDoc;
         RangerTagEnricher withTags = enricher(tagDoc, policies.getServiceDef());
         RangerTagEnricher noTags = enricher(emptyDoc, policies.getServiceDef());
         // Ranger takes a distinct enrichment path for empty resources and _any:
         // it includes expired and unassigned tags. Exercise it before the PDP.
-        var any = new RangerAccessRequestImpl(new RangerAccessResourceImpl(), "_any", "fixture_reader", null, null);
-        any.setAccessTime(Date.from(java.time.Instant.parse("2025-03-01T00:00:00Z")));
-        var all = enrich(withTags, any, policies.getServiceDef());
-        assertEquals(tagDoc.getTags().size(), all.size());
-        assertTrue(all.stream().allMatch(t -> t.getMatchType() == org.apache.ranger.plugin.policyresourcematcher.RangerPolicyResourceMatcher.MatchType.DESCENDANT));
-        assertTrue(all.stream().anyMatch(t -> t.getType().equals("UNASSIGNED")));
+        if (suite.equals(GP_SUITE)) {
+            var any = new RangerAccessRequestImpl(new RangerAccessResourceImpl(), "_any", "fixture_reader", null, null);
+            any.setAccessTime(Date.from(Instant.parse("2025-03-01T00:00:00Z")));
+            var all = enrich(withTags, any, policies.getServiceDef());
+            assertEquals(tagDoc.getTags().size(), all.size());
+            assertTrue(all.stream().allMatch(t -> t.getMatchType() == org.apache.ranger.plugin.policyresourcematcher.RangerPolicyResourceMatcher.MatchType.DESCENDANT));
+            assertTrue(all.stream().anyMatch(t -> t.getType().equals("UNASSIGNED")));
+        }
         List<String> mismatches = new ArrayList<>();
+        int caseIndex = 0;
         for (var element : fixture.getAsJsonArray("tests")) {
             JsonObject test = element.getAsJsonObject();
             String name = test.get("name").getAsString();
             RangerAccessRequest request = TestPolicyEngine.gsonBuilder.fromJson(test.get("request"), RangerAccessRequest.class);
             boolean empty = test.has("emptyServiceTags") && test.get("emptyServiceTags").getAsBoolean();
             var matches = enrich(empty ? noTags : withTags, request, policies.getServiceDef());
-            List<String> expected = new ArrayList<>();
-            test.getAsJsonArray("expectedTags").forEach(tag -> expected.add(tag.getAsString()));
-            assertEquals(name + " enriched tags", expected.stream().sorted().toList(), matches.stream().map(RangerTagForEval::getType).sorted().toList());
-            RangerAccessResult result = engine.evaluatePolicies(request, RangerPolicy.POLICY_TYPE_ACCESS, null);
-            engine.evaluateAuditPolicies(result);
-            JsonObject wanted = test.getAsJsonObject("result");
-            if (wanted.get("isAllowed").getAsBoolean() != result.getIsAllowed() ||
-                    wanted.get("isAudited").getAsBoolean() != result.getIsAudited() ||
-                    wanted.get("policyId").getAsLong() != result.getPolicyId()) {
-                mismatches.add(name + " expected " + wanted + " got allowed=" + result.getIsAllowed()
-                    + ", audited=" + result.getIsAudited() + ", policyId=" + result.getPolicyId());
+            if (test.has("expectedTags")) {
+                List<String> expected = new ArrayList<>();
+                test.getAsJsonArray("expectedTags").forEach(tag -> expected.add(tag.getAsString()));
+                assertEquals(name + " enriched tags", expected.stream().sorted().toList(), matches.stream().map(RangerTagForEval::getType).sorted().toList());
             }
-            Oracle.capture(GP_SUITE, name, result);
+            for (var mode : Map.of("result", RangerPolicy.POLICY_TYPE_ACCESS, "dataMaskResult",
+                    RangerPolicy.POLICY_TYPE_DATAMASK, "rowFilterResult", RangerPolicy.POLICY_TYPE_ROWFILTER).entrySet()) {
+                if (!test.has(mode.getKey())) continue;
+                RangerAccessResult result = engine.evaluatePolicies(request, mode.getValue(), null);
+                engine.evaluateAuditPolicies(result);
+                JsonObject actual = new JsonObject();
+                actual.addProperty("isAllowed", result.getIsAllowed());
+                actual.addProperty("isAccessDetermined", result.getIsAccessDetermined());
+                actual.addProperty("isAudited", result.getIsAudited());
+                actual.addProperty("policyId", result.getPolicyId());
+                actual.addProperty("policyVersion", result.getPolicyVersion());
+                actual.add("additionalInfo", json.toJsonTree(result.getAdditionalInfo()));
+                for (var field : test.getAsJsonObject(mode.getKey()).entrySet()) {
+                    if (!field.getValue().equals(actual.get(field.getKey()))) {
+                        mismatches.add(name + " / " + mode.getKey() + "." + field.getKey()
+                            + " expected " + field.getValue() + ", Java returned " + actual.get(field.getKey()));
+                    }
+                }
+                Oracle.capture(suite, name, caseIndex, result);
+            }
+            caseIndex++;
         }
         assertTrue(String.join("\n", mismatches), mismatches.isEmpty());
     }

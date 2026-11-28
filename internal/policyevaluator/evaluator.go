@@ -31,14 +31,22 @@ type RangerDefaultPolicyEvaluator struct {
 	order                                           int
 	denyAllElse                                     bool
 	resources                                       []resourceSet
+	aclWildcards                                    []resourceSet
 	schedules                                       []*validityschedule.Evaluator
 	conditions                                      conditions
 	allows, denies, allowExceptions, denyExceptions items
 }
 
 func Compile(p model.Policy, schema *ServiceSchema) (*RangerDefaultPolicyEvaluator, error) {
-	if p.PolicyType != 0 || p.ZoneName != "" {
-		return nil, fmt.Errorf("only unzoned ACCESS policies are supported")
+	if p.PolicyType != 0 {
+		return nil, fmt.Errorf("expected ACCESS policy, got type %d", p.PolicyType)
+	}
+	return compilePolicy(p, schema)
+}
+
+func compilePolicy(p model.Policy, schema *ServiceSchema) (*RangerDefaultPolicyEvaluator, error) {
+	if p.ZoneName != "" {
+		return nil, fmt.Errorf("zoned policies are unsupported")
 	}
 	e := &RangerDefaultPolicyEvaluator{
 		id: p.ID, version: copyVersion(p.Version), name: p.Name, Priority: p.PolicyPriority,
@@ -56,18 +64,36 @@ func Compile(p model.Policy, schema *ServiceSchema) (*RangerDefaultPolicyEvaluat
 		e.schedules = append(e.schedules, schedule)
 	}
 	var err error
+	dynamic := false
 	for _, fields := range append([]map[string]model.PolicyResource{p.Resources}, p.AdditionalResources...) {
 		if err := validateHierarchy(schema, fields); err != nil {
 			return nil, err
 		}
 		set := resourceSet{}
+		setDynamic := false
 		for name, resource := range fields {
 			set[name], err = compileResource(schema.resources[name], resource)
 			if err != nil {
 				return nil, fmt.Errorf("resource %s: %w", name, err)
 			}
+			if !set[name].any && slices.ContainsFunc(set[name].values, resourcePattern.dynamic) {
+				setDynamic = true
+			}
 		}
 		e.resources = append(e.resources, set)
+		var wildcard resourceSet
+		if setDynamic {
+			dynamic = true
+			wildcard, err = compileWildcardResources(fields, schema)
+			if err != nil {
+				return nil, err
+			}
+		}
+		e.aclWildcards = append(e.aclWildcards, wildcard)
+	}
+	// RangerOptimizedPolicyEvaluator's dynamic resource penalty.
+	if dynamic {
+		e.order += 20
 	}
 	if e.conditions, err = compileConditions(p.Conditions, schema); err != nil {
 		return nil, err
@@ -123,19 +149,26 @@ func Compare(a, b *RangerDefaultPolicyEvaluator) int {
 	return strings.Compare(a.name, b.name)
 }
 
-func (e *RangerDefaultPolicyEvaluator) ResourceMatch(resource model.AccessResource) MatchType {
+func (e *RangerDefaultPolicyEvaluator) ResourceMatch(r model.AccessRequest) (MatchType, error) {
 	match := None
 	for _, set := range e.resources {
-		match = max(match, set.matchType(resource.Elements))
+		got, err := set.matchType(r)
+		if err != nil {
+			return None, err
+		}
+		match = max(match, got)
 		if match == Self {
 			break
 		}
 	}
-	return match
+	return match, nil
 }
 
 func (e *RangerDefaultPolicyEvaluator) Applies(r model.AccessRequest) (MatchType, error) {
-	match := e.ResourceMatch(r.Resource)
+	match, err := e.ResourceMatch(r)
+	if err != nil {
+		return None, err
+	}
 	if match == None || (match == Descendant && !r.IsAny() && r.ResourceMatchingScope != "SELF_OR_DESCENDANTS") {
 		return None, nil
 	}

@@ -31,7 +31,7 @@ type ServiceTags struct {
 	TagDefinitions   map[int64]TagDef  `json:"tagDefinitions"`
 	Tags             map[int64]Tag     `json:"tags"`
 	ServiceResources []ServiceResource `json:"serviceResources"`
-	ResourceToTagIDs map[int64][]int64 `json:"resourceToTagIds"`
+	ResourceToTagIDs TagIDMappings     `json:"resourceToTagIds"`
 	IsDelta          bool              `json:"isDelta"`
 	TagsChangeExtent string            `json:"tagsChangeExtent"`
 	IsTagsDeduped    bool              `json:"isTagsDeduped"`

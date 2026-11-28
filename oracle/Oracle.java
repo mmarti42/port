@@ -14,6 +14,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 /** Observes real Ranger decisions from Apache's policy-engine fixtures. */
 public final class Oracle {
@@ -22,23 +23,42 @@ public final class Oracle {
     private static final class Decision {
         String suite;
         String name;
+        int caseIndex;
         boolean determined;
         boolean allowed;
         boolean audited;
+        int policyType;
         long policyId;
         Long policyVersion;
+        // Getters preserve nullable values even when the backing map is absent.
+        Map<String, Object> additionalInfo;
+        String maskType;
+        String maskCondition;
+        String maskValue;
+        String filterExpr;
+        boolean maskEnabled;
+        boolean rowFilterEnabled;
     }
 
     // The original test evaluates a suite's requests with parallelStream().
-    static synchronized void capture(String resourcePath, String name, RangerAccessResult actual) {
+    static synchronized void capture(String resourcePath, String name, int caseIndex, RangerAccessResult actual) {
         Decision decision = new Decision();
         decision.suite = Path.of(resourcePath).getFileName().toString();
         decision.name = name;
+        decision.caseIndex = caseIndex;
         decision.determined = actual.getIsAccessDetermined();
         decision.allowed = actual.getIsAllowed();
         decision.audited = actual.getIsAudited();
+        decision.policyType = actual.getPolicyType();
         decision.policyId = actual.getPolicyId();
         decision.policyVersion = actual.getPolicyVersion();
+        decision.additionalInfo = actual.getAdditionalInfo();
+        decision.maskType = actual.getMaskType();
+        decision.maskCondition = actual.getMaskCondition();
+        decision.maskValue = actual.getMaskedValue();
+        decision.filterExpr = actual.getFilterExpr();
+        decision.maskEnabled = actual.isMaskEnabled();
+        decision.rowFilterEnabled = actual.isRowFilterEnabled();
         decisions.add(decision);
     }
 
@@ -55,7 +75,8 @@ public final class Oracle {
 
     public static void main(String[] args) throws IOException {
         for (String method : List.of("testPolicyEngine_PolicyPriority", "testPolicyEngine_with_roles",
-                "testPolicyEngin_policyWithAdditionalResources")) {
+                "testPolicyEngin_policyWithAdditionalResources", "testPolicyEngine_hiveMasking",
+                "testPolicyEngine_hiveMaskingWithReqExpressions", "testPolicyEngine_resourceWithReqExpressions")) {
             runSuite(TestPolicyEngine.class, method);
             runSuite(ObservedPolicyEngineTest.class, method);
         }
@@ -64,11 +85,15 @@ public final class Oracle {
         runSuite(org.apache.ranger.plugin.contextenricher.TestTagEnricher.class, "testRangerTagsForEvalSort");
         runSuite(TagsOracle.class, "observeApacheTagMatches");
         runSuite(TagsOracle.class, "greenplumTagPolicies");
+        runSuite(TagsOracle.class, "greenplumTransforms");
+        runSuite(TagsOracle.class, "greenplumZones");
+        runSuite(org.apache.ranger.authz.embedded.PermissionsOracle.class, "resourcePermissions");
         for (String method : List.of("testValiditySchedulerInvalid", "testValiditySchedulerValid",
                 "testValiditySchedulerApplicable")) {
             runSuite(TestPolicyEngine.class, method);
         }
-        decisions.sort(Comparator.comparing((Decision d) -> d.suite).thenComparing(d -> d.name));
+        decisions.sort(Comparator.comparing((Decision d) -> d.suite)
+                .thenComparingInt(d -> d.caseIndex).thenComparingInt(d -> d.policyType));
         Path results = Path.of("/results");
         Files.createDirectories(results);
         Path temporary = Files.createTempFile(results, "java-", ".tmp");

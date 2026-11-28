@@ -1,0 +1,306 @@
+// Package authz implements the RangerEmbeddedAuthorizer wire contract for Greenplum.
+package authz
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"strings"
+	"time"
+
+	"github.com/mmarti42/port/internal/model"
+	"github.com/mmarti42/port/internal/policystore"
+)
+
+type User struct {
+	Name       string         `json:"name"`
+	Groups     []string       `json:"groups,omitempty"`
+	Roles      []string       `json:"roles,omitempty"`
+	Attributes map[string]any `json:"attributes,omitempty"`
+}
+type Resource struct {
+	Name           string         `json:"name"`
+	SubResources   []string       `json:"subResources,omitempty"`
+	NameMatchScope string         `json:"nameMatchScope,omitempty"`
+	Attributes     map[string]any `json:"attributes,omitempty"`
+}
+type Access struct {
+	Resource    *Resource `json:"resource"`
+	Action      string    `json:"action,omitempty"`
+	Permissions []string  `json:"permissions"`
+}
+type Context struct {
+	ServiceName          string         `json:"serviceName,omitempty"`
+	ServiceType          string         `json:"serviceType,omitempty"`
+	AccessTime           int64          `json:"accessTime,omitempty"`
+	ClientIPAddress      string         `json:"clientIpAddress,omitempty"`
+	ForwardedIPAddresses []string       `json:"forwardedIpAddresses,omitempty"`
+	AdditionalInfo       map[string]any `json:"additionalInfo,omitempty"`
+}
+type Request struct {
+	RequestID string   `json:"requestId,omitempty"`
+	User      *User    `json:"user"`
+	Access    *Access  `json:"access"`
+	Context   *Context `json:"context"`
+}
+type MultiRequest struct {
+	RequestID string   `json:"requestId,omitempty"`
+	User      *User    `json:"user"`
+	Accesses  []Access `json:"accesses"`
+	Context   *Context `json:"context"`
+}
+type PolicyInfo struct {
+	ID      int64  `json:"id"`
+	Version *int64 `json:"version,omitempty"`
+}
+type AccessResult struct {
+	Decision string     `json:"decision"`
+	Policy   PolicyInfo `json:"policy"`
+}
+type DataMask struct {
+	MaskType    string     `json:"maskType"`
+	MaskedValue *string    `json:"maskedValue,omitempty"`
+	Policy      PolicyInfo `json:"policy"`
+}
+type RowFilter struct {
+	FilterExpr string     `json:"filterExpr"`
+	Policy     PolicyInfo `json:"policy"`
+}
+type ResultInfo struct {
+	Access    AccessResult `json:"access"`
+	DataMask  *DataMask    `json:"dataMask,omitempty"`
+	RowFilter *RowFilter   `json:"rowFilter,omitempty"`
+}
+type PermissionResult struct {
+	Permission string `json:"permission"`
+	ResultInfo
+	SubResources map[string]ResultInfo `json:"subResources,omitempty"`
+}
+type Result struct {
+	RequestID   string                      `json:"requestId,omitempty"`
+	Decision    string                      `json:"decision"`
+	Permissions map[string]PermissionResult `json:"permissions"`
+}
+type MultiResult struct {
+	RequestID string   `json:"requestId,omitempty"`
+	Decision  string   `json:"decision"`
+	Accesses  []Result `json:"accesses"`
+}
+
+func validateContext(ctx *Context, service string) error {
+	if ctx == nil {
+		return errors.New("missing access context")
+	}
+	if ctx.ServiceName == "" && ctx.ServiceType == "" {
+		return errors.New("service name or service type is mandatory")
+	}
+	if (ctx.ServiceName != "" && ctx.ServiceName != service) || (ctx.ServiceType != "" && ctx.ServiceType != "greenplum") {
+		return fmt.Errorf("unknown Ranger service %q (%s)", ctx.ServiceName, ctx.ServiceType)
+	}
+	return nil
+}
+
+func validateAccess(access *Access) error {
+	if access == nil {
+		return errors.New("missing access info")
+	}
+	if err := validateResource(access.Resource); err != nil {
+		return err
+	}
+	if len(access.Permissions) == 0 {
+		return errors.New("permissions is empty. Nothing to authorize")
+	}
+	return nil
+}
+
+func validateResource(r *Resource) error {
+	if r == nil {
+		return errors.New("missing resource info")
+	}
+	if r.Name == "" {
+		return errors.New("missing resource name")
+	}
+	switch r.NameMatchScope {
+	case "", "SELF":
+	case "SELF_OR_ANY_CHILD", "SELF_OR_ANY_DESCENDANT":
+		if len(r.SubResources) > 0 {
+			return errors.New("subresources require SELF scope")
+		}
+	default:
+		return fmt.Errorf("invalid name match scope %q", r.NameMatchScope)
+	}
+	return nil
+}
+
+// Authorize runs all rights and subresources against the caller's pinned view.
+// The REST caller must validate delegation before supplying groups or roles.
+func Authorize(v policystore.View, service string, input Request) (Result, error) {
+	v, finish := v.BeginAudit()
+	defer finish()
+	if input.User == nil || strings.TrimSpace(input.User.Name) == "" {
+		return Result{}, errors.New("missing user info")
+	}
+	if err := validateAccess(input.Access); err != nil {
+		return Result{}, err
+	}
+	if err := validateContext(input.Context, service); err != nil {
+		return Result{}, err
+	}
+	at := input.Context.AccessTime
+	if at <= 0 {
+		at = time.Now().UnixMilli()
+	}
+	return authorize(v.WithDelegatedRoles(input.User.Roles), input.RequestID, input.User, *input.Access, input.Context, at)
+}
+
+func AuthorizeMulti(v policystore.View, service string, input MultiRequest) (MultiResult, error) {
+	v, finish := v.BeginAudit()
+	defer finish()
+	if input.User == nil || strings.TrimSpace(input.User.Name) == "" {
+		return MultiResult{}, errors.New("missing user info")
+	}
+	if len(input.Accesses) == 0 {
+		return MultiResult{}, errors.New("missing access info")
+	}
+	for i := range input.Accesses {
+		if err := validateAccess(&input.Accesses[i]); err != nil {
+			return MultiResult{}, err
+		}
+	}
+	if err := validateContext(input.Context, service); err != nil {
+		return MultiResult{}, err
+	}
+	at := input.Context.AccessTime
+	if at <= 0 {
+		at = time.Now().UnixMilli()
+	}
+	v = v.WithDelegatedRoles(input.User.Roles)
+	out := MultiResult{RequestID: input.RequestID}
+	for _, access := range input.Accesses {
+		child, err := authorize(v, "", input.User, access, input.Context, at)
+		if err != nil {
+			return MultiResult{}, err
+		}
+		out.Accesses = append(out.Accesses, child)
+		if out.Decision == "" {
+			out.Decision = child.Decision
+		} else if out.Decision != child.Decision {
+			out.Decision = "PARTIAL"
+		}
+	}
+	return out, nil
+}
+
+func authorize(v policystore.View, id string, user *User, access Access, ctx *Context, at int64) (Result, error) {
+	resource, err := v.Resource(access.Resource.Name)
+	if err != nil {
+		return Result{}, err
+	}
+	if raw := access.Resource.Attributes["OWNER"]; raw != nil {
+		owner := fmt.Sprint(raw)
+		resource.OwnerUser = &owner
+	}
+	req := model.AccessRequest{User: user.Name, UserGroups: user.Groups, Action: access.Action, AccessTime: &model.AccessTime{Time: time.UnixMilli(at)}, Resource: resource}
+	req.ClientIPAddress, req.ForwardedIPAddresses, req.Context = ctx.ClientIPAddress, ctx.ForwardedIPAddresses, ctx.AdditionalInfo
+	if val := ctx.AdditionalInfo["clientType"]; val != nil {
+		req.ClientType = fmt.Sprint(val)
+	}
+	if val := ctx.AdditionalInfo["clusterName"]; val != nil {
+		req.ClusterName = fmt.Sprint(val)
+	}
+	if data, ok := ctx.AdditionalInfo["requestData"]; ok && data != nil {
+		req.RequestData = fmt.Sprint(data)
+	}
+	res := Result{RequestID: id, Decision: "ALLOW", Permissions: map[string]PermissionResult{}}
+	for _, permission := range access.Permissions {
+		if _, done := res.Permissions[permission]; done {
+			continue
+		}
+		if permission == "" {
+			return Result{}, errors.New("permission not found")
+		}
+		// RangerAuthzPlugin reuses the request, including its last subresource,
+		// when it evaluates the next permission.
+		req.AccessType = permission
+		info, err := evaluate(v, req)
+		if err != nil {
+			return Result{}, err
+		}
+		p := PermissionResult{Permission: permission, ResultInfo: info}
+		if len(access.Resource.SubResources) > 0 {
+			p.Access = AccessResult{}
+			p.SubResources = make(map[string]ResultInfo)
+			for _, name := range access.Resource.SubResources {
+				if _, done := p.SubResources[name]; done {
+					continue
+				}
+				req.Resource = resource
+				if strings.TrimSpace(name) != "" {
+					key, val, _ := strings.Cut(name, ":")
+					req.Resource.Elements = maps.Clone(resource.Elements)
+					req.Resource.Elements[key] = val
+				}
+				child, err := evaluate(v, req)
+				if err != nil {
+					return Result{}, err
+				}
+				p.SubResources[name] = child
+				if p.Access.Decision == "" || rank(child.Access.Decision) > rank(p.Access.Decision) {
+					p.Access = child.Access
+				}
+			}
+		}
+		if p.Access.Decision == "DENY" {
+			p.DataMask, p.RowFilter = nil, nil
+		}
+		res.Permissions[permission] = p
+		if rank(p.Access.Decision) > rank(res.Decision) {
+			res.Decision = p.Access.Decision
+		}
+	}
+	return res, nil
+}
+
+func rank(s string) int {
+	switch s {
+	case "DENY":
+		return 2
+	case "NOT_DETERMINED":
+		return 1
+	}
+	return 0
+}
+
+func evaluate(v policystore.View, req model.AccessRequest) (ResultInfo, error) {
+	a, err := v.Evaluate(req)
+	if err != nil {
+		return ResultInfo{}, err
+	}
+	d := "NOT_DETERMINED"
+	if a.IsAccessDetermined {
+		d = "DENY"
+		if a.IsAllowed {
+			d = "ALLOW"
+		}
+	}
+	out := ResultInfo{Access: AccessResult{Decision: d, Policy: PolicyInfo{a.PolicyID, a.PolicyVersion}}}
+	if v.SupportsTransform(req.Resource, model.RowFilter) {
+		t, err := v.EvaluateTransform(req, model.RowFilter)
+		if err != nil {
+			return ResultInfo{}, err
+		}
+		if t.IsAccessDetermined && t.FilterExpr != nil && strings.TrimSpace(*t.FilterExpr) != "" {
+			out.RowFilter = &RowFilter{*t.FilterExpr, PolicyInfo{t.PolicyID, t.PolicyVersion}}
+		}
+	}
+	if v.SupportsTransform(req.Resource, model.DataMask) {
+		t, err := v.EvaluateTransform(req, model.DataMask)
+		if err != nil {
+			return ResultInfo{}, err
+		}
+		if t.IsAccessDetermined && t.MaskType != nil && strings.TrimSpace(*t.MaskType) != "" {
+			out.DataMask = &DataMask{*t.MaskType, t.MaskValue, PolicyInfo{t.PolicyID, t.PolicyVersion}}
+		}
+	}
+	return out, nil
+}

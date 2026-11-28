@@ -1,0 +1,40 @@
+{
+  "serviceName":"gpdb_dev", "serviceId":100, "policyVersion":11,
+  "serviceDef":{
+    "id":100,"name":"greenplum","updateTime":"2025-03-11T00:00:00Z",
+    "options":{"enableDenyAndExceptionsInPolicies":"true"},
+    "resources":[
+      {"itemId":1,"name":"database","type":"string","level":10,"mandatory":true,"isValidLeaf":false},
+      {"itemId":2,"name":"schema","type":"string","parent":"database","level":20,"mandatory":true,"isValidLeaf":false},
+      {"itemId":3,"name":"table","type":"string","parent":"schema","level":30,"mandatory":true,"isValidLeaf":true}
+    ],
+    "accessTypes":[{"itemId":1,"name":"select"},{"itemId":2,"name":"write","impliedGrants":["select"]},{"itemId":3,"name":"delete"}],
+    "policyConditions":[{"itemId":1,"name":"expression","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator"}]
+  },
+  "policies":[
+    {"id":501,"version":3,"name":"principal rights","resources":{"database":{"values":["lab"]},"schema":{"values":["acl"]},"table":{"values":["basic"]}},
+      "policyItems":[{"users":["reader"],"roles":["analyst"],"groups":["staff"],"delegateAdmin":true,"accesses":[{"type":"write"}]}],
+      "denyPolicyItems":[{"users":["reader"],"accesses":[{"type":"delete"}]}]},
+    {"id":502,"version":4,"name":"deny duplicates","resources":{"database":{"values":["lab"]},"schema":{"values":["acl"]},"table":{"values":["priority"]}},
+      "policyPriority":1,"denyPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"}]}]},
+    {"id":503,"version":5,"name":"low priority allow","resources":{"database":{"values":["lab"]},"schema":{"values":["acl"]},"table":{"values":["priority"]}},
+      "policyItems":[{"users":["reader"],"accesses":[{"type":"select"}]}]},
+    {"id":504,"name":"allow with group exception","resources":{"database":{"values":["lab"]},"schema":{"values":["acl"]},"table":{"values":["exception"]}},
+      "policyItems":[{"users":["{USER}"],"accesses":[{"type":"select"}]}],
+      "allowExceptions":[{"groups":["contractors"],"accesses":[{"type":"select"}]}]},
+    {"id":505,"version":1,"name":"explicit exceptions","resources":{"database":{"values":["lab"]},"schema":{"values":["acl"]},"table":{"values":["except_user"]}},
+      "policyItems":[{"users":["reader","blocked"],"accesses":[{"type":"select"}]}],
+      "allowExceptions":[{"users":["blocked"],"accesses":[{"type":"select"}]}],
+      "denyPolicyItems":[{"users":["exempt"],"accesses":[{"type":"delete"}]}],
+      "denyExceptions":[{"users":["exempt"],"accesses":[{"type":"delete"}]}]},
+    {"id":506,"version":2,"name":"deny other actions","isDenyAllElse":true,"resources":{"database":{"values":["lab"]},"schema":{"values":["acl"]},"table":{"values":["restricted"]}},
+      "policyItems":[{"users":["reader"],"roles":["analyst"],"accesses":[{"type":"select"}]}]},
+    {"id":507,"version":9,"name":"public dominates grants","resources":{"database":{"values":["lab"]},"schema":{"values":["acl"]},"table":{"values":["public_table"]}},
+      "policyItems":[{"users":["reader"],"groups":["public","staff"],"roles":["analyst"],"accesses":[{"type":"select"}]}]},
+    {"id":508,"version":1,"name":"macros conditional","resources":{"database":{"values":["lab"]},"schema":{"values":["private"]},"table":{"values":["{USER}"]}},
+      "policyItems":[{"users":["inspect"],"accesses":[{"type":"select"}]}]},
+    {"id":509,"version":6,"name":"policy condition","conditions":[{"type":"expression","values":["IS_IN_GROUP('staff')"]}],
+      "resources":{"database":{"values":["lab"]},"schema":{"values":["acl"]},"table":{"values":["condition"]}},
+      "policyItems":[{"users":["reader"],"accesses":[{"type":"select"}]}]}
+  ]
+}

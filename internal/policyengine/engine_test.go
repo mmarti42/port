@@ -7,6 +7,21 @@ import (
 	"github.com/mmarti42/port/internal/model"
 )
 
+func TestMixedRepositoryWithoutAnyAccessEvaluator(t *testing.T) {
+	def := model.ServiceDef{Resources: []model.ResourceDef{{Name: "column"}}, AccessTypes: []model.AccessTypeDef{{Name: "select"}}}
+	engine, err := New(def, []model.Policy{{ID: 28, PolicyType: model.DataMask}}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := engine.Evaluate(model.AccessRequest{AccessType: "select", Resource: model.AccessResource{Elements: map[string]string{"column": "id"}}})
+	if err != nil || !got.IsAccessDetermined || got.IsAudited || got.IsAllowed || got.PolicyID != -1 {
+		t.Fatalf("%+v, %v", got, err)
+	}
+	if _, err = New(def, []model.Policy{{ID: 29, PolicyType: 99}}, nil, nil); err == nil {
+		t.Fatal("accepted unknown policy type")
+	}
+}
+
 func TestDecisionAndAuditAreIndependent(t *testing.T) {
 	schema := model.ServiceDef{Resources: []model.ResourceDef{{Name: "database"}}, AccessTypes: []model.AccessTypeDef{{Name: "select"}}}
 	public := model.PolicyItem{Accesses: []model.PolicyItemAccess{{Type: "select"}}, Groups: []string{"public"}}
@@ -92,6 +107,10 @@ func TestAnyEvaluatesServiceAccessesAndDescendantDenials(t *testing.T) {
 	engine, err := New(def, []model.Policy{policy}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
+	}
+	empty, err := engine.Evaluate(model.AccessRequest{User: "alice", AccessType: "_any"})
+	if err != nil || !empty.IsAllowed || empty.PolicyID != 41 {
+		t.Fatalf("_any on empty resource: %+v, %v", empty, err)
 	}
 	honorDeny := false
 	for _, tc := range []struct {

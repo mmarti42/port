@@ -1,0 +1,68 @@
+{
+  "serviceName": "gpdb_dev", "serviceId": 100, "policyVersion": 21,
+  "serviceDef": {
+    "name": "greenplum", "options": {"enableDenyAndExceptionsInPolicies":"true"},
+    "resources": [
+      {"itemId":1,"name":"database","type":"string","level":10,"mandatory":true,"isValidLeaf":false},
+      {"itemId":2,"name":"schema","type":"string","level":20,"parent":"database","mandatory":true,"isValidLeaf":false},
+      {"itemId":3,"name":"table","type":"string","level":30,"parent":"schema","mandatory":true,"isValidLeaf":true}
+    ],
+    "accessTypes":[{"itemId":1,"name":"select"},{"itemId":2,"name":"insert"}]
+  },
+  "policies":[
+    {"id":100,"version":1,"name":"default reader","isAuditEnabled":true,"resources":{"database":{"values":["*"]},"schema":{"values":["*"]},"table":{"values":["*"]}},"policyItems":[{"users":["default_reader"],"accesses":[{"type":"select","isAllowed":true}]}]}
+  ],
+  "securityZones": {
+    "sales": {
+      "zoneName":"sales", "resources":[{"database":["analytics"],"schema":["sales"]}], "containsAssociatedTagService":false,
+      "policies":[{"id":201,"version":2,"name":"sales reader","zoneName":"sales","isAuditEnabled":true,"resources":{"database":{"values":["analytics"]},"schema":{"values":["sales"]},"table":{"values":["*"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}]}]}]
+    },
+    "classified": {
+      "zoneName":"classified", "resources":[{"database":["analytics"],"schema":["classified"]}], "containsAssociatedTagService":true, "policies":[]
+    },
+    "reports": {
+      "zoneName":"reports", "resources":[{"database":["analytics"],"schema":["public"],"table":["report_*"]}],
+      "policies":[{"id":301,"version":3,"name":"reporter","zoneName":"reports","isAuditEnabled":false,"resources":{"database":{"values":["analytics"]},"schema":{"values":["public"]},"table":{"values":["report_*"]}},"policyItems":[{"users":["reporter"],"accesses":[{"type":"select","isAllowed":true}]}]}]
+    },
+    "private": {
+      "zoneName":"private", "resources":[{"database":["analytics"],"schema":["public"],"table":["private_*"]}], "policies":[]
+    },
+    "conflict_a": {
+      "zoneName":"conflict_a", "resources":[{"database":["analytics"],"schema":["conflict"]}],
+      "policies":[{"id":501,"version":5,"name":"conflict grant","zoneName":"conflict_a","isAuditEnabled":false,"resources":{"database":{"values":["analytics"]},"schema":{"values":["conflict"]},"table":{"values":["*"]}},"policyItems":[{"users":["conflicting_reader"],"accesses":[{"type":"select","isAllowed":true}]}]}]
+    },
+    "conflict_b": {"zoneName":"conflict_b", "resources":[{"database":["analytics"],"schema":["conflict"]}], "policies":[]}
+  },
+  "tagPolicies": {
+    "serviceName":"gp_tags", "policyVersion":8,
+    "serviceDef":{"name":"tag","resources":[{"itemId":1,"name":"tag","type":"string","level":10,"mandatory":true,"isValidLeaf":true}],"accessTypes":[{"itemId":1,"name":"greenplum:select"}]},
+    "policies":[
+      {"id":801,"version":8,"name":"default PII reader","isAuditEnabled":true,"resources":{"tag":{"values":["PII"]}},"policyItems":[{"users":["tag_reader"],"accesses":[{"type":"greenplum:select","isAllowed":true}]}]},
+      {"id":802,"version":9,"name":"classified PII reader","zoneName":"classified","isAuditEnabled":true,"resources":{"tag":{"values":["PII"]}},"policyItems":[{"users":["zone_reader"],"accesses":[{"type":"greenplum:select","isAllowed":true}]}]}
+    ]
+  },
+  "serviceTags": {
+    "op":"add_or_update","serviceName":"gpdb_dev","tagVersion":10,"tags":{"1":{"type":"PII"}},
+    "serviceResources":[
+      {"id":1,"serviceName":"gpdb_dev","resourceElements":{"database":{"values":["analytics"]},"schema":{"values":["sales"]},"table":{"values":["orders"]}}},
+      {"id":2,"serviceName":"gpdb_dev","resourceElements":{"database":{"values":["analytics"]},"schema":{"values":["classified"]},"table":{"values":["orders"]}}}
+    ],
+    "resourceToTagIds":{"1":[1],"2":[1]},"isDelta":false
+  },
+  "tests":[
+    {"name":"Unzoned uses default repository","request":{"user":"default_reader","accessType":"select","resource":{"elements":{"database":"archive","schema":"public","table":"orders"}}},"result":{"isAllowed":true,"isAudited":true,"policyId":100}},
+    {"name":"Named zone ignores default grant","request":{"user":"default_reader","accessType":"select","resource":{"elements":{"database":"analytics","schema":"sales","table":"orders"}}},"result":{"isAllowed":false,"isAudited":true,"policyId":-1}},
+    {"name":"Ancestor selector chooses sales repository","request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"analytics","schema":"sales","table":"orders"}}},"result":{"isAllowed":true,"isAudited":true,"policyId":201}},
+    {"name":"Matching multiple zones uses default grant","request":{"user":"default_reader","accessType":"select","resource":{"elements":{"database":"analytics","schema":"conflict","table":"orders"}}},"result":{"isAllowed":true,"isAudited":true,"policyId":100}},
+    {"name":"Matching multiple zones ignores named grant","request":{"user":"conflicting_reader","accessType":"select","resource":{"elements":{"database":"analytics","schema":"conflict","table":"orders"}}},"result":{"isAllowed":false,"isAudited":true,"policyId":-1}},
+    {"name":"Concrete parent request uses default","request":{"user":"reporter","accessType":"select","resource":{"elements":{"database":"analytics","schema":"public"}}},"result":{"isAllowed":false,"isAudited":true,"policyId":-1}},
+    {"name":"Any parent request can use descendant repository","request":{"user":"reporter","accessType":"_any","resource":{"elements":{"database":"analytics","schema":"public"}}},"result":{"isAllowed":true,"isAudited":false,"policyId":301}},
+    {"name":"SELF_OR_DESCENDANTS concrete still uses default on multiple zones","request":{"user":"reporter","accessType":"select","resourceMatchingScope":"SELF_OR_DESCENDANTS","resource":{"elements":{"database":"analytics","schema":"public"}}},"result":{"isAllowed":false,"isAudited":true,"policyId":-1}},
+    {"name":"Empty any falls back to named repositories","request":{"user":"alice","accessType":"_any","resource":{"elements":{}}},"result":{"isAllowed":true,"isAudited":true,"policyId":201}},
+    {"name":"Empty any keeps default allowance","request":{"user":"default_reader","accessType":"_any","resource":{"elements":{}}},"result":{"isAllowed":true,"isAudited":true,"policyId":100}},
+    {"name":"Zone without associated tag service uses default tags","request":{"user":"tag_reader","accessType":"select","resource":{"elements":{"database":"analytics","schema":"sales","table":"orders"}}},"result":{"isAllowed":true,"isAudited":true,"policyId":801}},
+    {"name":"Associated tag zone excludes default tag grant","request":{"user":"tag_reader","accessType":"select","resource":{"elements":{"database":"analytics","schema":"classified","table":"orders"}}},"result":{"isAllowed":false,"isAudited":true,"policyId":-1}},
+    {"name":"Associated tag zone uses named tag grant","request":{"user":"zone_reader","accessType":"select","resource":{"elements":{"database":"analytics","schema":"classified","table":"orders"}}},"result":{"isAllowed":true,"isAudited":true,"policyId":802}},
+    {"name":"Named tag grant does not leak to other zone","request":{"user":"zone_reader","accessType":"select","resource":{"elements":{"database":"analytics","schema":"sales","table":"orders"}}},"result":{"isAllowed":false,"isAudited":true,"policyId":-1}}
+  ]
+}

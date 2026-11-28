@@ -40,6 +40,8 @@ func (o *StringOptions) UnmarshalJSON(data []byte) error {
 
 // ServiceDef corresponds to RangerServiceDef.
 type ServiceDef struct {
+	DataMaskDef      *TransformDef     `json:"dataMaskDef"`
+	RowFilterDef     *TransformDef     `json:"rowFilterDef"`
 	Name             string            `json:"name"`
 	Resources        []ResourceDef     `json:"resources"`
 	AccessTypes      []AccessTypeDef   `json:"accessTypes"`
@@ -69,23 +71,25 @@ type ConditionDef struct {
 
 // Policy corresponds to RangerPolicy. Pointer fields preserve missing values.
 type Policy struct {
-	ID                  int64                       `json:"id"`
-	Version             *int64                      `json:"version"`
-	Name                string                      `json:"name"`
-	IsEnabled           *bool                       `json:"isEnabled"`
-	IsAuditEnabled      *bool                       `json:"isAuditEnabled"`
-	PolicyType          int                         `json:"policyType"`
-	PolicyPriority      int                         `json:"policyPriority"`
-	IsDenyAllElse       bool                        `json:"isDenyAllElse"`
-	Resources           map[string]PolicyResource   `json:"resources"`
-	AdditionalResources []map[string]PolicyResource `json:"additionalResources"`
-	Conditions          []Condition                 `json:"conditions"`
-	PolicyItems         []PolicyItem                `json:"policyItems"`
-	DenyPolicyItems     []PolicyItem                `json:"denyPolicyItems"`
-	AllowExceptions     []PolicyItem                `json:"allowExceptions"`
-	DenyExceptions      []PolicyItem                `json:"denyExceptions"`
-	ValiditySchedules   []json.RawMessage           `json:"validitySchedules"`
-	ZoneName            string                      `json:"zoneName"`
+	DataMaskPolicyItems  []TransformItem             `json:"dataMaskPolicyItems"`
+	RowFilterPolicyItems []TransformItem             `json:"rowFilterPolicyItems"`
+	ID                   int64                       `json:"id"`
+	Version              *int64                      `json:"version"`
+	Name                 string                      `json:"name"`
+	IsEnabled            *bool                       `json:"isEnabled"`
+	IsAuditEnabled       *bool                       `json:"isAuditEnabled"`
+	PolicyType           int                         `json:"policyType"`
+	PolicyPriority       int                         `json:"policyPriority"`
+	IsDenyAllElse        bool                        `json:"isDenyAllElse"`
+	Resources            map[string]PolicyResource   `json:"resources"`
+	AdditionalResources  []map[string]PolicyResource `json:"additionalResources"`
+	Conditions           []Condition                 `json:"conditions"`
+	PolicyItems          []PolicyItem                `json:"policyItems"`
+	DenyPolicyItems      []PolicyItem                `json:"denyPolicyItems"`
+	AllowExceptions      []PolicyItem                `json:"allowExceptions"`
+	DenyExceptions       []PolicyItem                `json:"denyExceptions"`
+	ValiditySchedules    []json.RawMessage           `json:"validitySchedules"`
+	ZoneName             string                      `json:"zoneName"`
 }
 type PolicyResource struct {
 	Values      []string `json:"values"`
@@ -115,23 +119,33 @@ type AccessResource struct {
 
 // TagForEval is a RangerTagForEval selected by the resource tag enricher.
 type TagForEval struct {
-	Type       string            `json:"type"`
-	Attributes map[string]string `json:"attributes,omitempty"`
-	MatchType  string            `json:"matchType"`
+	HasValidityPeriods bool                       `json:"-"`
+	Type               string                     `json:"type"`
+	Attributes         map[string]string          `json:"attributes,omitempty"`
+	Options            map[string]json.RawMessage `json:"options,omitempty"`
+	MatchType          string                     `json:"matchType"`
 }
 type AccessRequest struct {
-	Action                  string         `json:"action,omitempty"`
-	CurrentTag              *TagForEval    `json:"-"`
-	Tags                    []TagForEval   `json:"-"`
-	Resource                AccessResource `json:"resource"`
-	AccessTime              *AccessTime    `json:"accessTime,omitempty"`
-	AccessType              string         `json:"accessType"`
-	User                    string         `json:"user"`
-	UserGroups              []string       `json:"userGroups"`
-	UserRoles               []string       `json:"userRoles"`
-	RequestData             string         `json:"requestData"`
-	ResourceMatchingScope   string         `json:"resourceMatchingScope"`
-	IsDescendantDenyIgnored *bool          `json:"isDescendantDenyIgnored"`
+	ClientIPAddress         string           `json:"clientIPAddress,omitempty"`
+	RemoteIPAddress         string           `json:"remoteIPAddress,omitempty"`
+	ClientType              string           `json:"clientType,omitempty"`
+	SessionID               string           `json:"sessionId,omitempty"`
+	ClusterName             string           `json:"clusterName,omitempty"`
+	ForwardedIPAddresses    []string         `json:"forwardedAddresses,omitempty"`
+	Context                 map[string]any   `json:"context,omitempty"`
+	UserStore               *RangerUserStore `json:"-"`
+	Action                  string           `json:"action,omitempty"`
+	CurrentTag              *TagForEval      `json:"-"`
+	Tags                    []TagForEval     `json:"-"`
+	Resource                AccessResource   `json:"resource"`
+	AccessTime              *AccessTime      `json:"accessTime,omitempty"`
+	AccessType              string           `json:"accessType"`
+	User                    string           `json:"user"`
+	UserGroups              []string         `json:"userGroups"`
+	UserRoles               []string         `json:"userRoles"`
+	RequestData             string           `json:"requestData"`
+	ResourceMatchingScope   string           `json:"resourceMatchingScope"`
+	IsDescendantDenyIgnored *bool            `json:"isDescendantDenyIgnored"`
 }
 
 // AccessTime accepts Ranger's TestPolicyEngine Gson timestamp and RFC3339.

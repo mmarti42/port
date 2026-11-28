@@ -3,7 +3,6 @@ package policyevaluator
 import (
 	"cmp"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf16"
@@ -12,6 +11,7 @@ import (
 )
 
 const defaultMatcher = "org.apache.ranger.plugin.resourcematcher.RangerDefaultResourceMatcher"
+const pathMatcher = "org.apache.ranger.plugin.resourcematcher.RangerPathResourceMatcher"
 const scriptEvaluator = "org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator"
 const templateEvaluator = "org.apache.ranger.plugin.conditionevaluator.RangerScriptTemplateConditionEvaluator"
 
@@ -25,8 +25,9 @@ type ServiceSchema struct {
 }
 
 type resourceDef struct {
-	parent               string
-	wildcard, ignoreCase bool
+	parent                                  string
+	wildcard, ignoreCase                    bool
+	path, replaceExpressions, replaceTokens bool
 }
 
 func NewServiceSchema(def model.ServiceDef) (*ServiceSchema, error) {
@@ -45,19 +46,23 @@ func NewServiceSchema(def model.ServiceDef) (*ServiceSchema, error) {
 		}
 	}
 	for _, field := range def.Resources {
-		if field.Matcher != "" && field.Matcher != defaultMatcher {
+		if field.Matcher != "" && field.Matcher != defaultMatcher && field.Matcher != pathMatcher {
 			return nil, fmt.Errorf("unsupported resource matcher %q", field.Matcher)
 		}
 		if len(field.AccessTypeRestrictions) != 0 {
 			return nil, fmt.Errorf("access-type restrictions on %q are unsupported", field.Name)
 		}
-		settings := resourceDef{parent: field.Parent, wildcard: true, ignoreCase: true}
+		settings := resourceDef{parent: field.Parent, wildcard: true, ignoreCase: true, path: field.Matcher == pathMatcher, replaceExpressions: true, replaceTokens: true}
 		for key, value := range field.MatcherOptions {
 			switch key {
 			case "wildCard":
 				settings.wildcard = strings.EqualFold(value, "true")
 			case "ignoreCase":
 				settings.ignoreCase = strings.EqualFold(value, "true")
+			case "replaceReqExpressions":
+				settings.replaceExpressions = strings.EqualFold(value, "true")
+			case "replaceTokens":
+				settings.replaceTokens = strings.EqualFold(value, "true")
 			default:
 				return nil, fmt.Errorf("unsupported matcher option %q on %s", key, field.Name)
 			}
@@ -140,6 +145,9 @@ func (s *ServiceSchema) ValidateRequest(request model.AccessRequest) error {
 	if request.ResourceMatchingScope != "" && request.ResourceMatchingScope != "SELF" && request.ResourceMatchingScope != "SELF_OR_DESCENDANTS" {
 		return fmt.Errorf("unsupported resource matching scope %q", request.ResourceMatchingScope)
 	}
+	if request.IsAny() && len(request.Resource.Elements) == 0 {
+		return nil
+	}
 	return validateHierarchy(s, request.Resource.Elements)
 }
 
@@ -169,7 +177,7 @@ func sortAccessTypes(names []string) {
 
 type resourceMatcher struct {
 	any, excludes bool
-	values        []*regexp.Regexp
+	values        []resourcePattern
 }
 
 func compileResource(def resourceDef, resource model.PolicyResource) (resourceMatcher, error) {
@@ -178,22 +186,11 @@ func compileResource(def resourceDef, resource model.PolicyResource) (resourceMa
 		if value == "" {
 			continue
 		}
-		if strings.ContainsAny(value, "{}") {
-			return m, fmt.Errorf("dynamic resource values are unsupported: %q", value)
-		}
 		if strings.Trim(value, "*") == "" && def.wildcard {
 			m.any = true
 			continue
 		}
-		pattern := regexp.QuoteMeta(value)
-		if def.wildcard {
-			pattern = strings.NewReplacer(`\*`, ".*", `\?`, ".").Replace(pattern)
-		}
-		flags := "(?s)"
-		if def.ignoreCase {
-			flags = "(?is)"
-		}
-		p, err := regexp.Compile(flags + "^" + pattern + "$")
+		p, err := newResourcePattern(value, def, def.path && resource.IsRecursive)
 		if err != nil {
 			return m, err
 		}
@@ -203,18 +200,23 @@ func compileResource(def resourceDef, resource model.PolicyResource) (resourceMa
 	return m, nil
 }
 
-func (m resourceMatcher) matches(value string) bool {
+func (m resourceMatcher) matches(value string, r model.AccessRequest) (bool, error) {
 	if value == "" || value == "*" {
-		return m.any && !m.excludes
+		return m.any && !m.excludes, nil
 	}
-	matched := m.any
+	if m.any {
+		return !m.excludes, nil
+	}
 	for _, pattern := range m.values {
-		if pattern.MatchString(value) {
-			matched = true
-			break
+		matched, err := pattern.matches(value, r)
+		if err != nil {
+			return false, err
+		}
+		if matched {
+			return !m.excludes, nil
 		}
 	}
-	return matched != m.excludes
+	return m.excludes, nil
 }
 
 type resourceSet map[string]resourceMatcher
@@ -227,22 +229,26 @@ const (
 	Self
 )
 
-func (set resourceSet) matchType(request map[string]string) MatchType {
-	for name, value := range request {
+func (set resourceSet) matchType(request model.AccessRequest) (MatchType, error) {
+	for name, value := range request.Resource.Elements {
 		m, ok := set[name]
-		if !ok || !m.matches(value) {
-			return None
+		if !ok {
+			return None, nil
+		}
+		matched, err := m.matches(value, request)
+		if err != nil || !matched {
+			return None, err
 		}
 	}
 	result := Self
 	for name, m := range set {
-		if _, present := request[name]; !present {
+		if _, present := request.Resource.Elements[name]; !present {
 			if !m.any {
 				result = Descendant
-			} else if !m.matches("") {
-				return None
+			} else if m.excludes {
+				return None, nil
 			}
 		}
 	}
-	return result
+	return result, nil
 }

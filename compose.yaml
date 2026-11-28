@@ -1,6 +1,6 @@
 services:
   dev:
-    image: golang:1.25.4-alpine3.22@sha256:d3f0cf7723f3429e3f9ed846243970b20a2de7bae6a5b66fc5914e228d831bbb
+    image: &go-image golang:1.25.4-alpine3.22@sha256:d3f0cf7723f3429e3f9ed846243970b20a2de7bae6a5b66fc5914e228d831bbb
     working_dir: /src
     volumes:
       - .:/src
@@ -14,9 +14,30 @@ services:
       target: native
     volumes:
       - .:/data:ro
+  pdp:
+    profiles: ["pdp"]
+    build:
+      context: .
+      target: pdp
+    volumes:
+      - ./testdata:/data:ro
+    command: ["-service", "gpdb_dev", "-policies", "/data/greenplum/greenplum_access.json"]
+  pdp-client:
+    profiles: ["pdp"]
+    image: *go-image
+    network_mode: service:pdp
+    depends_on: [pdp]
+    entrypoint: ["wget", "-qO-", "--header", "X-Remote-User: alice", "--header", "Content-Type: application/json"]
+    command:
+      - '--post-data={"user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":["select","insert"]},"context":{"serviceName":"gpdb_dev"}}'
+      - http://127.0.0.1:8080/authz/v1/authorize
   oracle-image:
     build: ./oracle
     profiles: ["verification"]
+  kerberos-test:
+    extends: dev
+    profiles: ["verification"]
+    command: ["sh","-ec","apk add --no-cache krb5 krb5-server krb5-dev gcc musl-dev pkgconf curl >/dev/null && sh scripts/test-kerberos.sh"]
   parity:
     build:
       context: .

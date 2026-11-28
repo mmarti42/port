@@ -1,4 +1,6 @@
 #!/bin/sh
+set -e
+(cd /fixtures && sha256sum -c /oracle/upstream-fixtures.sha256)
 exec java -Duser.timezone=UTC -Duser.language=en -Duser.country=US \
     -cp '/oracle/classes:/oracle/resources:/oracle/lib/*' \
     org.apache.ranger.plugin.policyengine.Oracle

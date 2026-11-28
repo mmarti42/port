@@ -2,10 +2,13 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mmarti42/port/internal/model"
 )
 
 func TestOracleRequiresFieldsAndUniqueRows(t *testing.T) {
@@ -29,6 +32,43 @@ func TestOracleRequiresFieldsAndUniqueRows(t *testing.T) {
 				t.Fatalf("valid=%v, err=%v", test.valid, err)
 			}
 		})
+	}
+}
+
+func TestTransformComparisonPreservesNullAndEmpty(t *testing.T) {
+	const raw = `{"policyType":1,"maskType":"MASK_CUSTOM","maskCondition":null,"maskValue":"","filterExpr":null,
+		"additionalInfo":{"maskType":"MASK_CUSTOM","maskCondition":null,"maskedValue":""},"maskEnabled":true,"rowFilterEnabled":false}`
+	var row oracleRow
+	if err := json.Unmarshal([]byte(raw), &row); err != nil {
+		t.Fatal(err)
+	}
+	var ref observation
+	if err := ref.readTransform(row); err != nil {
+		t.Fatal(err)
+	}
+	got := ref.TransformResult
+	got.MaskValue = nil
+	var out bytes.Buffer
+	differences, err := compareResult(&out, key{Suite: "example", Name: "mask", Kind: model.DataMask}, expected{}, ref, got)
+	if err != nil || differences == 0 || !strings.Contains(out.String(), "additionalInfo.maskedValue") || !strings.Contains(out.String(), "maskValue") {
+		t.Fatalf("differences=%d error=%v output=%s", differences, err, &out)
+	}
+	row.MaskCondition = nil
+	if err := ref.readTransform(row); err == nil {
+		t.Fatal("accepted an omitted nullable Java observation")
+	}
+}
+
+func TestRepeatedUpstreamTestNameUsesFixturePosition(t *testing.T) {
+	const base = `{"suite":"a.json","name":"same","policyType":0,"determined":true,"allowed":false,"audited":false,"policyId":-1,"policyVersion":null`
+	rows := "[" + base + `,"caseIndex":0},` + base + `,"caseIndex":1}]`
+	path := filepath.Join(t.TempDir(), "oracle.json")
+	if err := os.WriteFile(path, []byte(rows), 0600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := loadOracle(path)
+	if err != nil || len(got) != 2 {
+		t.Fatalf("loaded %d observations: %v", len(got), err)
 	}
 }
 

@@ -1,5 +1,5 @@
 # Build an observable companion to the pinned, unchanged JUnit test class.
-# Keep every upstream assertion. Observe only the ACCESS branch after auditing.
+# Observe each policy type after the original assertions and audit processing.
 {
     gsub(/TestPolicyEngine/, "ObservedPolicyEngineTest")
     print
@@ -10,10 +10,14 @@
         generated++
     }
     if (index($0, "assertEquals(\"isAudited mismatched!")) {
-        print "                Oracle.capture(testName, test.name, result);"
+        print "                Oracle.capture(testName, test.name, tests.indexOf(test), result);"
         observations++
+    }
+    if (index($0, "assertEquals(\"policyId mismatched! - \" + test.name, expected.getPolicyId(), result.getPolicyId())")) {
+        print "                Oracle.capture(testName, test.name, tests.indexOf(test), result);"
+        transformObservations++
     }
 }
 END {
-    if (observations != 1 || generated != 1) exit 1
+    if (observations != 1 || generated != 1 || transformObservations != 2) exit 1
 }

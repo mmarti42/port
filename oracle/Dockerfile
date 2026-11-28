@@ -9,6 +9,8 @@ ADD --checksum=sha256:362d461cd689e73e99734f3915e5a2dc67dd50f60f10098b821d837673
 ADD --checksum=sha256:12dbb224cea124a5d32968722e8eb161c967bf15f3c9a795d1b05592b1147975 https://repo.maven.apache.org/maven2/org/mozilla/rhino/1.9.1/rhino-1.9.1.jar lib/rhino.jar
 COPY logback-test.xml resources/
 COPY TestPolicyEngine.java TestTagEnricher.java TagsOracle.java Oracle.java capture.awk ./
+COPY embedded/ embedded/
+COPY PermissionsOracle.java ./
 # The release test is compiled unchanged. Its companion adds an observation
 # after the built-in ACCESS assertions so the Go runner gets the actual results.
 RUN echo '837d01a58e88dd126622aa9ab64909fda31b0ff42db945ce8d4e9d4437756b09  TestPolicyEngine.java' | sha256sum -c - \
@@ -17,6 +19,12 @@ RUN echo '837d01a58e88dd126622aa9ab64909fda31b0ff42db945ce8d4e9d4437756b09  Test
     && mkdir -p classes resources \
     && ln -s /fixtures resources/policyengine \
     && ln -s /fixtures/contextenricher resources/contextenricher \
-    && javac -encoding UTF-8 -proc:none -cp 'lib/*' -d classes TestPolicyEngine.java ObservedPolicyEngineTest.java TestTagEnricher.java Oracle.java TagsOracle.java
+    && echo 'd52797631afc67155cf81d9d44011946f6b21320e4b719308bef0f3b296570ef  embedded/RangerAuthzPlugin.java' | sha256sum -c - \
+    && echo '9690ed395b3a9754beedd43fdcdd856e0fd2fe141275270d71b986adc6105635  embedded/RangerAuthzAuditHandler.java' | sha256sum -c - \
+    && echo 'dfa7c538fc7119bcb54e57aae916510631743b4e4dfc11bf2b17a89f45ce1bf0  embedded/RangerEmbeddedAuthorizer.java' | sha256sum -c - \
+    && echo '15807b7c37ea9ecd32c5b243750e79d3d8537af559e665553895e851ee5af696  embedded/RangerAuthzConfig.java' | sha256sum -c - \
+    && echo 'cb5c61eda540c6b2f68d5faeec8567ccb28bc8f9ca0ab3b4b2dffbc420087686  embedded/RangerEmbeddedAuthzErrorCode.java' | sha256sum -c - \
+    && javac -encoding UTF-8 -proc:none -cp 'lib/*' -d classes TestPolicyEngine.java ObservedPolicyEngineTest.java TestTagEnricher.java Oracle.java TagsOracle.java embedded/*.java PermissionsOracle.java
 COPY --chmod=0755 ranger-oracle /usr/local/bin/ranger-oracle
+COPY upstream-fixtures.sha256 /oracle/
 ENTRYPOINT ["ranger-oracle"]

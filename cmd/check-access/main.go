@@ -20,35 +20,21 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 	policies := flags.String("policies", "", "full ServicePolicies JSON file")
 	roles := flags.String("roles", "", "optional RangerRoles JSON file")
 	tags := flags.String("tags", "", "full ServiceTags JSON file for tag-based policies")
+	users := flags.String("userstore", "", "optional RangerUserStore JSON file")
+	rangerGroups := flags.Bool("use-ranger-groups", false, "add the user's Ranger groups to the request")
+	onlyGroups := flags.Bool("use-only-ranger-groups", false, "with -use-ranger-groups, replace the request groups")
+	kind := flags.String("type", "access", "Ranger policy type: access, datamask or rowfilter")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if *service == "" || *policies == "" || flags.NArg() != 0 {
 		return errors.New("usage: check-access -service NAME -policies FILE [-roles FILE] [-tags FILE] < request.json")
 	}
-	store, err := policystore.New(*service)
+	store, err := policystore.NewWithOptions(*service, policystore.Options{UseRangerGroups: *rangerGroups, UseOnlyRangerGroups: *onlyGroups})
 	if err != nil {
 		return err
 	}
-	policyData, err := os.ReadFile(*policies)
-	if err != nil {
-		return err
-	}
-	var roleData []byte
-	if *roles != "" {
-		roleData, err = os.ReadFile(*roles)
-		if err != nil {
-			return err
-		}
-	}
-	var tagData []byte
-	if *tags != "" {
-		tagData, err = os.ReadFile(*tags)
-		if err != nil {
-			return err
-		}
-	}
-	if err := store.InstallDocuments(policystore.Documents{Policies: policyData, Roles: roleData, Tags: tagData}); err != nil {
+	if err := store.LoadFiles(*policies, *roles, *tags, *users); err != nil {
 		return fmt.Errorf("install snapshot: %w", err)
 	}
 	decoder := json.NewDecoder(input)
@@ -63,7 +49,17 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 	if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
 		return errors.New("stdin must contain exactly one JSON request")
 	}
-	result, err := store.Evaluate(request)
+	var result any
+	switch *kind {
+	case "access":
+		result, err = store.Evaluate(request)
+	case "datamask":
+		result, err = store.EvaluateTransform(request, model.DataMask)
+	case "rowfilter":
+		result, err = store.EvaluateTransform(request, model.RowFilter)
+	default:
+		return fmt.Errorf("unknown policy type %q", *kind)
+	}
 	if err != nil {
 		return err
 	}

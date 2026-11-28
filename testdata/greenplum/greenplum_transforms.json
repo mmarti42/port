@@ -1,0 +1,510 @@
+{
+  "serviceName": "gpdb_dev",
+  "serviceId": 100,
+  "policyVersion": 9,
+  "serviceDef": {
+    "id": 100,
+    "name": "greenplum",
+    "updateTime": "2025-02-01T00:00:00Z",
+    "options": {"enableDenyAndExceptionsInPolicies": "true"},
+    "resources": [
+      {
+        "itemId": 1,
+        "name": "database",
+        "type": "string",
+        "level": 10,
+        "mandatory": true,
+        "isValidLeaf": false
+      },
+      {
+        "itemId": 2,
+        "name": "schema",
+        "parent": "database",
+        "type": "string",
+        "level": 20,
+        "mandatory": true,
+        "isValidLeaf": false
+      },
+      {
+        "itemId": 3,
+        "name": "table",
+        "parent": "schema",
+        "type": "string",
+        "level": 30,
+        "mandatory": true,
+        "isValidLeaf": true
+      },
+      {
+        "itemId": 4,
+        "name": "column",
+        "parent": "table",
+        "type": "string",
+        "level": 40,
+        "mandatory": true,
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [{"itemId": 1, "name": "select"}],
+    "dataMaskDef": {
+      "resources": [{"name": "database"}, {"name": "schema"}, {"name": "table"}, {"name": "column"}],
+      "accessTypes": [{"itemId": 1, "name": "select"}],
+      "maskTypes": [{"itemId": 1, "name": "MASK_CUSTOM"}, {"itemId": 2, "name": "MASK_NONE"}]
+    },
+    "rowFilterDef": {
+      "resources": [{"name": "database"}, {"name": "schema"}, {"name": "table"}],
+      "accessTypes": [{"itemId": 1, "name": "select"}]
+    }
+  },
+  "policies": [
+    {
+      "id": 301,
+      "version": 17,
+      "name": "resource column mask",
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "policyType": 1,
+      "policyPriority": 0,
+      "resources": {
+        "database": {"values": ["analytics"]},
+        "schema": {"values": ["public"]},
+        "table": {"values": ["invoices", "equal_priority", "tag_override"]},
+        "column": {"values": ["account"]}
+      },
+      "dataMaskPolicyItems": [
+        {
+          "users": ["fixture_reader"],
+          "accesses": [{"type": "select"}],
+          "dataMaskInfo": {
+            "dataMaskType": "MASK_CUSTOM",
+            "conditionExpr": "amount > 0",
+            "valueExpr": "'redacted'"
+          }
+        },
+        {
+          "users": ["fixture_clear"],
+          "accesses": [{"type": "select"}],
+          "dataMaskInfo": {"dataMaskType": "MASK_NONE", "conditionExpr": null, "valueExpr": null}
+        }
+      ]
+    },
+    {
+      "id": 302,
+      "version": 19,
+      "name": "resource table filter",
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "policyType": 2,
+      "policyPriority": 0,
+      "resources": {
+        "database": {"values": ["analytics"]},
+        "schema": {"values": ["public"]},
+        "table": {"values": ["invoices", "equal_priority", "tag_override"]}
+      },
+      "rowFilterPolicyItems": [
+        {
+          "users": ["fixture_reader"],
+          "accesses": [{"type": "select"}],
+          "rowFilterInfo": {"filterExpr": "tenant_id = 42"}
+        },
+        {
+          "users": ["fixture_clear"],
+          "accesses": [{"type": "select"}],
+          "rowFilterInfo": {"filterExpr": ""}
+        }
+      ]
+    },
+    {
+      "id": 303,
+      "version": 23,
+      "name": "override resource mask",
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "policyType": 1,
+      "policyPriority": 1,
+      "resources": {
+        "database": {"values": ["analytics"]},
+        "schema": {"values": ["public"]},
+        "table": {"values": ["resource_override"]},
+        "column": {"values": ["account"]}
+      },
+      "dataMaskPolicyItems": [
+        {
+          "users": ["fixture_reader"],
+          "accesses": [{"type": "select"}],
+          "dataMaskInfo": {
+            "dataMaskType": "MASK_CUSTOM",
+            "conditionExpr": "amount > 1000",
+            "valueExpr": "'overridden'"
+          }
+        }
+      ]
+    },
+    {
+      "id": 304,
+      "version": 29,
+      "name": "override resource filter",
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "policyType": 2,
+      "policyPriority": 1,
+      "resources": {
+        "database": {"values": ["analytics"]},
+        "schema": {"values": ["public"]},
+        "table": {"values": ["resource_override"]}
+      },
+      "rowFilterPolicyItems": [
+        {
+          "users": ["fixture_reader"],
+          "accesses": [{"type": "select"}],
+          "rowFilterInfo": {"filterExpr": "tenant_id = 777"}
+        }
+      ]
+    }
+  ],
+  "tagPolicies": {
+    "serviceName": "gpdb_transform_tags",
+    "serviceId": 200,
+    "policyVersion": 3,
+    "serviceDef": {
+      "id": 200,
+      "name": "tag",
+      "updateTime": "2025-02-01T00:00:00Z",
+      "options": {"enableDenyAndExceptionsInPolicies": "true"},
+      "resources": [
+        {
+          "itemId": 1,
+          "name": "tag",
+          "type": "string",
+          "level": 1,
+          "mandatory": true,
+          "isValidLeaf": true
+        }
+      ],
+      "accessTypes": [{"itemId": 1, "name": "greenplum:select"}],
+      "dataMaskDef": {
+        "resources": [{"name": "tag"}],
+        "accessTypes": [{"itemId": 1, "name": "greenplum:select"}],
+        "maskTypes": [{"itemId": 1, "name": "greenplum:MASK_CUSTOM"}]
+      },
+      "rowFilterDef": {"resources": [{"name": "tag"}], "accessTypes": [{"itemId": 1, "name": "greenplum:select"}]}
+    },
+    "policies": [
+      {
+        "id": 401,
+        "version": 31,
+        "name": "tag mask",
+        "isEnabled": true,
+        "isAuditEnabled": true,
+        "policyType": 1,
+        "policyPriority": 0,
+        "resources": {"tag": {"values": ["CLASSIFIED"]}},
+        "dataMaskPolicyItems": [
+          {
+            "users": ["fixture_reader"],
+            "accesses": [{"type": "greenplum:select"}],
+            "dataMaskInfo": {
+              "dataMaskType": "greenplum:MASK_CUSTOM",
+              "conditionExpr": "classification = 'private'",
+              "valueExpr": "'tag-redacted'"
+            }
+          }
+        ]
+      },
+      {
+        "id": 402,
+        "version": 37,
+        "name": "tag filter",
+        "isEnabled": true,
+        "isAuditEnabled": true,
+        "policyType": 2,
+        "policyPriority": 0,
+        "resources": {"tag": {"values": ["CLASSIFIED"]}},
+        "rowFilterPolicyItems": [
+          {
+            "users": ["fixture_reader"],
+            "accesses": [{"type": "greenplum:select"}],
+            "rowFilterInfo": {"filterExpr": "region = 'north'"}
+          }
+        ]
+      },
+      {
+        "id": 403,
+        "version": 41,
+        "name": "override tag mask",
+        "isEnabled": true,
+        "isAuditEnabled": true,
+        "policyType": 1,
+        "policyPriority": 1,
+        "resources": {"tag": {"values": ["RESTRICTED"]}},
+        "dataMaskPolicyItems": [
+          {
+            "users": ["fixture_reader"],
+            "accesses": [{"type": "greenplum:select"}],
+            "dataMaskInfo": {
+              "dataMaskType": "greenplum:MASK_CUSTOM",
+              "conditionExpr": "classification = 'private'",
+              "valueExpr": "'tag-redacted'"
+            }
+          }
+        ]
+      },
+      {
+        "id": 404,
+        "version": 43,
+        "name": "override tag filter",
+        "isEnabled": true,
+        "isAuditEnabled": true,
+        "policyType": 2,
+        "policyPriority": 1,
+        "resources": {"tag": {"values": ["RESTRICTED"]}},
+        "rowFilterPolicyItems": [
+          {
+            "users": ["fixture_reader"],
+            "accesses": [{"type": "greenplum:select"}],
+            "rowFilterInfo": {"filterExpr": "region = 'north'"}
+          }
+        ]
+      }
+    ]
+  },
+  "serviceTags": {
+    "serviceName": "gpdb_dev",
+    "tagVersion": 5,
+    "tags": {
+      "1": {"id": 1, "type": "CLASSIFIED", "attributes": {}},
+      "2": {"id": 2, "type": "RESTRICTED", "attributes": {}}
+    },
+    "serviceResources": [
+      {
+        "id": 1,
+        "serviceName": "gpdb_dev",
+        "resourceElements": {
+          "database": {"values": ["analytics"]},
+          "schema": {"values": ["public"]},
+          "table": {"values": ["equal_priority", "resource_override", "tag_only"]}
+        }
+      },
+      {
+        "id": 2,
+        "serviceName": "gpdb_dev",
+        "resourceElements": {
+          "database": {"values": ["analytics"]},
+          "schema": {"values": ["public"]},
+          "table": {"values": ["tag_override"]}
+        }
+      }
+    ],
+    "resourceToTagIds": {"1": [1], "2": [2]}
+  },
+  "tests": [
+    {
+      "name": "Data mask on its declared Greenplum resource",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "resource": {
+          "elements": {"database": "analytics", "schema": "public", "table": "invoices", "column": "account"}
+        }
+      },
+      "expectedTags": [],
+      "dataMaskResult": {
+        "policyId": 301,
+        "policyVersion": 17,
+        "additionalInfo": {"maskType": "MASK_CUSTOM", "maskCondition": "amount > 0", "maskedValue": "'redacted'"}
+      }
+    },
+    {
+      "name": "Explicit MASK_NONE keeps the policy ID",
+      "request": {
+        "user": "fixture_clear",
+        "accessType": "select",
+        "resource": {
+          "elements": {"database": "analytics", "schema": "public", "table": "invoices", "column": "account"}
+        }
+      },
+      "expectedTags": [],
+      "dataMaskResult": {
+        "policyId": 301,
+        "policyVersion": 17,
+        "additionalInfo": {"maskType": "MASK_NONE", "maskCondition": null, "maskedValue": null}
+      }
+    },
+    {
+      "name": "Data mask without a matching principal",
+      "request": {
+        "user": "fixture_other",
+        "accessType": "select",
+        "resource": {
+          "elements": {"database": "analytics", "schema": "public", "table": "invoices", "column": "account"}
+        }
+      },
+      "expectedTags": [],
+      "dataMaskResult": {"policyId": -1, "policyVersion": null, "additionalInfo": null}
+    },
+    {
+      "name": "Data mask from tag only",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "resource": {
+          "elements": {"database": "analytics", "schema": "public", "table": "tag_only", "column": "account"}
+        }
+      },
+      "expectedTags": ["CLASSIFIED"],
+      "dataMaskResult": {
+        "policyId": 401,
+        "policyVersion": 31,
+        "additionalInfo": {
+          "maskType": "MASK_CUSTOM",
+          "maskCondition": "classification = 'private'",
+          "maskedValue": "'tag-redacted'"
+        }
+      }
+    },
+    {
+      "name": "Data mask with equal tag and resource priority",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "resource": {
+          "elements": {
+            "database": "analytics",
+            "schema": "public",
+            "table": "equal_priority",
+            "column": "account"
+          }
+        }
+      },
+      "expectedTags": ["CLASSIFIED"],
+      "dataMaskResult": {
+        "policyId": 401,
+        "policyVersion": 31,
+        "additionalInfo": {
+          "maskType": "MASK_CUSTOM",
+          "maskCondition": "classification = 'private'",
+          "maskedValue": "'tag-redacted'"
+        }
+      }
+    },
+    {
+      "name": "Data mask with a resource override",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "resource": {
+          "elements": {
+            "database": "analytics",
+            "schema": "public",
+            "table": "resource_override",
+            "column": "account"
+          }
+        }
+      },
+      "expectedTags": ["CLASSIFIED"],
+      "dataMaskResult": {
+        "policyId": 303,
+        "policyVersion": 23,
+        "additionalInfo": {
+          "maskType": "MASK_CUSTOM",
+          "maskCondition": "amount > 1000",
+          "maskedValue": "'overridden'"
+        }
+      }
+    },
+    {
+      "name": "Data mask with a tag override",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "resource": {
+          "elements": {
+            "database": "analytics",
+            "schema": "public",
+            "table": "tag_override",
+            "column": "account"
+          }
+        }
+      },
+      "expectedTags": ["RESTRICTED"],
+      "dataMaskResult": {
+        "policyId": 403,
+        "policyVersion": 41,
+        "additionalInfo": {
+          "maskType": "MASK_CUSTOM",
+          "maskCondition": "classification = 'private'",
+          "maskedValue": "'tag-redacted'"
+        }
+      }
+    },
+    {
+      "name": "Row filter on its declared Greenplum resource",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "resource": {"elements": {"database": "analytics", "schema": "public", "table": "invoices"}}
+      },
+      "expectedTags": [],
+      "rowFilterResult": {"policyId": 302, "policyVersion": 19, "additionalInfo": {"filterExpr": "tenant_id = 42"}}
+    },
+    {
+      "name": "Empty filter string keeps the policy ID",
+      "request": {
+        "user": "fixture_clear",
+        "accessType": "select",
+        "resource": {"elements": {"database": "analytics", "schema": "public", "table": "invoices"}}
+      },
+      "expectedTags": [],
+      "rowFilterResult": {"policyId": 302, "policyVersion": 19, "additionalInfo": {"filterExpr": ""}}
+    },
+    {
+      "name": "Row filter without a matching principal",
+      "request": {
+        "user": "fixture_other",
+        "accessType": "select",
+        "resource": {"elements": {"database": "analytics", "schema": "public", "table": "invoices"}}
+      },
+      "expectedTags": [],
+      "rowFilterResult": {"policyId": -1, "policyVersion": null, "additionalInfo": null}
+    },
+    {
+      "name": "Row filter from tag only",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "resource": {"elements": {"database": "analytics", "schema": "public", "table": "tag_only"}}
+      },
+      "expectedTags": ["CLASSIFIED"],
+      "rowFilterResult": {"policyId": 402, "policyVersion": 37, "additionalInfo": {"filterExpr": "region = 'north'"}}
+    },
+    {
+      "name": "Row filter with equal tag and resource priority",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "resource": {"elements": {"database": "analytics", "schema": "public", "table": "equal_priority"}}
+      },
+      "expectedTags": ["CLASSIFIED"],
+      "rowFilterResult": {"policyId": 402, "policyVersion": 37, "additionalInfo": {"filterExpr": "region = 'north'"}}
+    },
+    {
+      "name": "Row filter with a resource override",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "resource": {"elements": {"database": "analytics", "schema": "public", "table": "resource_override"}}
+      },
+      "expectedTags": ["CLASSIFIED"],
+      "rowFilterResult": {"policyId": 304, "policyVersion": 29, "additionalInfo": {"filterExpr": "tenant_id = 777"}}
+    },
+    {
+      "name": "Row filter with a tag override",
+      "request": {
+        "user": "fixture_reader",
+        "accessType": "select",
+        "resource": {"elements": {"database": "analytics", "schema": "public", "table": "tag_override"}}
+      },
+      "expectedTags": ["RESTRICTED"],
+      "rowFilterResult": {"policyId": 404, "policyVersion": 43, "additionalInfo": {"filterExpr": "region = 'north'"}}
+    }
+  ]
+}

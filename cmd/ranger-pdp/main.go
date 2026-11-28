@@ -1,0 +1,194 @@
+// Command ranger-pdp serves the Greenplum authorization API and refreshes
+// policy snapshots from Ranger Admin while the server is running.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log"
+	"net/http"
+	"net/netip"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/mmarti42/port/internal/adminclient"
+	"github.com/mmarti42/port/internal/audit"
+	"github.com/mmarti42/port/internal/kerberos"
+	"github.com/mmarti42/port/internal/pdprest"
+	"github.com/mmarti42/port/internal/policystore"
+	"github.com/mmarti42/port/internal/refresher"
+)
+
+func run(ctx context.Context, args []string) error {
+	flags := flag.NewFlagSet("ranger-pdp", flag.ContinueOnError)
+	service := flags.String("service", "", "Greenplum Ranger service name")
+	listen := flags.String("listen", "127.0.0.1:8080", "HTTP listen address")
+	cert := flags.String("tls-cert", "", "PDP HTTPS certificate chain")
+	key := flags.String("tls-key", "", "PDP HTTPS private key")
+	header := flags.String("user-header", "X-Remote-User", "identity header set by trusted proxy")
+	peers := flags.String("trusted-proxy", "127.0.0.1/32,::1/128", "comma-separated trusted proxy IP prefixes")
+	inPrincipal := flags.String("http-principal", "", "HTTP service principal for inbound Kerberos (replaces header authentication)")
+	inKeytab := flags.String("http-keytab", "", "HTTP service keytab for inbound Kerberos")
+	delegates := flags.String("delegates", "", "comma-separated users allowed to delegate for this service")
+	policies := flags.String("policies", "", "local ServicePolicies file")
+	roles := flags.String("roles", "", "local RangerRoles file")
+	tags := flags.String("tags", "", "local ServiceTags file")
+	users := flags.String("userstore", "", "local RangerUserStore file")
+	cache := flags.String("cache", "", "file for the last complete accepted snapshot")
+	rangerGroups := flags.Bool("use-ranger-groups", false, "add Ranger group memberships")
+	onlyGroups := flags.Bool("use-only-ranger-groups", false, "when using Ranger groups, replace request groups")
+	admin := flags.String("admin-url", "", "Ranger Admin HTTP(S) base URL")
+	legacy := flags.Bool("admin-legacy-endpoints", false, "use non-secure download paths")
+	ca := flags.String("admin-ca", "", "additional PEM CA certificates for Ranger Admin")
+	username := flags.String("admin-user", "", "HTTP Basic user (password from RANGER_ADMIN_PASSWORD)")
+	kt := flags.String("admin-keytab", "", "Kerberos keytab to download snapshots")
+	principal := flags.String("admin-principal", "", "Kerberos client principal including realm")
+	spn := flags.String("admin-spn", "", "Ranger Admin service principal (default HTTP/hostname)")
+	krb5 := flags.String("krb5-config", "/etc/krb5.conf", "Kerberos configuration file")
+	interval := flags.Duration("refresh", 30*time.Second, "time between Admin refreshes")
+	auditFile := flags.String("audit-file", "", "append Ranger audit events as JSON lines (- for stdout)")
+	exUsers := flags.String("audit-exclude-users", "", "comma-separated audit exclusion users")
+	exGroups := flags.String("audit-exclude-groups", "", "comma-separated audit exclusion groups")
+	exRoles := flags.String("audit-exclude-roles", "", "comma-separated audit exclusion roles")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if flags.NArg() != 0 || *service == "" || (*policies == "" && *admin == "" && *cache == "") {
+		return errors.New("provide -service and at least one of -policies, -admin-url or -cache")
+	}
+	if (*cert == "") != (*key == "") || *interval <= 0 {
+		return errors.New("TLS requires both certificate and key, and refresh must be positive")
+	}
+	var resolve pdprest.Caller
+	var acceptor *kerberos.Acceptor
+	var err error
+	if *inPrincipal != "" || *inKeytab != "" {
+		acceptor, err = kerberos.NewAcceptor(*inPrincipal, *inKeytab)
+		if err != nil {
+			return err
+		}
+		defer acceptor.Close()
+		resolve = pdprest.AuthenticatedCaller
+	} else {
+		var networks []netip.Prefix
+		for _, item := range strings.Split(*peers, ",") {
+			p, err := netip.ParsePrefix(strings.TrimSpace(item))
+			if err != nil {
+				return fmt.Errorf("trusted proxy: %w", err)
+			}
+			networks = append(networks, p)
+		}
+		resolve, err = pdprest.HeaderCaller(*header, networks)
+		if err != nil {
+			return err
+		}
+	}
+	options := policystore.Options{UseRangerGroups: *rangerGroups, UseOnlyRangerGroups: *onlyGroups, CacheFile: *cache, AuditExcludeUsers: names(*exUsers), AuditExcludeGroups: names(*exGroups), AuditExcludeRoles: names(*exRoles)}
+	if *auditFile != "" {
+		f := os.Stdout
+		if *auditFile != "-" {
+			f, err = os.OpenFile(*auditFile, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0600)
+			if err != nil {
+				return err
+			}
+			defer f.Close()
+		}
+		options.Audit = audit.NewJSONSink(f)
+	}
+	store, err := policystore.NewWithOptions(*service, options)
+	if err != nil {
+		return err
+	}
+	if err := store.RestoreCache(); err != nil {
+		if *policies == "" && *admin == "" {
+			return err
+		}
+		log.Printf("cannot restore policy cache: %v", err)
+	}
+	if *policies != "" || *roles != "" || *tags != "" || *users != "" {
+		if err := store.LoadFiles(*policies, *roles, *tags, *users); err != nil {
+			return err
+		}
+	}
+	if *admin == "" && !store.Ready() {
+		return policystore.ErrNotReady
+	}
+	handler, err := pdprest.New(store, *service, resolve, map[string][]string{*service: names(*delegates)})
+	if err != nil {
+		return err
+	}
+	server := &http.Server{Addr: *listen, Handler: handler, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 60 * time.Second}
+	if acceptor != nil {
+		server.Handler = pdprest.Negotiate(handler, acceptor.Accept)
+	}
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	if *admin != "" {
+		password := ""
+		if *username != "" {
+			password = os.Getenv("RANGER_ADMIN_PASSWORD")
+		}
+		tr, err := adminclient.NewTransport(adminclient.TransportOptions{BaseURL: *admin, CAFile: *ca, Username: *username, Password: password, Keytab: *kt, Principal: *principal, HTTPPrincipal: *spn, Krb5Config: *krb5})
+		if err != nil {
+			return err
+		}
+		client, err := adminclient.New(adminclient.Config{BaseURL: *admin, ServiceName: *service, LegacyEndpoints: *legacy, HTTPClient: &http.Client{Transport: tr}})
+		if err != nil {
+			tr.Close()
+			return err
+		}
+		r := refresher.New(client, store)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			_ = r.Run(runCtx, *interval, func(err error) { log.Printf("snapshot refresh: %v", err) })
+		}()
+		defer func() { cancel(); <-done; tr.Close() }()
+	}
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		<-runCtx.Done()
+		shutdown, stop := context.WithTimeout(context.Background(), 10*time.Second)
+		defer stop()
+		if err := server.Shutdown(shutdown); err != nil {
+			log.Printf("HTTP shutdown: %v", err)
+		}
+	}()
+	log.Printf("serving Ranger authorization for %s on %s", *service, *listen)
+	if *cert != "" {
+		err = server.ListenAndServeTLS(*cert, *key)
+	} else {
+		err = server.ListenAndServe()
+	}
+	cancel()
+	<-stopped
+	if errors.Is(err, http.ErrServerClosed) {
+		return nil
+	}
+	return err
+}
+
+func names(csv string) []string {
+	var result []string
+	for _, s := range strings.Split(csv, ",") {
+		if s = strings.TrimSpace(s); s != "" {
+			result = append(result, s)
+		}
+	}
+	return result
+}
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	if err := run(ctx, os.Args[1:]); err != nil {
+		log.Print(err)
+		os.Exit(1)
+	}
+}

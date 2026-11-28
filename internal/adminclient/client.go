@@ -60,7 +60,9 @@ type Client struct {
 // partial document. Versions belong to the returned document or the caller's
 // previous snapshot, rather than the HTTP response status.
 type Result[T any] struct {
-	Document    *T
+	Document *T
+	// RawJSON is the complete validated 200 body, including fields not exposed by T.
+	RawJSON     []byte
 	NotModified bool
 	StatusCode  int
 }
@@ -77,6 +79,7 @@ func (e *HTTPError) Error() string {
 }
 
 var ErrTagDelta = errors.New("tag deltas require incremental update handling")
+var ErrServiceNotFound = errors.New("Ranger service no longer exists")
 
 func New(config Config) (*Client, error) {
 	base, err := url.Parse(config.BaseURL)
@@ -114,7 +117,13 @@ func New(config Config) (*Client, error) {
 // Policies requests a full ServicePolicies document if its version changed.
 // Pass lastKnownVersion=-1 and lastActivationTime=0 for an initial download.
 func (c *Client) Policies(ctx context.Context, lastKnownVersion, lastActivationTime int64) (Result[snapshot.ServicePolicies], error) {
-	return download(ctx, c, policyEndpoint, lastKnownVersion, lastActivationTime, snapshot.Parse)
+	result, err := download(ctx, c, policyEndpoint, lastKnownVersion, lastActivationTime, snapshot.Parse)
+	var response *HTTPError
+	if errors.As(err, &response) && response.StatusCode == http.StatusNotFound &&
+		strings.HasPrefix(response.Body, `"RANGER_ERROR_SERVICE_NOT_FOUND: ServiceName=`+c.serviceName+`"`) {
+		return result, errors.Join(ErrServiceNotFound, err)
+	}
+	return result, err
 }
 
 func (c *Client) Roles(ctx context.Context, lastKnownVersion, lastActivationTime int64) (Result[model.RangerRoles], error) {
@@ -207,6 +216,7 @@ func download[T any](ctx context.Context, c *Client, endpoint endpoint, version,
 		return result, fmt.Errorf("decode Ranger snapshot: %w", err)
 	}
 	result.Document = document
+	result.RawJSON = body
 	return result, nil
 }
 

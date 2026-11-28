@@ -15,8 +15,9 @@ import (
 // RangerScriptConditionEvaluator uses the first condition value as a JavaScript
 // program. Compilation is reusable, while request state belongs to one runtime.
 type scriptCondition struct {
-	program *goja.Program
-	invert  bool
+	program   *goja.Program
+	needsJSON bool
+	invert    bool
 }
 type conditions []scriptCondition
 
@@ -40,14 +41,14 @@ func compileConditions(raw []model.Condition, s *ServiceSchema) (conditions, err
 		if err != nil {
 			return nil, fmt.Errorf("compile %s: %w", c.Type, err)
 		}
-		result = append(result, scriptCondition{program, reverse})
+		result = append(result, scriptCondition{program: program, needsJSON: jsonVariables.MatchString(source), invert: reverse})
 	}
 	return result, nil
 }
 
 func (c conditions) match(r model.AccessRequest) (bool, error) {
 	for _, script := range c {
-		matched, err := runScript(script.program, r)
+		matched, err := runScript(script, r)
 		if err != nil || matched == script.invert {
 			return false, err
 		}
@@ -77,35 +78,59 @@ func (c *scriptContext) Has(key string) bool                 { _, ok := c.method
 func (c *scriptContext) Delete(key string) bool              { return false }
 func (c *scriptContext) Keys() []string                      { return slices.Sorted(maps.Keys(c.methods)) }
 
-func runScript(program *goja.Program, request model.AccessRequest) (bool, error) {
+func runScript(script scriptCondition, request model.AccessRequest) (bool, error) {
+	value, result, err := runProgram(script.program, request, script.needsJSON)
+	if err != nil {
+		return false, err
+	}
+	if value != nil && value.ExportType() == reflect.TypeFor[bool]() {
+		return value.ToBoolean(), nil
+	}
+	return result, nil
+}
+
+func runProgram(program *goja.Program, request model.AccessRequest, needsJSON bool) (goja.Value, bool, error) {
 	vm := goja.New()
 	result := false
-	inRole := func(role string) bool { return slices.Contains(request.UserRoles, role) }
-	inGroup := func(group string) bool { return slices.Contains(request.UserGroups, group) }
-	ctx := &scriptContext{vm: vm, methods: map[string]goja.Value{
-		"isInRole":  vm.ToValue(inRole),
-		"isInGroup": vm.ToValue(inGroup),
+	ctx := &scriptContext{vm: vm}
+	users := request.UserStore
+	badUsers := users != nil && (users.UserAttrMapping == nil || len(request.UserGroups) > 0 && users.GroupAttrMapping == nil)
+	if badUsers && needsJSON {
+		return nil, false, fmt.Errorf("RangerUserStore has a null attribute mapping required by the script")
+	}
+	initAttributes := func() {
+		if badUsers {
+			ctx.err = fmt.Errorf("RangerUserStore has a null attribute mapping required by the script")
+			panic(vm.NewTypeError(ctx.err.Error()))
+		}
+	}
+	inRole := func(role string) bool { initAttributes(); return slices.Contains(request.UserRoles, role) }
+	inGroup := func(group string) bool { initAttributes(); return slices.Contains(request.UserGroups, group) }
+	ctx.methods = map[string]goja.Value{
+		"isInRole": vm.ToValue(inRole), "isInGroup": vm.ToValue(inGroup),
 		"getUser":   vm.ToValue(func() string { return request.User }),
 		"getResult": vm.ToValue(func() bool { return result }),
 		"setResult": vm.ToValue(func(value bool) { result = value }),
-	}}
+	}
 	bindTagMethods(ctx, request)
-	for name, value := range map[string]any{"ctx": vm.NewDynamicObject(ctx), "IS_IN_ROLE": inRole, "IS_IN_GROUP": inGroup} {
+	globals, err := userAttributeBindings(ctx, request, needsJSON, initAttributes)
+	if err != nil {
+		return nil, false, err
+	}
+	globals["ctx"], globals["IS_IN_ROLE"], globals["IS_IN_GROUP"] = vm.NewDynamicObject(ctx), inRole, inGroup
+	for name, value := range globals {
 		if err := vm.Set(name, value); err != nil {
-			return false, err
+			return nil, false, err
 		}
 	}
 	timer := time.AfterFunc(time.Second, func() { vm.Interrupt("policy script exceeded execution time") })
 	defer timer.Stop()
 	value, err := vm.RunProgram(program)
 	if ctx.err != nil {
-		return false, ctx.err
+		return nil, false, ctx.err
 	}
 	if err != nil {
-		return false, fmt.Errorf("evaluate Ranger script: %w", err)
+		return nil, false, fmt.Errorf("evaluate Ranger script: %w", err)
 	}
-	if value != nil && value.ExportType() == reflect.TypeFor[bool]() {
-		return value.ToBoolean(), nil
-	}
-	return result, nil
+	return value, result, nil
 }

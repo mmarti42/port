@@ -20,7 +20,7 @@ func TestGreenplumAccessCommand(t *testing.T) {
 	}{
 		{"grant", request, true, true},
 		{"explicit deny", strings.Replace(request, "select", "insert", 1), false, true},
-		{"undeclared context", strings.Replace(request, "{", `{"context":{"ignored":true},`, 1), false, false},
+		{"undeclared request field", strings.Replace(request, "{", `{"unknownRequestField":{"ignored":true},`, 1), false, false},
 		{"two requests", request + request, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

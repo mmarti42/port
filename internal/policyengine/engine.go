@@ -13,11 +13,12 @@ import (
 
 // RangerPolicyEngine owns the compiled resource policies for one service.
 type RangerPolicyEngine struct {
-	policies              []*policyevaluator.RangerDefaultPolicyEvaluator
-	tagPolicies           []*policyevaluator.RangerDefaultPolicyEvaluator
-	hasTagRepository      bool
-	schema                *policyevaluator.ServiceSchema
-	userRoles, groupRoles map[string][]string
+	policies            []*policyevaluator.RangerDefaultPolicyEvaluator
+	tagPolicies         []*policyevaluator.RangerDefaultPolicyEvaluator
+	hasTagRepository    bool
+	hasResourcePolicies bool
+	schema              *policyevaluator.ServiceSchema
+	roles               model.RoleMappings
 }
 
 func New(def model.ServiceDef, policies []model.Policy, userRoles, groupRoles map[string][]string) (*RangerPolicyEngine, error) {
@@ -25,8 +26,15 @@ func New(def model.ServiceDef, policies []model.Policy, userRoles, groupRoles ma
 	if err != nil {
 		return nil, err
 	}
-	engine := &RangerPolicyEngine{schema: schema, userRoles: cloneRoles(userRoles), groupRoles: cloneRoles(groupRoles)}
+	engine := &RangerPolicyEngine{schema: schema, roles: model.NewRoleMappings(userRoles, groupRoles), hasResourcePolicies: len(policies) > 0}
 	for _, policy := range policies {
+		switch policy.PolicyType {
+		case model.DataMask, model.RowFilter:
+			continue
+		case 0:
+		default:
+			return nil, fmt.Errorf("unsupported policy type %d", policy.PolicyType)
+		}
 		if policy.IsEnabled != nil && !*policy.IsEnabled {
 			continue
 		}
@@ -40,14 +48,6 @@ func New(def model.ServiceDef, policies []model.Policy, userRoles, groupRoles ma
 	return engine, nil
 }
 
-func cloneRoles(src map[string][]string) map[string][]string {
-	out := make(map[string][]string, len(src))
-	for member, roles := range src {
-		out[member] = slices.Clone(roles)
-	}
-	return out
-}
-
 // Evaluate follows RangerPolicyEngineImpl.evaluatePoliciesForOneAccessTypeNoAudit
 // with the default audit mode and no fallback provider.
 func (e *RangerPolicyEngine) Evaluate(request model.AccessRequest) (model.AccessResult, error) {
@@ -59,16 +59,7 @@ func (e *RangerPolicyEngine) EvaluateWithTags(request model.AccessRequest, tags 
 	if err := e.schema.ValidateRequest(request); err != nil {
 		return model.AccessResult{}, err
 	}
-	if len(request.UserRoles) == 0 {
-		// RangerAuthContext always includes roles assigned to the public group.
-		request.UserRoles = slices.Clone(e.groupRoles["public"])
-		if request.User != "" {
-			request.UserRoles = append(request.UserRoles, e.userRoles[request.User]...)
-		}
-		for _, group := range request.UserGroups {
-			request.UserRoles = append(request.UserRoles, e.groupRoles[group]...)
-		}
-	}
+	request = e.roles.Resolve(request)
 	request.AccessType = strings.ToLower(request.AccessType)
 	request.Tags = tags
 	request.CurrentTag = nil
@@ -85,7 +76,7 @@ func (e *RangerPolicyEngine) EvaluateWithTags(request model.AccessRequest, tags 
 	if err != nil {
 		return model.AccessResult{}, err
 	}
-	if len(e.policies) == 0 {
+	if !e.hasResourcePolicies {
 		if !e.hasTagRepository {
 			result.IsAudited = true
 		}

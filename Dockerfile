@@ -12,9 +12,18 @@ FROM scratch AS native
 COPY --from=build /check-access /check-access
 ENTRYPOINT ["/check-access"]
 
+FROM build AS pdp-build
+RUN apk add --no-cache gcc musl-dev pkgconf krb5-dev \
+    && CGO_ENABLED=1 go build -tags mitgss -trimpath -o /ranger-pdp ./cmd/ranger-pdp
+
+FROM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f AS pdp
+RUN apk add --no-cache ca-certificates krb5-libs
+COPY --from=pdp-build /ranger-pdp /ranger-pdp
+ENTRYPOINT ["/ranger-pdp"]
+
 FROM oracle-image AS parity
 COPY --from=build /parity /usr/local/bin/compare-ranger
 COPY testdata/apache/ /fixtures/
 COPY testdata/greenplum/ /fixtures/
 RUN mkdir -p /results
-ENTRYPOINT ["/bin/sh", "-ec", "ranger-oracle && exec compare-ranger -oracle /results/java.json -tag-fixture /fixtures/contextenricher/test_tagenricher_hive.json /fixtures/*.json"]
+ENTRYPOINT ["/bin/sh", "-ec", "ranger-oracle && exec compare-ranger -oracle /results/java.json -tag-fixture /fixtures/contextenricher/test_tagenricher_hive.json -acl-fixture /fixtures/acl/cases.json /fixtures/*.json /fixtures/zones/greenplum_zones.json"]

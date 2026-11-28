@@ -1,0 +1,111 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+
+	"github.com/mmarti42/port/internal/model"
+)
+
+type observation struct {
+	model.TransformResult
+	info                       map[string]*string
+	maskEnabled, filterEnabled bool
+}
+
+func (o *observation) readTransform(row oracleRow) error {
+	if row.Kind != model.DataMask && row.Kind != model.RowFilter {
+		return fmt.Errorf("unknown policyType %d", row.Kind)
+	}
+	if row.MaskEnabled == nil || row.FilterEnabled == nil {
+		return fmt.Errorf("missing transform enabled flags")
+	}
+	o.maskEnabled, o.filterEnabled = *row.MaskEnabled, *row.FilterEnabled
+	for _, field := range []struct {
+		name string
+		raw  json.RawMessage
+		out  any
+	}{
+		{"maskType", row.MaskType, &o.MaskType}, {"maskCondition", row.MaskCondition, &o.MaskCondition},
+		{"maskValue", row.MaskValue, &o.MaskValue}, {"filterExpr", row.FilterExpr, &o.FilterExpr},
+		{"additionalInfo", row.AdditionalInfo, &o.info},
+	} {
+		if len(field.raw) == 0 {
+			return fmt.Errorf("missing Java %s", field.name)
+		}
+		if err := json.Unmarshal(field.raw, field.out); err != nil {
+			return fmt.Errorf("%s: %w", field.name, err)
+		}
+	}
+	return nil
+}
+
+func compareResult(w io.Writer, k key, wanted expected, ref observation, got model.TransformResult) (int, error) {
+	n := 0
+	if wanted.Allowed != nil {
+		n += checkField(w, k, "fixture/Java allowed", *wanted.Allowed, ref.IsAllowed)
+	}
+	if wanted.Audited != nil {
+		n += checkField(w, k, "fixture/Java audited", *wanted.Audited, ref.IsAudited)
+	}
+	if wanted.Determined != nil {
+		n += checkField(w, k, "fixture/Java determined", *wanted.Determined, ref.IsAccessDetermined)
+	}
+	if wanted.PolicyID != nil {
+		n += checkField(w, k, "fixture/Java policyId", *wanted.PolicyID, ref.PolicyID)
+	}
+	if wanted.PolicyVersion != nil {
+		var version *int64
+		if err := json.Unmarshal(wanted.PolicyVersion, &version); err != nil {
+			return n, fmt.Errorf("%v expected policyVersion: %w", k, err)
+		}
+		n += checkField(w, k, "fixture/Java policyVersion", nullable(version), nullable(ref.PolicyVersion))
+	}
+	n += checkField(w, k, "determined", ref.IsAccessDetermined, got.IsAccessDetermined)
+	n += checkField(w, k, "allowed", ref.IsAllowed, got.IsAllowed)
+	n += checkField(w, k, "audited", ref.IsAudited, got.IsAudited)
+	n += checkField(w, k, "policyId", ref.PolicyID, got.PolicyID)
+	n += checkField(w, k, "policyVersion", nullable(ref.PolicyVersion), nullable(got.PolicyVersion))
+	if k.Kind == 0 {
+		return n, nil
+	}
+	for key, v := range wanted.AdditionalInfo {
+		actual, ok := transformField(ref.TransformResult, key)
+		if !ok {
+			return n, fmt.Errorf("%v: unknown fixture additionalInfo key %q", k, key)
+		}
+		n += checkField(w, k, "fixture/Java additionalInfo."+key, nullable(v), nullable(actual))
+	}
+	// Apache's fixture calls the optional value "maskValue" in some null
+	// examples, while the Java additionalInfo map uses "maskedValue".
+	for key, v := range ref.info {
+		actual, ok := transformField(got, key)
+		if !ok {
+			return n, fmt.Errorf("%v: unmapped Java additionalInfo key %q", k, key)
+		}
+		n += checkField(w, k, "additionalInfo."+key, nullable(v), nullable(actual))
+	}
+	n += checkField(w, k, "maskType", nullable(ref.MaskType), nullable(got.MaskType))
+	n += checkField(w, k, "maskCondition", nullable(ref.MaskCondition), nullable(got.MaskCondition))
+	n += checkField(w, k, "maskValue", nullable(ref.MaskValue), nullable(got.MaskValue))
+	n += checkField(w, k, "filterExpr", nullable(ref.FilterExpr), nullable(got.FilterExpr))
+	n += checkField(w, k, "maskEnabled", ref.maskEnabled, maskEnabled(got))
+	n += checkField(w, k, "rowFilterEnabled", ref.filterEnabled, got.FilterExpr != nil && *got.FilterExpr != "")
+	return n, nil
+}
+
+func transformField(result model.TransformResult, name string) (*string, bool) {
+	switch name {
+	case "maskType":
+		return result.MaskType, true
+	case "maskCondition":
+		return result.MaskCondition, true
+	case "maskedValue", "maskValue":
+		return result.MaskValue, true
+	case "filterExpr":
+		return result.FilterExpr, true
+	default:
+		return nil, false
+	}
+}

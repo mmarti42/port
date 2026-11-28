@@ -30,6 +30,17 @@ type Filters struct{ rules []filter }
 
 func (f Filters) HasFilters() bool { return len(f.rules) != 0 }
 
+// ValidateResources lets the snapshot installer apply its script checks to the
+// same decoded resources used by each audit rule.
+func (f Filters) ValidateResources(check func(map[string]model.PolicyResource) error) error {
+	for i, rule := range f.rules {
+		if err := check(rule.Resources); err != nil {
+			return fmt.Errorf("%s[%d]: %w", ConfigKey, i, err)
+		}
+	}
+	return nil
+}
+
 func Compile(def model.ServiceDef, config map[string]*string) (Filters, error) {
 	var ret Filters
 	value := config[ConfigKey]

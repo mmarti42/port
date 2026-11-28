@@ -7,42 +7,67 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/mmarti42/port/internal/audit"
 	"github.com/mmarti42/port/internal/auditfilter"
 	"github.com/mmarti42/port/internal/model"
-	"github.com/mmarti42/port/internal/policyengine"
+	"github.com/mmarti42/port/internal/resourceacl"
 	"github.com/mmarti42/port/internal/snapshot"
 	"github.com/mmarti42/port/internal/tagenricher"
+	"github.com/mmarti42/port/internal/transformpolicy"
 )
 
 var ErrNotReady = errors.New("no policy snapshot installed")
 
 type Store struct {
 	service string
+	options Options
 	writer  sync.Mutex
 	active  atomic.Pointer[generation]
 }
 
 type generation struct {
-	engine          *policyengine.RangerPolicyEngine
+	cached          cachedDocuments
+	options         Options
+	zones           *zoneRepositories
+	acls            map[string]*resourceacl.Repository
 	policyVersion   *int64
 	roles           *model.RoleIndex
 	roleVersion     *int64
 	policySource    *snapshot.ServicePolicies
 	tagSource       *model.ServiceTags
+	userSource      *model.RangerUserStore
 	enricher        *tagenricher.Enricher
 	audit, tagAudit auditfilter.Filters
+	auditExclusions audit.Exclusions
 }
 
 func New(serviceName string) (*Store, error) {
+	return NewWithOptions(serviceName, Options{})
+}
+
+// Options correspond to the plugin flags .use.rangerGroups and .use.only.rangerGroups.
+type Options struct {
+	Audit                                                    audit.Sink
+	AuditAppType                                             string
+	AuditExcludeUsers, AuditExcludeGroups, AuditExcludeRoles []string
+	UseRangerGroups, UseOnlyRangerGroups                     bool
+	CacheFile                                                string
+}
+
+func NewWithOptions(serviceName string, options Options) (*Store, error) {
 	if strings.TrimSpace(serviceName) == "" {
 		return nil, errors.New("expected a Greenplum service name")
 	}
-	return &Store{service: serviceName}, nil
+	options.AuditExcludeUsers = slices.Clone(options.AuditExcludeUsers)
+	options.AuditExcludeGroups = slices.Clone(options.AuditExcludeGroups)
+	options.AuditExcludeRoles = slices.Clone(options.AuditExcludeRoles)
+	return &Store{service: serviceName, options: options}, nil
 }
 
 // Install publishes both documents after successful validation and compilation.
@@ -54,18 +79,22 @@ func (s *Store) Install(policiesJSON, rolesJSON []byte) error {
 
 // Documents carries full downloads. Nil retains an installed component after a 304.
 type Documents struct {
-	Policies, Roles, Tags []byte
+	Policies, Roles, Tags, UserStore []byte
 }
 
 func (s *Store) InstallDocuments(input Documents) error {
 	s.writer.Lock()
 	defer s.writer.Unlock()
+	return s.installLocked(input, false)
+}
 
-	next := &generation{}
+func (s *Store) installLocked(input Documents, restoring bool) error {
+	next := &generation{options: s.options}
 	previous := s.active.Load()
 	if previous != nil {
 		next.roles, next.roleVersion = previous.roles, previous.roleVersion
 		next.tagSource = previous.tagSource
+		next.userSource = previous.userSource
 	}
 	var err error
 	var doc *snapshot.ServicePolicies
@@ -83,6 +112,7 @@ func (s *Store) InstallDocuments(input Documents) error {
 		return err
 	}
 	next.policySource, next.policyVersion = doc, doc.PolicyVersion
+	next.auditExclusions = audit.NewExclusions(doc.ServiceConfig, s.options.AuditExcludeUsers, s.options.AuditExcludeGroups, s.options.AuditExcludeRoles)
 	if previous != nil {
 		if err := checkVersion("policy", doc.PolicyVersion, previous.policyVersion); err != nil {
 			return err
@@ -119,15 +149,17 @@ func (s *Store) InstallDocuments(input Documents) error {
 		}
 		next.tagSource = tags
 	}
-	policies := make([]model.Policy, 0, len(doc.Policies))
-	for _, policy := range doc.Policies {
-		if policy.IsEnabled != nil && !*policy.IsEnabled {
-			continue
+	if input.UserStore != nil {
+		users, err := model.ParseRangerUserStore(input.UserStore)
+		if err != nil {
+			return err
 		}
-		if err := validatePolicy(policy, next.roles != nil, s.service, doc.ServiceDef.ServiceDef); err != nil {
-			return fmt.Errorf("policy %d (%s): %w", policy.ID, policy.Name, err)
+		if next.userSource != nil {
+			if err := checkVersion("user store", users.UserStoreVersion, next.userSource.UserStoreVersion); err != nil {
+				return err
+			}
 		}
-		policies = append(policies, policy.Policy)
+		next.userSource = users
 	}
 	// AbstractServiceStore uses this capability when preparing the service
 	// definition. The actual tag-policy repository is validated separately.
@@ -136,11 +168,11 @@ func (s *Store) InstallDocuments(input Documents) error {
 	delete(def.Options, "enableTagBasedPolicies")
 	// An inline ServiceTags document is the offline counterpart of the tag
 	// retriever. Other enrichers must still be handled by their own implementation.
-	def.ContextEnrichers, err = consumeTagEnricher(def.ContextEnrichers)
+	def.ContextEnrichers, err = consumeSnapshotEnrichers(def.ContextEnrichers)
 	if err != nil {
 		return err
 	}
-	next.audit, err = auditfilter.Compile(def, doc.ServiceConfig)
+	next.audit, err = compileAuditFilters(def, doc.ServiceConfig, next.roles != nil)
 	if err != nil {
 		return err
 	}
@@ -157,48 +189,56 @@ func (s *Store) InstallDocuments(input Documents) error {
 		if err := validateServiceConfig(tagRepo.ServiceConfig); err != nil {
 			return err
 		}
-		next.tagAudit, err = auditfilter.Compile(tagRepo.ServiceDef.ServiceDef, tagRepo.ServiceConfig)
+		next.tagAudit, err = compileAuditFilters(tagRepo.ServiceDef.ServiceDef, tagRepo.ServiceConfig, next.roles != nil)
 		if err != nil {
 			return err
 		}
-		var tagPolicies []model.Policy
-		for _, policy := range tagRepo.Policies {
-			if policy.IsEnabled != nil && !*policy.IsEnabled {
-				continue
-			}
-			relevant, keep := policyengine.NormalizeTagPolicy(policy.Policy, def.Name)
-			if !keep {
-				continue
-			}
-			selected := policy
-			selected.Policy = relevant
-			if err := validatePolicy(selected, next.roles != nil, tagRepo.ServiceName, tagRepo.ServiceDef.ServiceDef); err != nil {
-				return fmt.Errorf("tag policy %d (%s): %w", policy.ID, policy.Name, err)
-			}
-			tagPolicies = append(tagPolicies, policy.Policy)
-		}
-		if next.tagSource == nil && (len(tagPolicies) > 0 || next.tagAudit.HasFilters()) {
-			return errors.New("a full ServiceTags snapshot is required for tagPolicies on initial load")
-		}
-		next.engine, err = policyengine.NewWithTags(def, policies, nil, nil, tagRepo.ServiceDef.ServiceDef, tagPolicies)
-	} else {
-		next.engine, err = policyengine.New(def, policies, nil, nil)
 	}
+	var needsTags bool
+	next.zones, needsTags, err = s.compileZoneRepositories(def, doc, next.roles != nil)
 	if err != nil {
 		return err
+	}
+	next.acls, err = compileACLRepositories(def, doc, next.zones.matcher)
+	if err != nil {
+		return err
+	}
+	if next.tagSource == nil && (needsTags || next.tagAudit.HasFilters()) {
+		return errors.New("a full ServiceTags snapshot is required for tagPolicies on initial load")
+	}
+	if s.options.CacheFile != "" {
+		if previous != nil {
+			next.cached = previous.cached
+		}
+		next.cached.merge(input)
+		if !restoring {
+			if err := saveCache(s.options.CacheFile, s.service, next.cached); err != nil {
+				return err
+			}
+		}
 	}
 	s.active.Store(next)
 	return nil
 }
 
-func consumeTagEnricher(definitions []json.RawMessage) ([]json.RawMessage, error) {
+func compileAuditFilters(def model.ServiceDef, config map[string]*string, haveRoles bool) (auditfilter.Filters, error) {
+	filters, err := auditfilter.Compile(def, config)
+	if err == nil {
+		err = filters.ValidateResources(func(resources map[string]model.PolicyResource) error {
+			return validateResourceExpressions(resources, def, haveRoles)
+		})
+	}
+	return filters, err
+}
+
+func consumeSnapshotEnrichers(definitions []json.RawMessage) ([]json.RawMessage, error) {
 	var remaining []json.RawMessage
 	for _, raw := range definitions {
 		var def struct{ Enricher string }
 		if err := json.Unmarshal(raw, &def); err != nil {
 			return nil, err
 		}
-		if def.Enricher != "org.apache.ranger.plugin.contextenricher.RangerTagEnricher" {
+		if def.Enricher != "org.apache.ranger.plugin.contextenricher.RangerTagEnricher" && def.Enricher != "org.apache.ranger.plugin.contextenricher.RangerUserStoreEnricher" {
 			remaining = append(remaining, raw)
 		}
 	}
@@ -224,8 +264,6 @@ func (s *Store) validateSnapshot(doc *snapshot.ServicePolicies) error {
 		return fmt.Errorf("snapshot serviceName %q does not match %q", doc.ServiceName, s.service)
 	case doc.ServiceDef.Name != "greenplum":
 		return fmt.Errorf("expected Greenplum service type, received %q", doc.ServiceDef.Name)
-	case len(doc.SecurityZones) != 0:
-		return errors.New("securityZones require zone-aware policy selection")
 	case doc.AuditMode != nil && *doc.AuditMode != snapshot.AuditDefault && *doc.AuditMode != "audit-all" && *doc.AuditMode != "audit-none":
 		return fmt.Errorf("unsupported auditMode %q", *doc.AuditMode)
 	}
@@ -238,7 +276,7 @@ func (s *Store) validateSnapshot(doc *snapshot.ServicePolicies) error {
 func validateServiceConfig(config map[string]*string) error {
 	for key, value := range config {
 		switch key {
-		case "policy.download.auth.users", "ranger.plugins.conf.mapping.regex.separator", auditfilter.ConfigKey:
+		case "policy.download.auth.users", "ranger.plugins.conf.mapping.regex.separator", auditfilter.ConfigKey, audit.ExcludeUsers, audit.ExcludeGroups, audit.ExcludeRoles:
 			continue
 		case "ranger.plugins.conf.ldap.username.caseconversion", "ranger.plugins.conf.ldap.groupname.caseconversion":
 			if value == nil || *value == "none" {
@@ -262,17 +300,34 @@ func validatePolicy(p snapshot.Policy, haveRoles bool, service string, def model
 		return fmt.Errorf("unsupported policy serviceType %q", *p.ServiceType)
 	}
 	var extra struct {
-		Options              map[string]json.RawMessage `json:"options"`
-		DataMaskPolicyItems  []json.RawMessage          `json:"dataMaskPolicyItems"`
-		RowFilterPolicyItems []json.RawMessage          `json:"rowFilterPolicyItems"`
+		Options map[string]json.RawMessage `json:"options"`
 	}
 	if err := json.Unmarshal(p.OriginalJSON(), &extra); err != nil {
 		return err
 	}
-	if len(extra.Options) != 0 || len(extra.DataMaskPolicyItems) != 0 || len(extra.RowFilterPolicyItems) != 0 {
-		return errors.New("policy options, data masks, and row filters are unsupported")
+	if len(extra.Options) != 0 {
+		return errors.New("unsupported policy options")
+	}
+	if p.PolicyType != model.DataMask && len(p.DataMaskPolicyItems) > 0 {
+		return errors.New("data masks on a non-DATAMASK policy")
+	}
+	if p.PolicyType != model.RowFilter && len(p.RowFilterPolicyItems) > 0 {
+		return errors.New("row filter items on a non-ROWFILTER policy")
+	}
+	if p.PolicyType < 0 || p.PolicyType > model.RowFilter {
+		return fmt.Errorf("unknown policy type %d", p.PolicyType)
+	}
+	resourceDef := def
+	if p.PolicyType == model.DataMask && def.DataMaskDef != nil {
+		resourceDef = transformpolicy.MergeServiceDef(def, *def.DataMaskDef)
+	}
+	if p.PolicyType == model.RowFilter && def.RowFilterDef != nil {
+		resourceDef = transformpolicy.MergeServiceDef(def, *def.RowFilterDef)
 	}
 	for _, fields := range append([]map[string]model.PolicyResource{p.Resources}, p.AdditionalResources...) {
+		if err := validateResourceExpressions(fields, resourceDef, haveRoles); err != nil {
+			return err
+		}
 		for key, resource := range fields {
 			if resource.IsRecursive {
 				return fmt.Errorf("recursive resource %q is unsupported", key)
@@ -282,7 +337,29 @@ func validatePolicy(p snapshot.Policy, haveRoles bool, service string, def model
 	if err := validateConditions(p.Conditions, haveRoles, def); err != nil {
 		return err
 	}
-	for _, items := range [][]model.PolicyItem{p.PolicyItems, p.DenyPolicyItems, p.AllowExceptions, p.DenyExceptions} {
+	itemsByKind := [][]model.PolicyItem{p.PolicyItems, p.DenyPolicyItems, p.AllowExceptions, p.DenyExceptions}
+	for _, typed := range [][]model.TransformItem{p.DataMaskPolicyItems, p.RowFilterPolicyItems} {
+		var items []model.PolicyItem
+		for _, it := range typed {
+			items = append(items, it.PolicyItem)
+			var values []*string
+			if info := it.DataMaskInfo; info != nil && p.PolicyType == model.DataMask {
+				values = []*string{info.ValueExpr, info.ConditionExpr}
+			}
+			if info := it.RowFilterInfo; info != nil && p.PolicyType == model.RowFilter {
+				values = []*string{info.FilterExpr}
+			}
+			for _, v := range values {
+				if v != nil {
+					if err := validateRequestExpressions(*v, haveRoles); err != nil {
+						return err
+					}
+				}
+			}
+		}
+		itemsByKind = append(itemsByKind, items)
+	}
+	for _, items := range itemsByKind {
 		for _, item := range items {
 			if len(item.Roles) != 0 && !haveRoles {
 				return errors.New("a role snapshot is required for role membership")
@@ -298,31 +375,142 @@ func validatePolicy(p snapshot.Policy, haveRoles bool, service string, def model
 // Evaluate derives roles from the installed snapshot and uses groups supplied
 // by the trusted Greenplum caller. An error never carries a permitted result.
 func (s *Store) Evaluate(req model.AccessRequest) (model.AccessResult, error) {
-	state := s.active.Load()
-	if state == nil {
+	return s.View().Evaluate(req)
+}
+
+// View pins one installed generation for all access, masking and row-filter
+// checks in a compound request, including checks on different subresources.
+type View struct {
+	auditGroup     *audit.Group
+	state          *generation
+	delegatedRoles []string
+}
+
+func (s *Store) View() View { return View{state: s.active.Load()} }
+
+// WithDelegatedRoles is used after the PDP REST layer has authenticated a
+// principal allowed to supply another user's Ranger roles.
+func (v View) WithDelegatedRoles(roles []string) View {
+	v.delegatedRoles = slices.Clone(roles)
+	return v
+}
+
+func (s *Store) Ready() bool { return s.active.Load() != nil }
+
+// Uninstall handles ServiceNotFound from Ranger Admin. Existing pinned views
+// finish their requests and subsequent requests receive ErrNotReady.
+func (s *Store) Uninstall() error {
+	s.writer.Lock()
+	defer s.writer.Unlock()
+	s.active.Store(nil)
+	if s.options.CacheFile != "" {
+		return saveCache(s.options.CacheFile, s.service, cachedDocuments{})
+	}
+	return nil
+}
+
+// Versions reports the installed component versions for conditional downloads.
+// A missing version uses Ranger's initial value of -1.
+type Versions struct{ Policies, Roles, Tags, UserStore int64 }
+
+func (s *Store) Versions() Versions {
+	v := Versions{-1, -1, -1, -1}
+	if g := s.active.Load(); g != nil {
+		if g.policyVersion != nil {
+			v.Policies = *g.policyVersion
+		}
+		if g.roleVersion != nil {
+			v.Roles = *g.roleVersion
+		}
+		if g.tagSource != nil && g.tagSource.TagVersion != nil {
+			v.Tags = *g.tagSource.TagVersion
+		}
+		if g.userSource != nil && g.userSource.UserStoreVersion != nil {
+			v.UserStore = *g.userSource.UserStoreVersion
+		}
+	}
+	return v
+}
+
+func (v View) Evaluate(req model.AccessRequest) (model.AccessResult, error) {
+	if v.state == nil {
 		return model.AccessResult{}, ErrNotReady
 	}
-	if len(req.UserRoles) != 0 {
-		return model.AccessResult{}, errors.New("userRoles are determined by the installed Ranger roles snapshot")
+	req, err := v.prepare(req)
+	if err != nil {
+		return model.AccessResult{}, err
 	}
-	if state.roles != nil {
+	result, zone, err := v.state.zones.evaluate(req, req.Tags)
+	if err != nil {
+		return model.AccessResult{}, err
+	}
+	result, err = v.state.applyAudit(req, v.state.initialAudit(req, result))
+	if err == nil {
+		v.recordAudit(req, result, zone)
+	}
+	return result, err
+}
+
+func (s *Store) EvaluateTransform(req model.AccessRequest, kind int) (model.TransformResult, error) {
+	return s.View().EvaluateTransform(req, kind)
+}
+
+func (v View) EvaluateTransform(req model.AccessRequest, kind int) (model.TransformResult, error) {
+	if v.state == nil {
+		return model.TransformResult{}, ErrNotReady
+	}
+	req, err := v.prepare(req)
+	if err != nil {
+		return model.TransformResult{}, err
+	}
+	result, zone, err := v.state.zones.evaluateTransform(req, kind)
+	if err != nil {
+		return model.TransformResult{}, err
+	}
+	// The typed base-plugin entry points deliver to the handler before their
+	// final evaluateAuditPolicies call. ACCESS delivers afterwards.
+	result.AccessResult = v.state.initialAudit(req, result.AccessResult)
+	v.recordAudit(req, result.AccessResult, zone)
+	result.AccessResult, err = v.state.applyAudit(req, result.AccessResult)
+	if err != nil {
+		return model.TransformResult{}, err
+	}
+	return result, nil
+}
+
+func (v View) prepare(req model.AccessRequest) (model.AccessRequest, error) {
+	state := v.state
+	if len(req.UserRoles) != 0 {
+		return req, errors.New("userRoles are determined by the installed Ranger roles snapshot")
+	}
+	req.UserStore = state.userSource
+	if state.options.UseRangerGroups && state.userSource != nil {
+		groups := state.userSource.UserGroupMapping[req.User]
+		if state.options.UseOnlyRangerGroups {
+			req.UserGroups = slices.Clone(groups)
+		} else if len(groups) > 0 {
+			combined := append(slices.Clone(req.UserGroups), groups...)
+			slices.Sort(combined)
+			req.UserGroups = slices.Compact(combined)
+		}
+	}
+	if len(v.delegatedRoles) > 0 {
+		req.UserRoles = v.delegatedRoles
+	} else if state.roles != nil {
 		req.UserRoles = state.roles.RolesForUserAndGroups(req.User, req.UserGroups)
 	}
 	if req.AccessTime == nil {
 		req.AccessTime = &model.AccessTime{Time: time.Now()}
 	}
-	var tags []model.TagForEval
+	req.Tags, req.CurrentTag = nil, nil
 	var err error
 	if state.enricher != nil {
-		tags, err = state.enricher.Enrich(req)
-		if err != nil {
-			return model.AccessResult{}, err
-		}
+		req.Tags, err = state.enricher.Enrich(req)
 	}
-	result, err := state.engine.EvaluateWithTags(req, tags)
-	if err != nil {
-		return model.AccessResult{}, err
-	}
+	return req, err
+}
+
+func (state *generation) initialAudit(req model.AccessRequest, result model.AccessResult) model.AccessResult {
 	if mode := state.policySource.AuditMode; mode != nil {
 		switch *mode {
 		case "audit-all":
@@ -331,7 +519,14 @@ func (s *Store) Evaluate(req model.AccessRequest) (model.AccessResult, error) {
 			result.IsAudited = false
 		}
 	}
-	override, err := state.tagAudit.Tags(req, result, tags)
+	if state.auditExclusions.Matches(req) {
+		result.IsAudited = false
+	}
+	return result
+}
+
+func (state *generation) applyAudit(req model.AccessRequest, result model.AccessResult) (model.AccessResult, error) {
+	override, err := state.tagAudit.Tags(req, result, req.Tags)
 	if err == nil && override == nil {
 		override, err = state.audit.Resource(req, result)
 	}
