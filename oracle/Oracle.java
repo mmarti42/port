@@ -175,6 +175,7 @@ public final class Oracle {
         runSuite(org.apache.ranger.authz.embedded.TagAdminRefreshOracle.class, "conditionalTagDownloads");
         runSuite(org.apache.ranger.authz.embedded.TypedDefinitionOracle.class, "liveAndRestored");
         runSuite(org.apache.ranger.authz.embedded.TypedObligationsOracle.class, "publicResultsAcrossRefreshAndRestore");
+        runSuite(org.apache.ranger.authz.embedded.ValidTypedTreeOracle.class, "reloadValidResourceHierarchies");
         runSuite(org.apache.ranger.authz.embedded.AuthorizationOracle.class, "releaseEmbeddedTests");
         runSuite(org.apache.ranger.authz.embedded.AuthorizationOracle.class, "authorizationResponses");
         runSuite(org.apache.ranger.authz.embedded.AuthorizationOracle.class, "evalPolicyProfile");

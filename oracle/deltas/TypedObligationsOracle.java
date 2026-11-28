@@ -66,13 +66,18 @@ public final class TypedObligationsOracle {
         return rows;
     }
 
-    private static ObjectNode fromCache(PolicyRefresher cache, ServicePolicies doc, Properties config,
-                                        Validator validator, JsonNode suite) throws Exception {
+    static ServicePolicies reloadPolicyCache(PolicyRefresher cache, ServicePolicies doc) throws Exception {
         cache.saveToCache(doc);
         var read = PolicyRefresher.class.getDeclaredMethod("loadFromCache");
         read.setAccessible(true);
         var restored = (ServicePolicies) read.invoke(cache);
         assertNotNull("PolicyRefresher.loadFromCache", restored);
+        return restored;
+    }
+
+    private static ObjectNode fromCache(PolicyRefresher cache, ServicePolicies doc, Properties config,
+                                        Validator validator, JsonNode suite) throws Exception {
+        var restored = reloadPolicyCache(cache, doc);
         var fresh = new RangerAuthzPlugin("greenplum", SERVICE, "greenplum", config);
         try {
             fresh.getPlugin().setPolicies(restored);

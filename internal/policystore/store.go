@@ -417,7 +417,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 	if err != nil {
 		return fmt.Errorf("serviceConfig request processor: %w", err)
 	}
-	next.resourceTemplates = buildResourceTemplates(def)
+	next.resourceTemplates = resourceTemplatesAfterUpdate(def, previous)
 	if s.options.CacheFile != "" {
 		if previous != nil {
 			next.cached = previous.cached

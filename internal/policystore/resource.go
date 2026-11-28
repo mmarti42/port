@@ -3,12 +3,14 @@ package policystore
 import (
 	"errors"
 	"fmt"
-	"github.com/mmarti42/port/internal/jtext"
+	"maps"
 	"slices"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/mmarti42/port/internal/jtext"
 	"github.com/mmarti42/port/internal/model"
+	"github.com/mmarti42/port/internal/transformpolicy"
 )
 
 // buildResourceTemplates runs after hierarchy validation. RangerServiceDefHelper
@@ -34,6 +36,45 @@ func buildResourceTemplates(def model.ServiceDef) map[string][]string {
 		templates[kind] = strings.Split(strings.Join(path, sep), "/")
 	}
 	return templates
+}
+
+// RangerAuthzPlugin updates parsers by name. A resource type retired during a
+// live plugin's lifetime keeps its parser. Its policies come from the current
+// generation, and starting a new plugin reconstructs only the current names.
+func resourceTemplatesAfterUpdate(def model.ServiceDef, previous *generation) map[string][]string {
+	current := buildResourceTemplates(def)
+	if previous == nil {
+		return current
+	}
+	for name := range previous.resourceTemplates {
+		if _, present := current[name]; !present {
+			if reusableResourceGraphs(def) && reusableResourceGraphs(previous.policySource.ServiceDef.ServiceDef) {
+				result := maps.Clone(previous.resourceTemplates)
+				maps.Copy(result, current)
+				return result
+			}
+			break
+		}
+	}
+	return current
+}
+
+// A graph with an explicitly non-leaf terminal resource is invalid in Ranger.
+// Only carry retired parsers between valid resource hierarchies.
+func reusableResourceGraphs(def model.ServiceDef) bool {
+	for _, kind := range []int{0, model.DataMask, model.RowFilter} {
+		resources := transformpolicy.DefinitionForPolicyType(def, kind).Resources
+		parents := make(map[string]bool, len(resources))
+		for _, resource := range resources {
+			parents[resource.Parent] = true
+		}
+		for _, resource := range resources {
+			if !parents[resource.Name] && resource.IsValidLeaf != nil && !*resource.IsValidLeaf {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // Resource parses RangerResourceNameParser's type:parent/child form.

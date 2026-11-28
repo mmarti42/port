@@ -3289,6 +3289,17 @@
     "reference": "oracle/deltas/TypedObligationsOracle.java",
     "commandRefs": ["stock-typed-java", "full-parity"]
   },
+  "validTypedTreeComparison": {
+    "validServiceDefinitions": 3,
+    "resourceNamesPerGeneration": 5,
+    "responsesAuthorizeAndPermissions": 60,
+    "additionalHeldViewResponsesInGo": 30,
+    "java": "oracle/deltas/ValidTypedTreeOracle.java",
+    "go": "internal/authz/valid_typed_trees_test.go",
+    "reference": "testdata/greenplum/embedded/valid-typed-tree-results.json",
+    "details": "testdata/greenplum/embedded/valid-typed-trees.md",
+    "commandRefs": ["full-parity"]
+  },
   "plainIdentifierComparison": {
     "originalAclFixture": "testdata/apache/policyengine/test_aclprovider_mask_filter.json",
     "registeredPublicAclResources": 12,

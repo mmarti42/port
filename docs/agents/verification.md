@@ -6,6 +6,8 @@
 
 ## Команды
 
+Переходы между тремя валидными схемами Greenplum проверяет `docker compose run --rm dev go test ./internal/authz -run TestValidTypedResourceTrees`. В общем Java-прогоне `ValidTypedTreeOracle` проверяет работу того же экземпляра Ranger и загрузку нового экземпляра из его кеша. [Определения и наблюдения](../../testdata/greenplum/embedded/valid-typed-trees.md)
+
 Для масок и фильтров отдельный Docker-прогон выполняет пять исходных методов Ranger. Общий `parity` сравнивает также полный ответ, низкоуровневые данные маски и фильтра при четырёх состояниях снимка. Проверяются 12 ранее взятых представлений политик. [Команды и сценарий](../../testdata/greenplum/embedded/typed-results.md)
 
 Короткие имена поясов JDK для JS-методов проверяет `docker compose run --rm dev go test ./internal/policyevaluator -run TestScriptTimeZone`. В `parity` четыре публичные Greenplum-политики проверяют `Before`, `After` и `Between` зимой и летом, со смещением и на соседних миллисекундах. [Политики](../../testdata/greenplum/embedded/script-time-zones.json)

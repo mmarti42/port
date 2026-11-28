@@ -1,0 +1,71 @@
+{
+  "queries": [{"name":"table","rrn":"table:lab/public/orders"},{"name":"column","rrn":"column:lab/public/orders/total"},{"name":"original sequence","rrn":"sequence:lab/public/ids"},{"name":"new view","rrn":"view:lab/public/report"},{"name":"moved sequence","rrn":"sequence:lab/ids"}],
+  "versions": [
+    {
+      "serviceName":"gp_graph","serviceId":400,"policyVersion":1,
+      "serviceDef": {
+        "id": 400,
+        "name": "greenplum",
+        "updateTime": "2026-04-01T00:00:00Z",
+        "resources": [{"itemId":1,"name":"database","type":"string","level":10,"isValidLeaf":false},{"itemId":2,"name":"schema","parent":"database","type":"string","level":20,"isValidLeaf":false},{"itemId":3,"name":"table","parent":"schema","type":"string","level":30,"isValidLeaf":true},{"itemId":4,"name":"column","parent":"table","type":"string","level":40,"isValidLeaf":true},{"itemId":5,"name":"sequence","parent":"schema","type":"string","level":50,"isValidLeaf":true}],
+        "accessTypes": [{"itemId":1,"name":"select"}],
+        "dataMaskDef": {"resources":[{"itemId":1,"name":"database","type":"string","level":10,"isValidLeaf":false},{"itemId":2,"name":"schema","parent":"database","type":"string","level":20,"isValidLeaf":false},{"itemId":3,"name":"table","parent":"schema","type":"string","level":30,"isValidLeaf":true},{"itemId":4,"name":"column","parent":"table","type":"string","level":40,"isValidLeaf":true},{"itemId":5,"name":"sequence","parent":"schema","type":"string","level":50,"isValidLeaf":true}],"accessTypes":[{"name":"select"}],"maskTypes":[{"itemId":1,"name":"MASK"}]},
+        "rowFilterDef": {"resources":[{"itemId":1,"name":"database","type":"string","level":10,"isValidLeaf":false},{"itemId":2,"name":"schema","parent":"database","type":"string","level":20,"isValidLeaf":false},{"itemId":3,"name":"table","parent":"schema","type":"string","level":30,"isValidLeaf":true},{"itemId":5,"name":"sequence","parent":"schema","type":"string","level":50,"isValidLeaf":true}],"accessTypes":[{"name":"select"}]}
+      },
+      "policies": [
+        {"id":100,"version":1,"name":"table access","isEnabled":true,"isAuditEnabled":true,"policyType":0,"resources":{"database":{"values":["lab"]},"schema":{"values":["public"]},"table":{"values":["orders"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select"}]}]},
+        {"id":101,"version":1,"name":"table mask","isEnabled":true,"isAuditEnabled":true,"policyType":1,"resources":{"database":{"values":["lab"]},"schema":{"values":["public"]},"table":{"values":["orders"]}},"dataMaskPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"}],"dataMaskInfo":{"dataMaskType":"MASK","valueExpr":"mask_table_1"}}]},
+        {"id":102,"version":1,"name":"table filter","isEnabled":true,"isAuditEnabled":true,"policyType":2,"resources":{"database":{"values":["lab"]},"schema":{"values":["public"]},"table":{"values":["orders"]}},"rowFilterPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"}],"rowFilterInfo":{"filterExpr":"region = 1"}}]},
+        {"id":200,"version":1,"name":"column access","isEnabled":true,"isAuditEnabled":true,"policyType":0,"resources":{"database":{"values":["lab"]},"schema":{"values":["public"]},"table":{"values":["orders"]},"column":{"values":["total"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select"}]}]},
+        {"id":201,"version":1,"name":"column mask","isEnabled":true,"isAuditEnabled":true,"policyType":1,"resources":{"database":{"values":["lab"]},"schema":{"values":["public"]},"table":{"values":["orders"]},"column":{"values":["total"]}},"dataMaskPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"}],"dataMaskInfo":{"dataMaskType":"MASK","valueExpr":"mask_column_1"}}]},
+        {"id":300,"version":1,"name":"sequence access","isEnabled":true,"isAuditEnabled":true,"policyType":0,"resources":{"database":{"values":["lab"]},"schema":{"values":["public"]},"sequence":{"values":["ids"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select"}]}]},
+        {"id":301,"version":1,"name":"sequence mask","isEnabled":true,"isAuditEnabled":true,"policyType":1,"resources":{"database":{"values":["lab"]},"schema":{"values":["public"]},"sequence":{"values":["ids"]}},"dataMaskPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"}],"dataMaskInfo":{"dataMaskType":"MASK","valueExpr":"mask_sequence_1"}}]},
+        {"id":302,"version":1,"name":"sequence filter","isEnabled":true,"isAuditEnabled":true,"policyType":2,"resources":{"database":{"values":["lab"]},"schema":{"values":["public"]},"sequence":{"values":["ids"]}},"rowFilterPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"}],"rowFilterInfo":{"filterExpr":"region = 1"}}]}
+      ]
+    },
+    {
+      "serviceName":"gp_graph","serviceId":400,"policyVersion":2,
+      "serviceDef": {
+        "id": 400,
+        "name": "greenplum",
+        "updateTime": "2026-04-02T00:00:00Z",
+        "resources": [{"itemId":1,"name":"database","type":"string","level":10,"isValidLeaf":false},{"itemId":2,"name":"schema","parent":"database","type":"string","level":20,"isValidLeaf":false},{"itemId":3,"name":"table","parent":"schema","type":"string","level":30,"isValidLeaf":true},{"itemId":4,"name":"column","parent":"table","type":"string","level":40,"isValidLeaf":true},{"itemId":5,"name":"view","parent":"schema","type":"string","level":50,"isValidLeaf":true}],
+        "accessTypes": [{"itemId":1,"name":"select"}],
+        "dataMaskDef": {"resources":[{"itemId":1,"name":"database","type":"string","level":10,"isValidLeaf":false},{"itemId":2,"name":"schema","parent":"database","type":"string","level":20,"isValidLeaf":false},{"itemId":3,"name":"table","parent":"schema","type":"string","level":30,"isValidLeaf":true},{"itemId":4,"name":"column","parent":"table","type":"string","level":40,"isValidLeaf":true},{"itemId":5,"name":"view","parent":"schema","type":"string","level":50,"isValidLeaf":true}],"accessTypes":[{"name":"select"}],"maskTypes":[{"itemId":1,"name":"MASK"}]},
+        "rowFilterDef": {"resources":[{"itemId":1,"name":"database","type":"string","level":10,"isValidLeaf":false},{"itemId":2,"name":"schema","parent":"database","type":"string","level":20,"isValidLeaf":false},{"itemId":3,"name":"table","parent":"schema","type":"string","level":30,"isValidLeaf":true},{"itemId":5,"name":"view","parent":"schema","type":"string","level":50,"isValidLeaf":true}],"accessTypes":[{"name":"select"}]}
+      },
+      "policies": [
+        {"id":100,"version":2,"name":"table access","isEnabled":true,"isAuditEnabled":true,"policyType":0,"resources":{"database":{"values":["lab"]},"schema":{"values":["public"]},"table":{"values":["orders"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select"}]}]},
+        {"id":101,"version":2,"name":"table mask","isEnabled":true,"isAuditEnabled":true,"policyType":1,"resources":{"database":{"values":["lab"]},"schema":{"values":["public"]},"table":{"values":["orders"]}},"dataMaskPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"}],"dataMaskInfo":{"dataMaskType":"MASK","valueExpr":"mask_table_2"}}]},
+        {"id":102,"version":2,"name":"table filter","isEnabled":true,"isAuditEnabled":true,"policyType":2,"resources":{"database":{"values":["lab"]},"schema":{"values":["public"]},"table":{"values":["orders"]}},"rowFilterPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"}],"rowFilterInfo":{"filterExpr":"region = 2"}}]},
+        {"id":200,"version":2,"name":"column access","isEnabled":true,"isAuditEnabled":true,"policyType":0,"resources":{"database":{"values":["lab"]},"schema":{"values":["public"]},"table":{"values":["orders"]},"column":{"values":["total"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select"}]}]},
+        {"id":201,"version":2,"name":"column mask","isEnabled":true,"isAuditEnabled":true,"policyType":1,"resources":{"database":{"values":["lab"]},"schema":{"values":["public"]},"table":{"values":["orders"]},"column":{"values":["total"]}},"dataMaskPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"}],"dataMaskInfo":{"dataMaskType":"MASK","valueExpr":"mask_column_2"}}]},
+        {"id":300,"version":2,"name":"view access","isEnabled":true,"isAuditEnabled":true,"policyType":0,"resources":{"database":{"values":["lab"]},"schema":{"values":["public"]},"view":{"values":["report"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select"}]}]},
+        {"id":301,"version":2,"name":"view mask","isEnabled":true,"isAuditEnabled":true,"policyType":1,"resources":{"database":{"values":["lab"]},"schema":{"values":["public"]},"view":{"values":["report"]}},"dataMaskPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"}],"dataMaskInfo":{"dataMaskType":"MASK","valueExpr":"mask_view_2"}}]},
+        {"id":302,"version":2,"name":"view filter","isEnabled":true,"isAuditEnabled":true,"policyType":2,"resources":{"database":{"values":["lab"]},"schema":{"values":["public"]},"view":{"values":["report"]}},"rowFilterPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"}],"rowFilterInfo":{"filterExpr":"region = 2"}}]}
+      ]
+    },
+    {
+      "serviceName":"gp_graph","serviceId":400,"policyVersion":3,
+      "serviceDef": {
+        "id": 400,
+        "name": "greenplum",
+        "updateTime": "2026-04-03T00:00:00Z",
+        "resources": [{"itemId":1,"name":"database","type":"string","level":10,"isValidLeaf":false},{"itemId":2,"name":"schema","parent":"database","type":"string","level":20,"isValidLeaf":false},{"itemId":3,"name":"table","parent":"schema","type":"string","level":30,"isValidLeaf":true},{"itemId":4,"name":"column","parent":"table","type":"string","level":40,"isValidLeaf":true},{"itemId":5,"name":"sequence","parent":"database","type":"string","level":50,"isValidLeaf":true}],
+        "accessTypes": [{"itemId":1,"name":"select"}],
+        "dataMaskDef": {"resources":[{"itemId":1,"name":"database","type":"string","level":10,"isValidLeaf":false},{"itemId":2,"name":"schema","parent":"database","type":"string","level":20,"isValidLeaf":false},{"itemId":3,"name":"table","parent":"schema","type":"string","level":30,"isValidLeaf":true},{"itemId":4,"name":"column","parent":"table","type":"string","level":40,"isValidLeaf":true},{"itemId":5,"name":"sequence","parent":"database","type":"string","level":50,"isValidLeaf":true}],"accessTypes":[{"name":"select"}],"maskTypes":[{"itemId":1,"name":"MASK"}]},
+        "rowFilterDef": {"resources":[{"itemId":1,"name":"database","type":"string","level":10,"isValidLeaf":false},{"itemId":2,"name":"schema","parent":"database","type":"string","level":20,"isValidLeaf":false},{"itemId":3,"name":"table","parent":"schema","type":"string","level":30,"isValidLeaf":true},{"itemId":5,"name":"sequence","parent":"database","type":"string","level":50,"isValidLeaf":true}],"accessTypes":[{"name":"select"}]}
+      },
+      "policies": [
+        {"id":100,"version":3,"name":"table access","isEnabled":true,"isAuditEnabled":true,"policyType":0,"resources":{"database":{"values":["lab"]},"schema":{"values":["public"]},"table":{"values":["orders"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select"}]}]},
+        {"id":101,"version":3,"name":"table mask","isEnabled":true,"isAuditEnabled":true,"policyType":1,"resources":{"database":{"values":["lab"]},"schema":{"values":["public"]},"table":{"values":["orders"]}},"dataMaskPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"}],"dataMaskInfo":{"dataMaskType":"MASK","valueExpr":"mask_table_3"}}]},
+        {"id":102,"version":3,"name":"table filter","isEnabled":true,"isAuditEnabled":true,"policyType":2,"resources":{"database":{"values":["lab"]},"schema":{"values":["public"]},"table":{"values":["orders"]}},"rowFilterPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"}],"rowFilterInfo":{"filterExpr":"region = 3"}}]},
+        {"id":200,"version":3,"name":"column access","isEnabled":true,"isAuditEnabled":true,"policyType":0,"resources":{"database":{"values":["lab"]},"schema":{"values":["public"]},"table":{"values":["orders"]},"column":{"values":["total"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select"}]}]},
+        {"id":201,"version":3,"name":"column mask","isEnabled":true,"isAuditEnabled":true,"policyType":1,"resources":{"database":{"values":["lab"]},"schema":{"values":["public"]},"table":{"values":["orders"]},"column":{"values":["total"]}},"dataMaskPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"}],"dataMaskInfo":{"dataMaskType":"MASK","valueExpr":"mask_column_3"}}]},
+        {"id":300,"version":3,"name":"sequence access","isEnabled":true,"isAuditEnabled":true,"policyType":0,"resources":{"database":{"values":["lab"]},"sequence":{"values":["ids"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select"}]}]},
+        {"id":301,"version":3,"name":"sequence mask","isEnabled":true,"isAuditEnabled":true,"policyType":1,"resources":{"database":{"values":["lab"]},"sequence":{"values":["ids"]}},"dataMaskPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"}],"dataMaskInfo":{"dataMaskType":"MASK","valueExpr":"mask_sequence_3"}}]},
+        {"id":302,"version":3,"name":"sequence filter","isEnabled":true,"isAuditEnabled":true,"policyType":2,"resources":{"database":{"values":["lab"]},"sequence":{"values":["ids"]}},"rowFilterPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"}],"rowFilterInfo":{"filterExpr":"region = 3"}}]}
+      ]
+    }
+  ]
+}
