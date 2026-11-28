@@ -1,0 +1,213 @@
+package model
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
+)
+
+// ModelObject contains the metadata inherited from RangerBaseModelObject.
+// Date fields are kept in their original JSON representation because Ranger
+// snapshots can contain epoch milliseconds or formatted dates.
+type ModelObject struct {
+	ID         *int64          `json:"id"`
+	GUID       string          `json:"guid"`
+	IsEnabled  *bool           `json:"isEnabled"`
+	CreatedBy  string          `json:"createdBy"`
+	UpdatedBy  string          `json:"updatedBy"`
+	CreateTime json.RawMessage `json:"createTime"`
+	UpdateTime json.RawMessage `json:"updateTime"`
+	Version    *int64          `json:"version"`
+}
+
+// ServiceTags corresponds to the Apache Ranger 2.9 ServiceTags wire document.
+type ServiceTags struct {
+	Op               string            `json:"op"`
+	ServiceName      string            `json:"serviceName"`
+	TagVersion       *int64            `json:"tagVersion"`
+	TagUpdateTime    json.RawMessage   `json:"tagUpdateTime"`
+	TagDefinitions   map[int64]TagDef  `json:"tagDefinitions"`
+	Tags             map[int64]Tag     `json:"tags"`
+	ServiceResources []ServiceResource `json:"serviceResources"`
+	ResourceToTagIDs map[int64][]int64 `json:"resourceToTagIds"`
+	IsDelta          bool              `json:"isDelta"`
+	TagsChangeExtent string            `json:"tagsChangeExtent"`
+	IsTagsDeduped    bool              `json:"isTagsDeduped"`
+}
+
+type TagDef struct {
+	ModelObject
+	Name          string            `json:"name"`
+	Source        string            `json:"source"`
+	AttributeDefs []TagAttributeDef `json:"attributeDefs"`
+}
+
+type TagAttributeDef struct {
+	Name string `json:"name"`
+	Type string `json:"type"`
+}
+
+type Tag struct {
+	ModelObject
+	Type            string                     `json:"type"`
+	Owner           *int16                     `json:"owner"`
+	Attributes      map[string]string          `json:"attributes"`
+	Options         map[string]json.RawMessage `json:"options"`
+	ValidityPeriods []ValiditySchedule         `json:"validityPeriods"`
+}
+
+type ValiditySchedule struct {
+	StartTime   string               `json:"startTime"`
+	EndTime     string               `json:"endTime"`
+	TimeZone    string               `json:"timeZone"`
+	Recurrences []ValidityRecurrence `json:"recurrences"`
+}
+
+type ValidityRecurrence struct {
+	Schedule *RecurrenceSchedule `json:"schedule"`
+	Interval *ValidityInterval   `json:"interval"`
+}
+
+type RecurrenceSchedule struct {
+	Minute     string `json:"minute"`
+	Hour       string `json:"hour"`
+	DayOfMonth string `json:"dayOfMonth"`
+	DayOfWeek  string `json:"dayOfWeek"`
+	Month      string `json:"month"`
+	Year       string `json:"year"`
+}
+
+type ValidityInterval struct {
+	Days    int `json:"days"`
+	Hours   int `json:"hours"`
+	Minutes int `json:"minutes"`
+}
+
+type ServiceResource struct {
+	ModelObject
+	ServiceName       string                    `json:"serviceName"`
+	ResourceElements  map[string]PolicyResource `json:"resourceElements"`
+	OwnerUser         string                    `json:"ownerUser"`
+	ResourceSignature string                    `json:"resourceSignature"`
+	AdditionalInfo    map[string]string         `json:"additionalInfo"`
+}
+
+type RangerRoles struct {
+	ServiceName    string          `json:"serviceName"`
+	RoleVersion    *int64          `json:"roleVersion"`
+	RoleUpdateTime json.RawMessage `json:"roleUpdateTime"`
+	RangerRoles    []Role          `json:"rangerRoles"`
+}
+
+type Role struct {
+	ModelObject
+	Name          string                     `json:"name"`
+	Description   string                     `json:"description"`
+	Options       map[string]json.RawMessage `json:"options"`
+	Users         []RoleMember               `json:"users"`
+	Groups        []RoleMember               `json:"groups"`
+	Roles         []RoleMember               `json:"roles"`
+	CreatedByUser string                     `json:"createdByUser"`
+}
+
+type RoleMember struct {
+	Name    string `json:"name"`
+	IsAdmin bool   `json:"isAdmin"`
+}
+
+type RangerUserStore struct {
+	UserStoreVersion    *int64                       `json:"userStoreVersion"`
+	UserStoreUpdateTime json.RawMessage              `json:"userStoreUpdateTime"`
+	UserAttrMapping     map[string]map[string]string `json:"userAttrMapping"`
+	GroupAttrMapping    map[string]map[string]string `json:"groupAttrMapping"`
+	UserGroupMapping    map[string][]string          `json:"userGroupMapping"`
+	UserCloudIDMapping  map[string]string            `json:"userCloudIdMapping"`
+	GroupCloudIDMapping map[string]string            `json:"groupCloudIdMapping"`
+}
+
+func ParseServiceTags(data []byte) (*ServiceTags, error) {
+	return parseDocument[ServiceTags](data)
+}
+
+func ParseRangerRoles(data []byte) (*RangerRoles, error) {
+	return parseDocument[RangerRoles](data)
+}
+
+func ParseRangerUserStore(data []byte) (*RangerUserStore, error) {
+	return parseDocument[RangerUserStore](data)
+}
+
+func parseDocument[T any](data []byte) (*T, error) {
+	var doc *T
+	if err := json.Unmarshal(data, &doc); err != nil {
+		return nil, fmt.Errorf("decode %T: %w", doc, err)
+	}
+	if doc == nil {
+		return nil, fmt.Errorf("decode %T: expected an object, received null", doc)
+	}
+	return doc, nil
+}
+
+// RoleIndex holds the effective roles of each user and group, as computed by
+// RangerRolesUtil. A containing role inherits all users and groups of its members.
+type RoleIndex struct {
+	byUser  map[string]map[string]struct{}
+	byGroup map[string]map[string]struct{}
+}
+
+func NewRoleIndex(doc *RangerRoles) *RoleIndex {
+	index := &RoleIndex{
+		byUser:  make(map[string]map[string]struct{}),
+		byGroup: make(map[string]map[string]struct{}),
+	}
+	if doc == nil {
+		return index
+	}
+	byName := make(map[string]*Role, len(doc.RangerRoles))
+	for i := range doc.RangerRoles {
+		role := &doc.RangerRoles[i]
+		byName[role.Name] = role
+	}
+	for _, root := range byName {
+		pending := []*Role{root}
+		seen := map[string]bool{root.Name: true}
+		for len(pending) > 0 {
+			role := pending[len(pending)-1]
+			pending = pending[:len(pending)-1]
+			addRoleMembers(index.byUser, role.Users, root.Name)
+			addRoleMembers(index.byGroup, role.Groups, root.Name)
+			for _, member := range role.Roles {
+				if child := byName[member.Name]; child != nil && !seen[member.Name] {
+					seen[member.Name] = true
+					pending = append(pending, child)
+				}
+			}
+		}
+	}
+	return index
+}
+
+func addRoleMembers(mapping map[string]map[string]struct{}, members []RoleMember, role string) {
+	for _, member := range members {
+		if member.Name == "" {
+			continue
+		}
+		if mapping[member.Name] == nil {
+			mapping[member.Name] = make(map[string]struct{})
+		}
+		mapping[member.Name][role] = struct{}{}
+	}
+}
+
+// RolesForUserAndGroups follows RangerAuthContext, including roles granted to
+// the public group even if the caller supplies no groups. It returns sorted names.
+func (idx *RoleIndex) RolesForUserAndGroups(user string, groups []string) []string {
+	roles := make(map[string]struct{})
+	maps.Copy(roles, idx.byUser[user])
+	maps.Copy(roles, idx.byGroup["public"])
+	for _, group := range groups {
+		maps.Copy(roles, idx.byGroup[group])
+	}
+	return slices.Sorted(maps.Keys(roles))
+}
