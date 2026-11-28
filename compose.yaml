@@ -6,7 +6,7 @@ services:
       - .:/src
       - go-build:/root/.cache/go-build
       - go-mod:/go/pkg/mod
-    command: ["go", "test", "./..."]
+    command: ["go", "test", "./cmd/...", "./internal/..."]
   check-access:
     profiles: ["tools"]
     build:

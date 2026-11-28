@@ -146,7 +146,7 @@ func Compare(a, b *RangerDefaultPolicyEvaluator) int {
 	if a.order != b.order {
 		return cmp.Compare(a.order, b.order)
 	}
-	return strings.Compare(a.name, b.name)
+	return model.CompareJavaStrings(a.name, b.name)
 }
 
 func (e *RangerDefaultPolicyEvaluator) ResourceMatch(r model.AccessRequest) (MatchType, error) {

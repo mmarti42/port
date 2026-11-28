@@ -1,4 +1,25 @@
 [
+  {"snapshot":"embedded/wire_values.json","cases":[
+    {"requestId":"empty action data and client","user":{"name":"reader"},"access":{"action":"","resource":{"name":"database:empty_scalars"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000,"additionalInfo":{"clientType":"","requestData":""}}},
+    {"requestId":"missing action must deny","user":{"name":"reader"},"access":{"resource":{"name":"database:empty_scalars"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000,"additionalInfo":{"clientType":"","requestData":""}}},
+    {"requestId":"missing client type must deny","user":{"name":"reader"},"access":{"action":"","resource":{"name":"database:empty_scalars"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000,"additionalInfo":{"requestData":""}}},
+    {"requestId":"missing request data must deny","user":{"name":"reader"},"access":{"action":"","resource":{"name":"database:empty_scalars"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000,"additionalInfo":{"clientType":""}}},
+    {"requestId":"omitted fields are null","user":{"name":"reader"},"access":{"resource":{"name":"database:null_scalars"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000,"additionalInfo":{}}},
+    {"requestId":"explicit null fields are null","user":{"name":"reader"},"access":{"action":null,"resource":{"name":"database:null_scalars"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000,"additionalInfo":{"requestData":null,"clientType":null}}},
+    {"requestId":"empty is different from null must deny","user":{"name":"reader"},"access":{"action":"","resource":{"name":"database:null_scalars"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000,"additionalInfo":{}}},
+    {"requestId":"integer beyond double precision","user":{"name":"9007199254740993"},"access":{"resource":{"name":"database:context"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000,"additionalInfo":{"typed":9007199254740993}}},
+    {"requestId":"integer beyond signed long","user":{"name":"9223372036854775809"},"access":{"resource":{"name":"database:context"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000,"additionalInfo":{"typed":9223372036854775809}}},
+    {"requestId":"integer negative near long boundary","user":{"name":"-9223372036854775807"},"access":{"resource":{"name":"database:owner", "attributes":{"OWNER":-9223372036854775807}},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}},
+    {"requestId":"fractional class kept for integral value","user":{"name":"7.0"},"access":{"resource":{"name":"database:context"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000,"additionalInfo":{"typed":7.0}}},
+    {"requestId":"exponent threshold","user":{"name":"1.0E7"},"access":{"resource":{"name":"database:request"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000,"additionalInfo":{"requestData":1e7}}},
+    {"requestId":"negative zero","user":{"name":"-0.0"},"access":{"resource":{"name":"database:request"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000,"additionalInfo":{"requestData":-0.0}}},
+    {"requestId":"typed additional getters","user":{"name":"[true, 4, null]"},"access":{"resource":{"name":"database:cluster"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000,"additionalInfo":{"clientType":[true,4,null],"clusterName":[true,4,null],"clusterType":[true,4,null]}}},
+    {"requestId":"nested map insertion order","user":{"name":"{z=[2, true, null], a={y=old, x=3.5}}"},"access":{"resource":{"name":"database:context"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000,"additionalInfo":{"typed":{"z":[2,true,null],"a":{"y":"old","x":3.5}}}}},
+    {"requestId":"ordered map owner","user":{"name":"{z=lab, a=7.0}"},"access":{"resource":{"name":"database:owner", "attributes":{"OWNER":{"z":"lab","a":7.0}}},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}},
+    {"requestId":"owner exact integer beyond double","user":{"name":"9007199254740993"},"access":{"resource":{"name":"database:owner", "attributes":{"OWNER":9007199254740993}},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}},
+    {"requestId":"resource pattern list token","user":{"name":"reader"},"access":{"resource":{"name":"database:token_[east, west]"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000,"additionalInfo":{"token:typed":["east","west"]}}},
+    {"requestId":"large integer mismatches rounded user","user":{"name":"9007199254740992"},"access":{"resource":{"name":"database:context"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000,"additionalInfo":{"typed":9007199254740993}}}
+  ]},
   {"snapshot":"greenplum_access.json","expectedErrors":{
     "missing user":"AUTHZ-400-00-003",
     "missing access":"AUTHZ-400-00-004",
@@ -78,6 +99,14 @@
   ]},
   {"snapshot":"zones/greenplum_zones.json","cases":[
     {"requestId":"zone dispatch in a batch","user":{"name":"fixture_reader"},"accesses":[{"resource":{"name":"table:analytics/classified/orders"},"permissions":["select"]},{"resource":{"name":"table:archive/public/orders"},"permissions":["select"]}]}
+  ]},
+  {"snapshot":"embedded/dynamic_tags.json","cases":[
+    {"requestId":"tag token own resource","user":{"name":"tag_reader"},"access":{"resource":{"name":"database:token_tag_reader"},"permissions":["select"]}},
+    {"requestId":"tag token other user on same resource","user":{"name":"outsider"},"access":{"resource":{"name":"database:token_tag_reader"},"permissions":["select"]}},
+    {"requestId":"tag token other user on own resource","user":{"name":"outsider"},"access":{"resource":{"name":"database:token_outsider"},"permissions":["select"]}},
+    {"requestId":"tag expression own resource","user":{"name":"tag_reader"},"access":{"resource":{"name":"database:expr_tag_reader"},"permissions":["select"]}},
+    {"requestId":"tag expression other user on same resource","user":{"name":"outsider"},"access":{"resource":{"name":"database:expr_tag_reader"},"permissions":["select"]}},
+    {"requestId":"tag expression other user on own resource","user":{"name":"outsider"},"access":{"resource":{"name":"database:expr_outsider"},"permissions":["select"]}}
   ]},
   {"snapshot":"embedded/dot_separator.json","cases":[
     {"requestId":"dot template single database","user":{"name":"reader"},"access":{"resource":{"name":"database:analytics"},"permissions":["select"]}},

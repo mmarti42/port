@@ -2,6 +2,26 @@ package snapshot
 
 import "testing"
 
+func TestDeltaRetainsResourceAndTagAuditModes(t *testing.T) {
+	const identity = `"serviceName":"gp","serviceDef":{"name":"greenplum"}`
+	const tag = `"serviceName":"tags","serviceDef":{"name":"tag"}`
+	base, err := Parse([]byte(`{` + identity + `,"policyVersion":1,"auditMode":"audit-all","policies":[],"tagPolicies":{` + tag + `,"auditMode":"audit-none","policies":[]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := ApplyPolicyDelta(base, []byte(`{`+identity+`,"policyVersion":2,"auditMode":"audit-none","policyDeltas":[],"tagPolicies":{`+tag+`,"auditMode":"audit-all"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := Parse(next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *decoded.AuditMode != "audit-all" || *decoded.TagPolicies.AuditMode != "audit-none" {
+		t.Fatalf("unexpected audit modes in %s", next)
+	}
+}
+
 func TestPolicyDeltaResourceTagsZones(t *testing.T) {
 	const head = `"serviceName":"gp","serviceDef":{"name":"greenplum"}`
 	base, err := Parse([]byte(`{` + head + `,"policyVersion":4,"policies":[{"id":9}],"tagPolicies":{"serviceName":"tags","serviceDef":{"name":"tag"},"policies":[{"id":20}]},"securityZones":{"private":{"zoneName":"private","policies":[{"id":31}]}}}`))

@@ -39,6 +39,10 @@ type Selection struct {
 func New(def model.ServiceDef, zones map[string]*snapshot.SecurityZoneInfo) (*Matcher, error) {
 	matcher := &Matcher{tagZones: make(map[string]bool)}
 	tags := &model.ServiceTags{Tags: make(map[int64]model.Tag), ResourceToTagIDs: make(map[int64][]int64)}
+	recursive := make(map[string]bool, len(def.Resources))
+	for _, field := range def.Resources {
+		recursive[field.Name] = field.RecursiveSupported
+	}
 	var id int64
 	for _, name := range slices.Sorted(maps.Keys(zones)) {
 		zone := zones[name]
@@ -52,7 +56,7 @@ func New(def model.ServiceDef, zones map[string]*snapshot.SecurityZoneInfo) (*Ma
 			resourceID := id
 			resource := model.ServiceResource{ModelObject: model.ModelObject{ID: &resourceID}, ResourceElements: make(map[string]model.PolicyResource)}
 			for field, values := range selector {
-				resource.ResourceElements[field] = model.PolicyResource{Values: slices.Clone(values)}
+				resource.ResourceElements[field] = model.PolicyResource{Values: slices.Clone(values), IsRecursive: recursive[field]}
 			}
 			tags.ServiceResources = append(tags.ServiceResources, resource)
 			// Distinct selectors remain distinct until the zone set is built.

@@ -56,6 +56,7 @@ type ResourceDef struct {
 	Parent                 string        `json:"parent"`
 	Level                  int           `json:"level"`
 	Mandatory              bool          `json:"mandatory"`
+	RecursiveSupported     bool          `json:"recursiveSupported"`
 	IsValidLeaf            *bool         `json:"isValidLeaf"`
 	Matcher                string        `json:"matcher"`
 	MatcherOptions         StringOptions `json:"matcherOptions"`
@@ -135,6 +136,7 @@ type AccessRequest struct {
 	RemoteIPAddress         string           `json:"remoteIPAddress,omitempty"`
 	RemoteIPSpecified       bool             `json:"-"`
 	ClientType              string           `json:"clientType,omitempty"`
+	ClientTypeSpecified     bool             `json:"-"`
 	SessionID               string           `json:"sessionId,omitempty"`
 	ClusterName             string           `json:"clusterName,omitempty"`
 	ClusterType             string           `json:"clusterType,omitempty"`
@@ -144,6 +146,7 @@ type AccessRequest struct {
 	Context                 map[string]any   `json:"context,omitempty"`
 	UserStore               *RangerUserStore `json:"-"`
 	Action                  string           `json:"action,omitempty"`
+	ActionSpecified         bool             `json:"-"`
 	CurrentTag              *TagForEval      `json:"-"`
 	Tags                    []TagForEval     `json:"-"`
 	Resource                AccessResource   `json:"resource"`
@@ -153,6 +156,7 @@ type AccessRequest struct {
 	UserGroups              []string         `json:"userGroups"`
 	UserRoles               []string         `json:"userRoles"`
 	RequestData             string           `json:"requestData"`
+	RequestDataSpecified    bool             `json:"-"`
 	ResourceMatchingScope   string           `json:"resourceMatchingScope"`
 	IsDescendantDenyIgnored *bool            `json:"isDescendantDenyIgnored"`
 	ContextResource         string           `json:"-"`
@@ -180,10 +184,14 @@ func (r *AccessRequest) decodeJSON(data []byte, strict bool) error {
 	type wire AccessRequest
 	var decoded struct {
 		wire
-		Address     *string `json:"clientIPAddress"`
-		Remote      *string `json:"remoteIPAddress"`
-		Cluster     *string `json:"clusterName"`
-		ClusterKind *string `json:"clusterType"`
+		Address       *string         `json:"clientIPAddress"`
+		Remote        *string         `json:"remoteIPAddress"`
+		Cluster       *string         `json:"clusterName"`
+		ClusterKind   *string         `json:"clusterType"`
+		ContextValues json.RawMessage `json:"context"`
+		ClientKind    *string         `json:"clientType"`
+		Action        *string         `json:"action"`
+		RequestData   *string         `json:"requestData"`
 	}
 	d := json.NewDecoder(bytes.NewReader(data))
 	if strict {
@@ -193,6 +201,23 @@ func (r *AccessRequest) decodeJSON(data []byte, strict bool) error {
 		return err
 	}
 	*r = AccessRequest(decoded.wire)
+	values, err := JavaValueMap(decoded.ContextValues, true)
+	if err != nil {
+		return err
+	}
+	r.Context = values
+	if decoded.ClientKind != nil {
+		r.ClientType = *decoded.ClientKind
+		r.ClientTypeSpecified = true
+	}
+	if decoded.Action != nil {
+		r.Action = *decoded.Action
+		r.ActionSpecified = true
+	}
+	if decoded.RequestData != nil {
+		r.RequestData = *decoded.RequestData
+		r.RequestDataSpecified = true
+	}
 	if decoded.Address != nil {
 		r.ClientIPAddress = *decoded.Address
 		r.ClientIPSpecified = true

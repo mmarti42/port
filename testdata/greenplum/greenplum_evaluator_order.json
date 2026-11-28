@@ -1,0 +1,27 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 1,
+  "serviceDef": {
+    "id": 9,
+    "name": "greenplum",
+    "resources": [{"name":"database","level":1,"type":"string","isValidLeaf":true}],
+    "accessTypes": [{"itemId":1,"name":"select"},{"itemId":2,"name":"insert"},{"itemId":3,"name":"update"},{"itemId":4,"name":"delete"}],
+    "markerAccessTypes": [{"itemId":20,"name":"_A","impliedGrants":["select"]},{"itemId":21,"name":"_B","impliedGrants":["select"]},{"itemId":22,"name":"_C","impliedGrants":["select"]},{"itemId":23,"name":"_D","impliedGrants":["select"]}],
+    "dataMaskDef": {"resources":[{"name":"database"}],"accessTypes":[{"name":"select"}],"maskTypes":[{"name":"CUSTOM","itemId":1}]},
+    "rowFilterDef": {"resources":[{"name":"database"}],"accessTypes":[{"name":"select"}]}
+  },
+  "policies": [
+    {"id":1501,"version":1,"name":"\uD800\uDC00","isAuditEnabled":true,"resources":{"database":{"values":["unicode"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}]}]},
+    {"id":1502,"version":1,"name":"\uE000","isAuditEnabled":true,"resources":{"database":{"values":["unicode"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}]}]},
+    {"id":1503,"version":1,"name":"\uD800\uDC00 mask","isAuditEnabled":true,"resources":{"database":{"values":["unicode"]}},"policyType":1,"dataMaskPolicyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}],"dataMaskInfo":{"dataMaskType":"CUSTOM","valueExpr":"1503"}}]},
+    {"id":1504,"version":1,"name":"\uE000 mask","isAuditEnabled":true,"resources":{"database":{"values":["unicode"]}},"policyType":1,"dataMaskPolicyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}],"dataMaskInfo":{"dataMaskType":"CUSTOM","valueExpr":"1504"}}]},
+    {"id":1510,"version":1,"name":"A","isAuditEnabled":true,"resources":{"database":{"values":["markers"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true},{"type":"insert","isAllowed":true}]}]},
+    {"id":1511,"version":1,"name":"B","isAuditEnabled":true,"resources":{"database":{"values":["markers"]}},"policyItems":[{"users":["reader","a","b","c","d","e"],"accesses":[{"type":"select","isAllowed":true}]}]},
+    {"id":1520,"version":1,"name":"\uD800\uDC00 filter","isAuditEnabled":true,"policyType":2,"resources":{"database":{"values":["unicode"]}},"rowFilterPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"}],"rowFilterInfo":{"filterExpr":"key_id = 1520"}}]},
+    {"id":1521,"version":1,"name":"\uE000 filter","isAuditEnabled":true,"policyType":2,"resources":{"database":{"values":["unicode"]}},"rowFilterPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"}],"rowFilterInfo":{"filterExpr":"key_id = 1521"}}]}
+  ],
+  "tests": [
+    {"name":"Equal priority policy names compared as UTF-16","request":{"user":"reader","accessType":"select","resource":{"elements":{"database":"unicode"}}},"result":{"isAllowed":true,"isAudited":true,"policyId":1501},"dataMaskResult":{"policyId":1503,"additionalInfo":{"maskType":"CUSTOM","maskedValue":"1503"}},"rowFilterResult":{"policyId":1520,"additionalInfo":{"filterExpr":"key_id = 1520"}}},
+    {"name":"Marker rights leave the regular access count unchanged in the evaluator score","request":{"user":"reader","accessType":"select","resource":{"elements":{"database":"markers"}}},"result":{"isAllowed":true,"isAudited":true,"policyId":1510}}
+  ]
+}

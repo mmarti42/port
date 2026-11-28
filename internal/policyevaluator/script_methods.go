@@ -1,7 +1,6 @@
 package policyevaluator
 
 import (
-	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -93,8 +92,20 @@ func bindRangerMacros(c *scriptContext, r model.AccessRequest, user map[string]s
 		}
 		return goja.Null()
 	})
-	for key, value := range map[string]string{"getClientType": r.ClientType, "getAction": r.Action, "getSessionId": r.SessionID, "getRequestData": r.RequestData} {
-		bind(key, func() goja.Value { return nullable(value) })
+	fields := []struct {
+		name, value string
+		specified   bool
+	}{
+		{"getClientType", r.ClientType, r.ClientTypeSpecified}, {"getAction", r.Action, r.ActionSpecified},
+		{"getSessionId", r.SessionID, false}, {"getRequestData", r.RequestData, r.RequestDataSpecified},
+	}
+	for _, field := range fields {
+		bind(field.name, func() goja.Value {
+			if field.specified {
+				return c.vm.ToValue(field.value)
+			}
+			return nullable(field.value)
+		})
 	}
 	bind("getCurrentTagType", func() goja.Value {
 		if r.CurrentTag == nil {
@@ -106,7 +117,7 @@ func bindRangerMacros(c *scriptContext, r model.AccessRequest, user map[string]s
 		if strings.TrimSpace(name) == "" || r.Context[name] == nil {
 			return goja.Null()
 		}
-		return c.vm.ToValue(fmt.Sprint(r.Context[name]))
+		return c.vm.ToValue(model.JavaValueString(r.Context[name]))
 	})
 	bind("isAccessTypeAny", r.IsAny)
 	bind("isAccessTypeDelegatedAdmin", func() bool { return r.AccessType == "_admin" })

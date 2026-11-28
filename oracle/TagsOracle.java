@@ -70,6 +70,11 @@ public final class TagsOracle {
         runServiceSuite("zones/greenplum_zones.json");
     }
 
+    @Test
+    public void greenplumPathTags() throws Exception {
+        runServiceSuite("greenplum_path_tags.json");
+    }
+
     private static void runServiceSuite(String suite) throws Exception {
         runServiceSuite(suite,fixture(suite));
     }

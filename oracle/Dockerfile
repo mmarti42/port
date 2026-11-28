@@ -12,6 +12,7 @@ COPY TestPolicyEngine.java TestTagEnricher.java TagsOracle.java Oracle.java capt
 COPY embedded/ embedded/
 COPY condition/ condition/
 COPY requestprocessor/ requestprocessor/
+COPY geolocation/ geolocation/
 COPY deltas/ deltas/
 COPY PermissionsOracle.java ./
 COPY AuthorizationOracle.java ./
@@ -36,7 +37,7 @@ RUN echo '837d01a58e88dd126622aa9ab64909fda31b0ff42db945ce8d4e9d4437756b09  Test
     && echo 'd376dd983fb4bc93528b4b094889a8adb569f15ab0a45bc3156981e1b4ba2e2e  embedded/TestEmbeddedAuthorizer.java' | sha256sum -c - \
     && echo '8fffe4760b9f6380126e94b5fa46521e23ebaba8e5c48f0c308bbe3bd58443d0  condition/RangerSimpleMatcher.java' | sha256sum -c - \
     && echo 'a7b55b63e067bec9c1b4e0e6add3e20d6844360b5c6b12ea2900b7f0ff9e123b  deltas/TestPolicyEngineForDeltas.java' | sha256sum -c - \
-    && javac -encoding UTF-8 -proc:none -cp 'lib/*:jupiter.jar' -d classes TestPolicyEngine.java ObservedPolicyEngineTest.java TestTagEnricher.java Oracle.java TagsOracle.java GeneratedCorpus.java embedded/*.java condition/*.java requestprocessor/*.java deltas/*.java PermissionsOracle.java AuthorizationOracle.java
+    && javac -encoding UTF-8 -proc:none -cp 'lib/*:jupiter.jar' -d classes TestPolicyEngine.java ObservedPolicyEngineTest.java TestTagEnricher.java Oracle.java TagsOracle.java GeneratedCorpus.java embedded/*.java condition/*.java requestprocessor/*.java geolocation/*.java deltas/*.java PermissionsOracle.java AuthorizationOracle.java
 COPY --chmod=0755 ranger-oracle /usr/local/bin/ranger-oracle
 COPY upstream-fixtures.sha256 /oracle/
 ENTRYPOINT ["ranger-oracle"]

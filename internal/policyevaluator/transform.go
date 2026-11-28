@@ -3,7 +3,6 @@ package policyevaluator
 import (
 	"cmp"
 	"fmt"
-	"strings"
 
 	"github.com/mmarti42/port/internal/model"
 )
@@ -112,7 +111,7 @@ func CompareTransform(a, b *TransformPolicy) int {
 		}
 		return 1
 	}
-	return strings.Compare(a.name, b.name)
+	return model.CompareJavaStrings(a.name, b.name)
 }
 
 func (e *TransformPolicy) MatchItem(r model.AccessRequest) (*model.TransformResult, error) {

@@ -43,6 +43,7 @@ func run(ctx context.Context, args []string) error {
 	roles := flags.String("roles", "", "local RangerRoles file")
 	tags := flags.String("tags", "", "local ServiceTags file")
 	users := flags.String("userstore", "", "local RangerUserStore file")
+	userSource := flags.String("userstore-source-file", "", "read the authoritative merged RangerUserStore file on each Admin refresh")
 	cache := flags.String("cache", "", "file for the last complete accepted snapshot")
 	rangerGroups := flags.Bool("use-ranger-groups", false, "add Ranger group memberships")
 	onlyGroups := flags.Bool("use-only-ranger-groups", false, "when using Ranger groups, replace request groups")
@@ -78,6 +79,9 @@ func run(ctx context.Context, args []string) error {
 	}
 	if (*cert == "") != (*key == "") || *interval <= 0 {
 		return errors.New("TLS requires both certificate and key, and refresh must be positive")
+	}
+	if *userSource != "" && (*admin == "" || *users != "") {
+		return errors.New("-userstore-source-file requires -admin-url and is mutually exclusive with the bootstrap -userstore")
 	}
 	var acceptor *kerberos.Acceptor
 	var err error
@@ -136,6 +140,7 @@ func run(ctx context.Context, args []string) error {
 	options.UseForwardedIPAddress, options.TrustedProxyAddresses = *forwarded, names(*forwardPeers)
 	options.ClusterName, options.ClusterType = *clusterName, *clusterType
 	options.FallbackSupported = *fallback
+	options.UserStoreFromAdmin = *admin != "" && *userSource == ""
 	if *auditFile != "" {
 		f := os.Stdout
 		if *auditFile != "-" {
@@ -157,8 +162,12 @@ func run(ctx context.Context, args []string) error {
 		}
 		log.Printf("cannot restore policy cache: %v", err)
 	}
-	if *policies != "" || *roles != "" || *tags != "" || *users != "" {
-		if err := store.LoadFiles(*policies, *roles, *tags, *users); err != nil {
+	initialUsers := *users
+	if *userSource != "" && (store.Ready() || *policies != "") {
+		initialUsers = *userSource
+	}
+	if *policies != "" || *roles != "" || *tags != "" || initialUsers != "" {
+		if err := store.LoadFiles(*policies, *roles, *tags, initialUsers); err != nil {
 			return err
 		}
 	}
@@ -186,7 +195,9 @@ func run(ctx context.Context, args []string) error {
 			tr.Close()
 			return err
 		}
-		r := refresher.NewWithDeltas(client, store, refresher.DeltaOptions{Policies: *policyDeltas, Tags: *tagDeltas})
+		r := refresher.NewWithConfig(client, store, refresher.Config{
+			Deltas: refresher.DeltaOptions{Policies: *policyDeltas, Tags: *tagDeltas}, UserStoreFile: *userSource,
+		})
 		done := make(chan struct{})
 		go func() {
 			defer close(done)

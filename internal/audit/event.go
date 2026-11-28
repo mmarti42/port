@@ -80,6 +80,15 @@ func Create(service string, serviceType *int64, fields []model.ResourceDef, r mo
 		Session: optional(r.SessionID), ClientIP: optional(r.ClientIPAddress),
 		RequestData: optional(r.RequestData), ClientType: optional(r.ClientType), Cluster: optional(r.ClusterName),
 	}
+	if r.ActionSpecified {
+		e.Access = &r.Action
+	}
+	if r.ClientTypeSpecified {
+		e.ClientType = &r.ClientType
+	}
+	if r.RequestDataSpecified {
+		e.RequestData = &r.RequestData
+	}
 	if serviceType != nil {
 		e.RepoType = int32(*serviceType)
 	}

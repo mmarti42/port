@@ -86,8 +86,6 @@ func NewServiceSchema(def model.ServiceDef) (*ServiceSchema, error) {
 				settings.replaceExpressions = strings.EqualFold(value, "true")
 			case "replaceTokens":
 				settings.replaceTokens = strings.EqualFold(value, "true")
-			default:
-				return nil, fmt.Errorf("unsupported matcher option %q on %s", key, field.Name)
 			}
 		}
 		if d := settings.delimiters; d.start == d.escape || d.end == d.escape || strings.ContainsAny(d.prefix, string([]rune{d.start, d.end, d.escape})) {
@@ -227,14 +225,23 @@ func sortAccessTypes(names []string) {
 	slices.SortStableFunc(names, func(a, b string) int { return cmp.Compare(bucket(a), bucket(b)) })
 }
 
-type resourceMatcher struct {
+// ResourceMatcher implements one configured Ranger resource definition.
+type ResourceMatcher struct {
 	any, excludes bool
 	values        []resourcePattern
 	parent        string
 }
 
-func compileResource(def resourceDef, resource model.PolicyResource) (resourceMatcher, error) {
-	m := resourceMatcher{excludes: resource.IsExcludes, parent: def.parent}
+func (s *ServiceSchema) CompileResource(name string, resource model.PolicyResource) (ResourceMatcher, error) {
+	def, ok := s.resources[name]
+	if !ok {
+		return ResourceMatcher{}, fmt.Errorf("unknown resource %q", name)
+	}
+	return compileResource(def, resource)
+}
+
+func compileResource(def resourceDef, resource model.PolicyResource) (ResourceMatcher, error) {
+	m := ResourceMatcher{excludes: resource.IsExcludes, parent: def.parent}
 	for _, value := range resource.Values {
 		if value == "" {
 			continue
@@ -253,7 +260,10 @@ func compileResource(def resourceDef, resource model.PolicyResource) (resourceMa
 	return m, nil
 }
 
-func (m resourceMatcher) matches(value string, r model.AccessRequest) (bool, error) {
+// MatchAny corresponds to Ranger's isMatchAny test before applying exclusions.
+func (m ResourceMatcher) MatchAny() bool { return m.any }
+
+func (m ResourceMatcher) Matches(value string, r model.AccessRequest) (bool, error) {
 	if value == "" || value == "*" {
 		return m.any && !m.excludes, nil
 	}
@@ -272,7 +282,7 @@ func (m resourceMatcher) matches(value string, r model.AccessRequest) (bool, err
 	return m.excludes, nil
 }
 
-type resourceSet map[string]resourceMatcher
+type resourceSet map[string]ResourceMatcher
 
 type MatchType int
 
@@ -295,7 +305,7 @@ func (set resourceSet) matchType(request model.AccessRequest) (MatchType, error)
 				return None, nil
 			}
 		}
-		matched, err := m.matches(value, request)
+		matched, err := m.Matches(value, request)
 		if err != nil || !matched {
 			return None, err
 		}

@@ -72,7 +72,7 @@ func compileScript(name, source string) (*goja.Program, error) {
 		  }
 		});` + source
 	}
-	return goja.Compile(name, source, false)
+	return compileHostComparisons(name, source)
 }
 
 func (c conditions) match(r model.AccessRequest) (bool, error) {
@@ -93,35 +93,59 @@ type scriptContext struct {
 	wrapped map[string]goja.Value
 	vm      *goja.Runtime
 	err     error
+	result  bool
 }
 
 func (c *scriptContext) Get(key string) goja.Value {
-	if fn:=c.wrapped[key];fn!=nil{return fn}
+	if key == "result" {
+		return c.vm.ToValue(c.result)
+	}
+	if fn := c.wrapped[key]; fn != nil {
+		return fn
+	}
 	if f, ok := c.methods[key]; ok {
-		call,_:=goja.AssertFunction(f)
+		call, _ := goja.AssertFunction(f)
 		var stable goja.Value
-		fn:=c.vm.ToValue(func(args goja.FunctionCall) goja.Value{
-			v,err:=call(args.This,args.Arguments...)
-			if err!=nil{panic(err)}
-			if _,ok:=v.(goja.String);!ok{return v}
-			switch key{
-			case "getUser","getAction","getClientType","getClientIPAddress","getSessionId","getRequestData","getCurrentTagType":
-				if stable==nil{stable=scriptString(c.vm,v.String())}
+		fn := c.vm.ToValue(func(args goja.FunctionCall) goja.Value {
+			v, err := call(args.This, args.Arguments...)
+			if err != nil {
+				panic(err)
+			}
+			if _, ok := v.(goja.String); !ok {
+				return v
+			}
+			switch key {
+			case "getUser", "getAction", "getClientType", "getClientIPAddress", "getSessionId", "getRequestData", "getCurrentTagType":
+				if stable == nil {
+					stable = scriptString(c.vm, v.String())
+				}
 				return stable
 			}
-			return scriptString(c.vm,v.String())
+			return scriptString(c.vm, v.String())
 		})
-		c.wrapped[key]=fn
+		c.wrapped[key] = fn
 		return fn
 	}
 	c.err = fmt.Errorf("unsupported Ranger script binding ctx.%s", key)
 	panic(c.vm.NewTypeError(c.err.Error()))
 }
 
-func (c *scriptContext) Set(key string, val goja.Value) bool { return false }
-func (c *scriptContext) Has(key string) bool                 { _, ok := c.methods[key]; return ok }
-func (c *scriptContext) Delete(key string) bool              { return false }
-func (c *scriptContext) Keys() []string                      { return slices.Sorted(maps.Keys(c.methods)) }
+func (c *scriptContext) Set(key string, val goja.Value) bool {
+	if key != "result" {
+		return false
+	}
+	c.setResult(val)
+	return true
+}
+func (c *scriptContext) setResult(v goja.Value) {
+	if v == nil || v.ExportType() != reflect.TypeFor[bool]() {
+		panic(c.vm.NewTypeError("setResult requires a boolean"))
+	}
+	c.result = v.ToBoolean()
+}
+func (c *scriptContext) Has(key string) bool    { _, ok := c.methods[key]; return ok || key == "result" }
+func (c *scriptContext) Delete(key string) bool { return false }
+func (c *scriptContext) Keys() []string         { return slices.Sorted(maps.Keys(c.methods)) }
 
 func runScript(script scriptCondition, request model.AccessRequest) (bool, error) {
 	value, result, err := runProgram(script.program, request, script.needsJSON)
@@ -141,8 +165,19 @@ func runProgram(program *goja.Program, request model.AccessRequest, needsJSON bo
 		request.AccessType = *request.ScriptAccessType
 	}
 	vm := goja.New()
-	result := false
-	ctx := &scriptContext{vm: vm,wrapped:map[string]goja.Value{}}
+	_ = vm.Set(hostEqualityBinding, func(call goja.FunctionCall) goja.Value {
+		left, right := call.Argument(0), call.Argument(1)
+		if a, ok := left.(*goja.Object); ok {
+			if b, ok := right.(*goja.Object); ok {
+				x, y := a.GetSymbol(rangerStringValue), b.GetSymbol(rangerStringValue)
+				if x != nil && y != nil && !goja.IsUndefined(x) && !goja.IsUndefined(y) {
+					return vm.ToValue(x.StrictEquals(y))
+				}
+			}
+		}
+		return vm.ToValue(left.Equals(right))
+	})
+	ctx := &scriptContext{vm: vm, wrapped: map[string]goja.Value{}}
 	users := request.UserStore
 	badUsers := users != nil && (users.UserAttrMapping == nil || len(request.UserGroups) > 0 && users.GroupAttrMapping == nil)
 	if badUsers && needsJSON {
@@ -159,8 +194,8 @@ func runProgram(program *goja.Program, request model.AccessRequest, needsJSON bo
 	ctx.methods = map[string]goja.Value{
 		"isInRole": vm.ToValue(inRole), "isInGroup": vm.ToValue(inGroup),
 		"getUser":   vm.ToValue(func() string { return request.User }),
-		"getResult": vm.ToValue(func() bool { return result }),
-		"setResult": vm.ToValue(func(value bool) { result = value }),
+		"getResult": vm.ToValue(func() bool { return ctx.result }),
+		"setResult": vm.ToValue(func(call goja.FunctionCall) goja.Value { ctx.setResult(call.Argument(0)); return goja.Undefined() }),
 	}
 	bindTagMethods(ctx, request)
 	globals, err := userAttributeBindings(ctx, request, needsJSON, initAttributes)
@@ -181,12 +216,29 @@ func runProgram(program *goja.Program, request model.AccessRequest, needsJSON bo
 	}
 	if err != nil {
 		// RangerRequestScriptEvaluator.evaluateScriptImpl catches ScriptException.
-		// Undefined external bindings and the native execution limit remain
-		// errors; a JS type error falls back to the current ctx result.
-		if exc,ok:=err.(*goja.Exception);ok {
-			if obj,ok:=exc.Value().(*goja.Object);ok && obj.Get("name").String()=="TypeError" { return goja.Null(),result,nil }
+		// Distinguish a missing external binding from a portable script exception.
+		if exc, ok := err.(*goja.Exception); ok {
+			if obj, ok := exc.Value().(*goja.Object); ok {
+				name := obj.Get("name")
+				if name != nil && name.String() == "ReferenceError" {
+					message := obj.Get("message").String()
+					if needsJSON || !missingJSONBinding(message) {
+						return nil, false, fmt.Errorf("evaluate Ranger script: %w", err)
+					}
+				}
+			}
+			return goja.Null(), ctx.result, nil
 		}
 		return nil, false, fmt.Errorf("evaluate Ranger script: %w", err)
 	}
-	return unwrapScriptString(value), result, nil
+	return unwrapScriptString(value), ctx.result, nil
+}
+
+func missingJSONBinding(message string) bool {
+	name, ok := strings.CutSuffix(message, " is not defined")
+	switch name {
+	case "_ctx", "REQ", "RES", "TAG", "TAGNAMES", "TAGS", "UGA", "UG", "UGNAMES", "URNAMES", "USER", "J":
+		return ok
+	}
+	return false
 }

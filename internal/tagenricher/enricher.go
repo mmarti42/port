@@ -36,8 +36,8 @@ type compiledTag struct {
 	periods    []*validityschedule.Evaluator
 }
 
-// New compiles the default string matchers used by Greenplum and Hive resource
-// definitions. Unimplemented resource matcher classes/options return errors;
+// New compiles tagged resources with the matchers from the service definition.
+// Unimplemented resource matcher classes/options return errors;
 // resources outside a valid hierarchy are ignored as in RangerTagEnricher.
 // The service instance name is carried by ServiceTags, independently of the
 // service type named by def.Name. A nil snapshot represents no installed tags.
@@ -53,12 +53,6 @@ func New(def model.ServiceDef, tags *model.ServiceTags) (*Enricher, error) {
 		return nil, err
 	}
 	enricher := &Enricher{tags: make(map[int64]compiledTag)}
-	if tags == nil {
-		return enricher, nil
-	}
-	if tags.IsDelta {
-		return nil, ErrTagDelta
-	}
 	// Java processServiceTags returns no enrichment data when no service
 	// resources are present, even if its tags map is non-empty.
 	enricher.active = len(tags.ServiceResources) != 0
@@ -120,7 +114,10 @@ func (e *Enricher) Enrich(request model.AccessRequest) ([]model.TagForEval, erro
 	}
 	includeDescendants := request.IsAny() || request.ResourceMatchingScope == "SELF_OR_DESCENDANTS"
 	for _, resource := range e.resources {
-		matchType := resource.matchType(request.Resource.Elements)
+		matchType, err := resource.matchType(request)
+		if err != nil {
+			return nil, err
+		}
 		if matchType == "NONE" || (matchType == "DESCENDANT" && !includeDescendants) {
 			continue
 		}

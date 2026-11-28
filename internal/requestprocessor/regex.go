@@ -243,18 +243,37 @@ func javaPattern(pattern string) (string, map[string]int, int, error) {
 		}
 		if char == '\\' && index+1 < len(pattern) {
 			next := pattern[index+1]
+			if next == 'x' && strings.HasPrefix(pattern[index+2:], "{") {
+				return "", nil, 0, fmt.Errorf("%w: code-point hex escape", ErrUnsupportedRegex)
+			}
+			if next == 'u' && index+6 <= len(pattern) {
+				if code, err := strconv.ParseUint(pattern[index+2:index+6], 16, 16); err == nil && code >= 0xd800 && code <= 0xdfff {
+					return "", nil, 0, fmt.Errorf("%w: UTF-16 surrogate escape", ErrUnsupportedRegex)
+				}
+			}
 			if next == 'b' || next == 'B' {
 				return "", nil, 0, fmt.Errorf("%w: Unicode word boundary", ErrUnsupportedRegex)
 			}
 			if inClass && strings.ContainsRune("QhHvV", rune(next)) {
 				return "", nil, 0, fmt.Errorf("%w: extended escape in character class", ErrUnsupportedRegex)
 			}
+			if inClass && strings.ContainsRune("RAGZz", rune(next)) {
+				return "", nil, 0, fmt.Errorf("invalid Java regex escape in class \\%c", next)
+			}
 			if next >= '1' && next <= '9' {
-				if index+2 < len(pattern) && pattern[index+2] >= '0' && pattern[index+2] <= '9' {
-					return "",nil,0,fmt.Errorf("%w: multi-digit search backreference",ErrUnsupportedRegex)
+				if inClass {
+					return "", nil, 0, fmt.Errorf("invalid Java search backreference in class")
 				}
-				if int(next-'0')>groups {out.WriteString(`(?!)`)} else {out.WriteString(`(?:\`+string(next)+`)`)}
-				index++;continue
+				if index+2 < len(pattern) && pattern[index+2] >= '0' && pattern[index+2] <= '9' {
+					return "", nil, 0, fmt.Errorf("%w: multi-digit search backreference", ErrUnsupportedRegex)
+				}
+				if int(next-'0') > groups {
+					out.WriteString(`(?!)`)
+				} else {
+					out.WriteString(`(?:\` + string(next) + `)`)
+				}
+				index++
+				continue
 			}
 			if next == 'Q' && !inClass {
 				quoted = true
@@ -275,16 +294,23 @@ func javaPattern(pattern string) (string, map[string]int, int, error) {
 				index += 3 + end
 				continue
 			}
+			if next == 'k' {
+				return "", nil, 0, fmt.Errorf("invalid Java named back reference")
+			}
 			if next == 'p' || next == 'P' {
-				end:=strings.IndexByte(pattern[index+2:],'}')
-				if index+2>=len(pattern) || pattern[index+2]!='{' || end<0 {return "",nil,0,fmt.Errorf("%w: character property syntax",ErrUnsupportedRegex)}
-				name:=pattern[index+3:index+2+end]
-				if !strings.Contains("|L|Lu|Ll|Lt|Lm|Lo|M|Mn|Mc|Me|N|Nd|Nl|No|P|Pc|Pd|Ps|Pe|Pi|Pf|Po|S|Sm|Sc|Sk|So|Z|Zs|Zl|Zp|C|Cc|Cf|Cs|Co|Cn|","|"+name+"|") {
-					return "",nil,0,fmt.Errorf("%w: character property %q",ErrUnsupportedRegex,name)
+				end := strings.IndexByte(pattern[index+2:], '}')
+				if index+2 >= len(pattern) || pattern[index+2] != '{' || end < 0 {
+					return "", nil, 0, fmt.Errorf("%w: character property syntax", ErrUnsupportedRegex)
+				}
+				name := pattern[index+3 : index+2+end]
+				if !strings.Contains("|L|Lu|Ll|Lt|Lm|Lo|M|Mn|Mc|Me|N|Nd|Nl|No|P|Pc|Pd|Ps|Pe|Pi|Pf|Po|S|Sm|Sc|Sk|So|Z|Zs|Zl|Zp|C|Cc|Cf|Cs|Co|Cn|", "|"+name+"|") {
+					return "", nil, 0, fmt.Errorf("%w: character property %q", ErrUnsupportedRegex, name)
 				}
 			}
-			if next>='A' && next<='Z' || next>='a' && next<='z' {
-				if !strings.ContainsRune("aefnrtcduDsSwWpPRAhHvVGZzxukQ",rune(next)) {return "",nil,0,fmt.Errorf("invalid Java regex escape \\%c",next)}
+			if next >= 'A' && next <= 'Z' || next >= 'a' && next <= 'z' {
+				if !strings.ContainsRune("aefnrtcduDsSwWpPRAhHvVGZzxukQ", rune(next)) {
+					return "", nil, 0, fmt.Errorf("invalid Java regex escape \\%c", next)
+				}
 			}
 			if !inClass {
 				switch next {
@@ -320,7 +346,9 @@ func javaPattern(pattern string) (string, map[string]int, int, error) {
 			continue
 		}
 		if char == '[' {
-			if inClass {return "",nil,0,fmt.Errorf("%w: nested character class",ErrUnsupportedRegex)}
+			if inClass {
+				return "", nil, 0, fmt.Errorf("%w: nested character class", ErrUnsupportedRegex)
+			}
 			inClass = true
 			out.WriteByte(char)
 			continue
@@ -386,6 +414,9 @@ func javaPattern(pattern string) (string, map[string]int, int, error) {
 					out.WriteString("(?<" + strconv.Itoa(groups) + ">")
 					index = start + end + 1
 					continue
+				}
+				if !strings.ContainsRune(":=!<>", rune(pattern[start])) {
+					return "", nil, 0, fmt.Errorf("invalid Java group construct")
 				}
 				dotStack = append(dotStack, dotAll)
 				out.WriteByte(char)

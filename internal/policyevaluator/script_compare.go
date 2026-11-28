@@ -1,0 +1,80 @@
+package policyevaluator
+
+import (
+	"reflect"
+	"strings"
+
+	"github.com/dop251/goja"
+	"github.com/dop251/goja/ast"
+	"github.com/dop251/goja/parser"
+	"github.com/dop251/goja/token"
+	"github.com/dop251/goja/unistring"
+)
+
+// This synthetic binding is not a legal JavaScript identifier.
+const hostEqualityBinding = "\x00RangerHostEquality"
+
+// Rhino's Java wrappers compare Java strings by contents for == and by
+// reference for ===. Ordinary ECMAScript compares two boxed strings by
+// reference in both cases. Adapt only loose comparison AST nodes, preserving
+// evaluation order and avoiding edits inside strings, comments and regexps.
+func compileHostComparisons(name, source string) (*goja.Program, error) {
+	if !strings.Contains(source, "==") && !strings.Contains(source, "!=") {
+		return goja.Compile(name, source, false)
+	}
+	program, err := parser.ParseFile(nil, name, source, 0, parser.WithDisableSourceMaps)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[ast.Node]bool{}
+	var visit func(reflect.Value)
+	visit = func(v reflect.Value) {
+		switch v.Kind() {
+		case reflect.Pointer, reflect.Interface:
+			if v.IsNil() {
+				return
+			}
+			if v.Kind() == reflect.Pointer {
+				if node, ok := v.Interface().(ast.Node); ok {
+					if seen[node] {
+						return
+					}
+					seen[node] = true
+				} else {
+					return
+				}
+			}
+			visit(v.Elem())
+		case reflect.Slice:
+			for i := 0; i < v.Len(); i++ {
+				visit(v.Index(i))
+			}
+		case reflect.Struct:
+			if v.Type().PkgPath() != "github.com/dop251/goja/ast" {
+				return
+			}
+			for i := 0; i < v.NumField(); i++ {
+				if v.Field(i).CanInterface() {
+					visit(v.Field(i))
+				}
+			}
+			if !v.CanAddr() {
+				return
+			}
+			n, ok := v.Addr().Interface().(*ast.BinaryExpression)
+			if !ok || n.Operator != token.EQUAL && n.Operator != token.NOT_EQUAL {
+				return
+			}
+			start, end := n.Left.Idx0(), n.Right.Idx1()
+			n.Left = &ast.CallExpression{Callee: &ast.Identifier{Name: unistring.NewFromString(hostEqualityBinding), Idx: start}, ArgumentList: []ast.Expression{n.Left, n.Right}, LeftParenthesis: start, RightParenthesis: end}
+			n.Right = &ast.BooleanLiteral{Idx: end, Literal: "true", Value: true}
+			if n.Operator == token.NOT_EQUAL {
+				n.Operator = token.STRICT_NOT_EQUAL
+			} else {
+				n.Operator = token.STRICT_EQUAL
+			}
+		}
+	}
+	visit(reflect.ValueOf(program.Body))
+	return goja.CompileAST(program, false)
+}

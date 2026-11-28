@@ -41,6 +41,9 @@ func ApplyPolicyDelta(base *ServicePolicies, raw []byte) ([]byte, error) {
 	if full := header["policies"]; len(full) > 0 && !bytes.Equal(full, []byte("null")) {
 		return nil, errors.New("mixed full policies and deltas")
 	}
+	// RangerPolicyRepository's delta copy constructor retains its current
+	// auditModeEnum. A full snapshot constructs a new repository and sets it.
+	retainAuditMode(header, base.AuditMode)
 	for _, change := range doc.PolicyDeltas {
 		if change.Policy == nil || change.Policy.ServiceType == nil || (*change.Policy.ServiceType != "tag" && *change.Policy.ServiceType != doc.ServiceDef.Name) {
 			return nil, errors.New("unexpected service type in policy delta")
@@ -83,6 +86,7 @@ func ApplyPolicyDelta(base *ServicePolicies, raw []byte) ([]byte, error) {
 			if identity.ServiceName != base.TagPolicies.ServiceName || (identity.ServiceID != nil && base.TagPolicies.ServiceID != nil && *identity.ServiceID != *base.TagPolicies.ServiceID) {
 				return nil, errors.New("tag policy delta belongs to a different tag service")
 			}
+			retainAuditMode(tag, base.TagPolicies.AuditMode)
 			prev = base.TagPolicies.Policies
 		}
 		tag["policies"], err = changePolicies(prev, doc.PolicyDeltas, meta.Name)
@@ -131,6 +135,14 @@ func ApplyPolicyDelta(base *ServicePolicies, raw []byte) ([]byte, error) {
 		}
 	}
 	return json.Marshal(header)
+}
+
+func retainAuditMode(header map[string]json.RawMessage, mode *string) {
+	if mode == nil {
+		delete(header, "auditMode")
+	} else {
+		header["auditMode"], _ = json.Marshal(*mode)
+	}
 }
 
 type policyChange struct {

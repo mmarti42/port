@@ -28,5 +28,15 @@
   {"method":"GreenplumRequestContext","profile":"multiple","script":"ctx.getAttributeValueForAllMatchingTags('missing','noattr').isEmpty()","expected":true},
   {"method":"GreenplumRequestContext","profile":"multiple","script":"ctx.getAttributeValueForAllMatchingTags(null,'type') == null","expected":true},
   {"method":"GreenplumRequestContext","profile":"multiple","script":"ctx.getAttributeValueForAllMatchingTags('PII',null) == null","expected":true},
-  {"method":"GreenplumRequestContext","profile":"multiple","script":"ctx.getTagAttributesForAllMatchingTags('PII').size() == 2","expected":true}
+  {"method":"GreenplumRequestContext","profile":"multiple","script":"ctx.getTagAttributesForAllMatchingTags('PII').size() == 2","expected":true},
+  {"method":"RhinoJavaStrings","profile":"attributes","script":"typeof ctx.getUser() === 'object' && typeof REQ.user === 'string'","expected":true},
+  {"method":"RhinoJavaStrings","profile":"attributes","script":"ctx.getUser() === 'test-user'","expected":false},
+  {"method":"RhinoJavaStrings","profile":"attributes","script":"ctx.getUser() instanceof String && !!ctx.getResourceZone()","expected":true},
+  {"method":"RhinoJavaStrings","profile":"attributes","script":"ctx.getUser().equals(REQ.user) && ctx.getUser().equalsIgnoreCase('TEST-USER')","expected":true},
+  {"method":"RhinoJavaStrings","profile":"attributes","script":"ctx.getUser().length() === 9 && ctx.getUser().contains('-')","expected":true},
+  {"method":"RhinoJavaStrings","profile":"attributes","script":"String(ctx.getUser()) === REQ.user","expected":true},
+  {"method":"RhinoJavaStrings","profile":"attributes","script":"typeof ctx.getCurrentTag().getAttributes().get('attr1') === 'object'","expected":true},
+  {"method":"PortablePrograms","profile":"attributes","script":"var ok = false; try { throw 'skip'; } catch (e) { ok = true; } finally { var ignored = 1; } ok;","expected":true},
+  {"method":"PortablePrograms","profile":"attributes","script":"(function(n){return Math.max(1, n) === 3;})(3);","expected":true},
+  {"method":"PortablePrograms","profile":"attributes","script":"var sum = 0; [1,2,3].forEach(function(n){sum+=n;}); Number.isInteger(sum) && sum === 6;","expected":true}
 ]

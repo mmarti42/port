@@ -1,0 +1,13 @@
+{
+  "serviceName":"gpdb_dev", "policyVersion":1,
+  "serviceDef":{"name":"greenplum","id":100,"resources":[{"name":"database","itemId":1,"type":"string","level":1,"mandatory":true,"isValidLeaf":true}],"accessTypes":[{"name":"select","itemId":1}],"policyConditions":[{"name":"expression","itemId":1,"evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator"}]},
+  "policies":[
+    {"id":1806,"version":3,"name":"empty_scalars","resources":{"database":{"values":["empty_scalars"]}},"policyItems":[{"groups":["public"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["ctx.getAction() == '' && ctx.getRequestData() == '' && ctx.getClientType() == '' && REQ.action === '' && REQ.requestData === '' && REQ.clientType === ''"]}]}]},
+    {"id":1807,"version":3,"name":"null_scalars","resources":{"database":{"values":["null_scalars"]}},"policyItems":[{"groups":["public"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["ctx.getAction() === null && ctx.getRequestData() === null && ctx.getClientType() === null && REQ.action === null && REQ.requestData === null && REQ.clientType === null"]}]}]},
+    {"id":1801,"version":3,"name":"context","isAuditEnabled":true,"resources":{"database":{"values":["context"]}},"policyItems":[{"groups":["public"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["ctx.getRequestContextAttribute('typed') == REQ.user"]}]}]},
+    {"id":1802,"version":3,"name":"request","isAuditEnabled":true,"resources":{"database":{"values":["request"]}},"policyItems":[{"groups":["public"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["ctx.getRequestData() == REQ.user && REQ.requestData === REQ.user"]}]}]},
+    {"id":1803,"version":3,"name":"cluster","isAuditEnabled":true,"resources":{"database":{"values":["cluster"]}},"policyItems":[{"groups":["public"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["REQ.clusterName === REQ.user && REQ.clusterType === REQ.user && ctx.getClientType() == REQ.user"]}]}]},
+    {"id":1804,"version":3,"name":"owner","isAuditEnabled":true,"resources":{"database":{"values":["owner"]}},"policyItems":[{"users":["{OWNER}"],"accesses":[{"type":"select","isAllowed":true}]}]},
+    {"id":1805,"version":3,"name":"token_{typed}","isAuditEnabled":true,"resources":{"database":{"values":["token_{typed}"]}},"policyItems":[{"groups":["public"],"accesses":[{"type":"select","isAllowed":true}]}]}
+  ]
+}

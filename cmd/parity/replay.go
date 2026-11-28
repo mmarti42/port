@@ -19,7 +19,7 @@ func fixtureEvaluator(document []byte, input suite) (replay, error) {
 	if input.ServiceDef.Name == "greenplum" && input.ServiceName != "" {
 		return greenplumEvaluator(document, input)
 	}
-	if len(input.ServiceConfig) > 0 || input.TagPolicyInfo != nil && input.ServiceDef.Name == "hive" {
+	if input.apacheForwarding || len(input.ServiceConfig) > 0 || input.TagPolicyInfo != nil && input.ServiceDef.Name == "hive" {
 		return apacheConfiguredEvaluator(document, input)
 	}
 	var access *policyengine.RangerPolicyEngine

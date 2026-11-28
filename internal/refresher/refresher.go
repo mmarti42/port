@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"sync"
 	"time"
 
@@ -15,11 +16,12 @@ import (
 // Refresher serializes refresh attempts. The store continues serving its last
 // accepted generation while independent Admin endpoints are being queried.
 type Refresher struct {
-	deltas    DeltaOptions
-	client    *adminclient.Client
-	store     *policystore.Store
-	mu        sync.Mutex
-	activated policystore.Versions
+	userStoreFile string
+	deltas        DeltaOptions
+	client        *adminclient.Client
+	store         *policystore.Store
+	mu            sync.Mutex
+	activated     policystore.Versions
 }
 
 func New(client *adminclient.Client, store *policystore.Store) *Refresher {
@@ -28,10 +30,21 @@ func New(client *adminclient.Client, store *policystore.Store) *Refresher {
 
 type DeltaOptions struct{ Policies, Tags bool }
 
+type Config struct {
+	Deltas DeltaOptions
+	// UserStoreFile supplies an already merged RangerUserStore for multi-source
+	// installations. The other three components continue to use Ranger Admin.
+	UserStoreFile string
+}
+
 // NewWithDeltas selects incremental protocols for conditional downloads.
 // Full snapshots remain the bootstrap and recovery path.
 func NewWithDeltas(client *adminclient.Client, store *policystore.Store, opts DeltaOptions) *Refresher {
-	return &Refresher{client: client, store: store, deltas: opts}
+	return NewWithConfig(client, store, Config{Deltas: opts})
+}
+
+func NewWithConfig(client *adminclient.Client, store *policystore.Store, cfg Config) *Refresher {
+	return &Refresher{client: client, store: store, deltas: cfg.Deltas, userStoreFile: cfg.UserStoreFile}
 }
 
 func fetch[T any](call func(context.Context, int64, int64) (adminclient.Result[T], error), ctx context.Context, version, activated int64, output *[]byte) error {
@@ -66,7 +79,16 @@ func (r *Refresher) Refresh(ctx context.Context) error {
 	}
 	wg.Go(func() { errs[2] = fetch(tags, ctx, versions.Tags, r.activated.Tags, &docs.Tags) })
 	wg.Go(func() {
-		errs[3] = fetch(r.client.UserStore, ctx, versions.UserStore, r.activated.UserStore, &docs.UserStore)
+		if r.userStoreFile == "" {
+			errs[3] = fetch(r.client.UserStore, ctx, versions.UserStore, r.activated.UserStore, &docs.UserStore)
+			return
+		}
+		raw, err := os.ReadFile(r.userStoreFile)
+		if err != nil {
+			errs[3] = err
+		} else if !base.HasUserStoreDocument(raw) {
+			docs.UserStore = raw
+		}
 	})
 	wg.Wait()
 	if errors.Is(errs[0], adminclient.ErrServiceNotFound) {

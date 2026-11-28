@@ -109,6 +109,7 @@ const (
 	scalar
 	localFunction
 	scalarList
+	caughtError
 )
 
 func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
@@ -218,19 +219,29 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 			if left == void {
 				return void, errors.New("cannot compare a void result")
 			}
-			// Rhino wraps Java strings, so ctx.getUser() === 'name' differs
-			// from a Go string passed to goja. Loose string equality agrees.
 			right, err := c.expression(node.Right)
 			if err != nil {
 				return void, err
 			}
-			if (left == hostText || right == hostText) && (node.Operator == token.STRICT_EQUAL || node.Operator == token.STRICT_NOT_EQUAL) {
-				return void, errors.New("strict string comparison is unsupported")
+			// Two independent Java host returns may refer to the same interned
+			// String. Only the Java object/primitive boundary is portable.
+			if left == hostText && right == hostText && (node.Operator == token.STRICT_EQUAL || node.Operator == token.STRICT_NOT_EQUAL) {
+				return void, errors.New("comparing identities of two Java string objects is unsupported; use equals")
 			}
 			if right == void {
 				return void, errors.New("cannot compare a void result")
 			}
 			return boolean, nil
+		case token.INSTANCEOF:
+			kind, err := c.expression(node.Left)
+			if err != nil {
+				return void, err
+			}
+			id, ok := node.Right.(*ast.Identifier)
+			if ok && id.Name.String() == "String" && (portableScalar(kind) || kind == hostText) {
+				return boolean, nil
+			}
+			return void, errors.New("unsupported instanceof target")
 		case token.LESS, token.LESS_OR_EQUAL, token.GREATER, token.GREATER_OR_EQUAL:
 			for _, operand := range []ast.Expression{node.Left, node.Right} {
 				k, err := c.expression(operand)
@@ -300,6 +311,9 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 }
 
 func (c scriptCheck) property(left ast.Expression, key string) (valueKind, error) {
+	if root, ok := left.(*ast.Identifier); ok && root.Name.String() == "ctx" && key == "result" {
+		return boolean, nil
+	}
 	switch key {
 	case "constructor", "__proto__", "prototype", "toString", "valueOf", "hasOwnProperty", "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString":
 		return void, fmt.Errorf("unsupported attribute name %q", key)
@@ -318,6 +332,10 @@ func (c scriptCheck) property(left ast.Expression, key string) (valueKind, error
 		}
 	case javaMap:
 		return hostText, nil
+	case caughtError:
+		if key == "name" || key == "message" {
+			return text, nil
+		}
 	case requestContext:
 		switch key {
 		case "request":
@@ -383,21 +401,19 @@ func (c scriptCheck) expect(expr ast.Expression, want valueKind) error {
 
 func (c scriptCheck) call(call *ast.CallExpression) (valueKind, error) {
 	args := call.ArgumentList
+	switch call.Callee.(type) {
+	case *ast.FunctionLiteral, *ast.ArrowFunctionLiteral:
+		if _, err := c.expression(call.Callee); err != nil {
+			return void, err
+		}
+		return c.localCall(args)
+	}
 	if f, ok := call.Callee.(*ast.Identifier); ok {
 		if kind, ok := c.scope.lookup(f.Name.String()); ok {
 			if kind != localFunction {
 				return void, fmt.Errorf("%s is not a locally declared function", f.Name.String())
 			}
-			for _, a := range args {
-				k, err := c.expression(a)
-				if err != nil {
-					return void, err
-				}
-				if !portableScalar(k) {
-					return void, errors.New("local function expects portable scalar arguments")
-				}
-			}
-			return scalar, nil
+			return c.localCall(args)
 		}
 		if len(args) == 1 {
 			for name, kind := range map[string]valueKind{"String": text, "Number": number, "Boolean": boolean} {
@@ -422,6 +438,32 @@ func (c scriptCheck) call(call *ast.CallExpression) (valueKind, error) {
 		switch root.Name.String() {
 		case "ctx":
 			return c.hostCall(method, args)
+		case "Math":
+			min, max := 1, 1
+			switch method {
+			case "abs", "ceil", "floor", "round", "sqrt", "trunc":
+			case "min", "max":
+				min, max = 0, -1
+			case "pow":
+				min, max = 2, 2
+			default:
+				return void, fmt.Errorf("unsupported Math.%s call", method)
+			}
+			if len(args) < min || max >= 0 && len(args) > max {
+				return void, fmt.Errorf("unexpected arguments to Math.%s", method)
+			}
+			for _, a := range args {
+				if err := c.expect(a, number); err != nil {
+					return void, err
+				}
+			}
+			return number, nil
+		case "Number":
+			if len(args) == 1 && (method == "isFinite" || method == "isNaN" || method == "isInteger") {
+				_, err := c.expression(args[0])
+				return boolean, err
+			}
+			return void, fmt.Errorf("unsupported Number.%s call", method)
 		case "Object", "Array":
 			if len(args) == 1 {
 				kind, err := c.expression(args[0])
@@ -445,6 +487,17 @@ func (c scriptCheck) call(call *ast.CallExpression) (valueKind, error) {
 	if kind == javaMap || kind == javaList || kind == javaTagsList || kind == javaSet || kind == javaDate || kind == javaTag {
 		return c.javaCall(kind, method, args)
 	}
+	if kind == hostText {
+		if method == "length" && len(args) == 0 {
+			return number, nil
+		}
+		if len(args) == 1 {
+			switch method {
+			case "equals", "equalsIgnoreCase", "contains", "startsWith", "endsWith":
+				return boolean, c.expect(args[0], text)
+			}
+		}
+	}
 	if kind == text || kind == scalar {
 		switch method {
 		case "toLowerCase", "toUpperCase", "trim":
@@ -463,13 +516,16 @@ func (c scriptCheck) call(call *ast.CallExpression) (valueKind, error) {
 			return void, err
 		}
 		switch method {
-		case "some", "every", "filter", "map":
+		case "some", "every", "filter", "map", "forEach":
 			if (kind == textList || kind == scalarList) && arg == localFunction {
 				if method == "filter" {
 					return kind, nil
 				}
 				if method == "map" {
 					return scalarList, nil
+				}
+				if method == "forEach" {
+					return void, nil
 				}
 				return boolean, nil
 			}

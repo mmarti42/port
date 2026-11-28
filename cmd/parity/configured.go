@@ -95,6 +95,10 @@ func apacheConfiguredEvaluator(data []byte, input suite) (replay, error) {
 		return nil, err
 	}
 	options := policystore.Options{AuditExcludeUsers: input.AuditExcludedUsers, AuditExcludeGroups: input.AuditExcludedGroups, AuditExcludeRoles: input.AuditExcludedRoles, SuperUsers: input.SuperUsers, SuperGroups: input.SuperGroups}
+	if input.apacheForwarding {
+		options.UseForwardedIPAddress = true
+		options.TrustedProxyAddresses = []string{"255.255.255.255", "128.101.101.101", "128.101.101.99"}
+	}
 	store, err := policystore.NewWithOptions(input.ServiceName, options)
 	if err != nil {
 		return nil, err

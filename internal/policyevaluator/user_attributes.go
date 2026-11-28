@@ -104,6 +104,15 @@ func userAttributeBindings(ctx *scriptContext, r model.AccessRequest, needsJSON 
 	if r.ClientIPSpecified {
 		req["clientIPAddress"] = r.ClientIPAddress
 	}
+	if r.ActionSpecified {
+		req["action"] = r.Action
+	}
+	if r.ClientTypeSpecified {
+		req["clientType"] = r.ClientType
+	}
+	if r.RequestDataSpecified {
+		req["requestData"] = r.RequestData
+	}
 	if r.ClusterNameSpecified {
 		req["clusterName"] = r.ClusterName
 	}

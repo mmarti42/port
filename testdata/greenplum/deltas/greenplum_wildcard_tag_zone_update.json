@@ -1,0 +1,256 @@
+{
+  "serviceName": "gpdb_dev",
+  "serviceId": 200,
+  "policyVersion": 30,
+  "auditMode": "audit-all",
+  "serviceDef": {
+    "id": 750,
+    "name": "greenplum",
+    "updateTime": "2026-02-14T00:00:00Z",
+    "options": {"enableDenyAndExceptionsInPolicies":"true"},
+    "resources": [{"itemId":1,"name":"database","type":"string","level":1,"isValidLeaf":true}],
+    "accessTypes": [{"itemId":1,"name":"select"},{"itemId":2,"name":"insert"}]
+  },
+  "policies": [
+    {
+      "id": 1801,
+      "version": 1,
+      "name": "table groups",
+      "policyType": 0,
+      "serviceType": "greenplum",
+      "isAuditEnabled": false,
+      "resources": {"database":{"values":["report_*"]}},
+      "policyItems": [{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}]}]
+    },
+    {
+      "id": 1802,
+      "version": 1,
+      "name": "deny modifications",
+      "policyType": 0,
+      "serviceType": "greenplum",
+      "isAuditEnabled": false,
+      "resources": {"database":{"values":["*"]}},
+      "denyPolicyItems": [{"users":["reader"],"accesses":[{"type":"insert","isAllowed":true}]}]
+    }
+  ],
+  "securityZones": {
+    "sales": {
+      "zoneName": "sales",
+      "resources": [{"database":["zoned"]}],
+      "containsAssociatedTagService": false,
+      "policies": [
+        {
+          "id": 1820,
+          "version": 1,
+          "name": "zoned",
+          "policyType": 0,
+          "serviceType": "greenplum",
+          "zoneName": "sales",
+          "isAuditEnabled": false,
+          "resources": {"database":{"values":["zoned"]}},
+          "policyItems": [{"users":["first"],"accesses":[{"type":"select","isAllowed":true}]}]
+        }
+      ]
+    }
+  },
+  "tagPolicies": {
+    "serviceName": "gp_delta_tags",
+    "serviceId": 950,
+    "policyVersion": 1,
+    "serviceDef": {
+      "name": "tag",
+      "resources": [{"itemId":1,"name":"tag","type":"string","level":1,"isValidLeaf":true}],
+      "accessTypes": [{"itemId":1,"name":"greenplum:select"}]
+    },
+    "policies": [
+      {
+        "id": 1810,
+        "version": 1,
+        "name": "classified",
+        "policyType": 0,
+        "serviceType": "tag",
+        "isAuditEnabled": false,
+        "resources": {"tag":{"values":["CLASSIFIED"]}},
+        "policyItems": [{"users":["reader"],"accesses":[{"type":"greenplum:select","isAllowed":true}]}]
+      }
+    ]
+  },
+  "serviceTags": {
+    "op": "add_or_update",
+    "serviceName": "gpdb_dev",
+    "tagVersion": 1,
+    "tags": {"1":{"type":"CLASSIFIED"}},
+    "serviceResources": [{"id":1,"serviceName":"gpdb_dev","resourceElements":{"database":{"values":["classified"]}}}],
+    "resourceToTagIds": {"1":[1]}
+  },
+  "updatedPolicies": {
+    "serviceId": 200,
+    "auditMode": "audit-none",
+    "tagPolicies": {
+      "serviceName": "gp_delta_tags",
+      "serviceId": 950,
+      "policyVersion": 2,
+      "serviceDef": {
+        "name": "tag",
+        "resources": [{"itemId":1,"name":"tag","type":"string","level":1,"isValidLeaf":true}],
+        "accessTypes": [{"itemId":1,"name":"greenplum:select"}]
+      }
+    },
+    "policyDeltas": [
+      {
+        "id": 21,
+        "changeType": 1,
+        "policy": {
+          "id": 1801,
+          "version": 2,
+          "name": "table groups",
+          "policyType": 0,
+          "serviceType": "greenplum",
+          "isAuditEnabled": false,
+          "resources": {"database":{"values":["invoice_*"]}},
+          "policyItems": [{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}]}]
+        }
+      },
+      {
+        "id": 22,
+        "changeType": 1,
+        "policy": {
+          "id": 1810,
+          "version": 2,
+          "name": "classified",
+          "policyType": 0,
+          "serviceType": "tag",
+          "isAuditEnabled": false,
+          "resources": {"tag":{"values":["CLASSIFIED"]}},
+          "denyPolicyItems": [{"users":["reader"],"accesses":[{"type":"greenplum:select","isAllowed":true}]}]
+        }
+      }
+    ],
+    "securityZones": {
+      "sales": {
+        "zoneName": "sales",
+        "resources": [{"database":["zoned"]}],
+        "containsAssociatedTagService": false,
+        "policyDeltas": [
+          {
+            "id": 23,
+            "changeType": 1,
+            "policy": {
+              "id": 1820,
+              "version": 2,
+              "name": "zoned",
+              "policyType": 0,
+              "serviceType": "greenplum",
+              "zoneName": "sales",
+              "isAuditEnabled": false,
+              "resources": {"database":{"values":["zoned"]}},
+              "policyItems": [{"users":["second"],"accesses":[{"type":"select","isAllowed":true}]}]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "tests": [
+    {
+      "name": "reader select report_1",
+      "request": {"user":"reader","accessType":"select","resource":{"elements":{"database":"report_1"}}},
+      "result": {"isAllowed":true,"isAudited":true,"isAccessDetermined":true,"policyId":1801,"policyVersion":1}
+    },
+    {
+      "name": "reader select invoice_1",
+      "request": {"user":"reader","accessType":"select","resource":{"elements":{"database":"invoice_1"}}},
+      "result": {"isAllowed":false,"isAudited":true,"isAccessDetermined":true,"policyId":-1,"policyVersion":null}
+    },
+    {
+      "name": "reader insert report_1",
+      "request": {"user":"reader","accessType":"insert","resource":{"elements":{"database":"report_1"}}},
+      "result": {"isAllowed":false,"isAudited":true,"isAccessDetermined":true,"policyId":1802,"policyVersion":1}
+    },
+    {
+      "name": "reader select classified",
+      "request": {"user":"reader","accessType":"select","resource":{"elements":{"database":"classified"}}},
+      "result": {"isAllowed":true,"isAudited":true,"isAccessDetermined":true,"policyId":1810,"policyVersion":1}
+    },
+    {
+      "name": "first select zoned",
+      "request": {"user":"first","accessType":"select","resource":{"elements":{"database":"zoned"}}},
+      "result": {"isAllowed":true,"isAudited":true,"isAccessDetermined":true,"policyId":1820,"policyVersion":1}
+    },
+    {
+      "name": "second select zoned",
+      "request": {"user":"second","accessType":"select","resource":{"elements":{"database":"zoned"}}},
+      "result": {"isAllowed":false,"isAudited":true,"isAccessDetermined":true,"policyId":-1,"policyVersion":null}
+    },
+    {
+      "name": "outsider select nonsuch",
+      "request": {"user":"outsider","accessType":"select","resource":{"elements":{"database":"nonsuch"}}},
+      "result": {"isAllowed":false,"isAudited":true,"isAccessDetermined":true,"policyId":-1,"policyVersion":null}
+    }
+  ],
+  "updatedTests": [
+    {
+      "name": "reader select report_1",
+      "request": {"user":"reader","accessType":"select","resource":{"elements":{"database":"report_1"}}},
+      "result": {"isAllowed":false,"isAudited":true,"isAccessDetermined":true,"policyId":-1,"policyVersion":null}
+    },
+    {
+      "name": "reader select invoice_1",
+      "request": {"user":"reader","accessType":"select","resource":{"elements":{"database":"invoice_1"}}},
+      "result": {"isAllowed":true,"isAudited":true,"isAccessDetermined":true,"policyId":1801,"policyVersion":2}
+    },
+    {
+      "name": "reader insert report_1",
+      "request": {"user":"reader","accessType":"insert","resource":{"elements":{"database":"report_1"}}},
+      "result": {"isAllowed":false,"isAudited":true,"isAccessDetermined":true,"policyId":1802,"policyVersion":1}
+    },
+    {
+      "name": "reader select classified",
+      "request": {"user":"reader","accessType":"select","resource":{"elements":{"database":"classified"}}},
+      "result": {"isAllowed":false,"isAudited":true,"isAccessDetermined":true,"policyId":1810,"policyVersion":2}
+    },
+    {
+      "name": "first select zoned",
+      "request": {"user":"first","accessType":"select","resource":{"elements":{"database":"zoned"}}},
+      "result": {"isAllowed":false,"isAudited":true,"isAccessDetermined":true,"policyId":-1,"policyVersion":null}
+    },
+    {
+      "name": "second select zoned",
+      "request": {"user":"second","accessType":"select","resource":{"elements":{"database":"zoned"}}},
+      "result": {"isAllowed":true,"isAudited":true,"isAccessDetermined":true,"policyId":1820,"policyVersion":2}
+    },
+    {
+      "name": "outsider select nonsuch",
+      "request": {"user":"outsider","accessType":"select","resource":{"elements":{"database":"nonsuch"}}},
+      "result": {"isAllowed":false,"isAudited":true,"isAccessDetermined":true,"policyId":-1,"policyVersion":null}
+    }
+  ],
+  "reloadedAuditMode": "audit-none",
+  "reloadedTests": [
+    {
+      "name": "reader select report_1",
+      "request": {"user":"reader","accessType":"select","resource":{"elements":{"database":"report_1"}}},
+      "result": {"isAllowed":true,"isAudited":false,"isAccessDetermined":true,"policyId":1801,"policyVersion":1}
+    },
+    {
+      "name": "reader insert report_1",
+      "request": {"user":"reader","accessType":"insert","resource":{"elements":{"database":"report_1"}}},
+      "result": {"isAllowed":false,"isAudited":false,"isAccessDetermined":true,"policyId":1802,"policyVersion":1}
+    },
+    {
+      "name": "reader select classified",
+      "request": {"user":"reader","accessType":"select","resource":{"elements":{"database":"classified"}}},
+      "result": {"isAllowed":true,"isAudited":false,"isAccessDetermined":true,"policyId":1810,"policyVersion":1}
+    },
+    {
+      "name": "first select zoned",
+      "request": {"user":"first","accessType":"select","resource":{"elements":{"database":"zoned"}}},
+      "result": {"isAllowed":true,"isAudited":false,"isAccessDetermined":true,"policyId":1820,"policyVersion":1}
+    },
+    {
+      "name": "second select zoned",
+      "request": {"user":"second","accessType":"select","resource":{"elements":{"database":"zoned"}}},
+      "result": {"isAllowed":false,"isAudited":false,"isAccessDetermined":true,"policyId":-1,"policyVersion":null}
+    }
+  ]
+}

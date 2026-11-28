@@ -14,8 +14,10 @@ import (
 // Java collection methods used by Ranger scripts. Every object belongs to a
 // single request VM, including the arrays returned by toArray or map.keySet.
 func scriptList(vm *goja.Runtime, values []any) *goja.Object {
-	items:=make([]any,len(values))
-	for i,v:=range values{items[i]=stringFromHost(vm,vm.ToValue(v))}
+	items := make([]any, len(values))
+	for i, v := range values {
+		items[i] = stringFromHost(vm, vm.ToValue(v))
+	}
 	array := vm.NewArray(items...)
 	method := func(name string, fn any) {
 		_ = array.DefineDataProperty(name, vm.ToValue(fn), goja.FLAG_FALSE, goja.FLAG_FALSE, goja.FLAG_FALSE)
@@ -46,14 +48,14 @@ func stringCollection(vm *goja.Runtime, values []string) *goja.Object {
 func scriptMap(vm *goja.Runtime, values map[string]string) *goja.Object {
 	object := vm.NewObject()
 	for k, v := range values {
-		_ = object.Set(k, scriptString(vm,v))
+		_ = object.Set(k, scriptString(vm, v))
 	}
 	method := func(name string, fn any) {
 		_ = object.DefineDataProperty(name, vm.ToValue(fn), goja.FLAG_FALSE, goja.FLAG_FALSE, goja.FLAG_FALSE)
 	}
 	method("get", func(k string) goja.Value {
 		if v, ok := values[k]; ok {
-			return scriptString(vm,v)
+			return scriptString(vm, v)
 		}
 		return goja.Null()
 	})
@@ -127,10 +129,10 @@ func bindScriptObjects(c *scriptContext, r model.AccessRequest, globals map[stri
 	if t := r.CurrentTag; t != nil {
 		attrs = t.Attributes
 		o := vm.NewObject()
-		_ = o.Set("getType", func() *goja.Object { return scriptString(vm,t.Type) })
+		_ = o.Set("getType", func() *goja.Object { return scriptString(vm, t.Type) })
 		_ = o.Set("getAttributes", func() *goja.Object { return scriptMap(vm, attrs) })
-		_ = o.Set("getMatchType", func() *goja.Object { return scriptString(vm,t.MatchType) })
-		_ = o.Set("type", scriptString(vm,t.Type))
+		_ = o.Set("getMatchType", func() *goja.Object { return scriptString(vm, t.MatchType) })
+		_ = o.Set("type", scriptString(vm, t.Type))
 		_ = o.Set("attributes", scriptMap(vm, attrs))
 		tag = o
 	}

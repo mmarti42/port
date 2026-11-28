@@ -94,6 +94,11 @@ func (c scriptCheck) localTarget(expr ast.Expression) (string, error) {
 }
 
 func (c scriptCheck) assignment(a *ast.AssignExpression) (valueKind, error) {
+	if prop, ok := a.Left.(*ast.DotExpression); ok && prop.Identifier.Name.String() == "result" && a.Operator == token.ASSIGN {
+		if root, ok := prop.Left.(*ast.Identifier); ok && root.Name.String() == "ctx" {
+			return boolean, c.expect(a.Right, boolean)
+		}
+	}
 	name, err := c.localTarget(a.Left)
 	if err != nil {
 		return void, err
@@ -137,7 +142,7 @@ func (c scriptCheck) declare(target ast.BindingTarget, kind valueKind, varScoped
 	}
 	name := id.Name.String()
 	switch name {
-	case "ctx", "_ctx", "REQ", "RES", "USER", "UG", "UGA", "UGNAMES", "URNAMES", "TAGS", "TAGNAMES", "TAG", "tag", "tagAttr", "Object", "Array", "String", "Boolean", "Number", "J", "undefined":
+	case "ctx", "_ctx", "REQ", "RES", "USER", "UG", "UGA", "UGNAMES", "URNAMES", "TAGS", "TAGNAMES", "TAG", "tag", "tagAttr", "Object", "Array", "String", "Boolean", "Number", "Math", "J", "undefined":
 		return fmt.Errorf("local variable shadows Ranger or standard binding %q", name)
 	}
 	scope := c.scope
@@ -208,6 +213,19 @@ func (c scriptCheck) returnValue(expr ast.Expression) error {
 		return errors.New("a local function must return a portable scalar")
 	}
 	return nil
+}
+
+func (c scriptCheck) localCall(args []ast.Expression) (valueKind, error) {
+	for _, a := range args {
+		k, err := c.expression(a)
+		if err != nil {
+			return void, err
+		}
+		if !portableScalar(k) {
+			return void, errors.New("local function expects portable scalar arguments")
+		}
+	}
+	return scalar, nil
 }
 
 func (c scriptCheck) statements(body []ast.Statement) (valueKind, error) {
@@ -345,6 +363,36 @@ func (c scriptCheck) statement(s ast.Statement) (valueKind, error) {
 		return c.loop(n.Test, n.Body)
 	case *ast.DoWhileStatement:
 		return c.loop(n.Test, n.Body)
+	case *ast.ThrowStatement:
+		_, err := c.expression(n.Argument)
+		return void, err
+	case *ast.TryStatement:
+		result, err := c.statement(n.Body)
+		if err != nil {
+			return void, err
+		}
+		if n.Catch != nil {
+			child := c.child()
+			if p := n.Catch.Parameter; p != nil {
+				if err := child.declare(p, caughtError, false); err != nil {
+					return void, err
+				}
+			}
+			other, err := child.statements(n.Catch.Body.List)
+			if err != nil {
+				return void, err
+			}
+			result, err = joined(result, other)
+			if err != nil {
+				return void, err
+			}
+		}
+		if n.Finally != nil {
+			if _, err := c.statement(n.Finally); err != nil {
+				return void, err
+			}
+		}
+		return result, nil
 	case *ast.SwitchStatement:
 		if _, err := c.expression(n.Discriminant); err != nil {
 			return void, err

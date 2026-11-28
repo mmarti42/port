@@ -1,7 +1,6 @@
 package policyevaluator
 
 import (
-	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -267,7 +266,7 @@ func (d tokenDelimiters) replace(text string, r model.AccessRequest, wildcard bo
 				sortAccessTypes(roles)
 				out.WriteString("[" + strings.Join(roles, ", ") + "]")
 			case r.Context["token:"+name] != nil:
-				out.WriteString(fmt.Sprint(r.Context["token:"+name]))
+				out.WriteString(model.JavaValueString(r.Context["token:"+name]))
 			default:
 				out.WriteString(string(d.start) + raw + string(d.end))
 			}

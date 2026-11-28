@@ -1,0 +1,36 @@
+{
+  "source":"Apache Ranger 2.9.0 RangerFileBasedGeolocationProvider, GeolocationFileStore, RangerGeolocationData, BinarySearchTree",
+  "definitions":[
+    {"name":"long","enricher":"org.apache.ranger.plugin.contextenricher.RangerFileBasedGeolocationProvider","enricherOptions":{"FilePath":"/etc/ranger/geo/geo_long.txt","ForceRead":"false","IPInDotFormat":"false","geolocation.meta.prefix":"FORMAT_LONG_"}},
+    {"name":"dot","enricher":"org.apache.ranger.plugin.contextenricher.RangerFileBasedGeolocationProvider","enricherOptions":{"FilePath":"/etc/ranger/geo/geo.txt","ForceRead":"false","IPInDotFormat":"true","geolocation.meta.prefix":"FORMAT_DOT_"}}
+  ],
+  "cases":[
+    {"ip":"10.0.0.254","attributes":{}},
+    {"ip":"10.0.0.255","attributes":{"COUNTRY_CODE":"US","COUNTRY_NAME":"United States","STATE":"CA"}},
+    {"ip":"10.0.3.0","attributes":{"COUNTRY_CODE":"US","COUNTRY_NAME":"United States","STATE":"CA"}},
+    {"ip":"10.0.3.1","attributes":{}},
+    {"ip":"255.255.255.255","attributes":{"COUNTRY_CODE":"CN","COUNTRY_NAME":"China","STATE":"Guangdong","CITY":"Guangzhou"}},
+    {"ip":"128.101.101.99","attributes":{}},
+    {"ip":"128.101.101.100","attributes":{"COUNTRY_CODE":"US","COUNTRY_NAME":"United States","STATE":"Minnesota","CITY":"Minneapolis"}},
+    {"ip":"128.101.101.255","attributes":{"COUNTRY_CODE":"US","COUNTRY_NAME":"United States","STATE":"Minnesota","CITY":"Minneapolis"}},
+    {"ip":"20.0.100.74","attributes":{"COUNTRY_CODE":"AN","COUNTRY_NAME":"Angola"}},
+    {"ip":"1.0.32.1","attributes":{"COUNTRY_CODE":"CN","COUNTRY_NAME":"China","STATE":"Guangdong","CITY":"Guangzhou"}},
+    {"ip":"192.128.100.75","attributes":{"COUNTRY_CODE":"FR","COUNTRY_NAME":"France"}},
+    {"ip":"0.0.0.0","attributes":{}},
+    {"ip":"::1","attributes":{}},
+    {"ip":"::ffff:128.101.101.101","attributes":{"COUNTRY_CODE":"US","COUNTRY_NAME":"United States","STATE":"Minnesota","CITY":"Minneapolis"}},
+    {"ip":"16785409","attributes":{"COUNTRY_CODE":"CN","COUNTRY_NAME":"China","STATE":"Guangdong","CITY":"Guangzhou"}},
+    {"ip":"1.8193","attributes":{"COUNTRY_CODE":"CN","COUNTRY_NAME":"China","STATE":"Guangdong","CITY":"Guangzhou"}},
+    {"ip":"1.0.8193","attributes":{"COUNTRY_CODE":"CN","COUNTRY_NAME":"China","STATE":"Guangdong","CITY":"Guangzhou"}},
+    {"ip":"001.000.032.001","attributes":{"COUNTRY_CODE":"CN","COUNTRY_NAME":"China","STATE":"Guangdong","CITY":"Guangzhou"}},
+    {"ip":"","attributes":{}},
+    {"ip":" ","attributes":{}},
+    {"ip":"999.0.0.1","attributes":{}}
+  ],
+  "customData":[
+    {"name":"overlap uses actual rebalanced tree","dot":true,"data":"FROM,TO,CODE\n1.0.0.0,1.0.0.255,WIDE\n1.0.0.100,1.0.0.150,NARROW\n1.0.0.0,1.0.0.50,SHORT\n2.0.0.0,2.0.0.255,NEXT\n","cases":[{"ip":"1.0.0.120","attributes":{"CODE":"NARROW"}},{"ip":"1.0.0.200","attributes":{}},{"ip":"1.0.0.0","attributes":{"CODE":"WIDE"}}]},
+    {"name":"empty fields are removed","dot":true,"data":"FROM,TO,A,B,C\n1.0.0.0,1.0.0.255,x,,z,\n","cases":[{"ip":"1.0.0.1","attributes":{"A":"x","B":"z"}}]},
+    {"name":"signed overflow and IPv6 map to zero","dot":true,"data":"FROM,TO,CODE\n0.0.0.0,0.0.0.0,ZERO\n127.0.0.0,128.0.0.0,CROSSES_SIGN\n255.255.255.0,255.255.255.255,HIGH\n","cases":[{"ip":"::1","attributes":{"CODE":"ZERO"}},{"ip":"127.0.0.1","attributes":{}},{"ip":"255.255.255.255","attributes":{"CODE":"HIGH"}}]},
+    {"name":"long zero maps through Java empty-address loopback","dot":false,"data":"FROM,TO,CODE\n0,0,LOOPBACK\n4294967296,4294967296,WRAPPED_ZERO\n","cases":[{"ip":"127.0.0.1","attributes":{"CODE":"LOOPBACK"}},{"ip":"0.0.0.0","attributes":{"CODE":"WRAPPED_ZERO"}}]}
+  ]
+}

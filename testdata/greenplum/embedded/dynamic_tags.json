@@ -1,0 +1,28 @@
+{
+  "serviceName": "gpdb_dynamic_tags",
+  "policyVersion": 2,
+  "serviceDef": {
+    "id": 570, "name": "greenplum", "updateTime": "2026-02-01T00:00:00Z",
+    "resources": [{"itemId": 1, "name": "database", "type": "string", "level": 1, "isValidLeaf": true, "matcherOptions": {"replaceTokens": "true", "replaceReqExpressions": "true"}}],
+    "accessTypes": [{"itemId": 1, "name": "select"}]
+  },
+  "policies": [],
+  "tagPolicies": {
+    "serviceName": "gp_tags", "policyVersion": 4,
+    "serviceDef": {
+      "name": "tag", "resources": [{"itemId": 1, "name": "tag", "type": "string", "level": 1, "isValidLeaf": true}],
+      "accessTypes": [{"itemId": 1, "name": "greenplum:select"}]
+    },
+    "policies": [
+      {"id": 1701, "version": 7, "name": "Read personal resource", "resources": {"tag": {"values": ["PERSONAL"]}}, "policyItems": [{"groups": ["public"], "accesses": [{"type": "greenplum:select"}]}]}
+    ]
+  },
+  "serviceTags": {
+    "serviceName": "gpdb_dynamic_tags", "tagVersion": 2, "tags": {"1": {"type": "PERSONAL"}},
+    "serviceResources": [
+      {"id": 1, "serviceName": "gpdb_dynamic_tags", "resourceElements": {"database": {"values": ["token_{USER}"]}}},
+      {"id": 2, "serviceName": "gpdb_dynamic_tags", "resourceElements": {"database": {"values": ["expr_${{USER._name}}"]}}}
+    ],
+    "resourceToTagIds": {"1": [1], "2": [1]}, "isDelta": false
+  }
+}

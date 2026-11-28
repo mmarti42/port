@@ -18,7 +18,13 @@
     {"name":"quoted Unicode literal","separator":"#","patterns":["s#\\Qé.a\\E#ok#"],"input":"é.a","expected":"ok"},
     {"name":"long numeric capture consumes valid prefix","separator":"#","patterns":["s#(a)#$12-$01-$0#"],"input":"a","expected":"a2-a-a"},
     {"name":"unmatched optional capture","separator":"#","patterns":["s#(a)?b#$1!#"],"input":"b","expected":"!"},
-    {"name":"dotall scoped flag","separator":"#","patterns":["s#(?s:a.b)c.d#x#"],"input":"a\nbc\nd a\nbcXd","expected":"a\nbc\nd x"}
+    {"name":"dotall scoped flag","separator":"#","patterns":["s#(?s:a.b)c.d#x#"],"input":"a\nbc\nd a\nbcXd","expected":"a\nbc\nd x"},
+    {"name":"dollar before CRLF","separator":"#","patterns":["s#a$#x#"],"input":"a\r\n","expected":"x\r\n"},
+    {"name":"end anchor before Unicode separator","separator":"#","patterns":["s#a\\Z#x#"],"input":"a\u2028","expected":"x\u2028"},
+    {"name":"dollar positions exclude middle of CRLF","separator":"#","patterns":["s#$#x#"],"input":"a\r\n","expected":"ax\r\nx"},
+    {"name":"numeric search backreference","separator":"#","patterns":["s#(a)\\1#x#"],"input":"aaaa","expected":"xx"},
+    {"name":"invalid Java-only escape stops mapping","separator":"#","patterns":["s#a#b#","s#\\j#x#"],"input":"aaj","expected":"bbj"},
+    {"name":"dotnet-only group is invalid in Java","separator":"/","patterns":["s/(?#comment)a/x/"],"input":"a","expected":"a"}
   ],
   "processorCases": [
     {"name":"default remote and cluster","options":{"ClusterName":"lab","ClusterType":"on-prem"},"request":{"user":"alice","remoteIPAddress":"192.0.2.7","resource":{"elements":{"database":"db"}}},"expected":{"user":"alice","clientIPAddress":"192.0.2.7","clusterName":"lab","clusterType":"on-prem","tokenUser":"alice","preprocessed":true}},

@@ -10,7 +10,7 @@
 docker compose run --rm dev
 ```
 
-Команда запускает Go-тесты. Каталог проекта монтируется в `/src`, кеши компиляции и модулей находятся в Docker volumes.
+Команда запускает тесты команд и библиотек Go PDP из `cmd/` и `internal/`. Каталог проекта монтируется в `/src`, кеши компиляции и модулей находятся в Docker volumes. Для этого прогона достаточно контейнера Go.
 
 ## Проверка запроса Greenplum по локальному снимку
 
@@ -48,6 +48,8 @@ docker compose --profile pdp run --rm pdp-client
 По умолчанию сервер принимает `X-Remote-User` от loopback. В развёртывании за аутентифицирующим прокси задайте его сеть через `-trusted-proxy` и настройте прокси на перезапись заголовка. Для входа напрямую по Kerberos передайте `-http-principal HTTP/pdp.example.org@EXAMPLE.ORG -http-keytab /run/keys/pdp.keytab`. Этот режим использует MIT GSSAPI из образа PDP. Флаги `-tls-cert` и `-tls-key` включают HTTPS. Для проверки другого пользователя или задания групп, ролей и атрибутов ресурса выдайте вызывающему пользователю право через `-delegates`. Входящий запрос без аутентификации получает 401, недостаточные права на делегирование дают 403.
 
 Для входа с Bearer JWT укажите доверенный ключ через `-jwt-public-key` или адрес набора ключей через `-jwt-jwks`. Флаг `-jwt-audiences` задаёт допустимые аудитории, а `-authn` задаёт порядок методов, например `-authn jwt,kerberos`. Имя пользователя PDP берёт из `sub` подписанного токена.
+
+При прямом входе по Kerberos Go PDP использует первую часть принципала. Например, `alice/host@EXAMPLE.ORG` даёт пользователя `alice`. У Java PDP отдельно настраиваются правила Hadoop `auth_to_local`; пользовательские правила этого преобразования пока остаются за границей реализации Go.
 
 Флаг `-convert-email-to-user` включает обработку имени из email: сначала точный поиск `_emailAddress` в Ranger user store, затем, если соответствия нет, часть перед первым `@`. Например, этот запуск сопоставляет `alice@example.org` с `alice` из тестового снимка и заполняет поля кластера:
 
@@ -92,6 +94,8 @@ docker compose --profile pdp run --rm pdp -service gpdb_dev \
 
 Флаги `-policy-deltas` и `-tag-deltas` включают запрос изменений после первой полной загрузки. PDP применяет их к известной версии и сохраняет полный снимок в кеше. Если изменения требуют повторной синхронизации, PDP запрашивает полную выгрузку. Текущие запросы продолжают использовать последнюю успешно установленную версию.
 
+Для установки с `RangerMultiSourceUserStoreRetriever` на входе нужен объединённый документ `RangerUserStore`, содержащий группы и атрибуты из используемых источников. В офлайн-режиме передайте его через `-userstore /data/merged-users.json`. При работе с Ranger Admin используйте `-admin-url … -userstore-source-file /data/merged-users.json`. В этом режиме PDP перечитывает файл при каждом обновлении и получает остальные три компонента из Admin. Обновлённый файл заменяйте атомарно, сохраняя возрастающую версию `userStoreVersion`. Ошибка чтения или разбора при обновлении оставляет в работе последнее принятое поколение.
+
 ## Сравнение с Java
 
 ```sh
@@ -117,10 +121,10 @@ docker compose --profile verification run --rm --build parity
 | `ServiceTags`, `RangerRoles`, `RangerUserStore` | одноимённые типы в `internal/model` | Теги, снимок ролей и атрибуты пользователей и групп |
 | `RangerRolesUtil`, `RangerAuthContext` | `internal/model.RoleIndex` | Эффективные роли пользователя с учётом групп, вложенных ролей и группы `public` |
 | `RangerDefaultRequestProcessor`, `RegEx` | `internal/requestprocessor` | Нормализация имён, email, групп, IP и полей кластера перед обогащением |
+| `RangerFileBasedGeolocationProvider`, `GeolocationFileStore` | `internal/geolocation` | Локальные диапазоны IP и атрибуты `LOCATION_*` в контексте |
 | `RangerValidityScheduleValidator`, `RangerValidityScheduleEvaluator` | `internal/validityschedule` | Проверка календарных правил и применимости политики на момент запроса |
 | `RangerAdminRESTClient` | `internal/adminclient.Client` | Условная загрузка политик, ролей, тегов и пользователей по HTTP(S) |
 | `RangerPolicyDeltaUtil`, `RangerServiceTagsDeltaUtil` | `internal/snapshot.ApplyPolicyDelta`, `internal/snapshot.ApplyTagDelta` | Установка обновлений и восстановление полного снимка |
-| `RangerDefaultRequestProcessor` | `internal/requestprocessor.Processor` | Подготовка пользователя, групп, IP-адреса и контекста для оценки запроса |
 | `RangerTagEnricher`, `RangerTagForEval` | `internal/tagenricher.Enricher`, `internal/model.TagForEval` | Назначения, наследование и сроки применимости тегов ресурса |
 | `RangerAuditPolicyEvaluator` | `internal/auditfilter.Filters` | Правила аудита для ресурсного и тегового репозитория |
 | `RangerZoneResourceMatcher`, `RangerPolicyRepository` | `internal/securityzone`, `internal/policystore` | Выбор зоны и её ресурсных и теговых политик |
@@ -144,4 +148,22 @@ docker compose --profile verification run --rm --build parity
 
 Офлайн-команда принимает `-type access|datamask|rowfilter`. Снимок атрибутов можно передать через `-userstore`. Флаги `-use-ranger-groups` и `-use-only-ranger-groups` управляют источником групп пользователя. При неподдерживаемой настройке или выражении установка завершается диагностикой. Покрытие остальных штатных условий, параметров и вариантов запроса отслеживается по матрице Greenplum 6.
 
-Для преобразования имён проверены 34 общих Java/Go сценария, включая группы, порядок правил, captures и proxy IP. Преобразование регистра использует Unicode root locale. Произвольные Java-классы mapper не загружаются; специфические флаги Java `d/u/U`, possessive quantifiers, пересечения классов и `java*` properties отклоняются. Regex имеет ограничение времени выполнения; неоднозначный email в user store отклоняется при включённом преобразовании. Ошибка группы при case conversion без group mapper воспроизводится как диагностическая ошибка (в Ranger 2.9 это null-mapper exception). [Исходник preprocessing](https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/main/java/org/apache/ranger/plugin/service/RangerDefaultRequestProcessor.java) · [Исходник RegEx](https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/ugsync-util/src/main/java/org/apache/ranger/ugsyncutil/transform/RegEx.java)
+Для преобразования имён общий набор Java/Go проверяет группы, порядок правил, captures, концевые якоря и proxy IP. Преобразование регистра использует Unicode root locale. Произвольные Java-классы mapper не загружаются. Regex поддерживает подстановки, обычные/named captures, lookaround и dotall; флаги `d/i/m/u/U/x`, Unicode word boundaries, possessive quantifiers, вложенные классы и их пересечения, свойства вне Unicode general categories, многозначные backreferences в search pattern, code-point и surrogate escapes отклоняются. Это явная граница совместимости с Java Pattern. Regex имеет ограничение времени выполнения; неоднозначный email в user store отклоняется при включённом преобразовании. Ошибка группы при case conversion без group mapper воспроизводится как диагностическая ошибка (в Ranger 2.9 это null-mapper exception). [Исходник preprocessing](https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/main/java/org/apache/ranger/plugin/service/RangerDefaultRequestProcessor.java) · [Исходник RegEx](https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/ugsync-util/src/main/java/org/apache/ranger/ugsyncutil/transform/RegEx.java)
+
+## Геолокация из локального файла
+
+В `serviceDef.contextEnrichers` можно объявить штатный provider:
+
+```json
+{"name":"FileBasedLocation","enricher":"org.apache.ranger.plugin.contextenricher.RangerFileBasedGeolocationProvider","enricherOptions":{"FilePath":"/etc/ranger/geo/geo.txt","ForceRead":"false","IPInDotFormat":"true","geolocation.meta.prefix":"GP_"}}
+```
+
+`FileBasedLocation` здесь — произвольное имя определения. Для точечного и числового форматов применяется один Java-класс. Пути `/etc/ranger/geo/geo.txt` и `/etc/ranger/geo/geo_long.txt` содержат встроенные неизменённые примеры Apache 2.9.0; существующий читаемый файл по указанному пути имеет приоритет. Для числового файла задайте `IPInDotFormat: "false"`. Для своих данных смонтируйте файл в контейнер и укажите его `FilePath`. Без явного пути Ranger использует `/etc/ranger/data/geo.txt`; этот путь нужно обеспечить файлом.
+
+Первая строка без комментария — имена полей: `FROM_IP,TO_IP,COUNTRY_CODE,COUNTRY_NAME,...`. Остальные строки содержат включительные границы диапазона и значения. Парсер повторяет `StringUtils.split` upstream: пропускает пустые поля, сохраняет пробелы внутри полей и не обрабатывает CSV-кавычки. Атрибуты из совпавшей строки попадают в контекст как `LOCATION_GP_COUNTRY_CODE`, `LOCATION_GP_COUNTRY_NAME` и далее. Скриптовое условие читает их через `ctx.getRequestContextAttribute('LOCATION_GP_COUNTRY_CODE')`. При отсутствии совпадения provider сохраняет уже существующий контекст, как Java; приложение определяет доверие к присланным атрибутам.
+
+По умолчанию `ForceRead` и `IPInDotFormat` включены. `ForceRead: "false"` повторно использует загруженную БД для того же пути в рамках Store. При включённом `ForceRead` новая установка снимка перечитывает файл; ошибка повторной загрузки сохраняет последнюю успешную БД. Если начального файла или корректных метаданных нет, Go PDP отклоняет установку с диагностикой. Оценка запроса не выполняет файловых или сетевых операций. Lookup принимает IP-литералы, включая числовые короткие формы IPv4; DNS-имена не разрешаются. Диапазоны, signed-overflow и преобразование IPv6 следуют фактическому коду Ranger 2.9, а не общей GeoIP-библиотеке.
+
+Проверены все 16 запросов исходного `test_policyengine_geo.json` и 35 общих наблюдений Java/Go: атрибуты обоих форматов, границы, перекрытия, пустые CSV-поля, signed-overflow и повторное чтение файла. [Исходник provider](https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/main/java/org/apache/ranger/plugin/contextenricher/RangerAbstractGeolocationProvider.java) · [Исходник file store](https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/main/java/org/apache/ranger/plugin/store/file/GeolocationFileStore.java)
+
+Классы tag/user-store retriever в определении проверяются, но не исполняются: снимки приходят через `-tags` / `-userstore` либо клиент Ranger Admin. Неизвестный класс выдаёт диагностику. Для `RangerMultiSourceUserStoreRetriever` нужен уже объединённый `RangerUserStore`; URL и role-retrievers из Java-options самостоятельно не запускаются. Офлайн передайте `-policies policies.json -userstore merged.json`. При обновлении политик из Admin используйте авторитетный локальный файл через `-userstore-source-file merged.json`; обычный Admin user store не заменяет объединённый документ.

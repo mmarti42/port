@@ -2,6 +2,7 @@ package refresher
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -155,5 +156,49 @@ func TestTagDeltaRefreshAndCache(t *testing.T) {
 	}
 	if fullFetches.Load() != 2 {
 		t.Fatalf("expected bootstrap and recovery, got %d full downloads", fullFetches.Load())
+	}
+}
+
+func TestLateAdminResponseCannotRestoreRevokedAccess(t *testing.T) {
+	const head = `"serviceName":"gp","serviceDef":{"name":"greenplum","resources":[{"name":"db"}],"accessTypes":[{"name":"read"}]}`
+	const allow = `{"id":101,"serviceType":"greenplum","policyType":0,"resources":{"db":{"values":["d"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"read"}]}]}`
+	for _, response := range []string{"delta", "service-deleted"} {
+		t.Run(response, func(t *testing.T) {
+			started, release := make(chan struct{}), make(chan struct{})
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if !strings.Contains(r.URL.Path, "/policies/download/") {
+					w.WriteHeader(http.StatusNotModified)
+					return
+				}
+				close(started)
+				<-release
+				if response == "service-deleted" {
+					w.WriteHeader(http.StatusNotFound)
+					fmt.Fprint(w, `"RANGER_ERROR_SERVICE_NOT_FOUND: ServiceName=gp"`)
+				} else {
+					fmt.Fprint(w, `{`+head+`,"policyVersion":3,"policyDeltas":[{"changeType":1,"policy":`+allow+`}]}`)
+				}
+			}))
+			defer srv.Close()
+			client, _ := adminclient.New(adminclient.Config{BaseURL: srv.URL, ServiceName: "gp"})
+			s, _ := policystore.New("gp")
+			if err := s.Install([]byte(`{`+head+`,"policyVersion":1,"policies":[`+allow+`]}`), nil); err != nil {
+				t.Fatal(err)
+			}
+			r := NewWithDeltas(client, s, DeltaOptions{Policies: true})
+			done := make(chan error, 1)
+			go func() { done <- r.Refresh(t.Context()) }()
+			<-started
+			revokeErr := s.Install([]byte(`{`+head+`,"policyVersion":2,"policies":[]}`), nil)
+			close(release)
+			if err := <-done; revokeErr != nil || !errors.Is(err, policystore.ErrGenerationChanged) {
+				t.Fatal(revokeErr, err)
+			}
+			req := model.AccessRequest{User: "alice", AccessType: "read", Resource: model.AccessResource{Elements: map[string]string{"db": "d"}}}
+			answer, err := s.Evaluate(req)
+			if err != nil || answer.IsAllowed || s.Versions().Policies != 2 {
+				t.Fatalf("late %s overwrote accepted generation: %+v, %v", response, answer, err)
+			}
+		})
 	}
 }

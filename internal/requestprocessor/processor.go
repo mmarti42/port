@@ -45,11 +45,15 @@ type Zones interface {
 type Enricher interface {
 	Enrich(model.AccessRequest) ([]model.TagForEval, error)
 }
+type ContextEnricher interface {
+	EnrichContext(*model.AccessRequest) error
+}
 type Environment struct {
-	UserStore *model.RangerUserStore
-	Roles     Roles
-	Zones     Zones
-	Enricher  Enricher
+	UserStore        *model.RangerUserStore
+	Roles            Roles
+	Zones            Zones
+	Enricher         Enricher
+	ContextEnrichers []ContextEnricher
 }
 
 type Processor struct {
@@ -62,6 +66,7 @@ type Processor struct {
 }
 
 func New(options Options, config map[string]*string, environment Environment) (*Processor, error) {
+	environment.ContextEnrichers = slices.Clone(environment.ContextEnrichers)
 	options.TrustedProxyAddresses = slices.Clone(options.TrustedProxyAddresses)
 	for index, address := range options.TrustedProxyAddresses {
 		options.TrustedProxyAddresses[index] = strings.TrimSpace(address)
@@ -207,6 +212,11 @@ func (p *Processor) PreProcess(request model.AccessRequest) (model.AccessRequest
 			return model.AccessRequest{}, err
 		}
 		request.Tags = tags
+	}
+	for _, enricher := range p.environment.ContextEnrichers {
+		if err := enricher.EnrichContext(&request); err != nil {
+			return model.AccessRequest{}, err
+		}
 	}
 	request.Context[Preprocessed] = true
 	request.Preprocessed = true

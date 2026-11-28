@@ -25,11 +25,49 @@ type Resource struct {
 	NameMatchScope string         `json:"nameMatchScope,omitempty"`
 	Attributes     map[string]any `json:"attributes,omitempty"`
 }
-type Access struct {
-	Resource    *Resource `json:"resource"`
-	Action      string    `json:"action,omitempty"`
-	Permissions []string  `json:"permissions"`
+
+func (r *Resource) UnmarshalJSON(data []byte) error {
+	type plain Resource
+	var wire struct {
+		plain
+		Attributes json.RawMessage `json:"attributes"`
+	}
+	if err := json.Unmarshal(data, &wire); err != nil {
+		return err
+	}
+	attrs, err := model.JavaValueMap(wire.Attributes, false)
+	if err != nil {
+		return err
+	}
+	*r = Resource(wire.plain)
+	r.Attributes = attrs
+	return nil
 }
+
+type Access struct {
+	Resource        *Resource `json:"resource"`
+	Action          string    `json:"action,omitempty"`
+	Permissions     []string  `json:"permissions"`
+	actionSpecified bool
+}
+
+func (a *Access) UnmarshalJSON(data []byte) error {
+	type plain Access
+	var wire struct {
+		plain
+		Action *string `json:"action"`
+	}
+	if err := json.Unmarshal(data, &wire); err != nil {
+		return err
+	}
+	*a = Access(wire.plain)
+	if wire.Action != nil {
+		a.Action = *wire.Action
+		a.actionSpecified = true
+	}
+	return nil
+}
+
 type Context struct {
 	ServiceName          string         `json:"serviceName,omitempty"`
 	ServiceType          string         `json:"serviceType,omitempty"`
@@ -46,17 +84,24 @@ func (ctx *Context) UnmarshalJSON(data []byte) error {
 	type plain Context
 	var decoded struct {
 		plain
-		IP *string `json:"clientIpAddress"`
+		IP   *string         `json:"clientIpAddress"`
+		Info json.RawMessage `json:"additionalInfo"`
 	}
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
 	}
 	*ctx = Context(decoded.plain)
+	info, err := model.JavaValueMap(decoded.Info, false)
+	if err != nil {
+		return err
+	}
+	ctx.AdditionalInfo = info
 	if decoded.IP != nil {
 		ctx.ClientIPAddress, ctx.clientIPSpecified = *decoded.IP, true
 	}
 	return nil
 }
+
 type Request struct {
 	RequestID string   `json:"requestId,omitempty"`
 	User      *User    `json:"user"`
@@ -225,11 +270,12 @@ func authorize(v policystore.View, id string, user *User, access Access, ctx *Co
 		return Result{}, err
 	}
 	if raw := access.Resource.Attributes["OWNER"]; raw != nil {
-		owner := fmt.Sprint(raw)
+		owner := model.JavaValueString(raw)
 		resource.OwnerUser = &owner
 	}
 	req := ctx.request(resource, time.UnixMilli(at))
 	req.User, req.UserGroups, req.Action = user.Name, user.Groups, access.Action
+	req.ActionSpecified = access.actionSpecified
 	res := Result{RequestID: id, Decision: "ALLOW", Permissions: map[string]PermissionResult{}}
 	for _, permission := range access.Permissions {
 		if _, done := res.Permissions[permission]; done {
@@ -284,7 +330,7 @@ func authorize(v policystore.View, id string, user *User, access Access, ctx *Co
 func (ctx *Context) request(resource model.AccessResource, at time.Time) model.AccessRequest {
 	text := func(key string) string {
 		if value := ctx.AdditionalInfo[key]; value != nil {
-			return fmt.Sprint(value)
+			return model.JavaValueString(value)
 		}
 		return ""
 	}
@@ -292,8 +338,9 @@ func (ctx *Context) request(resource model.AccessResource, at time.Time) model.A
 		FromResourceTemplate: true, Resource: resource, AccessTime: &model.AccessTime{Time: at},
 		ClientIPAddress: ctx.ClientIPAddress, ClientIPSpecified: ctx.clientIPSpecified,
 		ForwardedIPAddresses: ctx.ForwardedIPAddresses,
-		ClientType: text("clientType"), ClusterName: text("clusterName"), ClusterType: text("clusterType"),
+		ClientType:           text("clientType"), ClusterName: text("clusterName"), ClusterType: text("clusterType"),
 		ClusterNameSpecified: ctx.AdditionalInfo["clusterName"] != nil, ClusterTypeSpecified: ctx.AdditionalInfo["clusterType"] != nil,
+		ClientTypeSpecified: ctx.AdditionalInfo["clientType"] != nil, RequestDataSpecified: ctx.AdditionalInfo["requestData"] != nil,
 		RequestData: text("requestData"), Context: ctx.AdditionalInfo,
 	}
 }

@@ -6,7 +6,6 @@ import org.junit.runner.Request;
 import org.junit.runner.Result;
 import org.junit.runner.notification.Failure;
 
-import java.io.IOException;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -73,9 +72,12 @@ public final class Oracle {
         System.out.println("PASS " + suite.getSimpleName() + "." + method);
     }
 
-    public static void main(String[] args) throws IOException {
+    public static void main(String[] args) throws Exception {
         runSuite(TestPolicyEngineForDeltas.class, "testPolicyEngine_hdfs_incremental_delete");
         DeltaOracle.capture();
+        runSuite(TestPolicyEngine.class, "testPolicyEngine_hdfs_incremental_update_for_wildcard_evaluators");
+        SnapshotUpdateOracle.capture("test_policyengine_hdfs_incremental_update_for_wildcard_evaluators.json");
+        SnapshotUpdateOracle.capture("greenplum_wildcard_tag_zone_update.json");
         for (String method : List.of("testPolicyEngine_PolicyPriority", "testPolicyEngine_with_roles",
                 "testPolicyEngin_policyWithAdditionalResources", "testPolicyEngine_hiveMasking",
                 "testPolicyEngine_hiveMaskingWithReqExpressions", "testPolicyEngine_resourceWithReqExpressions",
@@ -85,7 +87,8 @@ public final class Oracle {
                 "testPolicyEngine_descendant_tags", "testPolicyEngine_descendantTagsDeny", "testPolicyEngine_hiveTagMasking",
                 "testResourceHierarchyTags", "testPolicyEngine_hive_with_partial_resource_policies",
                 "testPolicyEngine_with_owner", "testPolicyEngine_temporary", "testPolicyEngine_hive",
-                "testMultipleAccessAuthorization", "testPolicyEngin_markerAccessTypes")) {
+                "testMultipleAccessAuthorization", "testPolicyEngin_markerAccessTypes", "testPolicyEngine_geo",
+                "testPolicyEngine_hdfs_allaudit", "testPolicyEngine_hdfs_noaudit")) {
             runSuite(TestPolicyEngine.class, method);
             runSuite(ObservedPolicyEngineTest.class, method);
         }
@@ -95,15 +98,18 @@ public final class Oracle {
         runSuite(ObservedPolicyEngineTest.class, "testGreenplumComposite");
         runSuite(CompositeInitializationOracle.class, "initializedCompositeDecision");
         runSuite(ObservedPolicyEngineTest.class, "testGreenplumPrograms");
+        runSuite(ObservedPolicyEngineTest.class, "testGreenplumEvaluatorOrder");
         runSuite(org.apache.ranger.plugin.contextenricher.TestTagEnricher.class, "testTagEnricher_hive");
         runSuite(org.apache.ranger.plugin.contextenricher.TestTagEnricher.class, "testRangerTagsForEvalSort");
         runSuite(TagsOracle.class, "observeApacheTagMatches");
         runSuite(TagsOracle.class, "greenplumTagPolicies");
         runSuite(TagsOracle.class, "greenplumTransforms");
         runSuite(TagsOracle.class, "greenplumZones");
+        runSuite(TagsOracle.class, "greenplumPathTags");
         runSuite(GeneratedCorpus.class, "greenplumCorpus");
         runSuite(RequestScriptOracle.class, "requestScriptValues");
         runSuite(RequestProcessorOracle.class, "preprocessingAndRegex");
+        runSuite(GeolocationOracle.class, "localLookupAndReload");
         runSuite(org.apache.ranger.authz.embedded.PermissionsOracle.class, "resourcePermissions");
         runSuite(org.apache.ranger.authz.embedded.AuthorizationOracle.class, "releaseEmbeddedTests");
         runSuite(org.apache.ranger.authz.embedded.AuthorizationOracle.class, "authorizationResponses");

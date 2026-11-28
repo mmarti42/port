@@ -4,6 +4,7 @@ package policystore
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/mmarti42/port/internal/audit"
 	"github.com/mmarti42/port/internal/auditfilter"
+	"github.com/mmarti42/port/internal/geolocation"
 	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/policyevaluator"
 	"github.com/mmarti42/port/internal/requestprocessor"
@@ -49,7 +51,9 @@ type generation struct {
 	policySource      *snapshot.ServicePolicies
 	tagSource         *model.ServiceTags
 	userSource        *model.RangerUserStore
+	userStoreDigest   [sha256.Size]byte
 	enricher          *tagenricher.Enricher
+	geolocation       *geolocation.Providers
 	audit, tagAudit   auditfilter.Filters
 	auditExclusions   audit.Exclusions
 }
@@ -61,6 +65,7 @@ func New(serviceName string) (*Store, error) {
 // Options correspond to local Ranger plugin configuration, including request
 // preprocessing, trusted identities, audit and cache behavior.
 type Options struct {
+	UserStoreFromAdmin                                                bool
 	NameTransformation, ConvertEmailToUsername, UseForwardedIPAddress bool
 	TrustedProxyAddresses                                             []string
 	ClusterName, ClusterType                                          string
@@ -152,6 +157,7 @@ func (s *Store) installLocked(input Documents, restoring bool) error {
 		next.tagSource = previous.tagSource
 		next.rawTags = previous.rawTags
 		next.userSource = previous.userSource
+		next.userStoreDigest = previous.userStoreDigest
 	}
 	var err error
 	var doc *snapshot.ServicePolicies
@@ -219,6 +225,7 @@ func (s *Store) installLocked(input Documents, restoring bool) error {
 			}
 		}
 		next.userSource = users
+		next.userStoreDigest = sha256.Sum256(input.UserStore)
 	}
 	// AbstractServiceStore uses this capability when preparing the service
 	// definition. The actual tag-policy repository is validated separately.
@@ -231,6 +238,17 @@ func (s *Store) installLocked(input Documents, restoring bool) error {
 	if err != nil {
 		return err
 	}
+	compiledDoc := *doc
+	if doc.TagPolicies != nil {
+		tagRepo := *doc.TagPolicies
+		tagDefinition := *tagRepo.ServiceDef
+		tagDefinition.ContextEnrichers, err = consumeSnapshotEnrichers(tagDefinition.ContextEnrichers)
+		if err != nil {
+			return err
+		}
+		tagRepo.ServiceDef = &tagDefinition
+		compiledDoc.TagPolicies = &tagRepo
+	}
 	next.audit, err = compileAuditFilters(def, doc.ServiceConfig, next.roles != nil)
 	if err != nil {
 		return err
@@ -241,7 +259,7 @@ func (s *Store) installLocked(input Documents, restoring bool) error {
 			return err
 		}
 	}
-	if tagRepo := doc.TagPolicies; tagRepo != nil {
+	if tagRepo := compiledDoc.TagPolicies; tagRepo != nil {
 		if tagRepo.ServiceDef.Name != "tag" {
 			return fmt.Errorf("tagPolicies has unsupported service type %q", tagRepo.ServiceDef.Name)
 		}
@@ -251,11 +269,11 @@ func (s *Store) installLocked(input Documents, restoring bool) error {
 		}
 	}
 	var needsTags bool
-	next.zones, needsTags, err = s.compileZoneRepositories(def, doc, next.roles != nil)
+	next.zones, needsTags, err = s.compileZoneRepositories(def, &compiledDoc, next.roles != nil)
 	if err != nil {
 		return err
 	}
-	next.acls, err = compileACLRepositories(def, doc, next.zones.matcher)
+	next.acls, err = compileACLRepositories(def, &compiledDoc, next.zones.matcher)
 	if err != nil {
 		return err
 	}
@@ -266,8 +284,9 @@ func (s *Store) installLocked(input Documents, restoring bool) error {
 	if next.roles != nil {
 		environment.Roles = next.roles
 	}
-	if next.enricher != nil {
-		environment.Enricher = next.enricher
+	environment.ContextEnrichers, err = compileContextEnrichers(doc, next, previous)
+	if err != nil {
+		return err
 	}
 	next.processor, err = requestprocessor.New(requestprocessor.Options{
 		NameTransformation: s.options.NameTransformation, ConvertEmailToUsername: s.options.ConvertEmailToUsername,
@@ -302,20 +321,6 @@ func compileAuditFilters(def model.ServiceDef, config map[string]*string, haveRo
 		})
 	}
 	return filters, err
-}
-
-func consumeSnapshotEnrichers(definitions []json.RawMessage) ([]json.RawMessage, error) {
-	var remaining []json.RawMessage
-	for _, raw := range definitions {
-		var def struct{ Enricher string }
-		if err := json.Unmarshal(raw, &def); err != nil {
-			return nil, err
-		}
-		if def.Enricher != "org.apache.ranger.plugin.contextenricher.RangerTagEnricher" && def.Enricher != "org.apache.ranger.plugin.contextenricher.RangerUserStoreEnricher" {
-			remaining = append(remaining, raw)
-		}
-	}
-	return remaining, nil
 }
 
 func checkVersion(component string, candidate, current *int64) error {
@@ -436,6 +441,12 @@ type View struct {
 	skipAudit      bool
 	state          *generation
 	delegatedRoles []string
+}
+
+// HasUserStoreDocument lets a file-backed refresh retain an unchanged user
+// store from this specific published generation without recompiling policies.
+func (v View) HasUserStoreDocument(raw []byte) bool {
+	return v.state != nil && v.state.userSource != nil && sha256.Sum256(raw) == v.state.userStoreDigest
 }
 
 func (s *Store) View() View { return View{state: s.active.Load()} }

@@ -25,6 +25,9 @@
         print "    @Test public void testGreenplumPrograms() {"
         print "        runTestsFromResourceFiles(new String[]{\"/policyengine/greenplum_programs.json\"});"
         print "    }"
+        print "    @Test public void testGreenplumEvaluatorOrder() {"
+        print "        runTestsFromResourceFiles(new String[]{\"/policyengine/greenplum_evaluator_order.json\"});"
+        print "    }"
         generated++
     }
     if (index($0, "assertEquals(\"isAudited mismatched!")) {

@@ -37,6 +37,7 @@ type expected struct {
 }
 
 type suite struct {
+	apacheForwarding    bool                // plugin-local configuration in TestPolicyEngine.setUpBeforeClass
 	ServiceName         string              `json:"serviceName"`
 	ServiceTags         json.RawMessage     `json:"serviceTags"`
 	Roles               json.RawMessage     `json:"roles"`
@@ -143,7 +144,7 @@ func nullable[T any](version *T) any {
 }
 
 func compareFixture(path string, oracle map[key]observation, w io.Writer) (int, int, error) {
-	if filepath.Base(path) == "test_policyengine_hdfs_incremental_delete.json" {
+	if filepath.Base(filepath.Dir(path)) == "deltas" {
 		return comparePolicyDeltas(path, oracle, w)
 	}
 	data, err := os.ReadFile(path)
@@ -196,6 +197,8 @@ func compareFixture(path string, oracle map[key]observation, w io.Writer) (int, 
 		return 0, 0, err
 	}
 	switch base {
+	case "test_policyengine_geo.json", "test_policyengine_hdfs_allaudit.json", "test_policyengine_hdfs_noaudit.json":
+		input.apacheForwarding = true
 	case "test_policyengine_hive.json":
 		// A subResource may append a column directly to a database. Use
 		// the same evaluation path that Authorize takes for that resource.

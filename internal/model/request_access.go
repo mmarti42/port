@@ -75,7 +75,7 @@ func requestStringSet(v any) ([]string, error) {
 		// values other than Java List/Set.
 		return nil, nil
 	}
-	slices.Sort(names)
+	slices.SortFunc(names, CompareJavaStrings)
 	return slices.Compact(names), nil
 }
 
@@ -116,7 +116,10 @@ func (q RequestedAccess) CompositeResult(lookup func(string) (allowed, decided b
 		}
 		// The Java guard requires a nonempty exemption set before containsAll,
 		// even for the empty group.
-		if len(q.IgnoreUnlessDenied)==0 {allSatisfied=false;continue}
+		if len(q.IgnoreUnlessDenied) == 0 {
+			allSatisfied = false
+			continue
+		}
 		for _, access := range group {
 			if !slices.Contains(q.IgnoreUnlessDenied, access) {
 				allSatisfied = false

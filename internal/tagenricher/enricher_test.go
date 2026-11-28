@@ -264,9 +264,18 @@ func TestDefaultMatcherOptions(t *testing.T) {
 		{"empty-pattern", nil, "", "abc", false, true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			matcher, err := compileElement(model.ResourceDef{MatcherOptions: test.options}, model.PolicyResource{Values: []string{test.policy}, IsExcludes: test.excludes})
-			if err != nil || matcher.matches(test.value) != test.want {
-				t.Fatalf("matches=%t, want=%t, error=%v", matcher.matches(test.value), test.want, err)
+			def := model.ServiceDef{Resources: []model.ResourceDef{{Name: "field", MatcherOptions: test.options}}}
+			schema, err := newResourceSchema(def)
+			if err != nil {
+				t.Fatal(err)
+			}
+			matcher, err := schema.elements.CompileResource("field", model.PolicyResource{Values: []string{test.policy}, IsExcludes: test.excludes})
+			if err != nil {
+				t.Fatal(err)
+			}
+			matched, err := matcher.Matches(test.value, model.AccessRequest{})
+			if err != nil || matched != test.want {
+				t.Fatalf("matches=%t, want=%t, error=%v", matched, test.want, err)
 			}
 		})
 	}
@@ -345,10 +354,6 @@ func TestNoResourcesAndErrors(t *testing.T) {
 	badTags := &model.ServiceTags{ServiceResources: []model.ServiceResource{taggedResource(1, "analytics")}, Tags: map[int64]model.Tag{1: {Type: "BAD", ValidityPeriods: []model.ValiditySchedule{{StartTime: "invalid"}}}}}
 	if _, err := New(greenplumDef(), badTags); err == nil {
 		t.Error("invalid tag validity accepted")
-	}
-	badTags = &model.ServiceTags{ServiceResources: []model.ServiceResource{taggedResource(1, "{USER}")}}
-	if _, err := New(greenplumDef(), badTags); err == nil {
-		t.Error("unimplemented request tokens accepted")
 	}
 	badTags = &model.ServiceTags{ServiceResources: []model.ServiceResource{taggedResource(1, "analytics")}}
 	enricher, err := New(greenplumDef(), badTags)

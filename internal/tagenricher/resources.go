@@ -1,54 +1,26 @@
 package tagenricher
 
 import (
-	"fmt"
-	"regexp"
 	"slices"
-	"strings"
 
 	"github.com/mmarti42/port/internal/model"
+	"github.com/mmarti42/port/internal/policyevaluator"
 )
 
-const defaultResourceMatcher = "org.apache.ranger.plugin.resourcematcher.RangerDefaultResourceMatcher"
-
 type resourceSchema struct {
-	fields      map[string]model.ResourceDef
+	elements    *policyevaluator.ServiceSchema
 	hierarchies [][]string
 }
 
 func newResourceSchema(def model.ServiceDef) (*resourceSchema, error) {
-	schema := &resourceSchema{fields: make(map[string]model.ResourceDef)}
+	elements, err := policyevaluator.NewServiceSchema(model.ServiceDef{Resources: def.Resources})
+	if err != nil {
+		return nil, err
+	}
+	schema := &resourceSchema{elements: elements}
 	children := make(map[string][]string)
 	for _, resource := range def.Resources {
-		if resource.Name == "" {
-			return nil, fmt.Errorf("resource name is empty")
-		}
-		if _, exists := schema.fields[resource.Name]; exists {
-			return nil, fmt.Errorf("duplicate resource %q", resource.Name)
-		}
-		if resource.Matcher != "" && resource.Matcher != defaultResourceMatcher {
-			return nil, fmt.Errorf("unsupported tag resource matcher %q", resource.Matcher)
-		}
-		for option := range resource.MatcherOptions {
-			switch option {
-			case "wildCard", "ignoreCase", "quotedCaseSensitive", "quoteChars", "replaceTokens", "replaceReqExpressions", "tokenDelimiterStart", "tokenDelimiterEnd", "tokenDelimiterEscape", "tokenDelimiterPrefix", "pathSeparatorChar":
-			default:
-				return nil, fmt.Errorf("unsupported tag matcher option %q on %s", option, resource.Name)
-			}
-		}
-		schema.fields[resource.Name] = resource
 		children[resource.Parent] = append(children[resource.Parent], resource.Name)
-	}
-	for _, resource := range def.Resources {
-		seen := make(map[string]bool)
-		for name := resource.Name; name != ""; {
-			field, exists := schema.fields[name]
-			if !exists || seen[name] {
-				return nil, fmt.Errorf("missing ancestor or cycle at resource %q", name)
-			}
-			seen[name] = true
-			name = field.Parent
-		}
 	}
 	var walk func(string, []string)
 	walk = func(name string, path []string) {
@@ -67,86 +39,8 @@ func newResourceSchema(def model.ServiceDef) (*resourceSchema, error) {
 	return schema, nil
 }
 
-type elementMatcher struct {
-	any, excludes, quotedCaseSensitive bool
-	quoteChars                         string
-	caseSensitive, caseInsensitive     []*regexp.Regexp
-}
-
-func compileElement(def model.ResourceDef, resource model.PolicyResource) (elementMatcher, error) {
-	boolOption := func(name string, fallback bool) bool {
-		value, exists := def.MatcherOptions[name]
-		if !exists {
-			return fallback
-		}
-		return strings.EqualFold(value, "true")
-	}
-	wildcard := boolOption("wildCard", true)
-	ignoreCase := boolOption("ignoreCase", true)
-	replaceTokens := boolOption("replaceTokens", true)
-	matcher := elementMatcher{excludes: resource.IsExcludes, quotedCaseSensitive: boolOption("quotedCaseSensitive", false), quoteChars: "\""}
-	if chars, exists := def.MatcherOptions["quoteChars"]; exists {
-		matcher.quoteChars = chars
-	}
-	for _, value := range resource.Values {
-		if value == "" {
-			continue
-		}
-		if replaceTokens && strings.ContainsAny(value, "{}") {
-			return matcher, fmt.Errorf("dynamic tagged resource values require request token expansion: %q", value)
-		}
-		if replaceTokens {
-			for _, option := range []string{"tokenDelimiterStart", "tokenDelimiterEnd"} {
-				if delimiter := def.MatcherOptions[option]; delimiter != "" && strings.ContainsAny(value, delimiter) {
-					return matcher, fmt.Errorf("dynamic tagged resource values require custom-delimiter expansion: %q", value)
-				}
-			}
-		}
-		if boolOption("replaceReqExpressions", true) && (strings.Contains(value, "${{") || strings.Contains(value, "[[")) {
-			return matcher, fmt.Errorf("dynamic tagged resource values require request expression expansion: %q", value)
-		}
-		if wildcard && strings.Trim(value, "*") == "" {
-			matcher.any = true
-			break
-		}
-		pattern := regexp.QuoteMeta(value)
-		if wildcard {
-			pattern = strings.NewReplacer(`\*`, ".*", `\?`, ".").Replace(pattern)
-		}
-		matcher.caseSensitive = append(matcher.caseSensitive, regexp.MustCompile("(?s)^"+pattern+"$"))
-		flags := "(?s)"
-		if ignoreCase {
-			flags = "(?is)"
-		}
-		matcher.caseInsensitive = append(matcher.caseInsensitive, regexp.MustCompile(flags+"^"+pattern+"$"))
-	}
-	matcher.any = matcher.any || len(matcher.caseSensitive) == 0
-	return matcher, nil
-}
-
-func (matcher elementMatcher) matches(value string) bool {
-	allValues := value == "" || value == "*"
-	matched := matcher.any
-	if !matched && !allValues {
-		patterns := matcher.caseInsensitive
-		if matcher.quotedCaseSensitive && strings.ContainsRune(matcher.quoteChars, []rune(value)[0]) {
-			patterns = matcher.caseSensitive
-		}
-		for _, pattern := range patterns {
-			if pattern.MatchString(value) {
-				matched = true
-				break
-			}
-		}
-	}
-	if matcher.excludes && (!allValues || matcher.any) {
-		matched = !matched
-	}
-	return matched
-}
-
 type serviceResourceMatcher struct {
-	matchers       map[string]elementMatcher
+	matchers       map[string]policyevaluator.ResourceMatcher
 	hierarchies    [][]string
 	validHierarchy []string
 	policyKeys     map[string]bool
@@ -154,7 +48,7 @@ type serviceResourceMatcher struct {
 }
 
 func (schema *resourceSchema) compile(resource model.ServiceResource) (serviceResourceMatcher, bool, error) {
-	result := serviceResourceMatcher{matchers: make(map[string]elementMatcher), policyKeys: make(map[string]bool)}
+	result := serviceResourceMatcher{matchers: make(map[string]policyevaluator.ResourceMatcher), policyKeys: make(map[string]bool)}
 	for name := range resource.ResourceElements {
 		result.policyKeys[name] = true
 	}
@@ -187,7 +81,7 @@ func (schema *resourceSchema) compile(resource model.ServiceResource) (serviceRe
 		return result, false, nil
 	}
 	for name, element := range resource.ResourceElements {
-		matcher, err := compileElement(schema.fields[name], element)
+		matcher, err := schema.elements.CompileResource(name, element)
 		if err != nil {
 			return result, false, err
 		}
@@ -198,7 +92,8 @@ func (schema *resourceSchema) compile(resource model.ServiceResource) (serviceRe
 	return result, true, nil
 }
 
-func (resource serviceResourceMatcher) matchType(request map[string]string) string {
+func (resource serviceResourceMatcher) matchType(req model.AccessRequest) (string, error) {
+	request := req.Resource.Elements
 	keys := make(map[string]bool, len(request))
 	for name := range request {
 		keys[name] = true
@@ -212,7 +107,7 @@ func (resource serviceResourceMatcher) matchType(request map[string]string) stri
 		wanted := resource.policyKeys
 		if len(keys) != 0 && !containsKeys(resource.policyKeys, keys) {
 			if !containsKeys(keys, resource.policyKeys) {
-				return "NONE"
+				return "NONE", nil
 			}
 			wanted = keys
 		}
@@ -223,7 +118,7 @@ func (resource serviceResourceMatcher) matchType(request map[string]string) stri
 		}
 	}
 	if hierarchy == nil || !prefixKeys(hierarchy, keys) {
-		return "NONE"
+		return "NONE", nil
 	}
 	lastNonAny, matcherCount := -1, 0
 	for _, name := range hierarchy {
@@ -231,7 +126,7 @@ func (resource serviceResourceMatcher) matchType(request map[string]string) stri
 		if !ok {
 			break
 		}
-		if !matcher.any {
+		if !matcher.MatchAny() {
 			lastNonAny = matcherCount
 		}
 		matcherCount++
@@ -249,20 +144,24 @@ func (resource serviceResourceMatcher) matchType(request map[string]string) stri
 			}
 			break
 		}
-		if present || matcher.any {
-			if !matcher.matches(value) {
-				return "NONE"
+		if present || matcher.MatchAny() {
+			matched, err := matcher.Matches(value, req)
+			if err != nil {
+				return "NONE", err
+			}
+			if !matched {
+				return "NONE", nil
 			}
 			matchType = "SELF"
 		}
 	}
 	if matchType == "SELF" && len(keys) < len(resource.policyKeys) {
 		if len(keys) > lastNonAny {
-			return "SELF_AND_ALL_DESCENDANTS"
+			return "SELF_AND_ALL_DESCENDANTS", nil
 		}
-		return "DESCENDANT"
+		return "DESCENDANT", nil
 	}
-	return matchType
+	return matchType, nil
 }
 
 func hierarchyContains(hierarchy []string, keys map[string]bool) bool {

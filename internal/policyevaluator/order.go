@@ -39,24 +39,34 @@ func evaluationOrder(p model.Policy, s *ServiceSchema) int {
 	users, groups, accesses := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	everyone := p.IsDenyAllElse
 	conditionCount := len(p.Conditions)
+	collect := func(item model.PolicyItem, conditionsEnabled bool) {
+		for _, name := range item.Users {
+			users[name] = true
+			everyone = everyone || strings.EqualFold(name, "{USER}")
+		}
+		for _, name := range item.Groups {
+			groups[name] = true
+			everyone = everyone || strings.EqualFold(name, "public")
+		}
+		for _, access := range item.Accesses {
+			if access.IsAllowed == nil || *access.IsAllowed {
+				accesses[access.Type] = true
+			}
+		}
+		if conditionsEnabled {
+			conditionCount += len(item.Conditions)
+		}
+	}
 	for index, list := range [][]model.PolicyItem{p.PolicyItems, p.DenyPolicyItems, p.AllowExceptions, p.DenyExceptions} {
 		for _, item := range list {
-			for _, name := range item.Users {
-				users[name] = true
-				everyone = everyone || strings.EqualFold(name, "{USER}")
-			}
-			for _, name := range item.Groups {
-				groups[name] = true
-				everyone = everyone || strings.EqualFold(name, "public")
-			}
-			for _, access := range item.Accesses {
-				if access.IsAllowed == nil || *access.IsAllowed {
-					accesses[access.Type] = true
-				}
-			}
-			if index == 0 || s.enableDeny {
-				conditionCount += len(item.Conditions)
-			}
+			collect(item, index == 0 || s.enableDeny)
+		}
+	}
+	// ACL evaluation sorts typed policies by this same score. Their items
+	// contribute to RangerOptimizedPolicyEvaluator.preprocessPolicyItems.
+	for _, list := range [][]model.TransformItem{p.DataMaskPolicyItems, p.RowFilterPolicyItems} {
+		for _, item := range list {
+			collect(item.PolicyItem, true)
 		}
 	}
 	principalDiscount := min(25, len(users)+len(groups))
@@ -64,8 +74,10 @@ func evaluationOrder(p model.Policy, s *ServiceSchema) int {
 		principalDiscount = 25
 	}
 	accessDiscount := 0
-	if len(s.grants) > 0 {
-		accessDiscount = int(math.Round(25 * float64(len(accesses)) / float64(len(s.grants))))
+	// computeEvalOrder divides by serviceDef.getAccessTypes().size().
+	// markerAccessTypes participate in implied grants but are a separate list.
+	if len(s.accessOrder) > 0 {
+		accessDiscount = int(math.Round(float64(25 * float32(len(accesses)) / float32(len(s.accessOrder)))))
 	}
 	return 10000 - min(100, resourceDiscount) - principalDiscount - accessDiscount - max(0, 25-5*conditionCount)
 }
