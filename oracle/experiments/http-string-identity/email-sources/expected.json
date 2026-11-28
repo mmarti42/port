@@ -1,0 +1,144 @@
+{
+  "basePatchSHA256": "cbb952cc6cf2ae9954a85e2f23c64918748e2d72717f4c4c6d656a830fad2721",
+  "checked": "2026-11-28",
+  "decoderDigest": "0dd3dca8f51732c5633c637b75ab20994bcaee261eedddaafe9fc46ea3e11f98",
+  "decoderObservations": 16,
+  "httpObservations": 315,
+  "originalHarnessSHA256": "efa5e620710afffd676e676e7704e2219ac1091c608e2c420b4a7752ae770362",
+  "productionChanged": false,
+  "profiles": {
+    "admin": {
+      "cases": 21,
+      "dedup": true,
+      "digest": "398556b080c15890eec0a692e86360158dc3db3ae7a8d1424ae37e8d9d89bbf8",
+      "mode": "admin",
+      "prior": false,
+      "restore": false
+    },
+    "admin-dedupfalse-priortrue-restorefalse": {
+      "cases": 21,
+      "dedup": false,
+      "digest": "398556b080c15890eec0a692e86360158dc3db3ae7a8d1424ae37e8d9d89bbf8",
+      "mode": "admin",
+      "prior": true,
+      "restore": false
+    },
+    "admin-deduptrue-priorfalse-restoretrue": {
+      "cases": 21,
+      "dedup": true,
+      "digest": "398556b080c15890eec0a692e86360158dc3db3ae7a8d1424ae37e8d9d89bbf8",
+      "mode": "admin",
+      "prior": false,
+      "restore": true
+    },
+    "admin-deduptrue-priortrue-restorefalse": {
+      "cases": 21,
+      "dedup": true,
+      "digest": "09c0be7f47bf5362f84a8149d46ad765ba5dc2b2982732229eddb3d4c2519ab4",
+      "mode": "admin",
+      "prior": true,
+      "restore": false
+    },
+    "admin-deduptrue-priortrue-restoretrue": {
+      "cases": 21,
+      "dedup": true,
+      "digest": "398556b080c15890eec0a692e86360158dc3db3ae7a8d1424ae37e8d9d89bbf8",
+      "mode": "admin",
+      "prior": true,
+      "restore": true
+    },
+    "embedded": {
+      "cases": 21,
+      "dedup": true,
+      "digest": "b9a89a3f44c6f94a3929d6e79525df5f02d8277e0b28367996a1e8b03b54f094",
+      "mode": "embedded",
+      "prior": false,
+      "restore": false
+    },
+    "embedded-deduptrue-priorfalse-restoretrue": {
+      "cases": 21,
+      "dedup": true,
+      "digest": "398556b080c15890eec0a692e86360158dc3db3ae7a8d1424ae37e8d9d89bbf8",
+      "mode": "embedded",
+      "prior": false,
+      "restore": true
+    },
+    "embedded-deduptrue-priortrue-restoretrue": {
+      "cases": 21,
+      "dedup": true,
+      "digest": "398556b080c15890eec0a692e86360158dc3db3ae7a8d1424ae37e8d9d89bbf8",
+      "mode": "embedded",
+      "prior": true,
+      "restore": true
+    },
+    "multi-file": {
+      "cases": 21,
+      "dedup": true,
+      "digest": "b9a89a3f44c6f94a3929d6e79525df5f02d8277e0b28367996a1e8b03b54f094",
+      "mode": "multi-file",
+      "prior": false,
+      "restore": false
+    },
+    "multi-file-deduptrue-priorfalse-restoretrue": {
+      "cases": 21,
+      "dedup": true,
+      "digest": "7ace27ba214c2062b9d1a3e829eef37bc15e6c4638a79d10a2a76ae5c33bd1f8",
+      "mode": "multi-file",
+      "prior": false,
+      "restore": true
+    },
+    "multi-role": {
+      "cases": 21,
+      "dedup": true,
+      "digest": "42eebf7178cb57946f155f2533f61170f376610cbf220e139058810dd667bcc4",
+      "mode": "multi-role",
+      "prior": false,
+      "restore": false
+    },
+    "multi-url": {
+      "cases": 21,
+      "dedup": true,
+      "digest": "398556b080c15890eec0a692e86360158dc3db3ae7a8d1424ae37e8d9d89bbf8",
+      "mode": "multi-url",
+      "prior": false,
+      "restore": false
+    },
+    "multi-url-dedupfalse-priortrue-restorefalse": {
+      "cases": 21,
+      "dedup": false,
+      "digest": "398556b080c15890eec0a692e86360158dc3db3ae7a8d1424ae37e8d9d89bbf8",
+      "mode": "multi-url",
+      "prior": true,
+      "restore": false
+    },
+    "multi-url-deduptrue-priorfalse-restoretrue": {
+      "cases": 21,
+      "dedup": true,
+      "digest": "398556b080c15890eec0a692e86360158dc3db3ae7a8d1424ae37e8d9d89bbf8",
+      "mode": "multi-url",
+      "prior": false,
+      "restore": true
+    },
+    "multi-url-deduptrue-priortrue-restorefalse": {
+      "cases": 21,
+      "dedup": true,
+      "digest": "09c0be7f47bf5362f84a8149d46ad765ba5dc2b2982732229eddb3d4c2519ab4",
+      "mode": "multi-url",
+      "prior": true,
+      "restore": false
+    }
+  },
+  "reference": {
+    "ranger": "2.9.0",
+    "jackson": "2.17.2",
+    "java": "17.0.21+9",
+    "apacheCommit": "0aad6958efb0bd40b1fcac28a7cab2837e80e20e"
+  },
+  "sourceCommit": "cd5e9ce59547125248122718fb3148aabf82bd78",
+  "sourceTree": "e0363aa372c8f4ba2533ca35649f8eb97e0f89bd",
+  "decoderLibraries": {
+    "com.fasterxml.jackson.core.JsonParser": "721a189241dab0525d9e858e5cb604d3ecc0ede081e2de77d6f34fa5779a5b46",
+    "com.fasterxml.jackson.databind.ObjectMapper": "c04993f33c0f845342653784f14f38373d005280e6359db5f808701cfae73c0c",
+    "org.apache.ranger.plugin.util.RangerUserStore": "e347365505ad0b6fdce157805798dc449d9d15388a7b4d7165a21b0f1eeab539"
+  }
+}

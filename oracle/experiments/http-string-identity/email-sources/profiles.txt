@@ -1,0 +1,15 @@
+embedded embedded true false false
+admin admin true false false
+multi-file multi-file true false false
+multi-url multi-url true false false
+multi-role multi-role true false false
+admin-deduptrue-priortrue-restorefalse admin true true false
+admin-dedupfalse-priortrue-restorefalse admin false true false
+admin-deduptrue-priorfalse-restoretrue admin true false true
+admin-deduptrue-priortrue-restoretrue admin true true true
+embedded-deduptrue-priorfalse-restoretrue embedded true false true
+embedded-deduptrue-priortrue-restoretrue embedded true true true
+multi-url-deduptrue-priorfalse-restoretrue multi-url true false true
+multi-file-deduptrue-priorfalse-restoretrue multi-file true false true
+multi-url-deduptrue-priortrue-restorefalse multi-url true true false
+multi-url-dedupfalse-priortrue-restorefalse multi-url false true false

@@ -1,0 +1,9 @@
+services:
+  verifier:
+    build: ../../..
+    network_mode: none
+    volumes:
+      - .:/email:ro
+      - ../data:/data:ro
+      - ../../../../out/email-string-origins:/results
+    entrypoint: ["sh", "/email/run.sh"]

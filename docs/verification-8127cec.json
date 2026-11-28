@@ -1,0 +1,110 @@
+{
+  "date": "2026-11-28",
+  "productionSourceTree": "6ce541784bc76971657f56741470b8ae708553ef",
+  "apacheCommit": "0aad6958efb0bd40b1fcac28a7cab2837e80e20e",
+  "execution": "Docker containers, Go PDP and Apache Ranger 2.9.0 on the same inputs. Distinct corpora are counted separately.",
+  "greenplum": {
+    "stockBasePlugin": {
+      "test": "TestRangerBasePlugin.testBasePluginHive",
+      "resourceDecisions": 15,
+      "resourceACLs": 5,
+      "publicRequests": 24,
+      "passedOnInstallAndCacheRestore": true,
+      "sources": [
+        "policies",
+        "tags",
+        "roles",
+        "userStore"
+      ],
+      "fixture": "testdata/greenplum/base-plugin"
+    },
+    "httpStringIdentity": {
+      "exactResponses": 621,
+      "profiles": 9,
+      "additionalDTOChecks": 8,
+      "nativeUnknownControls": 102,
+      "fixture": "oracle/experiments/http-string-identity",
+      "emailSourceStudy": {
+        "rangerOnlyHTTPResponses": 315,
+        "profiles": 15,
+        "javaReferenceObservations": 16,
+        "fixture": "oracle/experiments/http-string-identity/email-sources",
+        "conclusion": "The same contents may produce different Java === decisions across data sources, string deduplication order and cache restart. No general Go equality result is asserted."
+      }
+    },
+    "scriptMacro": {
+      "originalTest": "MacroProcessorTest.testMacros",
+      "matchingHTTPResponses": 10,
+      "previousMismatches": 4,
+      "fixture": "testdata/greenplum/embedded/macro-boundaries.json"
+    },
+    "timeZones": {
+      "iana": "2026e",
+      "matchingZonePairs": 594,
+      "matchingHTTPResponses": 48,
+      "fixture": "testdata/greenplum/timezones",
+      "productionImages": {
+        "zone": "America/Vancouver",
+        "resource": "database:localclock",
+        "permission": "select",
+        "jan5_2027_1730Z": {
+          "decision": "ALLOW",
+          "policyId": 64002,
+          "policyVersion": 3
+        },
+        "jan5_2027_1830Z": {
+          "decision": "DENY",
+          "policyId": -1
+        }
+      }
+    },
+    "eval": {
+      "result": "DENY",
+      "reason": "JavaScript eval is disabled",
+      "standalonePolicyId": 3001,
+      "standalonePolicyVersion": 2,
+      "httpAndAuditTests": [
+        "TestAuthorizeReturnsDisabledEvalAsPolicyDenial",
+        "TestAuditFilePreservesDecisionReason"
+      ]
+    }
+  },
+  "releaseChecks": {
+    "goRace": "PASS",
+    "goVet": "PASS",
+    "pinnedGojaSource": "PASS",
+    "mitKDC": "PASS",
+    "liveRangerAdmin": "PASS",
+    "compiledHTTPAudit": "PASS",
+    "parity": {
+      "decisions": 1954,
+      "embeddedResponses": 321,
+      "resourceACLsAndPermissionResponses": 41,
+      "tagAssignments": 10,
+      "scheduleObservations": 69360,
+      "typedPolicyResponses": 48,
+      "heldViewChecks": 12,
+      "scopedEvalDenials": 4,
+      "evalControls": 5
+    },
+    "nullableGroupJS": {
+      "cases": 196,
+      "oracleRun": "separate OpenJDK 17 process with -XX:-OmitStackTraceInFastThrow",
+      "scope": "Tests for a script inspecting caught NPE message details have this explicit reference profile. On stock warmed HotSpot the same policy can change decision when that message is omitted."
+    }
+  },
+  "limits": [
+    "The result of Java reference identity can remain unknown at a native or untraced source boundary.",
+    "Membership checks work through ctx.isInGroup. General host object enumeration and dynamic function construction have separate diagnostics.",
+    "The initial fetch of tags returning HTTP 403/500 is a documented Java/Go readiness difference.",
+    "The user's Greenplum SQL extension is tracked separately."
+  ],
+  "referenceRunnerSourceTree": "8127ceca290a4d844b0ee85801116c69a7764515",
+  "originalEmailSourceProbeTree": "bb9d58e0bb156e4bb632c901cd809582fb731ced",
+  "commands": {
+    "parity": "docker compose --profile verification run --rm --build parity",
+    "httpIdentity": "docker compose -f oracle/experiments/http-string-identity/compose.yaml run --rm --build verifier",
+    "emailSources": "docker compose -f oracle/experiments/http-string-identity/email-sources/compose.yaml run --rm --build verifier",
+    "evalPolicy": "docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies docs/users/examples/eval-policy.json < docs/users/examples/eval-allow.json'"
+  }
+}

@@ -2210,7 +2210,7 @@
         "internal/policyevaluator",
         "internal/scriptcheck"
       ],
-      "nextCandidatePriority": "review-by-method",
+      "nextCandidatePriority": "registered-selected-methods",
       "additionalFreeze": {
         "status": "original-methods-passed-in-isolated-Docker",
         "methods": ["testMacros"],
