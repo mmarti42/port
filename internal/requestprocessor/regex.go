@@ -3,11 +3,11 @@ package requestprocessor
 import (
 	"errors"
 	"fmt"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/dlclark/regexp2"
 )
@@ -18,12 +18,13 @@ import (
 // syntax: $0/$1/${name} and backslash escaping have different meanings there.
 type mapper struct{ rules []replacementRule }
 type replacementRule struct {
-	pattern     string
-	replacement string
-	regex       *regexp2.Regexp
-	names       map[string]int
-	groups      int
-	invalid     bool
+	pattern                    string
+	replacement                string
+	regex                      *regexp2.Regexp
+	names                      map[string]int
+	groups                     int
+	invalid                    bool
+	asciiBackrefs, bmpBoundary bool
 }
 
 var ErrUnsupportedRegex = errors.New("unsupported Java regular-expression construct")
@@ -45,7 +46,14 @@ func newMapper(handlerKey, base string, config map[string]*string) (*mapper, err
 	if value := config[RegexSeparator]; value != nil {
 		separator = *value
 	}
-	parser, err := regexp2.Compile("s"+separator+"([^"+separator+"]*)"+separator+"([^"+separator+"]*)"+separator+"(g)?", regexp2.ECMAScript)
+	parserSource, _, _, _, _, err := javaPattern("s" + separator + "([^" + separator + "]*)" + separator + "([^" + separator + "]*)" + separator + "(g)?")
+	if err != nil {
+		if errors.Is(err, ErrUnsupportedRegex) {
+			return nil, err
+		}
+		return result, nil
+	}
+	parser, err := regexp2.Compile(parserSource, regexp2.None)
 	if err != nil {
 		return result, nil
 	} // RegEx.init catches malformed parser syntax.
@@ -89,7 +97,7 @@ func newMapper(handlerKey, base string, config map[string]*string) (*mapper, err
 	}
 	for index := range result.rules {
 		rule := &result.rules[index]
-		translated, names, groups, err := javaPattern(rule.pattern)
+		translated, names, groups, asciiBackrefs, bmpBoundary, err := javaPattern(rule.pattern)
 		if errors.Is(err, ErrUnsupportedRegex) {
 			return nil, fmt.Errorf("name mapping pattern %q: %w", rule.pattern, err)
 		}
@@ -98,7 +106,8 @@ func newMapper(handlerKey, base string, config map[string]*string) (*mapper, err
 			continue
 		}
 		rule.names, rule.groups = names, groups
-		rule.regex, err = regexp2.Compile(translated, regexp2.ECMAScript)
+		rule.asciiBackrefs, rule.bmpBoundary = asciiBackrefs, bmpBoundary
+		rule.regex, err = regexp2.Compile(translated, regexp2.None)
 		if err != nil {
 			rule.invalid = true
 			continue
@@ -128,6 +137,21 @@ func (m *mapper) transform(value string) (string, error) {
 var errReplacement = errors.New("invalid Java replacement")
 
 func (rule replacementRule) replaceAll(value string) (string, error) {
+	if !utf8.ValidString(value) {
+		return "", fmt.Errorf("%w: non-Unicode input string", ErrUnsupportedRegex)
+	}
+	nonBMP := false
+	for _, cp := range value {
+		if rule.asciiBackrefs && cp > 127 {
+			return "", fmt.Errorf("%w: case-insensitive backreference requires ASCII input", ErrUnsupportedRegex)
+		}
+		if cp > 0xffff {
+			nonBMP = true
+		}
+	}
+	if rule.bmpBoundary && nonBMP {
+		return "", fmt.Errorf("%w: UTF-16 non-boundary on supplementary input", ErrUnsupportedRegex)
+	}
 	match, err := rule.regex.FindStringMatch(value)
 	if err != nil {
 		return "", err
@@ -139,6 +163,9 @@ func (rule replacementRule) replaceAll(value string) (string, error) {
 	var result strings.Builder
 	last := 0
 	for match != nil {
+		if match.Length == 0 && nonBMP && rule.replacement != "" {
+			return "", fmt.Errorf("%w: UTF-16 empty-match advancement on supplementary input", ErrUnsupportedRegex)
+		}
 		expanded, err := javaReplacement(rule.replacement, match, rule.names, rule.groups)
 		if err != nil {
 			return "", err
@@ -210,236 +237,6 @@ func javaReplacement(text string, match *regexp2.Match, names map[string]int, co
 		}
 	}
 	return result.String(), nil
-}
-
-// Captures are explicitly numbered to retain Java's lexical numbering even
-// when named and unnamed captures are mixed (.NET normally renumbers them).
-// Unsupported valid Java constructs are rejected before snapshot publication;
-// they are never silently interpreted with a different principal mapping.
-func javaPattern(pattern string) (string, map[string]int, int, error) {
-	var out strings.Builder
-	names := make(map[string]int)
-	groups := 0
-	inClass, quoted, dotAll := false, false, false
-	var dotStack []bool
-	for index := 0; index < len(pattern); index++ {
-		char := pattern[index]
-		if quoted {
-			if char == '\\' && index+1 < len(pattern) && pattern[index+1] == 'E' {
-				quoted = false
-				index++
-				continue
-			}
-			if char >= 128 {
-				out.WriteByte(char)
-			} else if char == '#' {
-				out.WriteString(`\#`)
-			} else if strings.ContainsRune(" \t\n\r\v\f", rune(char)) {
-				out.WriteString(fmt.Sprintf(`\x%02x`, char))
-			} else {
-				out.WriteString(regexp.QuoteMeta(string(char)))
-			}
-			continue
-		}
-		if char == '\\' && index+1 < len(pattern) {
-			next := pattern[index+1]
-			if next == 'x' && strings.HasPrefix(pattern[index+2:], "{") {
-				return "", nil, 0, fmt.Errorf("%w: code-point hex escape", ErrUnsupportedRegex)
-			}
-			if next == 'u' && index+6 <= len(pattern) {
-				if code, err := strconv.ParseUint(pattern[index+2:index+6], 16, 16); err == nil && code >= 0xd800 && code <= 0xdfff {
-					return "", nil, 0, fmt.Errorf("%w: UTF-16 surrogate escape", ErrUnsupportedRegex)
-				}
-			}
-			if next == 'b' || next == 'B' {
-				return "", nil, 0, fmt.Errorf("%w: Unicode word boundary", ErrUnsupportedRegex)
-			}
-			if inClass && strings.ContainsRune("QhHvV", rune(next)) {
-				return "", nil, 0, fmt.Errorf("%w: extended escape in character class", ErrUnsupportedRegex)
-			}
-			if inClass && strings.ContainsRune("RAGZz", rune(next)) {
-				return "", nil, 0, fmt.Errorf("invalid Java regex escape in class \\%c", next)
-			}
-			if next >= '1' && next <= '9' {
-				if inClass {
-					return "", nil, 0, fmt.Errorf("invalid Java search backreference in class")
-				}
-				if index+2 < len(pattern) && pattern[index+2] >= '0' && pattern[index+2] <= '9' {
-					return "", nil, 0, fmt.Errorf("%w: multi-digit search backreference", ErrUnsupportedRegex)
-				}
-				if int(next-'0') > groups {
-					out.WriteString(`(?!)`)
-				} else {
-					out.WriteString(`(?:\` + string(next) + `)`)
-				}
-				index++
-				continue
-			}
-			if next == 'Q' && !inClass {
-				quoted = true
-				index++
-				continue
-			}
-			if next == 'k' && index+2 < len(pattern) && pattern[index+2] == '<' {
-				end := strings.IndexByte(pattern[index+3:], '>')
-				if end < 0 {
-					return "", nil, 0, fmt.Errorf("invalid named back reference")
-				}
-				name := pattern[index+3 : index+3+end]
-				number, ok := names[name]
-				if !ok {
-					return "", nil, 0, fmt.Errorf("unknown named group %q", name)
-				}
-				out.WriteString(`(?:\` + strconv.Itoa(number) + `)`)
-				index += 3 + end
-				continue
-			}
-			if next == 'k' {
-				return "", nil, 0, fmt.Errorf("invalid Java named back reference")
-			}
-			if next == 'p' || next == 'P' {
-				end := strings.IndexByte(pattern[index+2:], '}')
-				if index+2 >= len(pattern) || pattern[index+2] != '{' || end < 0 {
-					return "", nil, 0, fmt.Errorf("%w: character property syntax", ErrUnsupportedRegex)
-				}
-				name := pattern[index+3 : index+2+end]
-				if !strings.Contains("|L|Lu|Ll|Lt|Lm|Lo|M|Mn|Mc|Me|N|Nd|Nl|No|P|Pc|Pd|Ps|Pe|Pi|Pf|Po|S|Sm|Sc|Sk|So|Z|Zs|Zl|Zp|C|Cc|Cf|Cs|Co|Cn|", "|"+name+"|") {
-					return "", nil, 0, fmt.Errorf("%w: character property %q", ErrUnsupportedRegex, name)
-				}
-			}
-			if next >= 'A' && next <= 'Z' || next >= 'a' && next <= 'z' {
-				if !strings.ContainsRune("aefnrtcduDsSwWpPRAhHvVGZzxukQ", rune(next)) {
-					return "", nil, 0, fmt.Errorf("invalid Java regex escape \\%c", next)
-				}
-			}
-			if !inClass {
-				switch next {
-				case 'Z':
-					out.WriteString(javaEnd)
-					index++
-					continue
-				case 'R':
-					out.WriteString(`(?:\r\n|[\n\v\f\r\x85\u2028\u2029])`)
-					index++
-					continue
-				case 'h':
-					out.WriteString(`[\t \u00a0\u1680\u180e\u2000-\u200a\u202f\u205f\u3000]`)
-					index++
-					continue
-				case 'H':
-					out.WriteString(`[^\t \u00a0\u1680\u180e\u2000-\u200a\u202f\u205f\u3000]`)
-					index++
-					continue
-				case 'v':
-					out.WriteString(`[\n\v\f\r\x85\u2028\u2029]`)
-					index++
-					continue
-				case 'V':
-					out.WriteString(`[^\n\v\f\r\x85\u2028\u2029]`)
-					index++
-					continue
-				}
-			}
-			out.WriteByte(char)
-			out.WriteByte(next)
-			index++
-			continue
-		}
-		if char == '[' {
-			if inClass {
-				return "", nil, 0, fmt.Errorf("%w: nested character class", ErrUnsupportedRegex)
-			}
-			inClass = true
-			out.WriteByte(char)
-			continue
-		}
-		if char == ']' && inClass {
-			inClass = false
-			out.WriteByte(char)
-			continue
-		}
-		if inClass {
-			if char == '&' && index+1 < len(pattern) && pattern[index+1] == '&' {
-				return "", nil, 0, fmt.Errorf("%w: character-class intersection", ErrUnsupportedRegex)
-			}
-			out.WriteByte(char)
-			continue
-		}
-		if (char == '*' || char == '+' || char == '?' || char == '}') && index+1 < len(pattern) && pattern[index+1] == '+' {
-			return "", nil, 0, fmt.Errorf("%w: possessive quantifier", ErrUnsupportedRegex)
-		}
-		if char == '(' {
-			if index+2 < len(pattern) && pattern[index+1] == '?' {
-				start := index + 2
-				end := start
-				for end < len(pattern) && strings.ContainsRune("imsxduU-", rune(pattern[end])) {
-					end++
-				}
-				if end > start && end < len(pattern) && (pattern[end] == ')' || pattern[end] == ':') {
-					flags := pattern[start:end]
-					if strings.ContainsAny(flags, "dimuxU") {
-						return "", nil, 0, fmt.Errorf("%w: Java-specific regex flags %q", ErrUnsupportedRegex, flags)
-					}
-					previous := dotAll
-					negative := false
-					for _, flag := range flags {
-						if flag == '-' {
-							negative = true
-						} else if flag == 's' {
-							dotAll = !negative
-						}
-					}
-					if pattern[end] == ':' {
-						dotStack = append(dotStack, previous)
-					}
-					out.WriteString(pattern[index : end+1])
-					index = end
-					continue
-				}
-				if pattern[start] == '<' && start+1 < len(pattern) && pattern[start+1] != '=' && pattern[start+1] != '!' {
-					end := strings.IndexByte(pattern[start+1:], '>')
-					if end < 0 {
-						return "", nil, 0, fmt.Errorf("invalid named group")
-					}
-					name := pattern[start+1 : start+1+end]
-					if !validGroupName(name) {
-						return "", nil, 0, fmt.Errorf("invalid named group %q", name)
-					}
-					if _, duplicate := names[name]; duplicate {
-						return "", nil, 0, fmt.Errorf("duplicate named group %q", name)
-					}
-					groups++
-					names[name] = groups
-					dotStack = append(dotStack, dotAll)
-					out.WriteString("(?<" + strconv.Itoa(groups) + ">")
-					index = start + end + 1
-					continue
-				}
-				if !strings.ContainsRune(":=!<>", rune(pattern[start])) {
-					return "", nil, 0, fmt.Errorf("invalid Java group construct")
-				}
-				dotStack = append(dotStack, dotAll)
-				out.WriteByte(char)
-				continue
-			}
-			groups++
-			dotStack = append(dotStack, dotAll)
-			out.WriteString("(?<" + strconv.Itoa(groups) + ">")
-			continue
-		}
-		if char == ')' && len(dotStack) > 0 {
-			dotAll = dotStack[len(dotStack)-1]
-			dotStack = dotStack[:len(dotStack)-1]
-		}
-		if char == '$' {
-			out.WriteString(javaEnd)
-		} else if char == '.' && !dotAll {
-			out.WriteString(`[^\r\n\x85\u2028\u2029]`)
-		} else {
-			out.WriteByte(char)
-		}
-	}
-	return out.String(), names, groups, nil
 }
 
 func validGroupName(name string) bool {

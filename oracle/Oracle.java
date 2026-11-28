@@ -73,6 +73,7 @@ public final class Oracle {
     }
 
     public static void main(String[] args) throws Exception {
+        FileTagRetrieverOracle.check();
         runSuite(TestPolicyEngineForDeltas.class, "testPolicyEngine_hdfs_incremental_delete");
         DeltaOracle.capture();
         runSuite(TestPolicyEngine.class, "testPolicyEngine_hdfs_incremental_update_for_wildcard_evaluators");
@@ -88,10 +89,20 @@ public final class Oracle {
                 "testResourceHierarchyTags", "testPolicyEngine_hive_with_partial_resource_policies",
                 "testPolicyEngine_with_owner", "testPolicyEngine_temporary", "testPolicyEngine_hive",
                 "testMultipleAccessAuthorization", "testPolicyEngin_markerAccessTypes", "testPolicyEngine_geo",
-                "testPolicyEngine_hdfs_allaudit", "testPolicyEngine_hdfs_noaudit")) {
+                "testPolicyEngine_hdfs_allaudit", "testPolicyEngine_hdfs_noaudit",
+                "testPolicyEngine_auditFilterHdfs", "testPolicyEngine_hdfs_resourcespec", "testPolicyEngine_hdfs",
+                "testPolicyEngine_hdfsForTag", "testPolicyEngine_hdfsForZones",
+                "testPolicyEngine_hive_incremental_add", "testPolicyEngine_hive_incremental_delete",
+                "testPolicyEngine_hive_incremental_update", "testPolicyEngine_hdfs_incremental_update",
+                "testPolicyEngine_hiveForTag", "testPolicyEngine_hbase", "testPolicyEngine_hbase_with_multiple_matching_policies",
+                "testPolicyEngine_hbase_namespace", "testPolicyEngine_hbaseForTag_filebased",
+                "testPolicyEngine_hiveForTag_filebased", "testPolicyEngine_hiveForShowDatabases",
+                "testPolicyEngine_atlas", "testPolicyEngine_aws", "testAnyResourceAccess_Kafka", "testAnyResourceAccess_S3")) {
             runSuite(TestPolicyEngine.class, method);
             runSuite(ObservedPolicyEngineTest.class, method);
         }
+        runSuite(TestPolicyEngine.class, "testPolicyEngine_hive_mutex_conditions");
+        runSuite(TestPolicyEngine.class, "testPolicyEngine_resourceAccessInfo");
         runSuite(ObservedPolicyEngineTest.class, "testGreenplumAccess");
         runSuite(ObservedPolicyEngineTest.class, "testGreenplumConditions");
         runSuite(ObservedPolicyEngineTest.class, "testGreenplumMatchers");
@@ -109,6 +120,7 @@ public final class Oracle {
         runSuite(GeneratedCorpus.class, "greenplumCorpus");
         runSuite(RequestScriptOracle.class, "requestScriptValues");
         runSuite(RequestProcessorOracle.class, "preprocessingAndRegex");
+        runSuite(RegexCorpusOracle.class, "generatedJavaPatternCorpus");
         runSuite(GeolocationOracle.class, "localLookupAndReload");
         runSuite(org.apache.ranger.authz.embedded.PermissionsOracle.class, "resourcePermissions");
         runSuite(org.apache.ranger.authz.embedded.AuthorizationOracle.class, "releaseEmbeddedTests");

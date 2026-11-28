@@ -8,24 +8,28 @@ import (
 	"path/filepath"
 
 	"github.com/mmarti42/port/internal/model"
-	"github.com/mmarti42/port/internal/policyengine"
 	"github.com/mmarti42/port/internal/policystore"
 	"github.com/mmarti42/port/internal/snapshot"
 )
 
 type deltaStage struct {
 	Tests            []scenario
-	UpdatedPolicies  *struct{ PolicyDeltas json.RawMessage }
+	UpdatedPolicies  *updateHeader
 	UpdatedTestsInfo *deltaStage
+}
+
+type updateHeader struct {
+	PolicyDeltas  json.RawMessage
+	SecurityZones json.RawMessage
 }
 
 func comparePolicyDeltas(path string, oracle map[key]observation, w io.Writer) (int, int, error) {
 	var input struct {
-		ServiceName          string
-		ServiceDef, Policies json.RawMessage
-		TestsInfo            *deltaStage
-		Tests, UpdatedTests  []scenario
-		UpdatedPolicies      *struct{ PolicyDeltas json.RawMessage }
+		ServiceName                         string
+		ServiceDef, Policies, SecurityZones json.RawMessage
+		TestsInfo                           *deltaStage
+		Tests, UpdatedTests                 []scenario
+		UpdatedPolicies                     *updateHeader
 	}
 	if err := readJSON(path, &input); err != nil {
 		return 0, 0, err
@@ -45,6 +49,9 @@ func comparePolicyDeltas(path string, oracle map[key]observation, w io.Writer) (
 	}
 	version := 100
 	header := map[string]any{"serviceName": input.ServiceName, "serviceDef": input.ServiceDef, "policyVersion": version, "policies": input.Policies}
+	if input.SecurityZones != nil {
+		header["securityZones"] = input.SecurityZones
+	}
 	full, err := json.Marshal(header)
 	if err != nil {
 		return 0, 0, err
@@ -60,16 +67,25 @@ func comparePolicyDeltas(path string, oracle map[key]observation, w io.Writer) (
 			policies[i] = p.Policy
 		}
 		def := bundle.ServiceDef.ServiceDef
-		if filepath.Base(path) == "test_policyengine_hdfs_incremental_update_for_wildcard_evaluators.json" {
-			// The stock definition declares the geolocation provider. These
-			// three requests have no IP and neither of the two policies has conditions.
-			def.ContextEnrichers = nil
-		}
-		engine, err := policyengine.New(def, policies, nil, nil)
+		replay, err := fixtureEvaluator(full, suite{
+			ServiceName: input.ServiceName, ServiceDef: def, Policies: policies,
+			apacheForwarding: len(def.ContextEnrichers) > 0 || len(bundle.SecurityZones) > 0,
+			Tests:            stage.Tests,
+		})
 		if err != nil {
 			return count, diffs, err
 		}
-		n, failures, err := compareStage(path, count, stage.Tests, engine.Evaluate, oracle, w)
+		evaluate := func(request model.AccessRequest) (model.AccessResult, error) {
+			// The release Hive cases include the column subResource of a
+			// database, skipping table, as in an embedded RRN request.
+			if _, column := request.Resource.Elements["column"]; column {
+				_, table := request.Resource.Elements["table"]
+				request.FromResourceTemplate = !table
+			}
+			result, err := replay(scenario{Request: request}, 0)
+			return result.AccessResult, err
+		}
+		n, failures, err := compareStage(path, count, stage.Tests, evaluate, oracle, w)
 		count += n
 		diffs += failures
 		if err != nil {
@@ -80,11 +96,16 @@ func comparePolicyDeltas(path string, oracle map[key]observation, w io.Writer) (
 			delete(header, "policies")
 			header["policyVersion"] = version
 			header["policyDeltas"] = stage.UpdatedPolicies.PolicyDeltas
+			if stage.UpdatedPolicies.SecurityZones != nil {
+				header["securityZones"] = stage.UpdatedPolicies.SecurityZones
+			} else {
+				delete(header, "securityZones")
+			}
 			delta, err := json.Marshal(header)
 			if err != nil {
 				return count, diffs, err
 			}
-			full, err := snapshot.ApplyPolicyDelta(bundle, delta)
+			full, err = snapshot.ApplyPolicyDelta(bundle, delta)
 			if err != nil {
 				return count, diffs, fmt.Errorf("delta to version %d: %w", version, err)
 			}

@@ -115,7 +115,7 @@ func TestJavaPreprocessFixtures(t *testing.T) {
 }
 
 func TestRejectUnsupportedRegexAndAmbiguousEmail(t *testing.T) {
-	for _, pattern := range []string{`s#a++#b#`, `s#[a-z&&[^x]]#b#`, `s#(?U)a#b#`, `s#\p{javaLowerCase}#b#`, `s#(?i)a#b#`, `s#(?m)^a#b#`, `s#(?x)a b#c#`, `s#\ba#b#`, `s#\x{1f600}#x#`, `s#\uD83D\uDE00#x#`, `s#(a)\12#x#`} {
+	for _, pattern := range []string{`s#(?c)a#b#`, `s#\X#b#`, `s#\N{LATIN CAPITAL LETTER A}#b#`, `s#\b{g}#b#`, `s#\uD83D#b#`} {
 		_, err := New(Options{NameTransformation: true}, map[string]*string{UsernameHandler: str(RegexHandlerClass), UsernameRegex: str(pattern), RegexSeparator: str("#")}, Environment{})
 		if !errors.Is(err, ErrUnsupportedRegex) {
 			t.Fatalf("%q: got %v", pattern, err)

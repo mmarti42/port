@@ -1,0 +1,11 @@
+[
+  {"method":"variables","profile":"attributes","template":"${{var score=1;score}}/${{score+=2;score}}","expected":"1/3"},
+  {"method":"functions","profile":"attributes","template":"${{function scale(x){return x*2;} scale(2)}}/${{scale(5)}}","expected":"4/10"},
+  {"method":"object mutable","profile":"attributes","template":"${{var config={n:1};config.n}}.${{config.n+=2;config.n}}","expected":"1.3"},
+  {"method":"shared result","profile":"attributes","template":"${{ctx.setResult(true);1}}:${{ctx.getResult()}}","expected":"1:true"},
+  {"method":"plain object","profile":"attributes","template":"obj=${{({x:1})}}","expected":"obj=[object Object]"},
+  {"method":"raw object class string","profile":"attributes","template":"${{({toString:function(){return 'other';} })}}","expected":"[object Object]"},
+  {"method":"array pipeline","profile":"attributes","template":"${{['row','column'].map(function(x){return x.toUpperCase();}).join('|')}}","expected":"ROW|COLUMN"},
+  {"method":"function and captures","profile":"attributes","template":"${{var n=0;function next(){return ++n;}next()}}/${{next()}}/${{next()}}","expected":"1/2/3"},
+  {"method":"standard methods","profile":"attributes","template":"${{JSON.stringify(Object.keys({x:1,y:2}).sort())}}","expected":"[\"x\",\"y\"]"}
+]

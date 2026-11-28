@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/mmarti42/port/internal/model"
@@ -104,7 +103,6 @@ func (e *Engine) EvaluateWithTags(r model.AccessRequest, policyType int, tags []
 		return model.TransformResult{}, err
 	}
 	r = e.roles.Resolve(r)
-	r.AccessType = strings.ToLower(r.AccessType)
 	at := time.Now()
 	if r.AccessTime != nil {
 		at = r.AccessTime.Time
@@ -296,9 +294,12 @@ type transformAccess struct {
 
 func (s *transformAccess) matchItem(policy *policyevaluator.TransformPolicy, r model.AccessRequest) (*model.TransformResult, error) {
 	if s == nil {
+		if !policy.HasMatchableItem(r, nil) {
+			return nil, nil
+		}
 		return policy.MatchItem(r)
 	}
-	if len(s.requested.IgnoreUnlessDenied) > 0 && !policy.HasMatchableTransformItem(r, s.requested.Types) {
+	if !policy.HasMatchableItem(r, s.requested.Types) {
 		return nil, nil
 	}
 	outerType := r.AccessType

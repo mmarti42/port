@@ -1,0 +1,62 @@
+package org.apache.ranger.plugin.policyengine;
+
+import com.google.gson.*;
+import org.apache.ranger.ugsyncutil.transform.RegEx;
+import org.junit.Test;
+import java.nio.file.*;
+import java.util.*;
+import java.io.*;
+import java.util.zip.*;
+import java.util.regex.*;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import org.slf4j.LoggerFactory;
+import static org.junit.Assert.assertEquals;
+
+/** Deterministic adversarial/property corpus, evaluated by Ranger's own RegEx. */
+public final class RegexCorpusOracle {
+    private static final Gson JSON=new GsonBuilder().disableHtmlEscaping().create();
+    private static final List<String> UNSUPPORTED=List.of("(?c)a","\\X","\\N{LATIN CAPITAL LETTER A}","[\\N{LATIN CAPITAL LETTER A}]","\\b{g}","\\uD83D","(?<=(a+))b","(?<=(aa|a))b","(a)(?<=\\1)b");
+    public static void main(String[] args)throws Exception {try(var writer=new OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(Path.of(args[0]))),java.nio.charset.StandardCharsets.UTF_8)){JSON.toJson(generate(),writer);}}
+    @Test public void generatedJavaPatternCorpus()throws Exception {
+        Logger logger=(Logger)LoggerFactory.getLogger("org.apache.ranger.ugsyncutil.transform");
+        Level previous=logger.getLevel();logger.setLevel(Level.OFF);
+        try {
+        JsonObject fixture;try(var reader=new InputStreamReader(new GZIPInputStream(Files.newInputStream(Path.of("/fixtures/requestprocessor/patterns_generated.json.gz"))),java.nio.charset.StandardCharsets.UTF_8)){fixture=JSON.fromJson(reader,JsonObject.class);}
+        for(JsonElement element:fixture.getAsJsonArray("cases")) {
+            JsonObject test=element.getAsJsonObject();String actual=transform(test.get("pattern").getAsString(),test.get("replacement").getAsString(),test.get("input").getAsString());
+            assertEquals(test.get("pattern")+" "+test.get("input"),test.get("expectedUTF16"),units(actual));
+        }
+        System.out.println("JAVA_PATTERN_CORPUS "+fixture.getAsJsonArray("cases").size()+" observations passed");
+        } finally {logger.setLevel(previous);}
+    }
+    private static String transform(String pattern,String replacement,String input){RegEx mapper=new RegEx();mapper.init("name",List.of("s~"+pattern+"~"+replacement+"~"),"~");return mapper.transform(input);}
+    private static JsonArray units(String value){JsonArray result=new JsonArray();for(int i=0;i<value.length();i++)result.add((int)value.charAt(i));return result;}
+    private static JsonObject generate() {
+        List<String> patterns=new ArrayList<>(List.of("a","a+","a++a","a*+a","(a|ab)++b","(a)?b","((a)?b)+","(a(b)?)+","(?<n>a)(b)?","(?<x>a)\\k<x>","(a)\\12","(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)\\12","(?i)(a)\\1","(?iu)(é)\\1","(?=a)","(?<=a)b","(?<!a)b","^","$","\\A","\\Z","\\z","\\b","\\B","\\b\\w+\\b","\\R","\\h+","\\v+","\\x{1f600}","\\uD83D\\uDE00","\\Qé.a #\\E+","(?x) a #comment\n b","(?x)[ a b ]+","(?x)[a\\ b]+","[a-z&&[^aeiou]]+","[a-z[A-Z]]+","[[a-c]&&[b-d]]+","[\\h&&[^ ]]+","[\\p{L}&&[^\\p{Lu}]]+","[^a]+","[a-]+","[-a]+","[]a]+","[a&&]+","\\p{javaLowerCase}+","\\p{IsAlphabetic}+","\\p{IsWhite_Space}+","\\p{InBasic_Latin}+","\\p{sc=Greek}+","\\p{script=Latn}+","\\p{blk=BasicLatin}+","\\p{gc=LC}+","(?i)\\p{Ll}+","(?U)\\p{Lower}+","(?i)\\p{javaUpperCase}+","(?U)\\b\\w+\\b","(?iu)ß","(?iu)ßa","(?iu)[ß]","(?iu)[ß-ß]","(?iu)[ı-ı]","(?iu)[ı]","(?iu)[a-z]+","(?i:é)|(?i:k)","(?i)a(?-i)b","(?U-u)\\w+","(?U-U)\\w+","\\j","(?#comment)a"));
+        for(String flags:List.of("","i","u","iu","U","iU","m","d","dm","s","ds","x")) for(String base:List.of(".","^a$","[a-z]+","\\w+","\\d+","\\s+")) patterns.add(flags.isEmpty()?base:"(?"+flags+")"+base);
+        patterns.addAll(List.of("[&&a]+","[a&&&&b]+","[a&&[b]c]+","[a[b]&&[bc]]+","[^a&&b]+","[a\\-z]+","[a-\\d]+","[\\d-a]+","[a&&[^a]]+","[\\Q-]#\\E]+","(?i)[^a-z]+","(?iu)[^a-z]+","(?iu)[µ-µ]+","(?iu)µa","(?iu)[å-å]+","(?iu)åa","(?U)\\p{lower}+","(?U)\\p{LOWER}+","(?iU-U)[a-z]+","(?x)[a #comment\n b]+","\\pL+","\\p{IsLatin}+","\\p{IsGreek}+","\\p{block=Emoticons}+","\\p{IsJoin_Control}+","\\p{javaJavaIdentifierStart}+","\\p{javaMirrored}+","\\p{Cs}+","\\p{C}+","(?i)\\p{javaTitleCase}+","(?iu)[k]+","(?iu)[k-k]+","\\07","\\077","\\0377","\\0400","\\cJ","\\x41","\\u0041","(?m)^a|b$","(?dm)^a|b$","(?s)a.(?-s)b.","(?x)\\Q a#b \\E+"));
+        for(String property:List.of("javaLowerCase","javaUpperCase","javaTitleCase","javaAlphabetic","javaIdeographic","javaDigit","javaDefined","javaLetter","javaLetterOrDigit","javaJavaIdentifierStart","javaJavaIdentifierPart","javaUnicodeIdentifierStart","javaUnicodeIdentifierPart","javaIdentifierIgnorable","javaSpaceChar","javaWhitespace","javaISOControl","javaMirrored","Lu","Ll","Lt","Lm","Lo","Mn","Me","Mc","Nd","Nl","No","Zs","Zl","Zp","Cc","Cf","Co","Cs","Cn","Pd","Ps","Pe","Pc","Po","Sm","Sc","Sk","So","Pi","Pf","LC","LD","L1","all"))patterns.add("\\p{"+property+"}+");
+        patterns.addAll(List.of("(?x)a{ 1 , 2 }","(?x)\\u 0041","(?x)\\x 41","(?<=(a{2}))b","(?<=(a))b","(?<=a+)b","(?i-m:ab)|(?m-i:^a$)"));
+        patterns.addAll(UNSUPPORTED);
+        List<String> inputs=new ArrayList<>(List.of("","a","b","ab","aba","aab","abab","aaab","aa","aA","Aa","AA","banana","abcdefabcdef","é","É","éÉ","éé","ı","İ","i","I","k","K","K","ſ","s","ß","ẞ","ßa","ẞa","αΑ","πΠ","a\nb","a\rb","a\r\nb","a\u0085b","a\u2028b","a\u2029b","a\n","a\r\n","abc 123","１２３","\u00a0","\u2007","\u200c","\u0301","a\u0301","_\u0301","😀","a😀b","𐐀𐐨","𐐀\u0301","\n\r\t\f\u000b","é.a #é.a #","-a]b"));
+        Random random=new Random(2900);String alphabet="abcAB 09éÉıİkKßẞαπ\n\r\u0301";
+        for(int i=0;i<35;i++){StringBuilder value=new StringBuilder();for(int j=0,n=random.nextInt(10);j<n;j++)value.append(alphabet.charAt(random.nextInt(alphabet.length())));inputs.add(value.toString());}
+        inputs.addAll(List.of("µΜμ","åÅÅ","\u00b7","\u2160","\u200d","\ue000","\u0378","\u0085","a#b","a]#-b","\u07ff","\uffff","\udbff\udfff"));
+        JsonArray cases=new JsonArray();
+        Map<String,Integer> counts=new TreeMap<>();counts.put("matched",0);counts.put("unsupported",0);
+        for(String pattern:patterns)for(String replacement:List.of("X","<$0>","$1!","$12","$01","$99","\\$1","\\\\$0","${x}","$&","$","\\"))for(String input:inputs) {
+            JsonObject test=new JsonObject();test.addProperty("pattern",pattern);test.addProperty("replacement",replacement);test.addProperty("input",input);test.add("expectedUTF16",units(transform(pattern,replacement,input)));
+            String boundary=boundary(pattern,replacement,input);test.addProperty("compatibilityBoundary",boundary);counts.merge(boundary.isEmpty()?"matched":"unsupported",1,Integer::sum);cases.add(test);
+        }
+        JsonObject result=new JsonObject();result.addProperty("source","Ranger 2.9.0 RegEx; deterministic seed 2900");result.addProperty("javaVersion",System.getProperty("java.runtime.version"));result.add("counts",JSON.toJsonTree(counts));result.add("cases",cases);System.out.println("JAVA_PATTERN_GENERATED "+cases.size()+" "+counts);return result;
+    }
+    private static String boundary(String pattern,String replacement,String input) {
+        if(UNSUPPORTED.contains(pattern))return "pattern";
+        if((pattern.equals("(?i)(a)\\1")||pattern.equals("(?iu)(é)\\1"))&&input.codePoints().anyMatch(cp->cp>127))return "case-insensitive-backreference";
+        if(input.codePoints().noneMatch(cp->cp>0xffff))return "";
+        if(pattern.contains("\\B"))return "UTF16-nonboundary";
+        if(!replacement.isEmpty())try {Matcher m=Pattern.compile(pattern).matcher(input);while(m.find())if(m.start()==m.end())return "UTF16-empty-match";}catch(PatternSyntaxException ignored){}
+        return "";
+    }
+}

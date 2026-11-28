@@ -71,13 +71,11 @@ func (r *Refresher) Refresh(ctx context.Context) error {
 		} else {
 			errs[0] = fetch(r.client.Policies, ctx, versions.Policies, r.activated.Policies, &docs.Policies)
 		}
+		if errs[0] == nil {
+			errs[2] = r.fetchTags(ctx, base, docs.Policies, &docs.Tags)
+		}
 	})
 	wg.Go(func() { errs[1] = fetch(r.client.Roles, ctx, versions.Roles, r.activated.Roles, &docs.Roles) })
-	tags := r.client.Tags
-	if r.deltas.Tags {
-		tags = r.client.TagChanges
-	}
-	wg.Go(func() { errs[2] = fetch(tags, ctx, versions.Tags, r.activated.Tags, &docs.Tags) })
 	wg.Go(func() {
 		if r.userStoreFile == "" {
 			errs[3] = fetch(r.client.UserStore, ctx, versions.UserStore, r.activated.UserStore, &docs.UserStore)
@@ -122,6 +120,17 @@ func (r *Refresher) Refresh(ctx context.Context) error {
 				return errors.Join(err, downloadErr)
 			}
 			docs.Policies = full.RawJSON
+			needTags, selectErr := base.NeedsAdminTags(docs.Policies)
+			if selectErr != nil {
+				return selectErr
+			}
+			if !needTags {
+				docs.Tags, replaceTags = nil, false
+			} else if !replaceTags && docs.Tags == nil {
+				if err := r.fetchTags(ctx, base, docs.Policies, &docs.Tags); err != nil {
+					return err
+				}
+			}
 		}
 		if replaceTags {
 			full, downloadErr := r.client.Tags(ctx, -1, 0)
@@ -148,6 +157,21 @@ func (r *Refresher) Refresh(ctx context.Context) error {
 		r.activated.UserStore = now
 	}
 	return nil
+}
+
+func (r *Refresher) fetchTags(ctx context.Context, base policystore.View, policies []byte, out *[]byte) error {
+	need, err := base.NeedsAdminTags(policies)
+	if err != nil || !need {
+		return err
+	}
+	tags := r.client.Tags
+	version, activation := base.Versions().Tags, r.activated.Tags
+	if !base.UsesAdminTags() {
+		version, activation = -1, 0
+	} else if r.deltas.Tags {
+		tags = r.client.TagChanges
+	}
+	return fetch(tags, ctx, version, activation, out)
 }
 
 // Run attempts an immediate download followed by periodic conditional

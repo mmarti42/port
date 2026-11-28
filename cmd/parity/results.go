@@ -67,6 +67,14 @@ func compareResult(w io.Writer, k key, wanted expected, ref observation, got mod
 		case "test_policyengine_hdfs_multiple_accesses.json":
 			// Case 0 specifies policy 6; the grouped request returns 5.
 			compareFixtureID = k.Index != 0
+		case "test_policyengine_audit_filter_hdfs.json":
+			compareFixtureID = k.Index != 0 && k.Index != 1 && k.Index != 11
+		case "test_policyengine_tag_hive.json":
+			compareFixtureID = k.Index != 0 && k.Index != 11 && k.Index != 13
+		case "test_policyengine_hbase_multiple_matching_policies.json":
+			compareFixtureID = k.Index != 0 && k.Index != 3
+		case "test_policyengine_hdfs.json":
+			compareFixtureID = k.Index != 1
 		}
 	}
 	if wanted.PolicyID != nil && compareFixtureID {

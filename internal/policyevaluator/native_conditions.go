@@ -14,10 +14,15 @@ import (
 )
 
 const conditionPackage = "org.apache.ranger.plugin.conditionevaluator."
+const hiveTogether = conditionPackage + "RangerHiveResourcesAccessedTogetherCondition"
+const hiveApart = conditionPackage + "RangerHiveResourcesNotAccessedTogetherCondition"
 
 // IsStandardCondition identifies the non-script evaluators implemented by the
 // engine. RangerSimpleMatcher is the release's context-matcher test extension.
 func IsStandardCondition(class string) bool {
+	if class == hiveTogether || class == hiveApart {
+		return true
+	}
 	name, ok := strings.CutPrefix(class, conditionPackage)
 	if !ok {
 		return false
@@ -35,6 +40,11 @@ func IsStandardCondition(class string) bool {
 }
 
 func compileStandardCondition(def model.ConditionDef, values []string) (conditionMatcher, error) {
+	// Both release classes only build resource matchers for a Hive service
+	// definition. isMatched() returns its initial true on Greenplum and tag.
+	if def.Evaluator == hiveTogether || def.Evaluator == hiveApart {
+		return func(model.AccessRequest) (bool, error) { return true, nil }, nil
+	}
 	values = slices.Clone(values)
 	name := strings.TrimPrefix(def.Evaluator, conditionPackage)
 	switch name {

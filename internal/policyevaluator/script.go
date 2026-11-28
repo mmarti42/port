@@ -15,7 +15,7 @@ import (
 // RangerScriptConditionEvaluator uses the first condition value as a JavaScript
 // program. Compilation is reusable, while request state belongs to one runtime.
 type scriptCondition struct {
-	program   *goja.Program
+	program   *compiledScript
 	needsJSON bool
 	invert    bool
 }
@@ -63,16 +63,25 @@ func compileConditions(raw []model.Condition, s *ServiceSchema) (conditions, err
 }
 
 // Java installs its array extension only when the script uses the method.
-func compileScript(name, source string) (*goja.Program, error) {
+type compiledScript struct {
+	code              *goja.Program
+	inspectIntrinsics bool
+}
+
+func compileScript(name, source string) (*compiledScript, error) {
 	source = PrepareScript(source)
 	if strings.Contains(source, ".intersects(") {
-		source = `Object.defineProperty(Array.prototype, 'intersects', {
+		source = `if (!Array.prototype.intersects) Object.defineProperty(Array.prototype, 'intersects', {
 		  value: function(other) {
 		    return other != null && this.some(function(value) { return other.indexOf(value) !== -1; });
 		  }
 		});` + source
 	}
-	return compileHostComparisons(name, source)
+	code, err := compileHostComparisons(name, source)
+	if err != nil {
+		return nil, err
+	}
+	return &compiledScript{code: code, inspectIntrinsics: mayInspectIntrinsics(source)}, nil
 }
 
 func (c conditions) match(r model.AccessRequest) (bool, error) {
@@ -89,11 +98,12 @@ func (c conditions) match(r model.AccessRequest) (bool, error) {
 // An absent Ranger binding is an implementation error even if the script catches
 // a JavaScript exception. An authorization result cannot depend on that absence.
 type scriptContext struct {
-	methods map[string]goja.Value
-	wrapped map[string]goja.Value
-	vm      *goja.Runtime
-	err     error
-	result  bool
+	functionConstructor *goja.Object
+	methods             map[string]goja.Value
+	wrapped             map[string]goja.Value
+	vm                  *goja.Runtime
+	err                 error
+	result              bool
 }
 
 func (c *scriptContext) Get(key string) goja.Value {
@@ -158,7 +168,22 @@ func runScript(script scriptCondition, request model.AccessRequest) (bool, error
 	return result, nil
 }
 
-func runProgram(program *goja.Program, request model.AccessRequest, needsJSON bool) (goja.Value, bool, error) {
+type scriptRuntime struct {
+	vm                  *goja.Runtime
+	ctx                 *scriptContext
+	needsJSON           bool
+	objectPrototype     *goja.Object
+	intrinsicsInstalled bool
+}
+
+func runProgram(program *compiledScript, request model.AccessRequest, needsJSON bool) (goja.Value, bool, error) {
+	state, err := newScriptRuntime(request, needsJSON)
+	if err != nil {
+		return nil, false, err
+	}
+	return state.run(program)
+}
+func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRuntime, error) {
 	// RangerAccessRequestWrapper.getReadOnlyCopy returns the underlying
 	// request. Script conditions therefore see its original access type.
 	if request.ScriptAccessType != nil {
@@ -178,10 +203,29 @@ func runProgram(program *goja.Program, request model.AccessRequest, needsJSON bo
 		return vm.ToValue(left.Equals(right))
 	})
 	ctx := &scriptContext{vm: vm, wrapped: map[string]goja.Value{}}
+	_ = vm.Set(localReceiverBinding, func(call goja.FunctionCall) goja.Value {
+		val := call.Argument(0)
+		if obj, ok := val.(*goja.Object); ok && obj == vm.GlobalObject() {
+			ctx.err = fmt.Errorf("a global JavaScript receiver is unsupported")
+			panic(vm.NewTypeError(ctx.err.Error()))
+		}
+		return val
+	})
+	// Static validation covers all source in the policy, including function
+	// bodies. Dynamically compiled source would have no such validation.
+	blockDynamic := vm.ToValue(func(call goja.FunctionCall) goja.Value {
+		ctx.err = fmt.Errorf("dynamically compiled policy code is unsupported")
+		panic(vm.NewTypeError(ctx.err.Error()))
+	})
+	ctor := vm.Get("Function").ToObject(vm)
+	ctx.functionConstructor = ctor
+	_ = ctor.Get("prototype").ToObject(vm).DefineDataProperty("constructor", blockDynamic, goja.FLAG_FALSE, goja.FLAG_FALSE, goja.FLAG_FALSE)
+	_ = vm.Set("eval", blockDynamic)
+	_ = vm.Set("Function", blockDynamic)
 	users := request.UserStore
 	badUsers := users != nil && (users.UserAttrMapping == nil || len(request.UserGroups) > 0 && users.GroupAttrMapping == nil)
 	if badUsers && needsJSON {
-		return nil, false, fmt.Errorf("RangerUserStore has a null attribute mapping required by the script")
+		return nil, fmt.Errorf("RangerUserStore has a null attribute mapping required by the script")
 	}
 	initAttributes := func() {
 		if badUsers {
@@ -200,17 +244,32 @@ func runProgram(program *goja.Program, request model.AccessRequest, needsJSON bo
 	bindTagMethods(ctx, request)
 	globals, err := userAttributeBindings(ctx, request, needsJSON, initAttributes)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	globals["ctx"] = vm.NewDynamicObject(ctx)
 	for name, value := range globals {
 		if err := vm.Set(name, value); err != nil {
-			return nil, false, err
+			return nil, err
 		}
+	}
+	return &scriptRuntime{vm: vm, ctx: ctx, needsJSON: needsJSON, objectPrototype: vm.Get("Object").ToObject(vm).Get("prototype").ToObject(vm)}, nil
+}
+
+func (state *scriptRuntime) ensureIntrinsics() {
+	if !state.intrinsicsInstalled {
+		state.ctx.installIntrinsicGuards()
+		state.intrinsicsInstalled = true
+	}
+}
+
+func (state *scriptRuntime) run(program *compiledScript) (goja.Value, bool, error) {
+	vm, ctx := state.vm, state.ctx
+	if program.inspectIntrinsics {
+		state.ensureIntrinsics()
 	}
 	timer := time.AfterFunc(time.Second, func() { vm.Interrupt("policy script exceeded execution time") })
 	defer timer.Stop()
-	value, err := vm.RunProgram(program)
+	value, err := vm.RunProgram(program.code)
 	if ctx.err != nil {
 		return nil, false, ctx.err
 	}
@@ -222,7 +281,7 @@ func runProgram(program *goja.Program, request model.AccessRequest, needsJSON bo
 				name := obj.Get("name")
 				if name != nil && name.String() == "ReferenceError" {
 					message := obj.Get("message").String()
-					if needsJSON || !missingJSONBinding(message) {
+					if state.needsJSON || !missingJSONBinding(message) {
 						return nil, false, fmt.Errorf("evaluate Ranger script: %w", err)
 					}
 				}

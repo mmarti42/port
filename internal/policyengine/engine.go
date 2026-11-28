@@ -4,7 +4,6 @@ package policyengine
 import (
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/mmarti42/port/internal/model"
@@ -60,7 +59,6 @@ func (e *RangerPolicyEngine) EvaluateWithTags(request model.AccessRequest, tags 
 		return model.AccessResult{}, err
 	}
 	request = e.roles.Resolve(request)
-	request.AccessType = strings.ToLower(request.AccessType)
 	request.Tags = tags
 	request.CurrentTag = nil
 	var anyAccess *anyAccessState
@@ -124,6 +122,9 @@ func (e *RangerPolicyEngine) EvaluateWithTags(request model.AccessRequest, tags 
 func evaluateItemAccess(p *policyevaluator.RangerDefaultPolicyEvaluator, r model.AccessRequest, match policyevaluator.MatchType, anyAccess *anyAccessState) (accessDecision, error) {
 	if anyAccess != nil {
 		return anyAccess.evaluate(p, r, match)
+	}
+	if !p.HasMatchableItem(r, nil) {
+		return accessDecision{}, nil
 	}
 	d, err := decideAccess(p, r, match)
 	return accessDecision{d, p}, err

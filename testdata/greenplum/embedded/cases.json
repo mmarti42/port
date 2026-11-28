@@ -108,6 +108,21 @@
     {"requestId":"tag expression other user on same resource","user":{"name":"outsider"},"access":{"resource":{"name":"database:expr_tag_reader"},"permissions":["select"]}},
     {"requestId":"tag expression other user on own resource","user":{"name":"outsider"},"access":{"resource":{"name":"database:expr_outsider"},"permissions":["select"]}}
   ]},
+  {"snapshot":"embedded/access_spelling.json","cases":[
+    {"requestId":"partial first uppercase","user":{"name":"alice"},"access":{"resource":{"name":"database:partial"},"permissions":["READ"]}},
+    {"requestId":"partial lowercase","user":{"name":"alice"},"access":{"resource":{"name":"database:partial"},"permissions":["read"]}},
+    {"requestId":"partial warmed uppercase","user":{"name":"alice"},"access":{"resource":{"name":"database:partial"},"permissions":["READ"]}},
+    {"requestId":"partial warmed declared uppercase","user":{"name":"alice"},"access":{"resource":{"name":"database:partial"},"permissions":["SELECT"]}},
+    {"requestId":"partial declared any admin other","user":{"name":"alice"},"access":{"resource":{"name":"database:partial"},"permissions":["select","insert","_any","_admin","unlisted"]}},
+    {"requestId":"complete first uppercase","user":{"name":"alice"},"access":{"resource":{"name":"database:complete"},"permissions":["READ"]}},
+    {"requestId":"complete warmed uppercase","user":{"name":"alice"},"access":{"resource":{"name":"database:complete"},"permissions":["SELECT","READ","INSERT"]}},
+    {"requestId":"complete different user","user":{"name":"bob"},"access":{"resource":{"name":"database:complete"},"permissions":["READ","select","_any"]}}
+  ]},
+  {"snapshot":"embedded/greenplum_joint_conditions.json","cases":[
+    {"requestId":"together on Greenplum","user":{"name":"reader"},"access":{"resource":{"name":"database:together"},"permissions":["select"]}},
+    {"requestId":"apart on Greenplum","user":{"name":"reader"},"access":{"resource":{"name":"database:apart"},"permissions":["select"]}},
+    {"requestId":"joint conditions on other principal","user":{"name":"visitor"},"accesses":[{"resource":{"name":"database:together"},"permissions":["select"]},{"resource":{"name":"database:apart"},"permissions":["select"]}]}
+  ]},
   {"snapshot":"embedded/dot_separator.json","cases":[
     {"requestId":"dot template single database","user":{"name":"reader"},"access":{"resource":{"name":"database:analytics"},"permissions":["select"]}},
     {"requestId":"dot template dotted table value","user":{"name":"reader"},"access":{"resource":{"name":"table:analytics.public.orders"},"permissions":["select"]}},

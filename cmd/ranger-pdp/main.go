@@ -42,6 +42,7 @@ func run(ctx context.Context, args []string) error {
 	policies := flags.String("policies", "", "local ServicePolicies file")
 	roles := flags.String("roles", "", "local RangerRoles file")
 	tags := flags.String("tags", "", "local ServiceTags file")
+	tagResources := flags.String("tag-resource-dir", "", "mounted classpath resources for RangerFileBasedTagRetriever")
 	users := flags.String("userstore", "", "local RangerUserStore file")
 	userSource := flags.String("userstore-source-file", "", "read the authoritative merged RangerUserStore file on each Admin refresh")
 	cache := flags.String("cache", "", "file for the last complete accepted snapshot")
@@ -141,6 +142,7 @@ func run(ctx context.Context, args []string) error {
 	options.ClusterName, options.ClusterType = *clusterName, *clusterType
 	options.FallbackSupported = *fallback
 	options.UserStoreFromAdmin = *admin != "" && *userSource == ""
+	options.TagResourceDir = *tagResources
 	if *auditFile != "" {
 		f := os.Stdout
 		if *auditFile != "-" {

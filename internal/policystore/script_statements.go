@@ -52,6 +52,16 @@ func joined(left, right valueKind) (valueKind, error) {
 	if portableScalar(left) && portableScalar(right) {
 		return scalar, nil
 	}
+	ordinary := scriptCheck{}
+	if ordinary.portable(left) && ordinary.portable(right) {
+		return jsValue, nil
+	}
+	if left == null {
+		return right, nil
+	}
+	if right == null {
+		return left, nil
+	}
 	if left == void {
 		return right, nil
 	}
@@ -99,6 +109,15 @@ func (c scriptCheck) assignment(a *ast.AssignExpression) (valueKind, error) {
 			return boolean, c.expect(a.Right, boolean)
 		}
 	}
+	switch target := a.Left.(type) {
+	case *ast.DotExpression:
+		if forbiddenMember(target.Identifier.Name.String()) {
+			return void, errors.New("unsupported assignment target")
+		}
+		return c.memberAssignment(target.Left, nil, a.Right)
+	case *ast.BracketExpression:
+		return c.memberAssignment(target.Left, target.Member, a.Right)
+	}
 	name, err := c.localTarget(a.Left)
 	if err != nil {
 		return void, err
@@ -120,25 +139,49 @@ func (c scriptCheck) assignment(a *ast.AssignExpression) (valueKind, error) {
 		owner.vars[name] = kind
 	case token.ADD_ASSIGN, token.SUBTRACT_ASSIGN, token.MULTIPLY_ASSIGN, token.QUOTIENT_ASSIGN, token.REMAINDER_ASSIGN,
 		token.PLUS, token.MINUS, token.MULTIPLY, token.SLASH, token.REMAINDER:
-		if !(portableScalar(left) && portableScalar(right)) {
-			return void, errors.New("compound assignment requires scalar operands")
-		}
-		if left == text && (a.Operator == token.ADD_ASSIGN || a.Operator == token.PLUS) {
-			return text, nil
-		}
-		if left != number && left != scalar {
-			return void, errors.New("compound assignment requires numeric operands")
-		}
 	default:
-		return void, fmt.Errorf("unsupported assignment %s", a.Operator)
+		if !(c.portable(left) && c.portable(right)) {
+			return void, fmt.Errorf("unsupported Java operand to assignment %s", a.Operator)
+		}
 	}
 	return right, nil
+}
+
+func (c scriptCheck) memberAssignment(base, key, value ast.Expression) (valueKind, error) {
+	receiver, err := c.expression(base)
+	if err != nil {
+		return void, err
+	}
+	switch receiver {
+	case jsObject, jsValue, scalarList, textList, attributeMap, groupMap, multiValueMap, groupAggregate:
+	default:
+		return void, errors.New("expected a writable JavaScript object")
+	}
+	if key != nil {
+		if lit, ok := key.(*ast.StringLiteral); ok && forbiddenMember(lit.Value.String()) {
+			return void, errors.New("unsupported assignment target")
+		}
+		if _, err := c.expression(key); err != nil {
+			return void, err
+		}
+	}
+	k, err := c.expression(value)
+	if err != nil {
+		return void, err
+	}
+	if !c.portable(k) {
+		return void, errors.New("convert Java host values before storing them in a JavaScript object")
+	}
+	return k, nil
 }
 
 func (c scriptCheck) declare(target ast.BindingTarget, kind valueKind, varScoped bool) error {
 	id, ok := target.(*ast.Identifier)
 	if !ok {
-		return errors.New("expected a local variable name")
+		if !c.portable(kind) {
+			return errors.New("destructuring requires JavaScript data")
+		}
+		return c.declarePattern(target, varScoped)
 	}
 	name := id.Name.String()
 	switch name {
@@ -173,13 +216,21 @@ func (c scriptCheck) bindings(bindings []*ast.Binding, varScoped bool) error {
 func (c scriptCheck) function(params *ast.ParameterList, body ast.ConciseBody, name *ast.Identifier) error {
 	child := c.child()
 	child.scope.function = true
+	child.inFunction = true
+	child.scope.vars["arguments"] = scalarList
 	if name != nil {
 		if err := child.declare(name, localFunction, false); err != nil {
 			return err
 		}
 	}
 	if params.Rest != nil {
-		return errors.New("rest parameters are unsupported")
+		id, ok := params.Rest.(*ast.Identifier)
+		if !ok {
+			return errors.New("expected a local rest parameter")
+		}
+		if err := child.declare(id, scalarList, false); err != nil {
+			return err
+		}
 	}
 	for _, p := range params.List {
 		if p.Initializer != nil {
@@ -187,7 +238,7 @@ func (c scriptCheck) function(params *ast.ParameterList, body ast.ConciseBody, n
 				return err
 			}
 		}
-		if err := child.declare(p.Target, scalar, false); err != nil {
+		if err := child.declare(p.Target, jsValue, false); err != nil {
 			return err
 		}
 	}
@@ -201,6 +252,59 @@ func (c scriptCheck) function(params *ast.ParameterList, body ast.ConciseBody, n
 	return errors.New("unsupported function body")
 }
 
+func (c scriptCheck) declarePattern(target ast.Expression, varScoped bool) error {
+	switch n := target.(type) {
+	case nil:
+		return nil
+	case *ast.Identifier:
+		return c.declare(n, jsValue, varScoped)
+	case *ast.AssignExpression:
+		return errors.New("binding pattern defaults differ in Ranger Rhino")
+	case *ast.ArrayPattern:
+		if n.Rest != nil {
+			return errors.New("the Ranger Rhino parser does not support rest elements in array binding patterns")
+		}
+		for _, p := range n.Elements {
+			if err := c.declarePattern(p, varScoped); err != nil {
+				return err
+			}
+		}
+		return nil
+	case *ast.ObjectPattern:
+		if n.Rest != nil {
+			return errors.New("the Ranger Rhino parser does not support rest properties in object binding patterns")
+		}
+		for _, p := range n.Properties {
+			switch prop := p.(type) {
+			case *ast.PropertyShort:
+				if prop.Initializer != nil {
+					return errors.New("binding pattern defaults differ in Ranger Rhino")
+				}
+				if err := c.declare(&prop.Name, jsValue, varScoped); err != nil {
+					return err
+				}
+			case *ast.PropertyKeyed:
+				if prop.Computed {
+					if _, err := c.expression(prop.Key); err != nil {
+						return err
+					}
+				}
+				if key, ok := prop.Key.(*ast.StringLiteral); ok && forbiddenMember(key.Value.String()) {
+					return fmt.Errorf("unsupported destructuring key %q", key.Value)
+				}
+				if err := c.declarePattern(prop.Value, varScoped); err != nil {
+					return err
+				}
+			default:
+				return fmt.Errorf("unsupported destructuring member %T", p)
+			}
+		}
+		return nil
+	default:
+		return fmt.Errorf("unsupported variable binding %T", target)
+	}
+}
+
 func (c scriptCheck) returnValue(expr ast.Expression) error {
 	if expr == nil {
 		return nil
@@ -209,8 +313,8 @@ func (c scriptCheck) returnValue(expr ast.Expression) error {
 	if err != nil {
 		return err
 	}
-	if !portableScalar(k) {
-		return errors.New("a local function must return a portable scalar")
+	if !c.portable(k) {
+		return errors.New("convert Java host values before returning them from a JavaScript function")
 	}
 	return nil
 }
@@ -221,19 +325,36 @@ func (c scriptCheck) localCall(args []ast.Expression) (valueKind, error) {
 		if err != nil {
 			return void, err
 		}
-		if !portableScalar(k) {
-			return void, errors.New("local function expects portable scalar arguments")
+		if !c.portable(k) {
+			return void, errors.New("convert Java host values before passing them to a JavaScript function")
 		}
 	}
-	return scalar, nil
+	return jsValue, nil
 }
 
 func (c scriptCheck) statements(body []ast.Statement) (valueKind, error) {
 	// Named functions are visible to calls preceding their declarations.
 	for _, s := range body {
-		if decl, ok := s.(*ast.FunctionDeclaration); ok {
+		switch decl := s.(type) {
+		case *ast.FunctionDeclaration:
 			if err := c.declare(decl.Function.Name, localFunction, false); err != nil {
 				return void, err
+			}
+		case *ast.VariableStatement:
+			for _, b := range decl.List {
+				if id, ok := b.Target.(*ast.Identifier); ok && c.scope.owner(id.Name.String()) == nil {
+					if err := c.declare(id, jsValue, true); err != nil {
+						return void, err
+					}
+				}
+			}
+		case *ast.LexicalDeclaration:
+			for _, b := range decl.List {
+				if id, ok := b.Target.(*ast.Identifier); ok {
+					if err := c.declare(id, jsValue, false); err != nil {
+						return void, err
+					}
+				}
 			}
 		}
 	}
@@ -267,15 +388,15 @@ func (c scriptCheck) rangeLoop(into ast.ForInto, source ast.Expression, body ast
 	value := text
 	if keys {
 		switch kind {
-		case textList, scalarList, attributeMap, groupMap, multiValueMap:
+		case textList, scalarList, attributeMap, groupMap, multiValueMap, jsObject, jsValue:
 		default:
 			return void, errors.New("expected an enumerable object")
 		}
 	} else {
 		switch kind {
 		case textList, text:
-		case scalarList:
-			value = scalar
+		case scalarList, jsValue:
+			value = jsValue
 		default:
 			return void, errors.New("expected an iterable scalar collection")
 		}

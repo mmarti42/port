@@ -9,7 +9,7 @@ import (
 
 // evaluationOrder mirrors RangerOptimizedPolicyEvaluator.computeEvalOrder. The
 // order selects the reported policy ID when several policies grant an access.
-func evaluationOrder(p model.Policy, s *ServiceSchema) int {
+func (e *RangerDefaultPolicyEvaluator) initializeOrder(p model.Policy, s *ServiceSchema) {
 	resourceDiscount := 0
 	for _, resource := range p.Resources {
 		if len(resource.Values) == 0 {
@@ -79,5 +79,13 @@ func evaluationOrder(p model.Policy, s *ServiceSchema) int {
 	if len(s.accessOrder) > 0 {
 		accessDiscount = int(math.Round(float64(25 * float32(len(accesses)) / float32(len(s.accessOrder)))))
 	}
-	return 10000 - min(100, resourceDiscount) - principalDiscount - accessDiscount - max(0, 25-5*conditionCount)
+	e.order = 10000 - min(100, resourceDiscount) - principalDiscount - accessDiscount - max(0, 25-5*conditionCount)
+	e.accessPerms = accesses
+	e.allPerms = true
+	for _, name := range s.accessOrder {
+		if !accesses[name] {
+			e.allPerms = false
+			break
+		}
+	}
 }

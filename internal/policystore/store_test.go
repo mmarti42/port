@@ -145,7 +145,6 @@ func TestFailedInstallKeepsPoliciesAndRoles(t *testing.T) {
 		{"mask without service definition", replace(`"policyItems":[`, `"policyType":1,"policyItems":[`), string(roleDoc(4, "new")), "policy 11"},
 		{"mask items in access", replace(`"policyItems":[`, `"dataMaskPolicyItems":[{}],"policyItems":[`), string(roleDoc(4, "new")), "data masks"},
 		{"invalid policy options", replace(`"policyItems":[`, `"options":["extension"],"policyItems":[`), string(roleDoc(4, "new")), "policy options"},
-		{"unknown access", replace(`"type":"execute"`, `"type":"invalid"`), string(roleDoc(4, "new")), "unknown policy access"},
 		{"wrong role service", base, `{"serviceName":"another"}`, "roles serviceName"},
 		{"malformed roles", base, "", "RangerRoles"},
 		{"stale policies", string(rolePolicy(2, "new")), string(roleDoc(4, "new")), "policy version"},

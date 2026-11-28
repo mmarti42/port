@@ -37,25 +37,29 @@ type Store struct {
 }
 
 type generation struct {
-	processor         *requestprocessor.Processor
-	resourceTemplates map[string][]string
-	rawTags           []byte
-	superPrincipals   model.SuperPrincipals
-	cached            cachedDocuments
-	options           Options
-	zones             *zoneRepositories
-	acls              map[string]*resourceacl.Repository
-	policyVersion     *int64
-	roles             *model.RoleIndex
-	roleVersion       *int64
-	policySource      *snapshot.ServicePolicies
-	tagSource         *model.ServiceTags
-	userSource        *model.RangerUserStore
-	userStoreDigest   [sha256.Size]byte
-	enricher          *tagenricher.Enricher
-	geolocation       *geolocation.Providers
-	audit, tagAudit   auditfilter.Filters
-	auditExclusions   audit.Exclusions
+	processor          *requestprocessor.Processor
+	resourceTemplates  map[string][]string
+	rawTags            []byte
+	tagsFromAdmin      bool
+	fileTags           map[string]json.RawMessage
+	usesAdminTags      bool
+	lastFileTagVersion *int64
+	superPrincipals    model.SuperPrincipals
+	cached             cachedDocuments
+	options            Options
+	zones              *zoneRepositories
+	acls               map[string]*resourceacl.Repository
+	policyVersion      *int64
+	roles              *model.RoleIndex
+	roleVersion        *int64
+	policySource       *snapshot.ServicePolicies
+	tagSource          *model.ServiceTags
+	userSource         *model.RangerUserStore
+	userStoreDigest    [sha256.Size]byte
+	enricher           *tagenricher.Enricher
+	geolocation        *geolocation.Providers
+	audit, tagAudit    auditfilter.Filters
+	auditExclusions    audit.Exclusions
 }
 
 func New(serviceName string) (*Store, error) {
@@ -76,6 +80,7 @@ type Options struct {
 	AuditExcludeUsers, AuditExcludeGroups, AuditExcludeRoles          []string
 	UseRangerGroups, UseOnlyRangerGroups                              bool
 	CacheFile                                                         string
+	TagResourceDir                                                    string
 }
 
 func NewWithOptions(serviceName string, options Options) (*Store, error) {
@@ -103,10 +108,17 @@ type Documents struct {
 	Policies, Roles, Tags, UserStore []byte
 }
 
+type installation struct {
+	fromAdmin     bool
+	delta         bool
+	restoring     bool
+	savedTagFiles map[string]json.RawMessage
+}
+
 func (s *Store) InstallDocuments(input Documents) error {
 	s.writer.Lock()
 	defer s.writer.Unlock()
-	return s.installLocked(input, false)
+	return s.installLocked(input, installation{})
 }
 
 var ErrGenerationChanged = errors.New("policy store changed during Ranger Admin download")
@@ -135,7 +147,7 @@ func (s *Store) InstallUpdate(base View, input Documents) error {
 			input.Tags = full
 		}
 	}
-	err := s.installLocked(input, false)
+	err := s.installLocked(input, installation{fromAdmin: true})
 	if !errors.Is(err, snapshot.ErrPolicyDeltas) {
 		return err
 	}
@@ -146,16 +158,17 @@ func (s *Store) InstallUpdate(base View, input Documents) error {
 	if err != nil {
 		return err
 	}
-	return s.installLocked(input, false)
+	return s.installLocked(input, installation{fromAdmin: true, delta: true})
 }
 
-func (s *Store) installLocked(input Documents, restoring bool) error {
+func (s *Store) installLocked(input Documents, install installation) error {
 	next := &generation{options: s.options}
 	previous := s.active.Load()
 	if previous != nil {
 		next.roles, next.roleVersion = previous.roles, previous.roleVersion
 		next.tagSource = previous.tagSource
 		next.rawTags = previous.rawTags
+		next.tagsFromAdmin = previous.tagsFromAdmin
 		next.userSource = previous.userSource
 		next.userStoreDigest = previous.userStoreDigest
 	}
@@ -206,13 +219,14 @@ func (s *Store) installLocked(input Documents, restoring bool) error {
 		if tags.ServiceName != s.service {
 			return fmt.Errorf("tags serviceName %q does not match %q", tags.ServiceName, s.service)
 		}
-		if next.tagSource != nil {
+		if next.tagSource != nil && !(install.fromAdmin && previous != nil && !previous.usesAdminTags) {
 			if err := checkVersion("tag", tags.TagVersion, next.tagSource.TagVersion); err != nil {
 				return err
 			}
 		}
 		next.tagSource = tags
 		next.rawTags = bytes.Clone(input.Tags)
+		next.tagsFromAdmin = install.fromAdmin
 	}
 	if input.UserStore != nil {
 		users, err := model.ParseRangerUserStore(input.UserStore)
@@ -277,16 +291,20 @@ func (s *Store) installLocked(input Documents, restoring bool) error {
 	if err != nil {
 		return err
 	}
-	if next.tagSource == nil && (needsTags || next.tagAudit.HasFilters()) {
-		return errors.New("a full ServiceTags snapshot is required for tagPolicies on initial load")
-	}
 	environment := requestprocessor.Environment{UserStore: next.userSource, Zones: next.zones.matcher}
 	if next.roles != nil {
 		environment.Roles = next.roles
 	}
-	environment.ContextEnrichers, err = compileContextEnrichers(doc, next, previous)
+	files := install.savedTagFiles
+	if previous != nil {
+		files = previous.fileTags
+	}
+	environment.ContextEnrichers, err = compileContextEnrichers(doc, next, previous, tagFileLoad{saved: files, reload: input.Policies != nil && !install.delta, restoring: install.restoring})
 	if err != nil {
 		return err
+	}
+	if next.tagSource == nil && len(next.fileTags) == 0 && (needsTags || next.tagAudit.HasFilters()) {
+		return errors.New("a full ServiceTags snapshot is required for tagPolicies on initial load")
 	}
 	next.processor, err = requestprocessor.New(requestprocessor.Options{
 		NameTransformation: s.options.NameTransformation, ConvertEmailToUsername: s.options.ConvertEmailToUsername,
@@ -303,7 +321,8 @@ func (s *Store) installLocked(input Documents, restoring bool) error {
 			next.cached = previous.cached
 		}
 		next.cached.merge(input)
-		if !restoring {
+		next.cached.TagFiles, next.cached.TagsFromAdmin = next.fileTags, next.tagsFromAdmin
+		if !install.restoring || !maps.EqualFunc(install.savedTagFiles, next.fileTags, func(a, b json.RawMessage) bool { return bytes.Equal(a, b) }) {
 			if err := saveCache(s.options.CacheFile, s.service, next.cached); err != nil {
 				return err
 			}
@@ -502,7 +521,11 @@ func (view View) Versions() Versions {
 		if g.roleVersion != nil {
 			v.Roles = *g.roleVersion
 		}
-		if g.tagSource != nil && g.tagSource.TagVersion != nil {
+		if !g.usesAdminTags {
+			if g.lastFileTagVersion != nil {
+				v.Tags = *g.lastFileTagVersion
+			}
+		} else if g.tagSource != nil && g.tagSource.TagVersion != nil {
 			v.Tags = *g.tagSource.TagVersion
 		}
 		if g.userSource != nil && g.userSource.UserStoreVersion != nil {

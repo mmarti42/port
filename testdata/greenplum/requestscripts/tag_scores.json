@@ -1,0 +1,12 @@
+{
+  "script": "if (tagAttr.get('score') < 2) ctx.result = true;",
+  "cases": [
+    {"attributes": {}, "expected": true},
+    {"attributes": {"score": ""}, "expected": true},
+    {"attributes": {"score": "1"}, "expected": true},
+    {"attributes": {"score": "2"}, "expected": false},
+    {"attributes": {"score": "10"}, "expected": false},
+    {"attributes": {"score": " -0.5 "}, "expected": true},
+    {"attributes": {"score": "unknown"}, "expected": false}
+  ]
+}

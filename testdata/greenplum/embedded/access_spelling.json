@@ -1,0 +1,15 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 4,
+  "serviceDef": {
+    "name": "greenplum",
+    "resources": [{"itemId":1,"name":"database","type":"string","level":1,"mandatory":true,"isValidLeaf":true}],
+    "accessTypes": [{"itemId":1,"name":"select"},{"itemId":2,"name":"insert"}]
+  },
+  "policies": [
+    {"id":1901,"version":3,"name":"partial vocabulary","isAuditEnabled":true,"resources":{"database":{"values":["partial"]}},
+     "policyItems":[{"users":["alice"],"accesses":[{"type":"read"},{"type":"select"}]}]},
+    {"id":1902,"version":4,"name":"complete vocabulary","isAuditEnabled":true,"resources":{"database":{"values":["complete"]}},
+     "policyItems":[{"users":["alice"],"accesses":[{"type":"read"},{"type":"select"},{"type":"insert"}]}]}
+  ]
+}

@@ -22,7 +22,10 @@ func TestAccessScoreIgnoresMarkerCount(t *testing.T) {
 	}
 	a := model.Policy{PolicyItems: []model.PolicyItem{{Users: []string{"alice"}, Accesses: []model.PolicyItemAccess{{Type: "select"}, {Type: "update"}}}}}
 	b := model.Policy{PolicyItems: []model.PolicyItem{{Users: []string{"alice", "bob", "c", "d", "e", "f"}, Accesses: []model.PolicyItemAccess{{Type: "select"}}}}}
-	if first, second := evaluationOrder(a, s), evaluationOrder(b, s); first != 9961 || second != 9963 {
-		t.Fatalf("unexpected Java scores %d and %d", first, second)
+	var first, second RangerDefaultPolicyEvaluator
+	first.initializeOrder(a, s)
+	second.initializeOrder(b, s)
+	if first.order != 9961 || second.order != 9963 {
+		t.Fatalf("unexpected Java scores %d and %d", first.order, second.order)
 	}
 }

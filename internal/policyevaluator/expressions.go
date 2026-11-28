@@ -24,13 +24,14 @@ func RequestExpressions(text string) []string {
 type expressionPart struct {
 	start, end int
 	source     string
-	program    *goja.Program
+	program    *compiledScript
 }
 
 type expressionTemplate struct {
-	text      string
-	parts     []expressionPart
-	needsJSON bool
+	text              string
+	parts             []expressionPart
+	needsJSON         bool
+	inspectIntrinsics bool
 }
 
 func compileTemplate(text string) (expressionTemplate, error) {
@@ -42,6 +43,7 @@ func compileTemplate(text string) (expressionTemplate, error) {
 		if err != nil {
 			return t, fmt.Errorf("invalid Ranger request expression %q: %w", source, err)
 		}
+		t.inspectIntrinsics = t.inspectIntrinsics || p.inspectIntrinsics
 		t.parts = append(t.parts, expressionPart{pos[0], pos[1], source, p})
 	}
 	return t, nil
@@ -53,17 +55,33 @@ func (t expressionTemplate) resolve(r model.AccessRequest) (string, error) {
 	}
 	var out strings.Builder
 	end := 0
+	state, err := newScriptRuntime(r, t.needsJSON)
+	if err != nil {
+		return "", err
+	}
+	if t.inspectIntrinsics {
+		state.ensureIntrinsics()
+	}
 	for _, part := range t.parts {
 		out.WriteString(t.text[end:part.start])
-		value, _, err := runProgram(part.program, r, t.needsJSON)
+		value, _, err := state.run(part.program)
 		if err != nil {
 			return "", err
 		}
 		if value != nil && !goja.IsNull(value) {
-			if _, object := value.(*goja.Object); object {
-				return "", fmt.Errorf("Ranger request expression %q returned an unsupported object", part.source)
+			var text string
+			if object, ok := value.(*goja.Object); ok {
+				// NativeObject.toString() on Java returns its class description
+				// even when the JS object defines a custom toString method.
+				if object.ClassName() == "Object" && (object.Prototype() == state.objectPrototype || object.Prototype() == nil) {
+					text = "[object Object]"
+				} else {
+					return "", fmt.Errorf("Ranger request expression %q returned a nonportable object; convert it to a JS string explicitly", part.source)
+				}
+			} else {
+				text = value.String()
 			}
-			if err := appendReplacement(&out, value.String(), t.text[part.start:part.end], part.source); err != nil {
+			if err := appendReplacement(&out, text, t.text[part.start:part.end], part.source); err != nil {
 				return "", err
 			}
 		}

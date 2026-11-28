@@ -114,7 +114,7 @@ func NewServiceSchema(def model.ServiceDef) (*ServiceSchema, error) {
 			return nil, fmt.Errorf("invalid or duplicate access type %q", access.Name)
 		}
 		s.grants[name] = slices.Clone(access.ImpliedGrants)
-		s.accessOrder = append(s.accessOrder, name)
+		s.accessOrder = append(s.accessOrder, access.Name)
 	}
 	sortAccessTypes(s.accessOrder)
 	// RangerServiceDefHelper collects only the nonempty grant sets in a HashMap.
@@ -132,6 +132,9 @@ func NewServiceSchema(def model.ServiceDef) (*ServiceSchema, error) {
 	}
 	sortAccessTypes(s.implyingAccessOrder)
 	for _, condition := range def.PolicyConditions {
+		if def.Name == "hive" && (condition.Evaluator == hiveTogether || condition.Evaluator == hiveApart) {
+			return nil, fmt.Errorf("condition %q requires Hive native requested resources", condition.Name)
+		}
 		if IsStandardCondition(condition.Evaluator) {
 			s.conditions[condition.Name] = condition
 			continue
@@ -175,9 +178,6 @@ func validateHierarchy[T any](schema *ServiceSchema, fields map[string]T) error 
 }
 
 func (s *ServiceSchema) ValidateRequest(request model.AccessRequest) error {
-	if !request.FromResourceTemplate && !request.IsAny() && request.AccessType != "_admin" && request.AccessType != model.SuperUserAccess && (!s.hasAccess(request.AccessType) || strings.HasPrefix(request.AccessType, "_")) {
-		return fmt.Errorf("unsupported access type %q", request.AccessType)
-	}
 	if request.ResourceMatchingScope != "" && request.ResourceMatchingScope != "SELF" && request.ResourceMatchingScope != "SELF_OR_DESCENDANTS" {
 		return fmt.Errorf("unsupported resource matching scope %q", request.ResourceMatchingScope)
 	}
@@ -185,11 +185,6 @@ func (s *ServiceSchema) ValidateRequest(request model.AccessRequest) error {
 		return nil
 	}
 	return validateHierarchy(s, request.Resource.Elements)
-}
-
-func (s *ServiceSchema) hasAccess(name string) bool {
-	_, ok := s.grants[strings.ToLower(name)]
-	return ok
 }
 
 func (s *ServiceSchema) AccessTypes() []string { return slices.Clone(s.accessOrder) }

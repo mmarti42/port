@@ -42,10 +42,11 @@ func TestApacheRequestScriptValues(t *testing.T) {
 	if len(rows) != 279 {
 		t.Fatalf("got %d Apache cases", len(rows))
 	}
-	standard := rows
-	rows = nil
-	read("greenplum/requestscripts/objects", &rows)
-	rows = append(standard, rows...)
+	for _, fixture := range []string{"objects", "programs"} {
+		extra := rows[:0:0]
+		read("greenplum/requestscripts/"+fixture, &extra)
+		rows = append(rows, extra...)
+	}
 	for _, row := range rows {
 		t.Run(row.Method+"/"+row.Script, func(t *testing.T) {
 			profile := data.Profiles[row.Profile]
@@ -67,5 +68,40 @@ func TestApacheRequestScriptValues(t *testing.T) {
 				t.Fatalf("got %#v; expected %#v", value.Export(), row.Expected)
 			}
 		})
+	}
+	var templates []struct{ Method, Template, Expected string }
+	read("greenplum/requestscripts/templates", &templates)
+	for _, row := range templates {
+		t.Run(row.Method, func(t *testing.T) {
+			template, err := compileTemplate(row.Template)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for range 2 {
+				got, err := template.resolve(model.AccessRequest{})
+				if err != nil || got != row.Expected {
+					t.Fatalf("got %q, %v; want %q", got, err, row.Expected)
+				}
+			}
+		})
+	}
+	var scores struct {
+		Script string
+		Cases  []struct {
+			Attributes map[string]string
+			Expected   bool
+		}
+	}
+	read("greenplum/requestscripts/tag_scores", &scores)
+	program, err := compileScript("tag-score", scores.Script)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range scores.Cases {
+		req := model.AccessRequest{CurrentTag: &model.TagForEval{Type: "SCORE", Attributes: row.Attributes, MatchType: "SELF"}}
+		got, err := runScript(scriptCondition{program: program}, req)
+		if err != nil || got != row.Expected {
+			t.Fatalf("attributes %v: got %v, %v; want %v", row.Attributes, got, err, row.Expected)
+		}
 	}
 }

@@ -22,7 +22,7 @@ func TestRequestProcessorServiceConfigAndAtomicUpdate(t *testing.T) {
 		}
 		expectDecision(t, s, request, enabled)
 		if enabled {
-			bad := strings.Replace(policy, "s/^BOB$/ALICE/", "s/b++/ALICE/", 1)
+			bad := strings.Replace(policy, "org.apache.ranger.ugsyncutil.transform.RegEx", "example.CustomMapper", 1)
 			if err = s.Install([]byte(bad), nil); err == nil {
 				t.Fatal("accepted unsupported mapping")
 			}

@@ -20,6 +20,7 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 	policies := flags.String("policies", "", "full ServicePolicies JSON file")
 	roles := flags.String("roles", "", "optional RangerRoles JSON file")
 	tags := flags.String("tags", "", "full ServiceTags JSON file for tag-based policies")
+	tagResources := flags.String("tag-resource-dir", "", "mounted classpath resources for RangerFileBasedTagRetriever")
 	users := flags.String("userstore", "", "optional RangerUserStore JSON file")
 	rangerGroups := flags.Bool("use-ranger-groups", false, "add the user's Ranger groups to the request")
 	onlyGroups := flags.Bool("use-only-ranger-groups", false, "with -use-ranger-groups, replace the request groups")
@@ -30,7 +31,7 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 	if *service == "" || *policies == "" || flags.NArg() != 0 {
 		return errors.New("usage: check-access -service NAME -policies FILE [-roles FILE] [-tags FILE] < request.json")
 	}
-	store, err := policystore.NewWithOptions(*service, policystore.Options{UseRangerGroups: *rangerGroups, UseOnlyRangerGroups: *onlyGroups})
+	store, err := policystore.NewWithOptions(*service, policystore.Options{UseRangerGroups: *rangerGroups, UseOnlyRangerGroups: *onlyGroups, TagResourceDir: *tagResources})
 	if err != nil {
 		return err
 	}

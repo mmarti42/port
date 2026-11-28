@@ -7,6 +7,7 @@ import org.apache.ranger.plugin.contextenricher.RangerTagForEval;
 import org.apache.ranger.plugin.model.RangerTag;
 import org.apache.ranger.plugin.policyresourcematcher.RangerPolicyResourceMatcher.MatchType;
 import org.apache.ranger.plugin.util.RangerAccessRequestUtil;
+import org.apache.ranger.plugin.util.RangerRequestExprResolver;
 import org.apache.ranger.plugin.util.RangerUserStore;
 import org.apache.ranger.plugin.util.ScriptEngineUtil;
 import org.junit.Test;
@@ -42,10 +43,27 @@ public final class RequestScriptOracle {
         assertEquals(279, cases.size());
         var assertions = (com.fasterxml.jackson.databind.node.ArrayNode) cases;
         assertions.addAll((com.fasterxml.jackson.databind.node.ArrayNode) mapper.readTree(fixtures.resolve("objects.json").toFile()));
+        assertions.addAll((com.fasterxml.jackson.databind.node.ArrayNode) mapper.readTree(fixtures.resolve("programs.json").toFile()));
         for (JsonNode row : assertions) {
             String script = row.path("script").asText();
             Object value = evaluators.get(row.path("profile").asText()).evaluateScript(script);
             assertEquals(row.path("method").asText() + " " + script, row.get("expected"), mapper.valueToTree(value));
+        }
+        for (JsonNode row : mapper.readTree(fixtures.resolve("templates.json").toFile())) {
+            String source = row.path("template").asText();
+            var resolver = new RangerRequestExprResolver(source, null);
+            var req = request(data, data.path("profiles").path(row.path("profile").asText()));
+            assertEquals(source, row.path("expected").asText(), resolver.resolveExpressions(req));
+        }
+        JsonNode scores = mapper.readTree(fixtures.resolve("tag_scores.json").toFile());
+        for (JsonNode row : scores.path("cases")) {
+            var req = request(data, data.path("profiles").path("empty"));
+            var attrs = mapper.convertValue(row.path("attributes"), new TypeReference<Map<String,String>>() {});
+            var tag = new RangerTagForEval(new RangerTag("SCORE",attrs), MatchType.SELF);
+            RangerAccessRequestUtil.setCurrentTagInContext(req.getContext(), tag);
+            RangerAccessRequestUtil.setRequestTagsInContext(req.getContext(), Set.of(tag));
+            var evaluator = new RangerRequestScriptEvaluator(req, engine, false);
+            assertEquals(attrs.toString(), row.path("expected").asBoolean(), evaluator.evaluateConditionScript(scores.path("script").asText()));
         }
     }
 

@@ -27,7 +27,7 @@ type anyAccessState struct {
 
 func (s *anyAccessState) evaluate(p *policyevaluator.RangerDefaultPolicyEvaluator, r model.AccessRequest, match policyevaluator.MatchType) (accessDecision, error) {
 	outerType := r.AccessType
-	if len(s.required.IgnoreUnlessDenied) > 0 && !p.HasMatchableItem(r, s.required.Types) {
+	if !p.HasMatchableItem(r, s.required.Types) {
 		return accessDecision{}, nil
 	}
 	r.ScriptAccessType = &outerType

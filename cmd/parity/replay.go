@@ -19,7 +19,24 @@ func fixtureEvaluator(document []byte, input suite) (replay, error) {
 	if input.ServiceDef.Name == "greenplum" && input.ServiceName != "" {
 		return greenplumEvaluator(document, input)
 	}
-	if input.apacheForwarding || len(input.ServiceConfig) > 0 || input.TagPolicyInfo != nil && input.ServiceDef.Name == "hive" {
+	if input.inlineTagObjects {
+		info := input.TagPolicyInfo
+		access, err := policyengine.NewWithTags(input.ServiceDef, input.Policies, input.UserRoles, input.GroupRoles, info.ServiceDef, info.TagPolicies)
+		if err != nil {
+			return nil, err
+		}
+		return func(test scenario, kind int) (model.TransformResult, error) {
+			var tags []model.TagForEval
+			if raw, ok := test.Request.Context["TAGS"].(string); ok && raw != "" {
+				if err := json.Unmarshal([]byte(raw), &tags); err != nil {
+					return model.TransformResult{}, err
+				}
+			}
+			result, err := access.EvaluateWithTags(test.Request, tags)
+			return model.TransformResult{AccessResult: result}, err
+		}, nil
+	}
+	if input.apacheForwarding || len(input.ServiceConfig) > 0 || input.TagPolicyInfo != nil && (input.ServiceDef.Name == "hive" || len(input.TagPolicyInfo.ServiceDef.ContextEnrichers) > 0) {
 		return apacheConfiguredEvaluator(document, input)
 	}
 	var access *policyengine.RangerPolicyEngine

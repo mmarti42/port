@@ -4,53 +4,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
-	"os"
-	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/policyengine"
 	"github.com/mmarti42/port/internal/policystore"
 )
-
-func loadApacheTagFile(input *suite, directory string) error {
-	if input.TagPolicyInfo == nil {
-		return nil
-	}
-	for _, spec := range input.TagPolicyInfo.ServiceDef.ContextEnrichers {
-		var def struct {
-			EnricherOptions struct{ ServiceTagsFileName, TagRetrieverClassName string }
-		}
-		if err := json.Unmarshal(spec, &def); err != nil {
-			return err
-		}
-		path := def.EnricherOptions.ServiceTagsFileName
-		if path == "" {
-			continue
-		}
-		base := filepath.Base(path)
-		if path != "/policyengine/"+base || def.EnricherOptions.TagRetrieverClassName != "org.apache.ranger.plugin.contextenricher.RangerFileBasedTagRetriever" {
-			return fmt.Errorf("unsupported test tag source: %s", path)
-		}
-		data, err := os.ReadFile(filepath.Join(directory, base))
-		if err != nil {
-			return err
-		}
-		doc, err := model.ParseServiceTags(data)
-		if err != nil {
-			return err
-		}
-		// These original files are named cl1_hive while the JUnit service is
-		// hivedev. Its file retriever loads the data directly. The production
-		// Store requires the associated service name to match.
-		doc.ServiceName = input.ServiceName
-		input.ServiceTags, err = json.Marshal(doc)
-		if err != nil {
-			return err
-		}
-	}
-	return nil
-}
 
 // Original TestPolicyEngine accepts plugin-local flags, role-to-member maps,
 // and pre-enriched requests. Feed the same information through the production
@@ -61,14 +21,13 @@ func apacheConfiguredEvaluator(data []byte, input suite) (replay, error) {
 		return nil, err
 	}
 	def := input.ServiceDef
-	if def.Name == "hive" {
-		// These stock fixtures never address the separate Hive URL/path
-		// hierarchy. Keep the SQL database/table/column/udf trees.
-		def.Resources = slices.DeleteFunc(slices.Clone(def.Resources), func(r model.ResourceDef) bool {
-			return r.Matcher == "org.apache.ranger.plugin.resourcematcher.RangerPathResourceMatcher"
-		})
-	}
 	def.Name = "greenplum"
+	// The Store expects a Greenplum export. Keep the original matcher,
+	// hierarchy and grants, and map the source component name consistently
+	// on the resource and zone policies, including policies added by a delta.
+	if err := mapFixtureServiceType(doc, input.ServiceDef.Name, def.Name); err != nil {
+		return nil, err
+	}
 	var err error
 	doc["serviceDef"], err = json.Marshal(def)
 	if err != nil {
@@ -79,6 +38,7 @@ func apacheConfiguredEvaluator(data []byte, input suite) (replay, error) {
 		if err != nil {
 			return nil, err
 		}
+		tagDef.ContextEnrichers = src.ServiceDef.ContextEnrichers
 		var policies []model.Policy
 		for _, p := range src.TagPolicies {
 			if selected, ok := policyengine.NormalizeTagPolicy(p, input.ServiceDef.Name); ok {
@@ -94,7 +54,7 @@ func apacheConfiguredEvaluator(data []byte, input suite) (replay, error) {
 	if err != nil {
 		return nil, err
 	}
-	options := policystore.Options{AuditExcludeUsers: input.AuditExcludedUsers, AuditExcludeGroups: input.AuditExcludedGroups, AuditExcludeRoles: input.AuditExcludedRoles, SuperUsers: input.SuperUsers, SuperGroups: input.SuperGroups}
+	options := policystore.Options{TagResourceDir: input.tagResourceDir, AuditExcludeUsers: input.AuditExcludedUsers, AuditExcludeGroups: input.AuditExcludedGroups, AuditExcludeRoles: input.AuditExcludedRoles, SuperUsers: input.SuperUsers, SuperGroups: input.SuperGroups}
 	if input.apacheForwarding {
 		options.UseForwardedIPAddress = true
 		options.TrustedProxyAddresses = []string{"255.255.255.255", "128.101.101.101", "128.101.101.99"}
@@ -155,12 +115,48 @@ func apacheConfiguredEvaluator(data []byte, input suite) (replay, error) {
 			req.Context = maps.Clone(req.Context)
 			delete(req.Context, "TAGS")
 		}
+		view := store.View().WithDelegatedRoles(req.UserRoles)
+		req.UserRoles = nil
 		if kind != 0 {
-			return store.EvaluateTransform(req, kind)
+			return view.EvaluateTransform(req, kind)
 		}
-		result, err := store.Evaluate(req)
+		result, err := view.Evaluate(req)
 		return model.TransformResult{AccessResult: result}, err
 	}, nil
+}
+
+func mapFixtureServiceType(doc map[string]json.RawMessage, source, target string) error {
+	if raw := doc["policies"]; len(raw) > 0 {
+		var rows []map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &rows); err != nil {
+			return err
+		}
+		for _, row := range rows {
+			if name := row["serviceType"]; len(name) > 0 {
+				var value string
+				if err := json.Unmarshal(name, &value); err != nil {
+					return err
+				}
+				if value == source {
+					row["serviceType"], _ = json.Marshal(target)
+				}
+			}
+		}
+		doc["policies"], _ = json.Marshal(rows)
+	}
+	if raw := doc["securityZones"]; len(raw) > 0 {
+		var zones map[string]map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &zones); err != nil {
+			return err
+		}
+		for _, zone := range zones {
+			if err := mapFixtureServiceType(zone, source, target); err != nil {
+				return err
+			}
+		}
+		doc["securityZones"], _ = json.Marshal(zones)
+	}
+	return nil
 }
 
 func installFixtureTags(store *policystore.Store, service string, req model.AccessRequest, source string) error {
@@ -181,6 +177,17 @@ func fixtureTagDocument(service string, req model.AccessRequest, source string) 
 		var tags []struct {
 			model.Tag
 			MatchType string
+		}
+		// The audit fixture uses Gson single-quoted strings for one tag type.
+		// Limit this conversion to its literal shape so names remain intact.
+		if name, ok := strings.CutPrefix(source, "[{'type':'"); ok {
+			if name, ok = strings.CutSuffix(name, "'}]"); ok && !strings.ContainsAny(name, "'\\") {
+				encoded, err := json.Marshal([]map[string]string{{"type": name}})
+				if err != nil {
+					return doc, err
+				}
+				source = string(encoded)
+			}
 		}
 		if err := json.Unmarshal([]byte(source), &tags); err != nil {
 			return doc, err

@@ -1,0 +1,150 @@
+package policystore
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/mmarti42/port/internal/geolocation"
+	"github.com/mmarti42/port/internal/model"
+	"github.com/mmarti42/port/internal/tagenricher"
+)
+
+const fileTagRetriever = "org.apache.ranger.plugin.contextenricher.RangerFileBasedTagRetriever"
+
+func tagFile(def geolocation.Definition) (string, bool) {
+	class := def.Options["tagRetrieverClassName"]
+	if def.Enricher != tagEnricherClass || class == nil || *class != fileTagRetriever {
+		return "", false
+	}
+	if value := def.Options["serviceTagsFileName"]; value != nil {
+		return *value, true
+	}
+	return "/testdata/test_servicetags_hive.json", true
+}
+
+// NeedsAdminTags selects the tag endpoint from the policy response (including
+// a delta header). A 304 retains the last accepted choice. The ordinary
+// externally supplied ServiceTags contract applies when no retriever is named.
+func (v View) NeedsAdminTags(policies []byte) (bool, error) {
+	if policies == nil {
+		return v.UsesAdminTags(), nil
+	}
+	type serviceDef struct {
+		ContextEnrichers []geolocation.Definition
+	}
+	var header struct {
+		ServiceDef  serviceDef
+		TagPolicies struct{ ServiceDef serviceDef }
+	}
+	if err := json.Unmarshal(policies, &header); err != nil {
+		return false, err
+	}
+	hasFile := false
+	for _, definitions := range [][]geolocation.Definition{header.TagPolicies.ServiceDef.ContextEnrichers, header.ServiceDef.ContextEnrichers} {
+		for _, def := range definitions {
+			if _, file := tagFile(def); file {
+				hasFile = true
+			} else if def.Enricher == tagEnricherClass {
+				return true, nil
+			}
+		}
+	}
+	return !hasFile, nil
+}
+
+func (v View) UsesAdminTags() bool {
+	return v.state == nil || v.state.usesAdminTags
+}
+
+// RangerFileBasedTagRetriever checks a regular local file before the Java
+// classpath. An optional mounted resource directory serves the same purpose.
+func readTagFile(path, resourceDir string) ([]byte, error) {
+	if strings.TrimSpace(path) == "" {
+		return nil, fs.ErrNotExist
+	}
+	if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+		return os.ReadFile(path)
+	}
+	name := strings.TrimPrefix(filepath.ToSlash(path), "/")
+	if resourceDir == "" || !fs.ValidPath(name) {
+		return nil, fs.ErrNotExist
+	}
+	root, err := os.OpenRoot(resourceDir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	info, err := fs.Stat(root.FS(), name)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fs.ErrNotExist
+	}
+	return fs.ReadFile(root.FS(), name)
+}
+
+type tagFileLoad struct {
+	saved             map[string]json.RawMessage
+	reload, restoring bool
+}
+
+// In Ranger 2.9.0 init() only attempts to parse tagFileCount when the
+// option is empty, so retrieveTags returns a document on its first poll only.
+// New full repositories reinitialize it; membership/tag-only refreshes and
+// shared delta repositories keep the same immutable bytes.
+func (g *generation) fileTagStage(path string, resources model.ServiceDef, files tagFileLoad) (tagStage, error) {
+	g.lastFileTagVersion = nil
+	raw, known := files.saved[path]
+	if bytes.Equal(raw, []byte("null")) {
+		raw = nil
+	}
+	previousRaw := raw
+	if files.reload || !known {
+		data, err := readTagFile(path, g.options.TagResourceDir)
+		if err == nil {
+			raw = data
+		} else if !errors.Is(err, fs.ErrNotExist) && len(raw) == 0 {
+			return tagStage{}, fmt.Errorf("tag file %q: %w", path, err)
+		}
+	}
+	g.fileTags[path] = raw
+	if raw == nil {
+		// An explicitly materialized offline snapshot can provide classpath
+		// resources. An Admin tag response belongs only to an Admin retriever.
+		if !g.tagsFromAdmin {
+			if g.tagSource != nil {
+				g.lastFileTagVersion = g.tagSource.TagVersion
+			}
+			return tagStage{g.enricher}, nil
+		}
+		return tagStage{}, nil
+	}
+	// The Java file retriever passes the file straight to RangerTagEnricher;
+	// its serviceName is informational (upstream fixtures exercise this).
+	enricher, version, err := compileTagFile(raw, resources)
+	if err != nil && files.restoring && previousRaw != nil && !bytes.Equal(raw, previousRaw) {
+		enricher, version, err = compileTagFile(previousRaw, resources)
+		g.fileTags[path] = previousRaw
+	}
+	if err != nil {
+		return tagStage{}, fmt.Errorf("tag file %q: %w", path, err)
+	}
+	g.lastFileTagVersion = version
+	return tagStage{enricher}, nil
+}
+
+func compileTagFile(raw []byte, resources model.ServiceDef) (*tagenricher.Enricher, *int64, error) {
+	doc, err := model.ParseServiceTags(raw)
+	if err != nil {
+		return nil, nil, err
+	}
+	enricher, err := tagenricher.New(resources, doc)
+	return enricher, doc.TagVersion, err
+}

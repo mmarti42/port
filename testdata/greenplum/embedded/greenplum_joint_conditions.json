@@ -1,0 +1,18 @@
+{
+  "serviceName":"gpdb_dev","policyVersion":5,
+  "serviceDef":{
+    "name":"greenplum",
+    "resources":[{"itemId":1,"name":"database","type":"string","level":1,"mandatory":true,"isValidLeaf":true}],
+    "accessTypes":[{"itemId":1,"name":"select"}],
+    "policyConditions":[
+      {"itemId":1,"name":"together","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerHiveResourcesAccessedTogetherCondition"},
+      {"itemId":2,"name":"apart","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerHiveResourcesNotAccessedTogetherCondition"}
+    ]
+  },
+  "policies":[
+    {"id":1911,"version":1,"name":"together item","resources":{"database":{"values":["together"]}},"isAuditEnabled":true,
+     "policyItems":[{"users":["reader"],"accesses":[{"type":"select"}],"conditions":[{"type":"together","values":["one.a","two.b"]}]}]},
+    {"id":1912,"version":1,"name":"apart policy","resources":{"database":{"values":["apart"]}},"isAuditEnabled":true,
+     "conditions":[{"type":"apart","values":["one.a","two.b"]}],"policyItems":[{"users":["reader"],"accesses":[{"type":"select"}]}]}
+  ]
+}

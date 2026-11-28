@@ -38,6 +38,8 @@ type expected struct {
 
 type suite struct {
 	apacheForwarding    bool                // plugin-local configuration in TestPolicyEngine.setUpBeforeClass
+	tagResourceDir      string              // root of the Java test resources on disk
+	inlineTagObjects    bool                // the JUnit supplies explicit RangerTagForEval objects
 	ServiceName         string              `json:"serviceName"`
 	ServiceTags         json.RawMessage     `json:"serviceTags"`
 	Roles               json.RawMessage     `json:"roles"`
@@ -156,6 +158,34 @@ func compareFixture(path string, oracle map[key]observation, w io.Writer) (int, 
 	// Embedded resource names and individual subResources are strings.
 	// Both original Java JUnit methods also test a collection as one URI value.
 	switch base {
+	case "test_policyengine_hive_mutex_conditions.json":
+		fmt.Fprintln(w, base+": original Java JUnit exercised the Hive query-plan object (5 scenarios)")
+		return 0, 0, nil
+	case "test_policyengine_resource_access_info.json":
+		fmt.Fprintln(w, base+": original Java JUnit exercised getResourceAccessInfo (6 native Java results)")
+		return 0, 0, nil
+	case "test_policyengine_atlas.json":
+		javaOnly = make(map[int]string)
+		for _, i := range []int{0, 2, 3, 4, 5, 6, 7} {
+			javaOnly[i] = "collection-valued classification or entity type"
+		}
+	case "test_policyengine_aws.json", "test_policyengine_aws_s3.json", "test_policyengine_kafka.json":
+		var rows struct {
+			Tests []struct {
+				Request struct{ ResourceElementMatchingScopes map[string]string }
+			}
+		}
+		if err := json.Unmarshal(data, &rows); err != nil {
+			return 0, 0, err
+		}
+		javaOnly = make(map[int]string)
+		for i, row := range rows.Tests {
+			for _, scope := range row.Request.ResourceElementMatchingScopes {
+				if scope != "SELF" {
+					javaOnly[i] = "native Java resourceElementMatchingScopes " + scope
+				}
+			}
+		}
 	case "test_policyengine_hive.json":
 		javaOnly = map[int]string{3: "collection-valued URI resource"}
 	case "test_policyengine_marker_access_types.json":
@@ -193,11 +223,15 @@ func compareFixture(path string, oracle map[key]observation, w io.Writer) (int, 
 	if len(input.Tests) == 0 || input.ServiceDef.Name == "" {
 		return 0, 0, fmt.Errorf("%s: missing service definition or scenarios", path)
 	}
-	if err := loadApacheTagFile(&input, filepath.Dir(path)); err != nil {
-		return 0, 0, err
+	input.tagResourceDir = filepath.Dir(path)
+	if filepath.Base(input.tagResourceDir) == "policyengine" {
+		input.tagResourceDir = filepath.Dir(input.tagResourceDir)
 	}
 	switch base {
-	case "test_policyengine_geo.json", "test_policyengine_hdfs_allaudit.json", "test_policyengine_hdfs_noaudit.json":
+	case "test_policyengine_tag_hive.json":
+		input.inlineTagObjects = true
+	case "test_policyengine_geo.json", "test_policyengine_hdfs_allaudit.json", "test_policyengine_hdfs_noaudit.json",
+		"test_policyengine_hdfs.json", "test_policyengine_hdfs_zones.json":
 		input.apacheForwarding = true
 	case "test_policyengine_hive.json":
 		// A subResource may append a column directly to a database. Use
@@ -206,9 +240,7 @@ func compareFixture(path string, oracle map[key]observation, w io.Writer) (int, 
 	case "test_policyengine_marker_access_types.json":
 		input.Tests[40].Request.FromResourceTemplate = true
 	case "test_policyengine_hdfs_multiple_accesses.json":
-		// No client address or geographical condition in this fixture;
-		// the file-backed enricher has no value to attach to any request.
-		input.ServiceDef.ContextEnrichers = nil
+		input.apacheForwarding = true
 		for _, test := range input.Tests {
 			// Apache's RangerAccessRequestDeserializer explicitly restores
 			// Set<Set<String>> for this native API before evaluating the case.
@@ -232,9 +264,7 @@ func compareFixture(path string, oracle map[key]observation, w io.Writer) (int, 
 		input.ServiceDef.PolicyConditions = slices.DeleteFunc(input.ServiceDef.PolicyConditions, func(c model.ConditionDef) bool {
 			return strings.HasPrefix(c.Evaluator, "org.apache.ranger.plugin.conditionevaluator.RangerHiveResources")
 		})
-		// The two geolocation providers in this release fixture have no
-		// data files or client IPs and no policy references their output.
-		input.ServiceDef.ContextEnrichers = nil
+		input.apacheForwarding = true
 	case "test_policyengine_temporary.json":
 		// This particular JUnit method sets the JVM default to PST while
 		// compiling and running schedules that omit their time zone.

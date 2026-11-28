@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/mmarti42/port/internal/model"
@@ -29,6 +30,10 @@ type RangerDefaultPolicyEvaluator struct {
 	version                                         *int64
 	name                                            string
 	order                                           int
+	accessPerms                                     map[string]bool
+	allPerms                                        bool
+	candidates                                      items
+	allReady                                        atomic.Bool
 	denyAllElse                                     bool
 	resources                                       []resourceSet
 	aclWildcards                                    []resourceSet
@@ -52,8 +57,8 @@ func compilePolicy(p model.Policy, schema *ServiceSchema) (*RangerDefaultPolicyE
 		id: p.ID, version: copyVersion(p.Version), name: p.Name, Priority: p.PolicyPriority,
 		Audit:   p.IsAuditEnabled == nil || *p.IsAuditEnabled,
 		HasDeny: p.IsDenyAllElse || len(p.DenyPolicyItems) != 0, denyAllElse: p.IsDenyAllElse,
-		order: evaluationOrder(p, schema),
 	}
+	e.initializeOrder(p, schema)
 	for _, raw := range p.ValiditySchedules {
 		// A downloaded policy may have expired since the admin validated it.
 		// Its omitted startTime remains an open lower bound at evaluation time.
@@ -112,7 +117,21 @@ func compilePolicy(p model.Policy, schema *ServiceSchema) (*RangerDefaultPolicyE
 			return nil, err
 		}
 	}
+	e.registerItems(e.allows, e.denies, e.allowExceptions, e.denyExceptions)
 	return e, nil
+}
+
+func (e *RangerDefaultPolicyEvaluator) registerItems(lists ...items) {
+	for _, list := range lists {
+		e.candidates = append(e.candidates, list...)
+		for _, i := range list {
+			for _, access := range i.accesses {
+				if access.allowed {
+					e.accessPerms[access.name] = true
+				}
+			}
+		}
+	}
 }
 
 // IsApplicable is checked before the engine resolves priority, access or audit.
@@ -203,13 +222,22 @@ func (e *RangerDefaultPolicyEvaluator) Decide(r model.AccessRequest) (Decision, 
 	return NoMatch, nil
 }
 
+type itemAccess struct {
+	name    string
+	allowed bool
+}
 type item struct {
-	accesses                       map[string]bool
+	accesses                       []itemAccess
+	initialized                    atomic.Bool
 	users, groups, roles           []string
 	everyone, owner, delegateAdmin bool
 	conditions                     conditions
 }
-type items []item
+type items []*item
+
+func (i *item) accessIndex(name string) int {
+	return slices.IndexFunc(i.accesses, func(a itemAccess) bool { return strings.EqualFold(a.name, name) })
+}
 
 func compileItems(raw []model.PolicyItem, s *ServiceSchema) (items, error) {
 	var result items
@@ -218,28 +246,28 @@ func compileItems(raw []model.PolicyItem, s *ServiceSchema) (items, error) {
 		if err != nil {
 			return nil, err
 		}
-		i := item{
-			accesses: map[string]bool{}, users: slices.Clone(it.Users), groups: slices.Clone(it.Groups),
+		i := &item{
+			users: slices.Clone(it.Users), groups: slices.Clone(it.Groups),
 			roles: slices.Clone(it.Roles), conditions: c, owner: slices.Contains(it.Users, "{OWNER}"),
 			everyone: slices.Contains(it.Groups, "public") || slices.Contains(it.Users, "{USER}"), delegateAdmin: it.DelegateAdmin,
 		}
 		for _, access := range it.Accesses {
-			name := strings.ToLower(access.Type)
-			_, ok := s.grants[name]
-			if !ok {
-				return nil, fmt.Errorf("unknown policy access %q", name)
-			}
-			if access.IsAllowed == nil || *access.IsAllowed {
-				i.accesses[name] = true
-			}
+			// A downloaded policy can still name a permission removed from
+			// the current service definition. Ranger evaluates that grant when
+			// requested explicitly; _any uses only the service's accessTypes.
+			i.accesses = append(i.accesses, itemAccess{access.Type, access.IsAllowed == nil || *access.IsAllowed})
 		}
 		// RangerAbstractPolicyItemEvaluator expands in one pass over the
 		// helper's map. A grant added earlier can imply another later in that pass.
 		for _, key := range s.implyingAccessOrder {
-			name := strings.ToLower(key)
-			if i.accesses[name] {
-				for _, grant := range s.grants[name] {
-					i.accesses[strings.ToLower(grant)] = true
+			if idx := i.accessIndex(key); idx >= 0 {
+				allowed := i.accesses[idx].allowed
+				for _, grant := range s.grants[strings.ToLower(key)] {
+					if n := i.accessIndex(grant); n < 0 {
+						i.accesses = append(i.accesses, itemAccess{grant, allowed})
+					} else if allowed {
+						i.accesses[n].allowed = true
+					}
 				}
 			}
 		}
@@ -264,10 +292,16 @@ func (items items) match(r model.AccessRequest) (bool, error) {
 		}
 		// RangerDefaultPolicyItemEvaluator checks only delegateAdmin after the
 		// subject match for the reserved administration access.
-		if r.AccessType == "_admin" && i.delegateAdmin {
-			return true, nil
+		if r.AccessType == "_admin" {
+			if i.delegateAdmin {
+				return true, nil
+			}
+			continue
 		}
-		if i.accesses[r.AccessType] {
+		if !i.initialized.Load() {
+			i.initialized.Store(true)
+		}
+		if slices.ContainsFunc(i.accesses, func(a itemAccess) bool { return a.allowed && strings.EqualFold(a.name, r.AccessType) }) {
 			ok, err := i.conditions.match(r)
 			if err != nil || ok {
 				return ok, err
@@ -277,29 +311,29 @@ func (items items) match(r model.AccessRequest) (bool, error) {
 	return false, nil
 }
 
-func (i item) hasSubject(r model.AccessRequest) bool {
+func (i *item) hasSubject(r model.AccessRequest) bool {
 	return i.everyone || i.owner && r.Resource.OwnerUser != nil && *r.Resource.OwnerUser == r.User || slices.Contains(i.users, r.User) || intersects(i.groups, r.UserGroups) || intersects(i.roles, r.UserRoles)
 }
 
-// HasMatchableItem checks the principal and access aggregates used by
-// RangerOptimizedPolicyEvaluator before deriving an ignore-if-not-denied grant.
+// RangerOptimizedPolicyEvaluator bypasses its exact-case permission filter
+// until every item has computed its implied grants. Individual item checks
+// use equalsIgnoreCase. This difference affects repeated requests on the
+// same engine; the atomic flags track the first actual visit to each item.
 func (e *RangerDefaultPolicyEvaluator) HasMatchableItem(r model.AccessRequest, accesses []string) bool {
-	if e.denyAllElse {
-		return true
-	}
-	return matchesAggregates(r, accesses, e.allows, e.denies, e.allowExceptions, e.denyExceptions)
-}
-
-func matchesAggregates(r model.AccessRequest, accesses []string, lists ...items) bool {
-	principal, operation := false, r.IsAny()
-	for _, list := range lists {
-		for _, i := range list {
-			principal = principal || i.hasSubject(r)
-			operation = operation || i.accesses[r.AccessType] || r.AccessType == "_admin" && i.delegateAdmin || slices.ContainsFunc(accesses, func(s string) bool { return i.accesses[s] })
-			if principal && operation {
+	if !e.allReady.Load() {
+		for _, i := range e.candidates {
+			if !i.initialized.Load() {
 				return true
 			}
 		}
+		e.allReady.Store(true)
 	}
-	return false
+	if e.denyAllElse {
+		return true
+	}
+	if !slices.ContainsFunc(e.candidates, func(i *item) bool { return i.hasSubject(r) }) {
+		return false
+	}
+	return e.allPerms || r.IsAny() || e.accessPerms[r.AccessType] || slices.ContainsFunc(accesses, func(s string) bool { return e.accessPerms[s] }) ||
+		r.AccessType == "_admin" && slices.ContainsFunc(e.candidates, func(i *item) bool { return i.delegateAdmin })
 }

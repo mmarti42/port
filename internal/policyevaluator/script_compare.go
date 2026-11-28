@@ -13,13 +13,14 @@ import (
 
 // This synthetic binding is not a legal JavaScript identifier.
 const hostEqualityBinding = "\x00RangerHostEquality"
+const localReceiverBinding = "\x00RangerLocalReceiver"
 
 // Rhino's Java wrappers compare Java strings by contents for == and by
 // reference for ===. Ordinary ECMAScript compares two boxed strings by
 // reference in both cases. Adapt only loose comparison AST nodes, preserving
 // evaluation order and avoiding edits inside strings, comments and regexps.
 func compileHostComparisons(name, source string) (*goja.Program, error) {
-	if !strings.Contains(source, "==") && !strings.Contains(source, "!=") {
+	if !strings.Contains(source, "==") && !strings.Contains(source, "!=") && !strings.Contains(source, "this") {
 		return goja.Compile(name, source, false)
 	}
 	program, err := parser.ParseFile(nil, name, source, 0, parser.WithDisableSourceMaps)
@@ -33,6 +34,14 @@ func compileHostComparisons(name, source string) (*goja.Program, error) {
 		case reflect.Pointer, reflect.Interface:
 			if v.IsNil() {
 				return
+			}
+			if v.Kind() == reflect.Interface && v.CanSet() {
+				if th, ok := v.Interface().(*ast.ThisExpression); ok {
+					// An unbound function in a non-strict policy receives the global
+					// object. Only a local object is a portable host-independent receiver.
+					v.Set(reflect.ValueOf(&ast.CallExpression{Callee: &ast.Identifier{Name: unistring.NewFromString(localReceiverBinding), Idx: th.Idx}, ArgumentList: []ast.Expression{th}, LeftParenthesis: th.Idx, RightParenthesis: th.Idx}))
+					return
+				}
 			}
 			if v.Kind() == reflect.Pointer {
 				if node, ok := v.Interface().(ast.Node); ok {

@@ -40,7 +40,7 @@ func consumeSnapshotEnrichers(definitions []json.RawMessage) ([]json.RawMessage,
 }
 func validateRetriever(def geolocation.Definition) error {
 	key := "tagRetrieverClassName"
-	allowed := []string{"org.apache.ranger.plugin.contextenricher.RangerFileBasedTagRetriever", "org.apache.ranger.plugin.contextenricher.RangerAdminTagRetriever"}
+	allowed := []string{fileTagRetriever, "org.apache.ranger.plugin.contextenricher.RangerAdminTagRetriever"}
 	if def.Enricher == userEnricherClass {
 		key = "userStoreRetrieverClassName"
 		allowed = []string{"org.apache.ranger.plugin.contextenricher.RangerAdminUserStoreRetriever", multiUserRetriever}
@@ -56,7 +56,7 @@ func validateRetriever(def geolocation.Definition) error {
 	return nil
 }
 
-func compileContextEnrichers(doc *snapshot.ServicePolicies, state, previous *generation) ([]requestprocessor.ContextEnricher, error) {
+func compileContextEnrichers(doc *snapshot.ServicePolicies, state, previous *generation, files tagFileLoad) ([]requestprocessor.ContextEnricher, error) {
 	var definitions []json.RawMessage
 	if doc.TagPolicies != nil {
 		definitions = append(definitions, doc.TagPolicies.ServiceDef.ContextEnrichers...)
@@ -75,6 +75,7 @@ func compileContextEnrichers(doc *snapshot.ServicePolicies, state, previous *gen
 	geoIndex := 0
 	var stages []requestprocessor.ContextEnricher
 	hasTags := false
+	state.fileTags = make(map[string]json.RawMessage)
 	for _, raw := range definitions {
 		var def geolocation.Definition
 		if err := json.Unmarshal(raw, &def); err != nil {
@@ -90,7 +91,16 @@ func compileContextEnrichers(doc *snapshot.ServicePolicies, state, previous *gen
 			stages = append(stages, geoStages[geoIndex])
 			geoIndex++
 		case tagEnricherClass:
-			stages = append(stages, tagStage{state.enricher})
+			stage := tagStage{state.enricher}
+			if path, file := tagFile(def); file {
+				stage, err = state.fileTagStage(path, doc.ServiceDef.ServiceDef, files)
+				if err != nil {
+					return nil, err
+				}
+			} else {
+				state.usesAdminTags = true
+			}
+			stages = append(stages, stage)
 			hasTags = true
 		case userEnricherClass:
 			if retriever := def.Options["userStoreRetrieverClassName"]; retriever != nil && *retriever == multiUserRetriever && state.options.UserStoreFromAdmin {
@@ -101,6 +111,7 @@ func compileContextEnrichers(doc *snapshot.ServicePolicies, state, previous *gen
 			}
 		}
 	}
+	state.usesAdminTags = state.usesAdminTags || !hasTags
 	// Existing offline snapshots may supply ServiceTags directly without a Java
 	// retriever definition. Keep that explicit installation API working.
 	if !hasTags && state.enricher != nil {
