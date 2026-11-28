@@ -1,0 +1,300 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 5,
+  "serviceDef": {
+    "name": "greenplum",
+    "id": 100,
+    "options": {
+      "enableImplicitConditionExpression": "true"
+    },
+    "resources": [
+      {
+        "itemId": 1,
+        "name": "database",
+        "type": "string",
+        "level": 1,
+        "mandatory": true,
+        "isValidLeaf": true
+      },
+      {
+        "name": "schema",
+        "level": 2,
+        "parent": "database",
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      },
+      {
+        "name": "update"
+      }
+    ],
+    "policyConditions": [
+      {
+        "itemId": 1,
+        "name": "_expression",
+        "evaluator": "org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator",
+        "evaluatorOptions": {}
+      }
+    ],
+    "updateTime": "2026-11-28T19:00:01Z"
+  },
+  "policies": [
+    {
+      "id": 62000,
+      "name": "identity",
+      "version": 1,
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "select"
+            },
+            {
+              "type": "update"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "function same(){var who=ctx.getUser();return who===ctx.getAction()};same()"
+              ],
+              "type": "_expression"
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "identity"
+          ]
+        }
+      },
+      "additionalResources": [
+        {
+          "schema": {
+            "values": [
+              "*"
+            ]
+          },
+          "database": {
+            "values": [
+              "identity"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 62001,
+      "name": "equals",
+      "version": 1,
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "select"
+            },
+            {
+              "type": "update"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getUser().equals(ctx.getAction())"
+              ],
+              "type": "_expression"
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "equals"
+          ]
+        }
+      },
+      "additionalResources": [
+        {
+          "schema": {
+            "values": [
+              "*"
+            ]
+          },
+          "database": {
+            "values": [
+              "equals"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 62002,
+      "name": "value",
+      "version": 1,
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "select"
+            },
+            {
+              "type": "update"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "String(ctx.getUser())===String(ctx.getAction())"
+              ],
+              "type": "_expression"
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "value"
+          ]
+        }
+      },
+      "additionalResources": [
+        {
+          "schema": {
+            "values": [
+              "*"
+            ]
+          },
+          "database": {
+            "values": [
+              "value"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "ctx.getAction() === null"
+              ]
+            }
+          ],
+          "accesses": [
+            {
+              "type": "select"
+            },
+            {
+              "type": "update"
+            }
+          ]
+        }
+      ],
+      "id": 62003,
+      "resources": {
+        "database": {
+          "values": [
+            "action-null"
+          ]
+        }
+      },
+      "name": "action-null"
+    },
+    {
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "ctx.getAction()!=null && ctx.getAction().equals('')"
+              ]
+            }
+          ],
+          "accesses": [
+            {
+              "type": "select"
+            },
+            {
+              "type": "update"
+            }
+          ]
+        }
+      ],
+      "id": 62004,
+      "resources": {
+        "database": {
+          "values": [
+            "action-empty"
+          ]
+        }
+      },
+      "name": "action-empty"
+    },
+    {
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "ctx.getAction()!=null && ctx.getAction().equals('select')"
+              ]
+            }
+          ],
+          "accesses": [
+            {
+              "type": "select"
+            },
+            {
+              "type": "update"
+            }
+          ]
+        }
+      ],
+      "id": 62005,
+      "resources": {
+        "database": {
+          "values": [
+            "action-select"
+          ]
+        }
+      },
+      "name": "action-select"
+    }
+  ],
+  "serviceConfig": {}
+}

@@ -116,6 +116,8 @@ JavaScript исполняет Goja. Объекты, функции, замыка
 
 Повторное чтение того же строкового поля, например `ctx.getUser() === ctx.getUser()`, сохраняет идентичность. У двух разных полей с одинаковым текстом результат в Java зависит от того, передал ли вызывающий один объект `String` или два. Для проверки содержимого используйте `ctx.getUser().equals(ctx.getAction())` или `String(ctx.getUser()) === String(ctx.getAction())`. [Нативные и HTTP-примеры Apache](../../testdata/greenplum/requestscripts/string-identities/README.md)
 
+Отдельная [HTTP-проверка происхождения строк](../../oracle/experiments/http-string-identity/README.md) воспроизводит общую Java-ссылку при JSON Boolean и изменение идентичности после преобразования имени. Текущая диагностика для неизвестного происхождения сохраняется.
+
 В преобразовании имён поддержан значительный набор Java Pattern. Оставшиеся ограничения UTF-16, lookbehind и отдельных замен закреплены в [корпусе RegEx](../../testdata/apache/requestprocessor/README.md). Для неподдерживаемого правила возвращается диагностика.
 
 ## Запрет JavaScript eval

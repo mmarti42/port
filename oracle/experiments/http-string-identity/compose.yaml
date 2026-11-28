@@ -1,0 +1,13 @@
+services:
+  oracle-image:
+    build: ../..
+    network_mode: none
+  verifier:
+    build:
+      context: ../../..
+      dockerfile: oracle/experiments/http-string-identity/Dockerfile
+      additional_contexts:
+        oracle-image: service:oracle-image
+    network_mode: none
+    volumes:
+      - ../../../out/http-string-identity:/results

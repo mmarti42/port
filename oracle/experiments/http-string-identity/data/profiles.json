@@ -1,0 +1,84 @@
+[
+  {
+    "name": "default",
+    "options": {},
+    "serviceConfig": {}
+  },
+  {
+    "name": "name-on-none",
+    "options": {
+      "nameTransformation": true
+    },
+    "serviceConfig": {}
+  },
+  {
+    "name": "lower",
+    "options": {
+      "nameTransformation": true
+    },
+    "serviceConfig": {
+      "ranger.plugins.conf.ldap.username.caseconversion": "lower"
+    }
+  },
+  {
+    "name": "upper",
+    "options": {
+      "nameTransformation": true
+    },
+    "serviceConfig": {
+      "ranger.plugins.conf.ldap.username.caseconversion": "upper"
+    }
+  },
+  {
+    "name": "regex-nomatch",
+    "options": {
+      "nameTransformation": true
+    },
+    "serviceConfig": {
+      "ranger.plugins.conf.mapping.username.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+      "ranger.plugins.conf.mapping.username.regex": "s~^zzzz$~other~",
+      "ranger.plugins.conf.mapping.regex.separator": "~"
+    }
+  },
+  {
+    "name": "regex-identity",
+    "options": {
+      "nameTransformation": true
+    },
+    "serviceConfig": {
+      "ranger.plugins.conf.mapping.username.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+      "ranger.plugins.conf.mapping.username.regex": "s~^(.+)$~$1~",
+      "ranger.plugins.conf.mapping.regex.separator": "~"
+    }
+  },
+  {
+    "name": "regex-empty",
+    "options": {
+      "nameTransformation": true
+    },
+    "serviceConfig": {
+      "ranger.plugins.conf.mapping.username.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+      "ranger.plugins.conf.mapping.username.regex": "s~^.+$~~",
+      "ranger.plugins.conf.mapping.regex.separator": "~"
+    }
+  },
+  {
+    "name": "regex-literal",
+    "options": {
+      "nameTransformation": true
+    },
+    "serviceConfig": {
+      "ranger.plugins.conf.mapping.username.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+      "ranger.plugins.conf.mapping.username.regex": "s~^.+$~true~",
+      "ranger.plugins.conf.mapping.regex.separator": "~"
+    }
+  },
+  {
+    "name": "email-store",
+    "options": {
+      "convertEmailToUsername": true
+    },
+    "serviceConfig": {},
+    "userStore": true
+  }
+]

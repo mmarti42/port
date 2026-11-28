@@ -1,0 +1,487 @@
+{
+  "cases": [
+    {
+      "name": "string-one/identity",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"a\"},\"access\":{\"resource\":{\"name\":\"database:identity\"},\"action\":\"a\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "string-one/equals",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"a\"},\"access\":{\"resource\":{\"name\":\"database:equals\"},\"action\":\"a\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "string-one/value",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"a\"},\"access\":{\"resource\":{\"name\":\"database:value\"},\"action\":\"a\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "string-zero/identity",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"0\"},\"access\":{\"resource\":{\"name\":\"database:identity\"},\"action\":\"0\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "string-zero/equals",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"0\"},\"access\":{\"resource\":{\"name\":\"database:equals\"},\"action\":\"0\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "string-zero/value",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"0\"},\"access\":{\"resource\":{\"name\":\"database:value\"},\"action\":\"0\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "string-true/identity",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"true\"},\"access\":{\"resource\":{\"name\":\"database:identity\"},\"action\":\"true\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "string-true/equals",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"true\"},\"access\":{\"resource\":{\"name\":\"database:equals\"},\"action\":\"true\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "string-true/value",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"true\"},\"access\":{\"resource\":{\"name\":\"database:value\"},\"action\":\"true\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "boolean-true/identity",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":true},\"access\":{\"resource\":{\"name\":\"database:identity\"},\"action\":true,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "boolean-true/equals",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":true},\"access\":{\"resource\":{\"name\":\"database:equals\"},\"action\":true,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "boolean-true/value",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":true},\"access\":{\"resource\":{\"name\":\"database:value\"},\"action\":true,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "boolean-false/identity",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":false},\"access\":{\"resource\":{\"name\":\"database:identity\"},\"action\":false,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "boolean-false/equals",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":false},\"access\":{\"resource\":{\"name\":\"database:equals\"},\"action\":false,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "boolean-false/value",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":false},\"access\":{\"resource\":{\"name\":\"database:value\"},\"action\":false,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "mixed-string-bool/identity",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"true\"},\"access\":{\"resource\":{\"name\":\"database:identity\"},\"action\":true,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "mixed-string-bool/equals",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"true\"},\"access\":{\"resource\":{\"name\":\"database:equals\"},\"action\":true,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "mixed-string-bool/value",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"true\"},\"access\":{\"resource\":{\"name\":\"database:value\"},\"action\":true,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "mixed-bool-string/identity",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":true},\"access\":{\"resource\":{\"name\":\"database:identity\"},\"action\":\"true\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "mixed-bool-string/equals",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":true},\"access\":{\"resource\":{\"name\":\"database:equals\"},\"action\":\"true\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "mixed-bool-string/value",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":true},\"access\":{\"resource\":{\"name\":\"database:value\"},\"action\":\"true\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "numbers-one/identity",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":1},\"access\":{\"resource\":{\"name\":\"database:identity\"},\"action\":1,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "numbers-one/equals",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":1},\"access\":{\"resource\":{\"name\":\"database:equals\"},\"action\":1,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "numbers-one/value",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":1},\"access\":{\"resource\":{\"name\":\"database:value\"},\"action\":1,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "number-string/identity",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":1},\"access\":{\"resource\":{\"name\":\"database:identity\"},\"action\":\"1\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "number-string/equals",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":1},\"access\":{\"resource\":{\"name\":\"database:equals\"},\"action\":\"1\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "number-string/value",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":1},\"access\":{\"resource\":{\"name\":\"database:value\"},\"action\":\"1\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "uppercase-to-bool/identity",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"TRUE\"},\"access\":{\"resource\":{\"name\":\"database:identity\"},\"action\":true,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "uppercase-to-bool/equals",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"TRUE\"},\"access\":{\"resource\":{\"name\":\"database:equals\"},\"action\":true,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "uppercase-to-bool/value",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"TRUE\"},\"access\":{\"resource\":{\"name\":\"database:value\"},\"action\":true,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "empty-action/identity",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"a\"},\"access\":{\"resource\":{\"name\":\"database:identity\"},\"action\":\"\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "empty-action/equals",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"a\"},\"access\":{\"resource\":{\"name\":\"database:equals\"},\"action\":\"\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "empty-action/value",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"a\"},\"access\":{\"resource\":{\"name\":\"database:value\"},\"action\":\"\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "null-action/identity",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"select\"},\"access\":{\"resource\":{\"name\":\"database:identity\"},\"action\":null,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "null-action/equals",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"select\"},\"access\":{\"resource\":{\"name\":\"database:equals\"},\"action\":null,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "null-action/value",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"select\"},\"access\":{\"resource\":{\"name\":\"database:value\"},\"action\":null,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "missing-action/identity",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"select\"},\"access\":{\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:identity\"}},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "missing-action/equals",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"select\"},\"access\":{\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:equals\"}},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "missing-action/value",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"select\"},\"access\":{\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:value\"}},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "empty-user/identity",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"\"},\"access\":{\"resource\":{\"name\":\"database:identity\"},\"action\":\"\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "empty-user/equals",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"\"},\"access\":{\"resource\":{\"name\":\"database:equals\"},\"action\":\"\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "empty-user/value",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"\"},\"access\":{\"resource\":{\"name\":\"database:value\"},\"action\":\"\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "blank-user/identity",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\" \"},\"access\":{\"resource\":{\"name\":\"database:identity\"},\"action\":\"\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "blank-user/equals",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\" \"},\"access\":{\"resource\":{\"name\":\"database:equals\"},\"action\":\"\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "blank-user/value",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\" \"},\"access\":{\"resource\":{\"name\":\"database:value\"},\"action\":\"\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "unicode-escape/identity",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"\\u0061\"},\"access\":{\"resource\":{\"name\":\"database:identity\"},\"action\":\"\\u0061\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "unicode-escape/equals",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"\\u0061\"},\"access\":{\"resource\":{\"name\":\"database:equals\"},\"action\":\"\\u0061\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "unicode-escape/value",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"\\u0061\"},\"access\":{\"resource\":{\"name\":\"database:value\"},\"action\":\"\\u0061\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "unicode-escaped-true/identity",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"tr\\u0075e\"},\"access\":{\"resource\":{\"name\":\"database:identity\"},\"action\":true,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "unicode-escaped-true/equals",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"tr\\u0075e\"},\"access\":{\"resource\":{\"name\":\"database:equals\"},\"action\":true,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "unicode-escaped-true/value",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"tr\\u0075e\"},\"access\":{\"resource\":{\"name\":\"database:value\"},\"action\":true,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "email-true/identity",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alias@example.test\"},\"access\":{\"resource\":{\"name\":\"database:identity\"},\"action\":true,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "email-true/equals",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alias@example.test\"},\"access\":{\"resource\":{\"name\":\"database:equals\"},\"action\":true,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "email-true/value",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alias@example.test\"},\"access\":{\"resource\":{\"name\":\"database:value\"},\"action\":true,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "email-string/identity",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alias@example.test\"},\"access\":{\"resource\":{\"name\":\"database:identity\"},\"action\":\"true\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "email-string/equals",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alias@example.test\"},\"access\":{\"resource\":{\"name\":\"database:equals\"},\"action\":\"true\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "email-string/value",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alias@example.test\"},\"access\":{\"resource\":{\"name\":\"database:value\"},\"action\":\"true\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "default-missing/action-null",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"select\"},\"access\":{\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:action-null\"}},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "default-missing/action-empty",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"select\"},\"access\":{\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:action-empty\"}},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "default-missing/action-select",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"select\"},\"access\":{\"permissions\":[\"select\"],\"resource\":{\"name\":\"database:action-select\"}},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "default-null/action-null",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"select\"},\"access\":{\"resource\":{\"name\":\"database:action-null\"},\"action\":null,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "default-null/action-empty",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"select\"},\"access\":{\"resource\":{\"name\":\"database:action-empty\"},\"action\":null,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "default-null/action-select",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"select\"},\"access\":{\"resource\":{\"name\":\"database:action-select\"},\"action\":null,\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "default-empty/action-null",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"select\"},\"access\":{\"resource\":{\"name\":\"database:action-null\"},\"action\":\"\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "default-empty/action-empty",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"select\"},\"access\":{\"resource\":{\"name\":\"database:action-empty\"},\"action\":\"\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "default-empty/action-select",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"select\"},\"access\":{\"resource\":{\"name\":\"database:action-select\"},\"action\":\"\",\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "boolean-true/repeat",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":true},\"access\":{\"resource\":{\"name\":\"database:identity\"},\"action\":true,\"permissions\":[\"select\",\"update\",\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "boolean-true/subresources",
+      "expected": {},
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":true},\"access\":{\"resource\":{\"subResources\":[\"schema:first\",\"schema:second\"],\"name\":\"database:identity\"},\"action\":true,\"permissions\":[\"select\",\"update\",\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "boolean-true/multi",
+      "expected": {},
+      "path": "/authz/v1/authorizeMulti",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":true},\"context\":{\"serviceName\":\"gpdb_dev\"},\"accesses\":[{\"resource\":{\"name\":\"database:identity\"},\"action\":true,\"permissions\":[\"select\",\"update\",\"select\"]},{\"resource\":{\"name\":\"database:identity\"},\"action\":\"true\",\"permissions\":[\"select\",\"update\",\"select\"]}]}"
+    }
+  ]
+}
