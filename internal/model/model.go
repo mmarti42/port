@@ -161,6 +161,8 @@ type AccessRequest struct {
 	AccessType              string           `json:"accessType"`
 	User                    string           `json:"user"`
 	UserGroups              []string         `json:"userGroups"`
+	NullUserGroup           bool             `json:"-"`
+	NullGroupAt             int              `json:"-"`
 	UserRoles               []string         `json:"userRoles"`
 	RequestData             string           `json:"requestData"`
 	RequestDataSpecified    bool             `json:"-"`
@@ -196,6 +198,7 @@ func (r *AccessRequest) decodeJSON(data []byte, strict bool) error {
 		Cluster       *string         `json:"clusterName"`
 		ClusterKind   *string         `json:"clusterType"`
 		ContextValues json.RawMessage `json:"context"`
+		Groups        []*string       `json:"userGroups"`
 		ClientKind    *string         `json:"clientType"`
 		Action        *string         `json:"action"`
 		RequestData   *string         `json:"requestData"`
@@ -208,6 +211,8 @@ func (r *AccessRequest) decodeJSON(data []byte, strict bool) error {
 		return err
 	}
 	*r = AccessRequest(decoded.wire)
+	r.UserGroups, r.NullGroupAt = DecodeGroupNames(decoded.Groups)
+	r.NullUserGroup = r.NullGroupAt >= 0
 	values, err := JavaValueMap(decoded.ContextValues, true)
 	if err != nil {
 		return err

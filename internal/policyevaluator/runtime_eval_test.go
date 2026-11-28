@@ -9,13 +9,21 @@ import (
 )
 
 func TestRuntimeEvalUsesScriptDeadline(t *testing.T) {
-	p, err := compileScript("deadline", "eval(String(ctx.getRequestData()))")
-	if err != nil {
-		t.Fatal(err)
-	}
-	v, _, err := runProgram(p, model.AccessRequest{RequestData: "while(true){}"}, false)
-	if err == nil || !strings.Contains(err.Error(), "policy script exceeded execution time") || v != nil {
-		t.Fatalf("expected the configured script deadline, got %v, %v", v, err)
+	for _, source := range []string{
+		"eval(String(ctx.getRequestData()))",
+		"eval(String(ctx.getRequestData()), 1, 2)",
+		"function wait(){while(true){}}; eval('true', wait())",
+	} {
+		t.Run(source, func(t *testing.T) {
+			p, err := compileScript("deadline", source)
+			if err != nil {
+				t.Fatal(err)
+			}
+			v, _, err := runProgram(p, model.AccessRequest{RequestData: "while(true){}"}, false)
+			if err == nil || !strings.Contains(err.Error(), "policy script exceeded execution time") || v != nil {
+				t.Fatalf("expected the configured script deadline, got %v, %v", v, err)
+			}
+		})
 	}
 }
 

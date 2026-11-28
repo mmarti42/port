@@ -134,6 +134,16 @@ docker compose run --rm dev go test ./internal/refresher -run 'TestPublicUserSto
 
 Для `-use-forwarded-ip` явно пустой `clientIpAddress` сохраняется. Непустой список `-forwarded-trusted-proxies` сравнивается с нативным `remoteIPAddress`. embedded HTTP JSON этого поля не задаёт. Независимый `-trusted-proxy` относится к TCP-пиру заголовочной аутентификации и принимает CIDR.
 
+### Email и итоговые группы
+
+При `-convert-email-to-user` повторяющийся `_emailAddress` выбирает последнее посещённое имя при обходе UserStore. На порядок влияют `dedup.strings` и коллизии Java hash. Порядок ключей JSON сам по себе не задаёт результат. В проверенном документе с пользователями `z,a` и общим email включённая дедупликация выбирает `z`, выключенная — `a`. Если записи email нет, используется часть имени перед первым `@`.
+
+Группы Ranger выбираются для итогового имени после его преобразования и email lookup. `-use-ranger-groups` дополняет присланные группы. Одновременный `-use-only-ranger-groups` заменяет их. Уже найденные роли сохраняются при следующих проверках того же access. [Общие входы и профили](../../testdata/greenplum/requestprocessor/principal_mapping.json)
+
+```sh
+docker compose run --rm dev go test ./internal/authz -run TestGreenplumPrincipalMapping -count=1
+```
+
 При `-disable-tag-policy-evaluation` полная загрузка/восстановление пропускает теговый репозиторий и объявленные в нём enrichers. В Ranger 2.9.0 последующая дельта создания теговой политики может включить её применение. Следующий полный restart с тем же флагом опять её пропустит. Обработчик тегов в определении самого ресурса имеет отдельный жизненный цикл. [Эталонные стадии](../../testdata/greenplum/evaluator-state/tag-repository.json)
 
 Срез `3df4178` поддерживает штатное свойство `ranger.plugin.greenplum.policyengine.option.disable.context.enrichers` через `-disable-context-enrichers`. Оно отключает объявленные обработчики контекста в ресурсном и теговом сервисах. Для одного объявления задаётся `"IsEnabled": "false"` в `enricherOptions`. Сравнение не учитывает регистр и сохраняет пробелы. Значение `"FaLsE"` отключает обработчик. Значение `" false "` оставляет его включённым. Это влияет на теги, пользовательские атрибуты и геолокацию. [Проверка переключений](../../internal/policystore/provider_switch_test.go)

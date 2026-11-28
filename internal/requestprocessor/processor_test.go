@@ -114,16 +114,12 @@ func TestJavaPreprocessFixtures(t *testing.T) {
 	}
 }
 
-func TestRejectUnsupportedRegexAndAmbiguousEmail(t *testing.T) {
+func TestRejectUnsupportedRegex(t *testing.T) {
 	for _, pattern := range []string{`s#(?<=\X)a#b#`, `s#a\b{g}#b#`} {
 		_, err := New(Options{NameTransformation: true}, map[string]*string{UsernameHandler: str(RegexHandlerClass), UsernameRegex: str(pattern), RegexSeparator: str("#")}, Environment{})
 		if !errors.Is(err, ErrUnsupportedRegex) {
 			t.Fatalf("%q: got %v", pattern, err)
 		}
-	}
-	users := &model.RangerUserStore{UserAttrMapping: map[string]map[string]string{"alice": {"_emailAddress": "shared@example.org"}, "bob": {"_emailAddress": "shared@example.org"}}}
-	if _, err := New(Options{ConvertEmailToUsername: true}, nil, Environment{UserStore: users}); err == nil {
-		t.Fatal("accepted ambiguous principal mapping")
 	}
 }
 

@@ -114,6 +114,24 @@ docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev 
 
 Литерал проверяется при установке политики, включая вложенный `eval`. Пустой вызов возвращает `undefined`. Заведомо нестроковый аргумент возвращается без исполнения. Строка из запроса проверяется перед выполнением по правилам следующего раздела.
 
+### Несколько аргументов eval
+
+Аргументы вычисляются слева направо по одному разу. Источником служит только первый аргумент. Поэтому `eval('false','true')` возвращает false. В выражении `let n=1; eval('n===4', n+=3)` поздний аргумент сначала меняет `n`, а исполняемый текст видит значение 4. Исключение из позднего аргумента останавливает исполнение источника.
+
+[Полный пример](examples/eval-arguments-policy.json) использует это условие и разрешает запрос политикой `3001/2`.
+
+```sh
+docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies docs/users/examples/eval-arguments-policy.json < docs/users/examples/eval-allow.json'
+```
+
+Java String в первом аргументе сохраняет свой тип. Для `alice` выражение `eval(ctx.getUser(),false).equals('alice')` возвращает true. Дополнительные строки не исполняются как новые программы.
+
+### Синтаксическая ошибка условия
+
+В проверенном наборе статическая ошибка разбора не запускает ни одной инструкции условия. Например, `ctx.setResult(true); let n = ;` получает false. Политика при этом загружается. Для шаблонного условия ожидаемые значения `no` или `false` инвертируют этот результат. При обновлениях такое поведение проверено вместе с ACCESS, маской и фильтром.
+
+Некоторые конструкции Rhino остаются явными диагностиками Go, включая `for each`, expression closure и невалидный литерал внутри direct eval. Неизвестная привязка также сохраняет диагностику. [Общие условия и границы](../../testdata/greenplum/requestscripts/static-syntax.json)
+
 ## Прямой eval со строкой из запроса
 
 Автор политики может явно выбрать поле контекста как исполняемый текст.
@@ -132,6 +150,26 @@ docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev 
 Нативный CLI читает `context.code`. В публичном HTTP-запросе используется `context.additionalInfo.code`. Вызов `String(...)` преобразует Java-строку из Ranger-контекста в исполняемую строку JavaScript. Без преобразования Java-строка возвращается как значение.
 
 Входной текст может читать и менять внешние локальные переменные с сохранением их статического типа. Результатом могут быть boolean, number, string, `null` или `undefined`. Возвращение объекта, смена типа внешней переменной, верхнеуровневые объявления `var`/`let`/`const`/функций и неизвестные привязки дают диагностику. Повторная динамическая загрузка текста из уже динамического `eval` пока не поддержана. Макросы в поступившем тексте повторно не подставляются. У пойманной ошибки доступно `.name`. Явно созданный `Error` допускает прямое чтение `.name` и `.message`. Диагностика неподдержанной привязки сохраняется даже при `try/catch`.
+
+## Последовательные фрагменты шаблона
+
+Фрагменты `${{...}}` сохраняют общие переменные. В шаблоне `A${{var n=4;}}B${{n}}` объявление не печатает текст, а следующий фрагмент читает `n`. Результат — `AB4`. Это объявление во внешнем фрагменте шаблона. Объявление `var` внутри direct eval сохраняет отдельную диагностику.
+
+Подтверждённая синтаксическая ошибка фрагмента даёт пустую подстановку. Соседние фрагменты продолжают работу с прежними значениями. Обращение к отсутствующему свойству может дать текст `undefined`, поэтому оно отличается от фрагмента с одним объявлением. [Проверенные результаты](../../testdata/greenplum/requestscripts/outer-completion.json)
+
+```sh
+docker compose run --rm dev go test ./internal/policyevaluator -run TestApacheRequestScriptValues -count=1
+```
+
+## Регистр имени по JDK 17
+
+Преобразование регистра имён соответствует JDK 17 для Locale.ROOT и en_US. Например, upper превращает `Straße` в `STRASSE`. Учитываются контекст греческой сигмы и символы вне основной плоскости Unicode. Турецкий и литовский режимы JVM не поддержаны.
+
+```sh
+docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies testdata/greenplum/requestprocessor/case_upper_access.json -name-transformation < docs/users/examples/case-upper-request.json'
+```
+
+Команда выбирает ALLOW по `291221/2`. [Набор проверок регистра](../../testdata/greenplum/requestprocessor/case_upper_access.json) содержит исходное и итоговое имя.
 
 ## Канонически эквивалентные имена
 
@@ -171,4 +209,18 @@ docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev 
 docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies testdata/greenplum/evaluator-state/full.json < docs/users/examples/tags-plain.json'
 docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies testdata/greenplum/evaluator-state/full.json < docs/users/examples/tags-classified.json'
 docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies testdata/greenplum/evaluator-state/full.json -tags testdata/greenplum/evaluator-state/tags.json < docs/users/examples/tags-classified.json'
+```
+
+## Null-группа в скриптовом условии
+
+`ctx.getUserGroups().contains(null)` проверяет настоящий null-элемент входного набора. В общем примере пользователь `reader` с `groups:[null]` получает ALLOW по `292000/3`. С `groups:[""]` та же запись получает DENY. Пустая строка остаётся отдельным именем.
+
+```json
+{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"script","values":["ctx.getUserGroups().contains(null)"]}]}
+```
+
+[Общий снимок и 196 запросов](../../testdata/greenplum/requestprocessor/null_group_scripts.json) проверяются через настоящий публичный authorizer. В него также входят ленивые `IS_IN_GROUP` и JSON-привязки `UGNAMES`/`UGA`. Смешанный набор null и строк может вызвать ошибку сортировки при ранней подготовке JSON-контекста. Если подготовка выполняется лениво внутри проверки группы, Rhino позволяет перехватить `JavaException` и проверить `.name`. Эти два места ошибки имеют разные результаты.
+
+```sh
+docker compose run --rm dev go test ./internal/authz -run TestNullableGroupScripts -count=1
 ```

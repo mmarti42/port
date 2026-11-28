@@ -1,6 +1,7 @@
 package policyevaluator
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"reflect"
@@ -104,12 +105,18 @@ func compileScriptWith(name, source string, checker *scriptcheck.Checker) (*comp
 		  }
 		});` + source
 	}
+	// Ranger's outer script preamble ends with an assignment of null. Rhino
+	// returns that value when the user's program contains only declarations.
+	source = "null;\n" + source
 	var code *goja.Program
 	var err error
-	if checker != nil || mayCallEval(source) {
-		p, parseErr := parser.ParseFile(nil, name, source, 0, parser.WithDisableSourceMaps)
+	if checker != nil || mayCallEval(source) || strings.Contains(source, "...") {
+		p, parseErr := checker.ParseStatic(name, source)
 		if parseErr != nil {
 			return nil, parseErr
+		}
+		if p == nil {
+			return &compiledScript{}, nil
 		}
 		if checker == nil && hasDirectEval(p) {
 			checker = scriptcheck.New(true)
@@ -122,6 +129,11 @@ func compileScriptWith(name, source string, checker *scriptcheck.Checker) (*comp
 		code, err = compileRangerAST(p)
 	} else {
 		code, err = compileHostComparisons(name, source)
+		if err != nil {
+			if p, parseErr := checker.ParseStatic(name, source); p == nil && parseErr == nil {
+				return &compiledScript{}, nil
+			}
+		}
 	}
 	if err != nil {
 		return nil, err
@@ -284,22 +296,30 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 	})
 	_ = vm.Set("Function", blockDynamic)
 	users := request.UserStore
-	badUsers := users != nil && (users.UserAttrMapping == nil || len(request.UserGroups) > 0 && users.GroupAttrMapping == nil)
-	if badUsers && needsJSON {
-		return nil, fmt.Errorf("RangerUserStore has a null attribute mapping required by the script")
-	}
+	mixedNullGroup := request.NullUserGroup && len(request.UserGroups) > 0
+	badUsers := users != nil && (users.UserAttrMapping == nil || (len(request.UserGroups) > 0 || request.NullUserGroup) && users.GroupAttrMapping == nil)
 	var nullMappingMessage string
 	var errorConstructor goja.Value
-	if badUsers {
+	if mixedNullGroup {
+		nullMappingMessage = nullGroupSortMessage(request.UserGroups, request.NullGroupAt)
+		if needsJSON {
+			return nil, errors.New(nullMappingMessage)
+		}
+	} else if badUsers {
+		if needsJSON {
+			return nil, errors.New("RangerUserStore has a null attribute mapping required by the script")
+		}
 		mapping := "userAttrMapping"
 		if users.UserAttrMapping != nil {
 			mapping = "groupAttrMapping"
 		}
 		nullMappingMessage = fmt.Sprintf("java.lang.NullPointerException: Cannot invoke \"java.util.Map.get(Object)\" because %q is null", mapping)
+	}
+	if nullMappingMessage != "" {
 		errorConstructor = vm.Get("Error")
 	}
 	initAttributes := func() {
-		if badUsers {
+		if nullMappingMessage != "" {
 			// The lazy Java call fails inside ScriptEngine.eval(). Rhino lets
 			// the script catch it; otherwise Ranger uses ctx.result (or false).
 			// Eager JSON initialization above fails outside that catch.
@@ -309,7 +329,13 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 		}
 	}
 	inRole := func(role string) bool { initAttributes(); return slices.Contains(request.UserRoles, role) }
-	inGroup := func(group string) bool { initAttributes(); return slices.Contains(request.UserGroups, group) }
+	inGroup := func(group *string) bool {
+		initAttributes()
+		if group == nil {
+			return request.NullUserGroup
+		}
+		return slices.Contains(request.UserGroups, *group)
+	}
 	ctx.methods = map[string]goja.Value{
 		"isInRole": vm.ToValue(inRole), "isInGroup": vm.ToValue(inGroup),
 		"getUser":   vm.ToValue(func() string { return request.User }),
@@ -320,6 +346,11 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 	globals, err := userAttributeBindings(ctx, request, needsJSON, initAttributes)
 	if err != nil {
 		return nil, err
+	}
+	if needsJSON && request.NullUserGroup {
+		// Jackson could not serialize the null group name as a map key. The
+		// partial Java prelude left the remaining JSON variables undefined.
+		state.needsJSON = false
 	}
 	globals["ctx"] = vm.NewDynamicObject(ctx)
 	for name, value := range globals {
@@ -340,6 +371,10 @@ func (state *scriptRuntime) ensureIntrinsics() {
 
 func (state *scriptRuntime) run(program *compiledScript) (goja.Value, bool, error) {
 	vm, ctx := state.vm, state.ctx
+	if program.code == nil {
+		// Rhino caught a parse error before any statements or setters ran.
+		return goja.Null(), ctx.result, nil
+	}
 	if len(program.runtimeSites) > 0 {
 		if ctx.runtimeSites == nil {
 			ctx.runtimeSites = make(map[*ast.Program]scriptcheck.RuntimeSite)

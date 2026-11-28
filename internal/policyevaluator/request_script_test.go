@@ -3,6 +3,7 @@ package policyevaluator
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -94,6 +95,51 @@ func TestApacheRequestScriptValues(t *testing.T) {
 	}
 	if _, err := newScriptRuntime(request, true); err == nil {
 		t.Fatal("expected eager JSON initialization failure")
+	}
+	var resolverCases []struct {
+		Template, Upstream string
+		Rhino              *string
+	}
+	read("apache/requestscripts/resolver", &resolverCases)
+	for _, row := range resolverCases {
+		t.Run("RangerRequestExprResolver/"+row.Template, func(t *testing.T) {
+			template, err := compileTemplate(row.Template)
+			if err != nil {
+				t.Fatal(err)
+			}
+			expected := row.Upstream
+			if row.Rhino != nil {
+				expected = *row.Rhino
+			}
+			got, err := template.resolve(requestForProfile("attributes"))
+			if err != nil || got != expected {
+				t.Fatalf("release Rhino %q, Go %q (%v), Apache test expectation %q", expected, got, err, row.Upstream)
+			}
+		})
+	}
+	var completions []struct{ Name, Template, Expected, JavaType, GoDiagnostic string }
+	read("greenplum/requestscripts/outer-completion", &completions)
+	for _, row := range completions {
+		t.Run("outer-completion/"+row.Name, func(t *testing.T) {
+			template, err := compileTemplate(row.Template)
+			if row.GoDiagnostic != "" {
+				if err == nil || !strings.Contains(err.Error(), row.GoDiagnostic) {
+					t.Fatalf("wanted %q, got %v", row.GoDiagnostic, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := template.resolve(requestForProfile("attributes"))
+			if row.JavaType != "" {
+				if err == nil || !strings.Contains(err.Error(), "nonportable object") {
+					t.Fatalf("wanted object identity diagnostic for %s; got %q (%v)", row.JavaType, got, err)
+				}
+			} else if err != nil || got != row.Expected {
+				t.Fatalf("release Rhino %q, Go %q (%v)", row.Expected, got, err)
+			}
+		})
 	}
 	var templates []struct{ Method, Profile, Template, Expected string }
 	read("greenplum/requestscripts/templates", &templates)

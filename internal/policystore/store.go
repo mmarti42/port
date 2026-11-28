@@ -653,12 +653,17 @@ func (view View) Versions() Versions {
 }
 
 func (v View) Evaluate(req model.AccessRequest) (model.AccessResult, error) {
-	if v.state == nil {
-		return model.AccessResult{}, ErrNotReady
-	}
-	req, err := v.prepare(req)
+	prepared, err := v.PrepareAccess(req)
 	if err != nil {
 		return model.AccessResult{}, err
+	}
+	return prepared.Evaluate()
+}
+
+func (p PreparedAccess) Evaluate() (model.AccessResult, error) {
+	v, req := p.view, p.request
+	if v.state == nil {
+		return model.AccessResult{}, ErrNotReady
 	}
 	result, zone, err := v.state.zones.evaluate(req, req.Tags)
 	if err != nil {
@@ -676,12 +681,17 @@ func (s *Store) EvaluateTransform(req model.AccessRequest, kind int) (model.Tran
 }
 
 func (v View) EvaluateTransform(req model.AccessRequest, kind int) (model.TransformResult, error) {
-	if v.state == nil {
-		return model.TransformResult{}, ErrNotReady
-	}
-	req, err := v.prepare(req)
+	prepared, err := v.PrepareAccess(req)
 	if err != nil {
 		return model.TransformResult{}, err
+	}
+	return prepared.EvaluateTransform(kind)
+}
+
+func (p PreparedAccess) EvaluateTransform(kind int) (model.TransformResult, error) {
+	v, req := p.view, p.request
+	if v.state == nil {
+		return model.TransformResult{}, ErrNotReady
 	}
 	result, zone, err := v.state.zones.evaluateTransform(req, kind)
 	if err != nil {

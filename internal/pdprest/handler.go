@@ -130,7 +130,7 @@ func (h *Handler) validateCaller(w http.ResponseWriter, caller string, user *aut
 		failure(w, 400, "missing user info")
 		return false
 	}
-	need := caller != user.Name || len(user.Attributes) > 0 || len(user.Groups) > 0 || len(user.Roles) > 0
+	need := caller != user.Name || len(user.Attributes) > 0 || user.HasGroups() || len(user.Roles) > 0
 	for _, a := range accesses {
 		if a != nil && a.Resource != nil && len(a.Resource.Attributes) > 0 {
 			need = true

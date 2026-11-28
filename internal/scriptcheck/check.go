@@ -3,6 +3,7 @@ package scriptcheck
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/dop251/goja/ast"
@@ -131,6 +132,9 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 		}
 		return jsValue, nil
 	case *ast.NewExpression:
+		if hasSpreadArgument(node.ArgumentList) {
+			return void, ErrCallSpread
+		}
 		k, err := c.expression(node.Callee)
 		if err != nil {
 			return void, err
@@ -159,6 +163,9 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 			return javaMap, nil
 		case "undefined":
 			return null, nil
+		case "J":
+			// Ranger's JSON prelude assigns the standard JSON.stringify.
+			return standardBuiltin, nil
 		case "_ctx":
 			return requestContext, nil
 		case "REQ":
@@ -450,10 +457,13 @@ func (c scriptCheck) property(left ast.Expression, key string) (valueKind, error
 	return void, fmt.Errorf("unsupported property %q", key)
 }
 
-func (c scriptCheck) expect(expr ast.Expression, want valueKind) error {
+func (c scriptCheck) expect(expr ast.Expression, want valueKind, also ...valueKind) error {
 	got, err := c.expression(expr)
 	if err != nil {
 		return err
+	}
+	if slices.Contains(also, got) {
+		return nil
 	}
 	if got != want && got != jsValue && !(got == scalar && portableScalar(want)) && !(want == text && got == hostText) {
 		return errors.New("unsupported operand or argument type")
@@ -471,6 +481,9 @@ func (c scriptCheck) coercibleOperand(expr ast.Expression) error {
 
 func (c scriptCheck) call(call *ast.CallExpression) (valueKind, error) {
 	args := call.ArgumentList
+	if hasSpreadArgument(args) {
+		return void, ErrCallSpread
+	}
 	if member, ok := call.Callee.(*ast.DotExpression); ok {
 		key := member.Identifier.Name.String()
 		if root, ok := member.Left.(*ast.Identifier); ok && root.Name.String() == "ctx" {
@@ -536,20 +549,35 @@ func (c scriptCheck) call(call *ast.CallExpression) (valueKind, error) {
 	return c.localCall(args)
 }
 
+// ErrCallSpread is a Rhino parse error in the source containing the call.
+// It can be caught by the caller of runtime eval, outside that source.
+var ErrCallSpread = errors.New("spread arguments in calls are not accepted by Ranger Rhino")
+
+func hasSpreadArgument(args []ast.Expression) bool {
+	for _, arg := range args {
+		if _, spread := arg.(*ast.SpreadElement); spread {
+			return true
+		}
+	}
+	return false
+}
+
 func (c scriptCheck) directEval(call *ast.CallExpression) (valueKind, error) {
 	if len(call.ArgumentList) == 0 {
 		return null, nil
 	}
-	if len(call.ArgumentList) != 1 {
-		return void, errors.New("direct eval expects a single checked argument")
-	}
 	arg := call.ArgumentList[0]
+	kind, err := c.expression(arg)
+	if err != nil {
+		return void, err
+	}
+	// The source is the first evaluated value. Later arguments still run
+	// before the eval body and may change its caller's lexical bindings.
+	if _, err := c.expressions(call.ArgumentList[1:]); err != nil {
+		return void, err
+	}
 	lit, ok := arg.(*ast.StringLiteral)
 	if !ok {
-		kind, err := c.expression(arg)
-		if err != nil {
-			return void, err
-		}
 		switch kind {
 		case boolean, number, null, jsObject, textList, scalarList, hostText:
 			// ECMAScript eval returns a non-string unchanged. The runtime
@@ -580,7 +608,7 @@ func (c scriptCheck) directEval(call *ast.CallExpression) (valueKind, error) {
 	}
 	inner := c.child()
 	inner.evalTop = true
-	kind, err := inner.statements(p.Body)
+	kind, err = inner.statements(p.Body)
 	if err != nil {
 		return void, fmt.Errorf("direct eval literal: %w", err)
 	}
@@ -635,7 +663,7 @@ func (c scriptCheck) javaCall(kind valueKind, method string, args []ast.Expressi
 			}
 		case javaList, javaSet:
 			if method == "contains" {
-				return boolean, c.expect(arg, text)
+				return boolean, c.expect(arg, text, null)
 			}
 			if method == "get" && kind == javaList {
 				return hostText, c.expect(arg, number)

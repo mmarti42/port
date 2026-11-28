@@ -19,7 +19,7 @@ func TestLiteralEvalRuntimeGuard(t *testing.T) {
 	if err != nil || value.ToInteger() != 15 {
 		t.Fatalf("default Goja eval: %v, %v", value, err)
 	}
-	outer, err := parser.ParseFile(nil, "eval-call", "eval('4')", 0, parser.WithDisableSourceMaps)
+	outer, err := parser.ParseFile(nil, "eval-call", "eval('4', 8, 9)", 0, parser.WithDisableSourceMaps)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,6 +85,22 @@ func TestConcurrentCheckedEval(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+}
+
+func TestMalformedConditionStillInitializesRequestContext(t *testing.T) {
+	p, err := compileScript("condition", "REQ.user; var n = ;")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := model.AccessRequest{User: "alice", UserGroups: []string{"staff"}, UserStore: &model.RangerUserStore{
+		UserAttrMapping: map[string]map[string]string{"alice": {}},
+	}}
+	if got, err := runScript(scriptCondition{program: p, needsJSON: true}, req); got || err == nil {
+		t.Fatalf("expected eager context initialization failure, got %v/%v", got, err)
+	}
+	if got, err := runScript(scriptCondition{program: p}, req); got || err != nil {
+		t.Fatalf("expected the initial ctx.result, got %v/%v", got, err)
+	}
 }
 
 func BenchmarkCheckedEval(b *testing.B) {

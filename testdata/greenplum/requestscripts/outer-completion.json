@@ -1,0 +1,203 @@
+[
+  {
+    "name": "empty",
+    "template": "A${{}}B",
+    "expected": "AB"
+  },
+  {
+    "name": "declaration",
+    "template": "A${{var n=4;}}B${{n}}",
+    "expected": "AB4"
+  },
+  {
+    "name": "no initializer",
+    "template": "A${{var n;}}B",
+    "expected": "AB"
+  },
+  {
+    "name": "block of declarations",
+    "template": "A${{{var n=4;};}}B",
+    "expected": "AB"
+  },
+  {
+    "name": "function declaration",
+    "template": "A${{function f(){return 2};}}B/${{f()}}",
+    "expected": "AB/2"
+  },
+  {
+    "name": "literal undefined",
+    "template": "A${{undefined}}B",
+    "expected": "AundefinedB"
+  },
+  {
+    "name": "missing property",
+    "template": "A${{USER.missing}}B",
+    "expected": "AundefinedB"
+  },
+  {
+    "name": "explicit null",
+    "template": "A${{null}}B",
+    "expected": "AB"
+  },
+  {
+    "name": "empty statements",
+    "template": "A${{; ;}}B",
+    "expected": "AB"
+  },
+  {
+    "name": "value before declaration",
+    "template": "A${{5;var n=2;}}B",
+    "expected": "A5B"
+  },
+  {
+    "name": "empty if branch",
+    "template": "A${{if(false){1};}}B",
+    "expected": "AB"
+  },
+  {
+    "name": "for skipped",
+    "template": "A${{for(var i=0;i<0;i++){i;};}}B",
+    "expected": "AB"
+  },
+  {
+    "name": "try empty",
+    "template": "A${{try{}finally{};}}B",
+    "expected": "AB"
+  },
+  {
+    "name": "polyfill name in comment",
+    "template": "A${{var n=2; /* .includes( */}}B",
+    "expected": "AB"
+  },
+  {
+    "name": "intersects name in comment",
+    "template": "A${{var n=2; /* .intersects( */}}B",
+    "javaType": "org.mozilla.javascript.NativeArray"
+  },
+  {
+    "name": "strict directive before declaration",
+    "template": "A${{'use strict';var n=2;}}B",
+    "expected": "Ause strictB"
+  },
+  {
+    "name": "lexical declarations",
+    "template": "A${{let n=2;}}B",
+    "expected": "AB"
+  },
+  {
+    "name": "assigned host method",
+    "template": "A${{ctx.setResult(true)}}B",
+    "expected": "AundefinedB"
+  },
+  {
+    "name": "empty runtime eval",
+    "template": "A${{eval('')}}B",
+    "expected": "AundefinedB"
+  },
+  {
+    "name": "pure comment",
+    "template": "A${{/* empty */}}B",
+    "expected": "AB"
+  },
+  {
+    "name": "whitespace",
+    "template": "A${{   }}B",
+    "expected": "AB"
+  },
+  {
+    "name": "value before skipped if",
+    "template": "A${{5;if(false){7};}}B",
+    "expected": "A5B"
+  },
+  {
+    "name": "if and false",
+    "template": "A${{if(true){8};if(false){7};}}B",
+    "expected": "A8B"
+  },
+  {
+    "name": "else empty after value",
+    "template": "A${{5;if(false){7}else{};}}B",
+    "expected": "A5B"
+  },
+  {
+    "name": "if undefined",
+    "template": "A${{5;if(true){undefined};}}B",
+    "expected": "AundefinedB"
+  },
+  {
+    "name": "loop no run after value",
+    "template": "A${{8;while(false){7};}}B",
+    "expected": "A8B"
+  },
+  {
+    "name": "for last tick",
+    "template": "A${{for(var i=0;i<3;i++){i+3;};}}B",
+    "expected": "A5B"
+  },
+  {
+    "name": "for break value",
+    "template": "A${{for(var i=0;i<4;i++){i+5;if(i===1)break;};}}B",
+    "expected": "A6B"
+  },
+  {
+    "name": "switch no hit",
+    "template": "A${{6;switch(1){case 2:8;};}}B",
+    "expected": "A6B"
+  },
+  {
+    "name": "switch fallthrough",
+    "template": "A${{switch(1){case 1:3;case 2:4;break;};}}B",
+    "expected": "A4B"
+  },
+  {
+    "name": "try value finally",
+    "template": "A${{try{3;}finally{7;};}}B",
+    "expected": "A7B"
+  },
+  {
+    "name": "try then empty finally",
+    "template": "A${{try{3;}finally{};}}B",
+    "expected": "A3B"
+  },
+  {
+    "name": "throw catch empty",
+    "template": "A${{8;try{4;throw 1;}catch(e){};}}B",
+    "expected": "A4B"
+  },
+  {
+    "name": "throw catch value",
+    "template": "A${{try{4;throw 1;}catch(e){6;};}}B",
+    "expected": "A6B"
+  },
+  {
+    "name": "label break",
+    "template": "A${{8;outer:{4;break outer;6;};}}B",
+    "expected": "A4B"
+  },
+  {
+    "name": "continue after value",
+    "template": "A${{for(var i=0;i<3;i++){i+7;continue;};}}B",
+    "expected": "A9B"
+  },
+  {
+    "name": "function side effect",
+    "template": "A${{7;function f(){3;};var x=f();}}B",
+    "expected": "A7B"
+  },
+  {
+    "name": "explicit undefined in function",
+    "template": "A${{(function(){4;})()}}B",
+    "expected": "AundefinedB"
+  },
+  {
+    "name": "nested direct eval conditional",
+    "template": "A${{eval(\"8;if(false){7};\")}}B",
+    "expected": "A8B"
+  },
+  {
+    "name": "eval declaration",
+    "goDiagnostic": "var declarations in direct eval have different scope",
+    "template": "A${{eval(\"var x=2;\")}}B",
+    "expected": "AundefinedB"
+  }
+]

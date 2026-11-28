@@ -11,8 +11,10 @@ import (
 	"github.com/mmarti42/port/internal/policystore"
 )
 
-func TestGreenplumLiteralEval(t *testing.T) { checkEvalPolicies(t, "direct-eval.json") }
-func TestGreenplumRuntimeEval(t *testing.T) { checkEvalPolicies(t, "runtime-eval.json") }
+func TestGreenplumLiteralEval(t *testing.T)           { checkEvalPolicies(t, "direct-eval.json") }
+func TestGreenplumRuntimeEval(t *testing.T)           { checkEvalPolicies(t, "runtime-eval.json") }
+func TestGreenplumEvalArguments(t *testing.T)         { checkEvalPolicies(t, "eval-arguments.json") }
+func TestGreenplumStaticConditionSyntax(t *testing.T) { checkEvalPolicies(t, "static-syntax.json") }
 
 func checkEvalPolicies(t *testing.T, name string) {
 	var cases []struct {

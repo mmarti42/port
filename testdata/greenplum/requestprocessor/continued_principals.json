@@ -1,0 +1,40 @@
+{
+  "service": {
+    "serviceName": "gpdb_dev", "policyVersion": 1,
+    "serviceDef": {"name":"greenplum","resources":[{"itemId":1,"name":"database","type":"string","level":1,"isValidLeaf":true,"mandatory":true},{"itemId":2,"name":"schema","type":"string","parent":"database","level":2,"isValidLeaf":true,"mandatory":true}],"accessTypes":[{"itemId":1,"name":"select"},{"itemId":2,"name":"update"}],"contextEnrichers":[{"itemId":1,"name":"users","enricher":"org.apache.ranger.plugin.contextenricher.RangerUserStoreEnricher","enricherOptions":{"userStoreRetrieverClassName":"org.apache.ranger.plugin.contextenricher.RangerAdminUserStoreRetriever"}}]},
+    "serviceConfig": {"ranger.plugins.conf.mapping.username.handler":"org.apache.ranger.ugsyncutil.transform.RegEx","ranger.plugins.conf.mapping.groupname.handler":"org.apache.ranger.ugsyncutil.transform.RegEx","ranger.plugins.conf.mapping.regex.separator":"~","ranger.plugins.conf.mapping.username.regex":"s~^~x~","ranger.plugins.conf.mapping.groupname.regex":"s~^~y~"},
+    "policies": [
+      {"id":291100,"version":3,"name":"first xreader","resources":{"database":{"values":["first"]}},"policyItems":[{"users":["xreader"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291101,"version":3,"name":"second xxreader","resources":{"database":{"values":["second"]}},"policyItems":[{"users":["xxreader"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291102,"version":3,"name":"member ystaff","resources":{"database":{"values":["member"]}},"policyItems":[{"groups":["ystaff"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291103,"version":3,"name":"member2 yystaff","resources":{"database":{"values":["member2"]}},"policyItems":[{"groups":["yystaff"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291104,"version":3,"name":"role role-1","resources":{"database":{"values":["role"]}},"policyItems":[{"roles":["role-1"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291105,"version":3,"name":"role2 role-2","resources":{"database":{"values":["role2"]}},"policyItems":[{"roles":["role-2"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291106,"version":3,"name":"ordered xreader","resources":{"database":{"values":["ordered"]}},"policyItems":[{"users":["xreader"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291107,"version":3,"name":"branch2 xxreader","resources":{"database":{"values":["ordered"]},"schema":{"values":["branch2"]}},"policyItems":[{"users":["xxreader"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291108,"version":3,"name":"branch3 xxxreader","resources":{"database":{"values":["ordered"]},"schema":{"values":["branch3"]}},"policyItems":[{"users":["xxxreader"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291109,"version":3,"name":"branch4 xxxxreader","resources":{"database":{"values":["ordered"]},"schema":{"values":["branch4"]}},"policyItems":[{"users":["xxxxreader"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291110,"version":3,"name":"branch5 xxxxxreader","resources":{"database":{"values":["ordered"]},"schema":{"values":["branch5"]}},"policyItems":[{"users":["xxxxxreader"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291111,"version":3,"name":"branch6 xxxxxxreader","resources":{"database":{"values":["ordered"]},"schema":{"values":["branch6"]}},"policyItems":[{"users":["xxxxxxreader"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]}
+    ]
+  },
+  "roles": {"serviceName":"gpdb_dev","roleVersion":1,"rangerRoles":[{"name":"role-1","users":[{"name":"xreader"}]},{"name":"role-2","groups":[{"name":"yystaff"}]}]},
+  "requests": [
+    {"requestId":"both-first","user":{"name":"reader","groups":["staff"]},"access":{"resource":{"name":"database:first"},"permissions":["select","update"]},"context":{"serviceName":"gpdb_dev"}},
+    {"requestId":"both-second","user":{"name":"reader","groups":["staff"]},"access":{"resource":{"name":"database:second"},"permissions":["select","update"]},"context":{"serviceName":"gpdb_dev"}},
+    {"requestId":"both-member","user":{"name":"reader","groups":["staff"]},"access":{"resource":{"name":"database:member"},"permissions":["select","update"]},"context":{"serviceName":"gpdb_dev"}},
+    {"requestId":"both-member2","user":{"name":"reader","groups":["staff"]},"access":{"resource":{"name":"database:member2"},"permissions":["select","update"]},"context":{"serviceName":"gpdb_dev"}},
+    {"requestId":"both-role","user":{"name":"reader","groups":["staff"]},"access":{"resource":{"name":"database:role"},"permissions":["select","update"]},"context":{"serviceName":"gpdb_dev"}},
+    {"requestId":"both-role2","user":{"name":"reader","groups":["staff"]},"access":{"resource":{"name":"database:role2"},"permissions":["select","update"]},"context":{"serviceName":"gpdb_dev"}},
+    {"requestId":"single-first","user":{"name":"reader","groups":["staff"]},"access":{"resource":{"name":"database:first"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev"}},
+    {"requestId":"single-second","user":{"name":"reader","groups":["staff"]},"access":{"resource":{"name":"database:second"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev"}},
+    {"requestId":"single-member","user":{"name":"reader","groups":["staff"]},"access":{"resource":{"name":"database:member"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev"}},
+    {"requestId":"single-member2","user":{"name":"reader","groups":["staff"]},"access":{"resource":{"name":"database:member2"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev"}},
+    {"requestId":"single-role","user":{"name":"reader","groups":["staff"]},"access":{"resource":{"name":"database:role"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev"}},
+    {"requestId":"single-role2","user":{"name":"reader","groups":["staff"]},"access":{"resource":{"name":"database:role2"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev"}},
+    {"requestId":"both-subresources","user":{"name":"reader","groups":["staff"]},"access":{"resource":{"name":"database:ordered","subResources":["schema:branch2","schema:branch3","schema:branch4","schema:branch5","schema:branch6"]},"permissions":["select","update"]},"context":{"serviceName":"gpdb_dev"}},
+    {"requestId":"one-subresource","user":{"name":"reader","groups":["staff"]},"access":{"resource":{"name":"database:ordered","subResources":["schema:branch2"]},"permissions":["select","update"]},"context":{"serviceName":"gpdb_dev"}},
+    {"requestId":"fresh-per-access","user":{"name":"reader","groups":["staff"]},"accesses":[{"resource":{"name":"database:first"},"permissions":["select"]},{"resource":{"name":"database:first"},"permissions":["select"]},{"resource":{"name":"database:second"},"permissions":["select","update"]},{"resource":{"name":"database:role"},"permissions":["select","update"]}],"context":{"serviceName":"gpdb_dev"}},
+    {"requestId":"group-and-role","user":{"name":"reader","groups":["staff"]},"accesses":[{"resource":{"name":"database:member"},"permissions":["select","update"]},{"resource":{"name":"database:member2"},"permissions":["select","update"]},{"resource":{"name":"database:role"},"permissions":["select","update"]},{"resource":{"name":"database:role2"},"permissions":["select","update"]}],"context":{"serviceName":"gpdb_dev"}}
+  ]
+}

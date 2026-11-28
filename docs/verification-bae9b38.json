@@ -1,0 +1,126 @@
+{
+  "date": "2026-11-28",
+  "documentationBaseCommit": "a72a4503be9693a12a3baefe006f3ac56d3cac68",
+  "documentationBaseTree": "473ac86ed012e798fb4aa632bc88f9f3049ef8f2",
+  "sourceTree": "bae9b38a99d4622d6a1cda4ced92d57273685f23",
+  "execution": "Docker on a copy of this exact archived source tree with the documentation overlay",
+  "identity": {
+    "publicRequests": 103,
+    "profiles": 20,
+    "earlier59AreIncluded": true,
+    "nullableScriptOutcomes": 196,
+    "continuedCompleteResponses": 16,
+    "fixtures": [
+      "testdata/greenplum/requestprocessor/principal_mapping.json",
+      "testdata/greenplum/requestprocessor/null_group_scripts.json",
+      "testdata/greenplum/requestprocessor/continued_principals.json",
+      "testdata/greenplum/requestprocessor/continued_principal_results.json"
+    ]
+  },
+  "nameCase": {
+    "validScalars": 1112064,
+    "lowerAndUpperMappings": 2224128,
+    "composedNames": 12490,
+    "sigmaContexts": 8896512,
+    "greenplumAccess": 20,
+    "locales": [
+      "ROOT",
+      "en_US"
+    ],
+    "reference": "JDK 17"
+  },
+  "evalArguments": {
+    "javaObservations": 41,
+    "matchingResponses": 38,
+    "installDiagnostics": 2,
+    "runtimeDiagnostics": 1,
+    "additionalTemplates": 3,
+    "fixture": "testdata/greenplum/requestscripts/eval-arguments.json"
+  },
+  "staticSyntax": {
+    "javaObservations": 19,
+    "matchingResponses": 13,
+    "diagnostics": 6,
+    "lifecycleResponses": 20,
+    "additionalTemplates": 6,
+    "fixtures": [
+      "testdata/greenplum/requestscripts/static-syntax.json",
+      "testdata/greenplum/requestscripts/syntax-lifecycle.json"
+    ]
+  },
+  "resolverAndCompletion": {
+    "reference": "Rhino 1.9.1",
+    "originalApacheExpectedMatches": 41,
+    "originalApacheCases": 45,
+    "actualUndefinedInsteadOfExpectedEmpty": 4,
+    "goMatchesActualJava": 45,
+    "completionJavaOutcomes": 40,
+    "completionMatchingStrings": 38,
+    "nativeArrayIdentityDiagnostics": 1,
+    "directEvalVarDiagnostics": 1,
+    "validityOriginalJavaMethods": 4,
+    "validityGoAssertions": 15
+  },
+  "documentationChecks": [
+    {
+      "command": "go test ./internal/authz -run 'TestGreenplumPrincipalMapping|TestContinuedGreenplumPrincipal|TestNullableGroupScripts' -count=1",
+      "result": "PASS"
+    },
+    {
+      "command": "go test ./internal/pdprest -run TestNullGroupDoesNotRemoveDelegationCheck -count=1",
+      "result": "PASS"
+    },
+    {
+      "command": "go test ./internal/requestprocessor -run 'TestJDK17PrincipalCase|TestJDK17SigmaWordContexts' -count=1",
+      "result": "PASS"
+    },
+    {
+      "command": "go test ./internal/policystore -run 'TestGreenplumCasedPrincipals|TestGreenplumEvalArguments|TestGreenplumStaticConditionSyntax|TestStaticConditionAcrossDeltas' -count=1",
+      "result": "PASS"
+    },
+    {
+      "command": "go test ./internal/policyevaluator -run 'TestApacheRequestScriptValues|TestApacheValidityCondition|TestMalformedConditionStillInitializesRequestContext|TestRuntimeEvalUsesScriptDeadline' -count=1",
+      "result": "PASS"
+    },
+    {
+      "command": "go run ./cmd/check-access -service gpdb_dev -policies docs/users/examples/eval-arguments-policy.json < docs/users/examples/eval-allow.json",
+      "result": "ALLOW; isAccessDetermined=true; isAudited=true; policyId=3001; policyVersion=2"
+    },
+    {
+      "command": "go run ./cmd/check-access -service gpdb_dev -policies testdata/greenplum/requestprocessor/case_upper_access.json -name-transformation < docs/users/examples/case-upper-request.json",
+      "result": "ALLOW; isAccessDetermined=true; isAudited=true; policyId=291221; policyVersion=2"
+    },
+    {
+      "command": "org.junit.runner.JUnitCore org.apache.ranger.plugin.policyengine.PrincipalMappingOracle org.apache.ranger.plugin.policyengine.ContinuedPrincipalOracle",
+      "result": "PASS; 3 actual Java methods,103 identity +196 nullable script outcomes +16 complete responses"
+    },
+    {
+      "command": "Docker documentation link checker -http",
+      "result": "PASS;11 Markdown files,279 links,7 external targets,zero failures"
+    }
+  ],
+  "releaseChecks": {
+    "execution": "Exact source tree bae9b38, before the documentation overlay",
+    "dockerParity": "PASS;1934/1934 decisions,10/10 tag,29/29 ACL/permissions,172/172 embedded responses; named identity,nullable scripts,resolver and completion checks included",
+    "race": "PASS",
+    "vet": "PASS",
+    "gojaProvenance": "PASS",
+    "mitKdc": "PASS; outbound and inbound",
+    "liveAdmin": "PASS; local gpdb_dev versions9/1/3/1,policy41",
+    "productionHttp": "PASS; mitgss binary SELECT ALLOW,INSERT DENY,aggregate DENY,policy101/7",
+    "localUntrackedLogExamples": [
+      "out/verify-bae9b38-parity.log",
+      "out/verify-bae9b38-race.log",
+      "out/verify-bae9b38-kdc.log",
+      "out/verify-bae9b38-http.log"
+    ]
+  },
+  "boundaries": [
+    "Independent corpora are not summed into a completeness claim.",
+    "Caught nullable group exceptions are checked through .name=JavaException; this corpus does not establish .message or .javaException access.",
+    "JVM Turkish and Lithuanian case mapping are unsupported.",
+    "Explicit script diagnostics are not counted as matching policy decisions.",
+    "Cold tag403/500 without a baseline remains a known Java/Go difference.",
+    "The consumer's SQL extension and execution of mask/filter are outside this PDP documentation check."
+  ]
+}

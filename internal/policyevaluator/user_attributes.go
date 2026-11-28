@@ -76,6 +76,14 @@ func userAttributeBindings(ctx *scriptContext, r model.AccessRequest, needsJSON 
 	if !needsJSON {
 		return bindings, nil
 	}
+	if r.NullUserGroup {
+		// The only member is null (sorting a mixed set failed during init).
+		// JsonUtils.objectToJson returns null for the map keyed by this
+		// group. The prelude sets _ctx and J before accessing _ctx.request.
+		bindings["_ctx"] = goja.Null()
+		bindings["J"] = ctx.vm.Get("JSON").ToObject(ctx.vm).Get("stringify")
+		return bindings, nil
+	}
 	uga := map[string]any{"sVal": first, "mVal": all}
 	resource := map[string]any{}
 	for k, v := range r.Resource.Elements {

@@ -67,7 +67,8 @@ type srcMapItem struct {
 // This representation is not linked to a runtime in any way and can be used concurrently.
 // It is always preferable to use a Program over a string when running code as it skips the compilation step.
 type Program struct {
-	code []instruction
+	code                    []instruction
+	preserveStatementResult bool
 
 	funcName unistring.String
 	src      *file.File
@@ -909,6 +910,7 @@ found:
 
 func (c *compiler) compile(in *ast.Program, strict, inGlobal bool, evalVm *vm) {
 	c.ctxVM = evalVm
+	c.p.preserveStatementResult = in.PreserveStatementResult
 
 	eval := evalVm != nil
 	c.p.src = in.File

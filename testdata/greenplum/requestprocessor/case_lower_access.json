@@ -1,0 +1,22 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 1,
+  "serviceDef": {"name":"greenplum","resources":[{"itemId":1,"name":"database","type":"string","level":1,"isValidLeaf":true}],"accessTypes":[{"itemId":1,"name":"select"}]},
+  "serviceConfig": {"ranger.plugins.conf.ldap.username.caseconversion":"lower"},
+  "policies": [{"id":291220,"version":2,"name":"JDK 17 lower name","resources":{"database":{"values":["orders"]}},"policyItems":[{"users":["aσ1a","aσ-a","aς’a","a𐐨σ","𐐨ς","𐕰","straße"],"accesses":[{"type":"select","isAllowed":true}]}]}],
+  "tests": [
+    {"principal":"AΣ1A","effective":"aσ1a","policyId":291220},
+    {"principal":"aς1a","effective":"aς1a","policyId":-1},
+    {"principal":"AΣ-A","effective":"aσ-a","policyId":291220},
+    {"principal":"aς-a","effective":"aς-a","policyId":-1},
+    {"principal":"AΣ’A","effective":"aς’a","policyId":291220},
+    {"principal":"aσ’a","effective":"aσ’a","policyId":-1},
+    {"principal":"A𐐀Σ","effective":"a𐐨σ","policyId":291220},
+    {"principal":"a𐐨ς","effective":"a𐐨ς","policyId":-1},
+    {"principal":"𐐀Σ","effective":"𐐨ς","policyId":291220},
+    {"principal":"𐐨σ","effective":"𐐨σ","policyId":-1},
+    {"principal":"𐕰","effective":"𐕰","policyId":291220},
+    {"principal":"𐖗","effective":"𐖗","policyId":-1},
+    {"principal":"STRAẞE","effective":"straße","policyId":291220}
+  ]
+}

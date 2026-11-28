@@ -1002,7 +1002,9 @@ type _clearResult struct{}
 var clearResult _clearResult
 
 func (_clearResult) exec(vm *vm) {
-	vm.result = _undefined
+	if !vm.prg.preserveStatementResult {
+		vm.result = _undefined
+	}
 	vm.pc++
 }
 
@@ -3531,12 +3533,13 @@ func (vm *vm) callEval(n int, strict bool) {
 }
 
 type callCheckedEval struct {
-	body   *ast.Program
-	strict bool
+	body    *ast.Program
+	strict  bool
+	numArgs int
 }
 
 func (c callCheckedEval) exec(vm *vm) {
-	vm.callEvalProgram(1, c.strict, c.body)
+	vm.callEvalProgram(c.numArgs, c.strict, c.body)
 }
 
 func (vm *vm) callEvalProgram(n int, strict bool, body *ast.Program) {

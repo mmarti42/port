@@ -1,0 +1,16 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 1,
+  "serviceDef": {"name":"greenplum","resources":[{"itemId":1,"name":"database","type":"string","level":1,"isValidLeaf":true}],"accessTypes":[{"itemId":1,"name":"select"}]},
+  "serviceConfig": {"ranger.plugins.conf.ldap.username.caseconversion":"upper"},
+  "policies": [{"id":291221,"version":2,"name":"JDK 17 upper name","resources":{"database":{"values":["orders"]}},"policyItems":[{"users":["𐖗","STRASSE","İ"],"accesses":[{"type":"select","isAllowed":true}]}]}],
+  "tests": [
+    {"principal":"𐕰","effective":"𐕰","policyId":-1},
+    {"principal":"𐖗","effective":"𐖗","policyId":291221},
+    {"principal":"Straße","effective":"STRASSE","policyId":291221},
+    {"principal":"straße","effective":"STRASSE","policyId":291221},
+    {"principal":"İ","effective":"İ","policyId":291221},
+    {"principal":"i","effective":"I","policyId":-1},
+    {"principal":"ı","effective":"I","policyId":-1}
+  ]
+}

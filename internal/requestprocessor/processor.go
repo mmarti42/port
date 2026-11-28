@@ -11,8 +11,6 @@ import (
 	"strings"
 
 	"github.com/mmarti42/port/internal/model"
-	"golang.org/x/text/cases"
-	"golang.org/x/text/language"
 )
 
 const (
@@ -71,7 +69,7 @@ func New(options Options, config map[string]*string, environment Environment) (*
 	for index, address := range options.TrustedProxyAddresses {
 		options.TrustedProxyAddresses[index] = strings.TrimSpace(address)
 	}
-	p := &Processor{options: options, environment: environment, emailToUser: make(map[string]string), userGroups: make(map[string][]string)}
+	p := &Processor{options: options, environment: environment, userGroups: make(map[string][]string)}
 	p.userCase = configValue(config, UsernameCase)
 	p.groupCase = configValue(config, GroupnameCase)
 	var err error
@@ -94,15 +92,8 @@ func New(options Options, config map[string]*string, environment Environment) (*
 		for user, groups := range environment.UserStore.UserGroupMapping {
 			p.userGroups[user] = slices.Clone(groups)
 		}
-		for _, user := range slices.Sorted(maps.Keys(environment.UserStore.UserAttrMapping)) {
-			email := environment.UserStore.UserAttrMapping[user]["_emailAddress"]
-			if strings.TrimSpace(email) == "" {
-				continue
-			}
-			if previous, exists := p.emailToUser[email]; options.ConvertEmailToUsername && exists && previous != user {
-				return nil, fmt.Errorf("ambiguous user-store email %q belongs to both %q and %q", email, previous, user)
-			}
-			p.emailToUser[email] = user
+		if options.ConvertEmailToUsername {
+			p.emailToUser = environment.UserStore.UsersByEmail()
 		}
 	}
 	return p, nil
@@ -145,7 +136,11 @@ func (p *Processor) PreProcess(request model.AccessRequest) (model.AccessRequest
 				return model.AccessRequest{}, err
 			}
 		}
-		if len(request.UserGroups) != 0 && (caseEnabled(p.groupCase) || p.groupMapper != nil) {
+		transformGroups := caseEnabled(p.groupCase) || p.groupMapper != nil
+		if transformGroups {
+			request.NullUserGroup = false
+		}
+		if transformGroups && len(request.UserGroups) != 0 {
 			// Ranger 2.9 calls nameTransformer.transform unconditionally in
 			// this branch. Report its null-mapper failure without a Go panic.
 			if p.groupMapper == nil {
@@ -165,7 +160,7 @@ func (p *Processor) PreProcess(request model.AccessRequest) (model.AccessRequest
 	if p.options.ConvertEmailToUsername {
 		if at := strings.IndexByte(request.User, '@'); at > 0 {
 			user := p.emailToUser[request.User]
-			if strings.TrimSpace(user) == "" {
+			if model.JavaBlank(user) {
 				user = request.User[:at]
 			}
 			request.User = user
@@ -174,10 +169,13 @@ func (p *Processor) PreProcess(request model.AccessRequest) (model.AccessRequest
 	if p.options.UseRangerGroups {
 		groups := p.userGroups[request.User]
 		if p.options.UseOnlyRangerGroups {
+			request.NullUserGroup = false
 			request.UserGroups = slices.Clone(groups)
 			if request.UserGroups == nil {
 				request.UserGroups = []string{}
 			}
+		} else if len(groups) != 0 && request.NullUserGroup {
+			request.MergeNullableGroups(groups)
 		} else if len(groups) != 0 {
 			request.UserGroups = append(request.UserGroups, groups...)
 			slices.Sort(request.UserGroups)
@@ -248,10 +246,10 @@ func caseEnabled(mode string) bool {
 }
 func convertCase(value, mode string) string {
 	if strings.EqualFold(mode, "lower") {
-		return cases.Lower(language.Und).String(value)
+		return javaNameCase(value, false)
 	}
 	if strings.EqualFold(mode, "upper") {
-		return cases.Upper(language.Und).String(value)
+		return javaNameCase(value, true)
 	}
 	return value
 }

@@ -41,7 +41,7 @@ nextCondition:
 func validateRequestExpressions(value string, haveRoles bool) error {
 	check := scriptcheck.New(haveRoles)
 	for _, source := range policyevaluator.RequestExpressions(value) {
-		if _, err := check.Parse("request-expression", policyevaluator.PrepareScript(source), false); err != nil {
+		if err := check.ValidateStatic("request-expression", policyevaluator.PrepareScript(source), false); err != nil {
 			return fmt.Errorf("request expression %q: %w", source, err)
 		}
 	}
@@ -49,8 +49,7 @@ func validateRequestExpressions(value string, haveRoles bool) error {
 }
 
 func validateProgram(source string, haveRoles, condition bool) error {
-	_, err := scriptcheck.New(haveRoles).Parse("policy", policyevaluator.PrepareScript(source), condition)
-	return err
+	return scriptcheck.New(haveRoles).ValidateStatic("policy", policyevaluator.PrepareScript(source), condition)
 }
 
 func validateResourceExpressions(resources map[string]model.PolicyResource, def model.ServiceDef, haveRoles bool) error {

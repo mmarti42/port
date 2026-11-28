@@ -13,6 +13,7 @@ import (
 type entry struct {
 	name                string
 	hash                int32
+	null                bool
 	parent, left, right *entry
 	red                 bool
 }
@@ -30,8 +31,14 @@ func JavaHashMapOrder(names []string) {
 
 // JavaHashMapOrderWithCapacity follows new HashMap(initialSize), then put().
 func JavaHashMapOrderWithCapacity(names []string, initialSize int) {
+	javaHashMapOrder(names, initialSize, -1)
+}
+
+// nullAt is the position of the single null key in a nullable set. Java uses
+// hash zero for both null and "", while keeping those two keys distinct.
+func javaHashMapOrder(names []string, initialSize, nullAt int) int {
 	if len(names) < 2 {
-		return
+		return nullAt
 	}
 	capacity := 1
 	for capacity < initialSize {
@@ -43,7 +50,7 @@ func JavaHashMapOrderWithCapacity(names []string, initialSize int) {
 		for _, unit := range utf16.Encode([]rune(name)) {
 			h = h*31 + uint32(unit)
 		}
-		node := &entry{name: name, hash: int32(h ^ (h >> 16))}
+		node := &entry{name: name, hash: int32(h ^ (h >> 16)), null: i == nullAt}
 		b := &table[uint32(node.hash)&uint32(len(table)-1)]
 		if b.root != nil {
 			parent := b.insertTree(node)
@@ -68,9 +75,13 @@ func JavaHashMapOrderWithCapacity(names []string, initialSize int) {
 	for _, b := range table {
 		for _, node := range b.list {
 			names[i] = node.name
+			if node.null {
+				nullAt = i
+			}
 			i++
 		}
 	}
+	return nullAt
 }
 
 func resize(old []bucket) []bucket {
@@ -128,7 +139,14 @@ func (b *bucket) insertTree(n *entry) *entry {
 	for {
 		dir := cmp.Compare(n.hash, p.hash)
 		if dir == 0 {
-			dir = CompareJavaStrings(n.name, p.name)
+			switch {
+			case n.null:
+				dir = -1
+			case p.null:
+				dir = 1
+			default:
+				dir = CompareJavaStrings(n.name, p.name)
+			}
 		}
 		next := &p.right
 		if dir <= 0 {

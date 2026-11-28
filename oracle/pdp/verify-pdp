@@ -31,6 +31,11 @@ java -cp "$cp" org.junit.runner.JUnitCore \
     org.apache.ranger.plugin.conditionevaluator.RangerIpMatcherTest \
     org.apache.ranger.plugin.conditionevaluator.RangerTimeOfDayMatcherTest
 
+java -cp "/fixtures:$cp" org.junit.runner.JUnitCore \
+    org.apache.ranger.plugin.conditionevaluator.TestRangerValidityScheduleConditionEvaluator
+java -cp "$cp" org.apache.ranger.plugin.util.RequestExprResolverOracle \
+    /fixtures/requestscripts/resolver.json /fixtures/requestscripts/outer-completion.json
+
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" ServletOracle /fixtures/pdp/servlets.json
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     org.apache.ranger.pdp.wire.HttpProtocolOracle /fixtures/pdp/http-protocol.json /results/java-http-protocol.json

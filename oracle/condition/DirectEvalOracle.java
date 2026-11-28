@@ -25,6 +25,16 @@ public class DirectEvalOracle {
     verify("runtime-eval.json");
   }
 
+  @Test
+  public void greenplumEvalArguments() throws Exception {
+    verify("eval-arguments.json");
+  }
+
+  @Test
+  public void greenplumStaticConditionSyntax() throws Exception {
+    verify("static-syntax.json");
+  }
+
   private void verify(String filename) throws Exception {
     var json = new ObjectMapper();
     var cases = json.readTree(Path.of("/fixtures/requestscripts", filename).toFile());

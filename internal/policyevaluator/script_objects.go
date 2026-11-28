@@ -107,7 +107,21 @@ func bindScriptObjects(c *scriptContext, r model.AccessRequest, globals map[stri
 		return ""
 	})
 	bind("getResourceZones", func() *goja.Object { return stringCollection(vm, r.ResourceZones) })
-	bind("getUserGroups", func() *goja.Object { return stringCollection(vm, groups) })
+	bind("getUserGroups", func() *goja.Object {
+		if !r.NullUserGroup {
+			return stringCollection(vm, groups)
+		}
+		items := make([]any, 0, len(r.UserGroups)+1)
+		for i := 0; i <= len(r.UserGroups); i++ {
+			if i == r.NullGroupAt {
+				items = append(items, nil)
+			}
+			if i < len(r.UserGroups) {
+				items = append(items, r.UserGroups[i])
+			}
+		}
+		return scriptList(vm, items)
+	})
 	bind("getUserRoles", func() *goja.Object { return stringCollection(vm, roles) })
 	bind("getAllTagTypes", func() *goja.Object { init(); return stringCollection(vm, tagNames) })
 	bind("getAccessTime", func() *goja.Object {

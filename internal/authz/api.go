@@ -15,11 +15,33 @@ import (
 )
 
 type User struct {
-	Name       string         `json:"name"`
-	Groups     []string       `json:"groups,omitempty"`
-	Roles      []string       `json:"roles,omitempty"`
-	Attributes map[string]any `json:"attributes,omitempty"`
+	Name        string         `json:"name"`
+	Groups      []string       `json:"groups,omitempty"`
+	Roles       []string       `json:"roles,omitempty"`
+	Attributes  map[string]any `json:"attributes,omitempty"`
+	nullGroup   bool
+	nullGroupAt int
 }
+
+// HasGroups reports whether Java received a nonempty group set. Supplying a
+// set with a null member also requires delegation in the PDP REST API.
+func (u *User) HasGroups() bool { return u.nullGroup || len(u.Groups) > 0 }
+
+func (u *User) UnmarshalJSON(data []byte) error {
+	type wire User
+	var decoded struct {
+		wire
+		Groups []*string `json:"groups"`
+	}
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	*u = User(decoded.wire)
+	u.Groups, u.nullGroupAt = model.DecodeGroupNames(decoded.Groups)
+	u.nullGroup = u.nullGroupAt >= 0
+	return nil
+}
+
 type Resource struct {
 	Name           string         `json:"name"`
 	SubResources   []string       `json:"subResources,omitempty"`
@@ -315,9 +337,20 @@ func authorize(v policystore.View, id string, user *User, access Access, ctx *Co
 	}
 	req := ctx.request(resource, time.UnixMilli(at))
 	req.User, req.UserGroups, req.Action = user.Name, user.Groups, access.Action
+	req.NullUserGroup = user.nullGroup
+	req.NullGroupAt = user.nullGroupAt
 	req.ActionSpecified = access.actionSpecified
 	res := Result{RequestID: id, Decision: "ALLOW", Permissions: map[string]PermissionResult{}}
 	subResources := wireStringSet(access.Resource.SubResources)
+	prepare := v.PrepareAccess
+	check := func(req model.AccessRequest) (ResultInfo, error) {
+		prepared, err := prepare(req)
+		if err != nil {
+			return ResultInfo{}, err
+		}
+		prepare = prepared.Next
+		return evaluate(v, prepared, req.Resource)
+	}
 	for _, permission := range wireStringSet(access.Permissions) {
 		// RangerAuthzPlugin reuses the request, including its last subresource,
 		// when it evaluates the next permission.
@@ -325,7 +358,7 @@ func authorize(v policystore.View, id string, user *User, access Access, ctx *Co
 		if req.AccessType == "" {
 			req.AccessType = "_any"
 		}
-		info, err := evaluate(v, req)
+		info, err := check(req)
 		if err != nil {
 			return Result{}, err
 		}
@@ -340,7 +373,7 @@ func authorize(v policystore.View, id string, user *User, access Access, ctx *Co
 					req.Resource.Elements = maps.Clone(resource.Elements)
 					req.Resource.Elements[key] = val
 				}
-				child, err := evaluate(v, req)
+				child, err := check(req)
 				if err != nil {
 					return Result{}, err
 				}
@@ -390,8 +423,8 @@ func rank(s string) int {
 	return 0
 }
 
-func evaluate(v policystore.View, req model.AccessRequest) (ResultInfo, error) {
-	a, err := v.Evaluate(req)
+func evaluate(v policystore.View, prepared policystore.PreparedAccess, resource model.AccessResource) (ResultInfo, error) {
+	a, err := prepared.Evaluate()
 	if err != nil {
 		return ResultInfo{}, err
 	}
@@ -403,8 +436,8 @@ func evaluate(v policystore.View, req model.AccessRequest) (ResultInfo, error) {
 		}
 	}
 	out := ResultInfo{Access: AccessResult{Decision: d, Policy: PolicyInfo{a.PolicyID, a.PolicyVersion}}}
-	if v.SupportsTransform(req.Resource, model.RowFilter) {
-		t, err := v.EvaluateTransform(req, model.RowFilter)
+	if v.SupportsTransform(resource, model.RowFilter) {
+		t, err := prepared.EvaluateTransform(model.RowFilter)
 		if err != nil {
 			return ResultInfo{}, err
 		}
@@ -412,8 +445,8 @@ func evaluate(v policystore.View, req model.AccessRequest) (ResultInfo, error) {
 			out.RowFilter = &RowFilter{*t.FilterExpr, PolicyInfo{t.PolicyID, t.PolicyVersion}}
 		}
 	}
-	if v.SupportsTransform(req.Resource, model.DataMask) {
-		t, err := v.EvaluateTransform(req, model.DataMask)
+	if v.SupportsTransform(resource, model.DataMask) {
+		t, err := prepared.EvaluateTransform(model.DataMask)
 		if err != nil {
 			return ResultInfo{}, err
 		}

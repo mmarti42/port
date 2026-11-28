@@ -3169,8 +3169,8 @@ func (e *compiledCallExpr) emitGetter(putOnStack bool) {
 			sc.dynLookup = true
 		}
 
-		if e.checkedEval != nil && !e.isVariadic && len(e.args) == 1 {
-			e.c.emit(callCheckedEval{body: e.checkedEval, strict: e.c.scope.strict})
+		if e.checkedEval != nil && !e.isVariadic {
+			e.c.emit(callCheckedEval{body: e.checkedEval, strict: e.c.scope.strict, numArgs: len(e.args)})
 		} else if e.c.scope.strict {
 			if e.isVariadic {
 				e.c.emit(callEvalVariadicStrict)

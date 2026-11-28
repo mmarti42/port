@@ -131,3 +131,25 @@ docker compose --profile verification run --rm --entrypoint sh parity -ec 'java 
 ```
 
 Для собственных парных fixtures различайте определения сервиса стабильным `updateTime`. Статический кеш `RangerServiceDefHelper` использует имя и эту дату. На исходном дереве `06242b1` mixed JUnit со значениями `updateTime=null` дал NPE `leafResourceDef`. После добавления даты `2025-07-19` в два тестовых файла тот же прогон прошёл четыре теста. Дополнение закреплено деревом `556a474e7245e2304378b1b5ce5f87618b79cbb2`, исходники PDP не менялись. Штатный pipeline и отдельные JVM также прошли. При добавлении oracle фиксировать порядок запуска и проверять общий runner.
+
+## Проверки identity, регистра и аргументов eval
+
+```sh
+docker compose run --rm dev go test ./internal/authz -run 'TestGreenplumPrincipalMapping|TestContinuedGreenplumPrincipal|TestNullableGroupScripts' -count=1
+docker compose run --rm dev go test ./internal/pdprest -run TestNullGroupDoesNotRemoveDelegationCheck -count=1
+docker compose run --rm dev go test ./internal/requestprocessor -run 'TestJDK17PrincipalCase|TestJDK17SigmaWordContexts' -count=1
+docker compose run --rm dev go test ./internal/policystore -run 'TestGreenplumCasedPrincipals|TestGreenplumEvalArguments' -count=1
+docker compose run --rm dev go test ./internal/policyevaluator -run TestRuntimeEvalUsesScriptDeadline -count=1
+docker compose run --rm dev go test ./internal/policystore -run 'TestGreenplumStaticConditionSyntax|TestStaticConditionAcrossDeltas' -count=1
+docker compose run --rm dev go test ./internal/policyevaluator -run 'TestApacheRequestScriptValues|TestApacheValidityCondition|TestMalformedConditionStillInitializesRequestContext' -count=1
+```
+
+Для identity повторять преобразование в порядке реального публичного API. Проверять роли и группы вместе с именем, сохранять исходную identity между access в Multi и сравнивать полные ответы. Nullable groups проверять через JSON, чтобы настоящий null не стал пустой строкой до оценки.
+
+Для [eval-arguments](../../testdata/greenplum/requestscripts/eval-arguments.json) настоящий [DirectEvalOracle.greenplumEvalArguments](../../oracle/condition/DirectEvalOracle.java) проверяет вычисление поздних аргументов, тип первого значения и исключения. Сравнивать в том числе побочные эффекты до входа в eval. Отдельные диагностики установки и выполнения не считать совпавшим решением. Три новых template-подстановки проверяет [RequestScriptOracle](../../oracle/condition/RequestScriptOracle.java).
+
+Статическую ошибку внешнего текста, ошибку отдельного `${{...}}` и синтаксическую ошибку строки runtime eval проверять раздельно. У них разные границы выполнения и сохранения ctx.result. В [syntax-lifecycle](../../testdata/greenplum/requestscripts/syntax-lifecycle.json) дополнительно сверять маску/фильтр, старый View и отказ публиковать неизвестную привязку.
+
+Для Apache resolver записывать исходное ожидание и фактический ответ закреплённого Rhino отдельно. Четыре различия `""`/`undefined` в исходных 45 входах не являются ошибками Go. Корректность Go проверяется по всем 45 реальным ответам, а statement completion — отдельными 40 исходами. Явные две диагностики не считать совпавшими строками.
+
+Для nullable scripts повторять все 196 исходов через `TestNullableGroupScripts` и `PrincipalMappingOracle.nullableGroupScripts`. Ошибка раннего JSON-prelude, пойманный JavaException и обычный DENY сравниваются отдельно. Диагностические эксперименты HashSet в `out/` не входят в число репозиторных регрессий.

@@ -101,6 +101,23 @@ func mapOrder[V any](src map[string]V, order []string) []string {
 	return keys
 }
 
+// UsersByEmail follows RangerUserStoreUtil.buildUserEmailToNameMap. When two
+// users share an address, the last entry in the published attribute map wins.
+func (s *RangerUserStore) UsersByEmail() map[string]string {
+	var order []string
+	if s.display != nil {
+		order = s.display.users
+	}
+	index := make(map[string]string)
+	for _, user := range mapOrder(s.UserAttrMapping, order) {
+		email := s.UserAttrMapping[user]["_emailAddress"]
+		if !JavaBlank(email) {
+			index[email] = user
+		}
+	}
+	return index
+}
+
 // Only these maps need insertion order. Retain it when passing a materialized
 // snapshot to the Store or writing/reading the optional local cache.
 func (s RangerUserStore) MarshalJSON() ([]byte, error) {

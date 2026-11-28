@@ -35,7 +35,7 @@ func bindRangerMacros(c *scriptContext, r model.AccessRequest, user map[string]s
 	bind("hasTag", func(name string) bool { initAttributes(); return slices.Contains(tagNames, name) })
 	bind("hasAnyTag", func() bool { initAttributes(); return len(tagNames) > 0 })
 	bind("hasTagAttr", func(key string) bool { initAttributes(); return tagAttrs[key] })
-	bind("isInAnyGroup", func() bool { initAttributes(); return len(groups) > 0 })
+	bind("isInAnyGroup", func() bool { initAttributes(); return len(groups) > 0 || r.NullUserGroup })
 	bind("isInAnyRole", func() bool { initAttributes(); return len(roles) > 0 })
 	displayAttrs := maps.Clone(tagAttrs)
 	delete(displayAttrs, "_type")

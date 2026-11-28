@@ -7,6 +7,7 @@ import (
 	"github.com/dop251/goja"
 	"github.com/dop251/goja/ast"
 	"github.com/dop251/goja/parser"
+	"github.com/mmarti42/port/internal/scriptcheck"
 )
 
 // Bind the actual request string only when its call was approved at publication.
@@ -40,7 +41,7 @@ func (state *scriptRuntime) installEvalResolver() {
 		}
 		p, err := site.Resolve(text)
 		if err != nil {
-			if _, ok := err.(parser.ErrorList); ok {
+			if _, parseError := err.(parser.ErrorList); parseError || err == scriptcheck.ErrCallSpread {
 				obj, _ := vm.New(syntaxError, vm.ToValue("invalid runtime eval source"))
 				panic(obj)
 			}

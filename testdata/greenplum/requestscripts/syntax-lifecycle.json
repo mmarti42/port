@@ -1,0 +1,34 @@
+{
+  "serviceDef": {
+    "id":100,"name":"greenplum",
+    "resources":[{"itemId":1,"name":"database","type":"string","level":1,"mandatory":true,"isValidLeaf":true}],
+    "accessTypes":[{"itemId":1,"name":"select"}],
+    "dataMaskDef":{"resources":[{"name":"database"}],"accessTypes":[{"itemId":1,"name":"select"}],"maskTypes":[{"itemId":1,"name":"MASK_CUSTOM"}]},
+    "rowFilterDef":{"resources":[{"name":"database"}],"accessTypes":[{"itemId":1,"name":"select"}]},
+    "policyConditions":[
+      {"itemId":1,"name":"expression","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator"},
+      {"itemId":2,"name":"broken_template","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerScriptTemplateConditionEvaluator","evaluatorOptions":{"scriptTemplate":"ctx.setResult(true); var n = ;"}}
+    ]
+  },
+  "stages":[
+    {"policyVersion":1,"policies":[
+      {"id":7101,"version":1,"name":"changing","serviceType":"greenplum","resources":{"database":{"values":["changing"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select"}],"conditions":[{"type":"expression","values":["true"]}]}]},
+      {"id":7102,"version":1,"name":"stable","serviceType":"greenplum","resources":{"database":{"values":["stable"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select"}]}]},
+      {"id":7103,"version":1,"name":"invalid","serviceType":"greenplum","resources":{"database":{"values":["invalid"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select"}],"conditions":[{"type":"expression","values":["ctx.setResult(true);var x=;"]}]}]},
+      {"id":7104,"version":1,"name":"positive template","serviceType":"greenplum","resources":{"database":{"values":["positive"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select"}],"conditions":[{"type":"broken_template","values":["yes"]}]}]},
+      {"id":7105,"version":1,"name":"reverse template","serviceType":"greenplum","resources":{"database":{"values":["reverse"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select"}],"conditions":[{"type":"broken_template","values":["NO"]}]}]},
+      {"id":7106,"version":1,"name":"both true","serviceType":"greenplum","resources":{"database":{"values":["both"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select"}],"conditions":[{"type":"broken_template","values":["false"]},{"type":"expression","values":["true"]}]}]},
+      {"id":7107,"version":1,"name":"mixed","serviceType":"greenplum","resources":{"database":{"values":["mixed"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select"}],"conditions":[{"type":"expression","values":["true"]},{"type":"broken_template","values":["true"]}]}]},
+      {"id":7109,"version":1,"policyType":1,"name":"template mask","serviceType":"greenplum","resources":{"database":{"values":["stable"]}},"dataMaskPolicyItems":[{"users":["alice"],"accesses":[{"type":"select"}],"dataMaskInfo":{"dataMaskType":"MASK_CUSTOM","valueExpr":"'classified${{var n = ;}}'"}}]},
+      {"id":7110,"version":1,"policyType":2,"name":"template filter","serviceType":"greenplum","resources":{"database":{"values":["stable"]}},"rowFilterPolicyItems":[{"users":["alice"],"accesses":[{"type":"select"}],"rowFilterInfo":{"filterExpr":"tier = '${{var n=1;n}}${{n=9;Math.max(...[1])}}${{n}}'"}}]}
+    ],"checks":[["changing",7101,1],["stable",7102,1,"'classified'","tier = '11'"],["invalid",-1],["positive",-1],["reverse",7105,1],["both",7106,1],["mixed",-1],["unlisted",-1]]},
+    {"policyVersion":2,"policyDeltas":[
+      {"id":101,"changeType":1,"policy":{"id":7101,"version":2,"policyType":0,"name":"changing","serviceType":"greenplum","resources":{"database":{"values":["changing"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select"}],"conditions":[{"type":"expression","values":["if (true) { eval(...[]); } true;"]}]}]}},
+      {"id":102,"changeType":0,"policy":{"id":7108,"version":2,"policyType":0,"name":"new sibling","serviceType":"greenplum","resources":{"database":{"values":["added"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select"}]}]}}
+    ],"checks":[["changing",-1],["added",7108,2],["stable",7102,1,"'classified'","tier = '11'"],["reverse",7105,1],["positive",-1],["unlisted",-1]]},
+    {"policyVersion":3,"policyDeltas":[
+      {"id":103,"changeType":1,"policy":{"id":7101,"version":3,"policyType":0,"name":"changing","serviceType":"greenplum","resources":{"database":{"values":["changing"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select"}],"conditions":[{"type":"expression","values":["ctx.getUser().equals('alice')"]}]}]}},
+      {"id":104,"changeType":1,"policy":{"id":7105,"version":3,"policyType":0,"name":"reverse template","serviceType":"greenplum","resources":{"database":{"values":["reverse"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select"}],"conditions":[{"type":"broken_template","values":["yes"]}]}]}}
+    ],"checks":[["changing",7101,3],["reverse",-1],["added",7108,2],["both",7106,1],["mixed",-1],["unlisted",-1]]}
+  ]
+}

@@ -1,0 +1,21 @@
+[
+  {"name":"missing right operand","script":"ctx.getUser() === ;","allow":false},
+  {"name":"missing initializer","script":"var member = ;","allow":false},
+  {"name":"missing operand at EOF","script":"ctx.isInGroup('staff') &&","allow":false},
+  {"name":"unclosed function call","script":"ctx.isInGroup('staff'","allow":false},
+  {"name":"missing block end","script":"if (true) { ctx.setResult(true);","allow":false},
+  {"name":"misplaced closing parenthesis","script":"ctx.setResult(true));","allow":false},
+  {"name":"unclosed string","script":"ctx.setResult(true);'not closed","allow":false},
+  {"name":"syntax error follows a result assignment","script":"ctx.setResult(true); let n = ;","allow":false},
+  {"name":"syntax error inside a never called function","script":"function unused(){return true && ;} true;","allow":false},
+  {"name":"outside try cannot catch parse error in its own source","script":"try{ctx.setResult(true); true && ;}catch(e){true}","allow":false},
+  {"name":"ordinary caught error completes normally","script":"try{throw new Error('stop')}catch(e){true}","allow":true},
+  {"name":"ordinary runtime throw after setting result","script":"ctx.setResult(true);throw new Error('stop')","allow":true},
+  {"name":"real ctx compatibility error","script":"ctx.notARangerMethod();","allow":false,"diagnostic":"unsupported ctx method"},
+  {"name":"Rhino legacy expression closure","script":"function same(n) n; same(true)","allow":true,"diagnostic":"Unexpected identifier"},
+  {"name":"Rhino for each","script":"var found=false;for each (var n in [1]) {found=true};found","allow":true,"diagnostic":"Unexpected identifier"},
+  {"name":"malformed expr inside literal eval is a different parse boundary","script":"ctx.setResult(true);eval('let n = ;')","allow":true,"diagnostic":"invalid direct eval literal"},
+  {"name":"multiline error after a Unicode literal","script":"var label='таблица';\r\nctx.setResult(true);\nvar n = ;","allow":false},
+  {"name":"together valid syntax and unknown host are not a parse error","script":"if (false) { ctx.unknownHostBinding(); } true","allow":true,"diagnostic":"unsupported ctx method"},
+  {"name":"syntax failure beside an unsupported binding stays explicit","script":"ctx.notARangerMethod(); var n = ;","allow":false,"diagnostic":"Unexpected token ;"}
+]

@@ -1,6 +1,7 @@
 * text=auto eol=lf
 testdata/apache/*.json -text -whitespace
 testdata/apache/validityscheduler/*.json -text -whitespace
+testdata/apache/admin/service-defs/test-hive-servicedef.json -text -whitespace
 LICENSE.txt -text -whitespace
 NOTICE.txt -text -whitespace
 internal/requestprocessor/UNICODE-LICENSE.md -text -whitespace

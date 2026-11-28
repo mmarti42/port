@@ -95,3 +95,35 @@ HTTP-поле `requestId` проверяет [общий fixture](../../testdata
 [UserStoreDedupOracle.initialUserStoreDocuments](../../oracle/userstore/UserStoreDedupOracle.java) и [Go bootstrap](../../internal/refresher/userstore_dedup_test.go) читают девять строк [dedup.json](../../testdata/greenplum/userstore/dedup.json). Две загрузки каждой строки и дополнительное заполнение кеша дают 57 проверок трёх SELECT. Сравниваются отсутствие документа, JSON `null`, `{}`, отсутствующие и пустые карты, версии −1/0/7 и восстановление прежней v7 после временной −1.
 
 Сохранять различие nil-документа и присутствующего документа с null-картой атрибутов. Версия −1 не записывается в Java cache. Пустые карты версии 0 исключаются при сериализации, поэтому перезапуск меняет результат чтения `USER.team`. Старый [publicDecisionsAcrossReadersAndCache](../../oracle/userstore/UserStoreDedupOracle.java) остаётся отдельной регрессией дедупликации и порядка.
+
+## Итоговая identity и порядок проверок
+
+[PrincipalMappingOracle](../../oracle/requestprocessor/PrincipalMappingOracle.java) и [Go-регрессия](../../internal/authz/principal_mapping_test.go) используют [103 запроса в 20 профилях](../../testdata/greenplum/requestprocessor/principal_mapping.json). Прежние 59 входят в этот набор. Проверяются повторяющийся email, Java hash-коллизия `Aa`/`BB`, `dedup.strings`, case/RegEx групп, merge/replace, роли, null и пустая строка. В email-индексе сравнивать последнюю посещённую запись после реальной нормализации UserStore.
+
+[ContinuedPrincipalOracle](../../oracle/requestprocessor/ContinuedPrincipalOracle.java) проверяет [16 полных ответов](../../testdata/greenplum/requestprocessor/continued_principal_results.json) на [общих запросах](../../testdata/greenplum/requestprocessor/continued_principals.json). Пользователь и группы повторно преобразуются для permission/subresource, найденные роли продолжают участвовать. Новый access в Multi начинает с исходной identity. [Go-регрессия](../../internal/authz/continued_principals_test.go) сравнивает весь JSON.
+
+Для null-группы отдельно проверять [делегирование до препроцессора](../../internal/pdprest/null_groups_test.go). Null не превращается в пустую строку. Ошибка mapper зависит от реального строкового элемента и включённых преобразований.
+
+## Регистр имён JDK 17
+
+[NameCaseOracle](../../oracle/requestprocessor/NameCaseOracle.java) сопоставляет Locale.ROOT и en_US. Корпус содержит 2 224 128 lower/upper преобразований 1 112 064 допустимых скаляров, 12 490 составных имён и ещё 8 896 512 проверок контекста сигмы. Это проверки функции преобразования имени. [13 lower](../../testdata/greenplum/requestprocessor/case_lower_access.json) и [7 upper](../../testdata/greenplum/requestprocessor/case_upper_access.json) запросов отдельно подтверждают effective identity и политику Greenplum. Турецкая и литовская JVM-локали не поддержаны.
+
+Данные находятся в [name_case.json.gz](../../testdata/greenplum/requestprocessor/name_case.json.gz) и [name_sigma_words.gz](../../testdata/greenplum/requestprocessor/name_sigma_words.gz). [Основная Go-регрессия](../../internal/requestprocessor/name_case_test.go) и [контекст сигмы](../../internal/requestprocessor/name_sigma_test.go) используют те же входы. Изменение Unicode в Go само по себе не меняет эталон JDK 17.
+
+## Аргументы eval и статическая ошибка
+
+[Eval-arguments](../../testdata/greenplum/requestscripts/eval-arguments.json) содержит 41 исход Java с 38 совпавшими ответами, 2 install- и 1 runtime-диагностикой неизвестных ctx-методов. Источником служит первый аргумент после вычисления всех операндов слева направо. [Static-syntax](../../testdata/greenplum/requestscripts/static-syntax.json) содержит 19 исходов с 13 совпадениями и 6 явными границами. [Lifecycle](../../testdata/greenplum/requestscripts/syntax-lifecycle.json) проверяет 20 публичных ответов full/delta, инверсию шаблона, mask/filter и восстановление исправленного условия.
+
+[DirectEvalOracle](../../oracle/condition/DirectEvalOracle.java), [StaticConditionLifecycle](../../oracle/deltas/StaticConditionLifecycle.java) и [Go-регрессия](../../internal/policystore/static_condition_test.go) сравнивают настоящую оценку. [Инициализация контекста](../../internal/policyevaluator/script_eval_test.go) остаётся обязательной и для плохо сформированного статического условия. Нельзя заменить эту ветку безусловным false до обогащения.
+
+## Фактический результат шаблона и исходное ожидание
+
+Из 45 ожиданий неизменённого [RangerRequestExprResolverTest](../../oracle/pdp/src/RangerRequestExprResolverTest.java) 41 совпало с Rhino 1.9.1. Четыре отсутствующих свойства реально дают `undefined` вместо ожидаемого `""`. [Общие входы](../../testdata/apache/requestscripts/resolver.json) сохраняют оба значения. Go совпал с 45 фактическими результатами Java. Оригинальный тест не исправляется ради зелёного результата.
+
+[Statement completion](../../testdata/greenplum/requestscripts/outer-completion.json) даёт 40 наблюдений. Совпали 38 строк, ещё две границы относятся к идентичности Java NativeArray и объявлению var внутри direct eval. [Go-проверка](../../internal/policyevaluator/request_script_test.go) различает объявление внешней переменной, выражение со значением undefined и ошибку отдельного фрагмента. Отдельно четыре неизменённых метода [TestRangerValidityScheduleConditionEvaluator](../../oracle/pdp/src/TestRangerValidityScheduleConditionEvaluator.java) прошли в Java. [15 утверждений Go](../../internal/policyevaluator/validity_upstream_test.go) проверяют те же условия.
+
+## Nullable groups в скриптах
+
+[PrincipalMappingOracle.nullableGroupScripts](../../oracle/requestprocessor/PrincipalMappingOracle.java) и [TestNullableGroupScripts](../../internal/authz/principal_mapping_test.go) сравнивают 196 публичных исходов на [общем fixture](../../testdata/greenplum/requestprocessor/null_group_scripts.json). Этот набор учитывается отдельно от 103 identity-запросов. Проверены сырой набор групп, null/пустая строка, порядок строк с коллизиями, JSON-prelude, ленивые membership-проверки и ошибка сортировки JDK 17.
+
+Подготовка JSON может завершиться ошибкой до вызова скрипта. При ленивом вызове внутри `ctx.isInGroup` проверен перехват `e.name === 'JavaException'`. Этот корпус не подтверждает доступ к `.message` или `.javaException` пойманного исключения. При переносе сохранять место и порядок ошибки, прежний ctx.result и набор входных групп.

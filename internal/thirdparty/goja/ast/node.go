@@ -633,7 +633,10 @@ func (*ClassStaticBlock) _classElement() {}
 // ==== //
 
 type Program struct {
-	Body []Statement
+	// PreserveStatementResult selects Rhino's last executed expression statement
+	// as the script result, including expressions inside loops and finally blocks.
+	PreserveStatementResult bool
+	Body                    []Statement
 
 	DeclarationList []*VariableDeclaration
 

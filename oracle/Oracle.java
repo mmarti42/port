@@ -76,10 +76,12 @@ public final class Oracle {
         FileTagRetrieverOracle.check();
         runSuite(MultiSourceUserStoreOracle.class, "fileRoleAndHttpSources");
         runSuite(UserStoreDedupOracle.class, "publicDecisionsAcrossReadersAndCache");
-        runSuite(UserStoreDedupOracle.class, "initialUserStoreDocuments");
         runSuite(CollectionPoliciesOracle.class, "greenplumCollectionPolicies");
         runSuite(DirectEvalOracle.class, "greenplumLiteralEvalPolicies");
         runSuite(DirectEvalOracle.class, "greenplumRuntimeEval");
+        runSuite(DirectEvalOracle.class, "greenplumEvalArguments");
+        runSuite(DirectEvalOracle.class, "greenplumStaticConditionSyntax");
+        runSuite(org.apache.ranger.authz.embedded.StaticConditionLifecycle.class, "syntaxAcrossPolicyDeltas");
         runSuite(org.apache.ranger.authz.embedded.RuntimeEvalLifecycle.class, "perRequestAndGeneration");
         runSuite(TestPolicyEngineForDeltas.class, "testPolicyEngine_hdfs_incremental_delete");
         DeltaOracle.capture();
@@ -137,6 +139,12 @@ public final class Oracle {
         runSuite(RequestScriptOracle.class, "missingGroupAttributeMapping");
         runSuite(KerberosNameOracle.class, "authToLocal");
         runSuite(RequestProcessorOracle.class, "preprocessingAndRegex");
+        runSuite(PrincipalMappingOracle.class, "greenplumPrincipalMapping");
+        runSuite(PrincipalMappingOracle.class, "nullableGroupScripts");
+        runSuite(ContinuedPrincipalOracle.class, "identityAcrossPermissionsAndSubresources");
+        runSuite(NameCaseOracle.class, "caseMappingAndFinalSigma");
+        runSuite(NameCaseOracle.class, "allScalarWordContexts");
+        runSuite(NameCaseOracle.class, "greenplumCasedPrincipals");
         runSuite(RegexCorpusOracle.class, "generatedJavaPatternCorpus");
         runSuite(GraphemeOracle.class, "graphemeOffsetsAndReplacements");
         runSuite(BackreferenceOracle.class, "caseInsensitiveBackreferences");

@@ -62,3 +62,8 @@ func TestGreenplumLookbehindPrincipals(t *testing.T) {
 func TestGreenplumRecoveredSurrogatePrincipals(t *testing.T) {
 	checkMappedPrincipals(t, "surrogate_access.json")
 }
+
+func TestGreenplumCasedPrincipals(t *testing.T) {
+	checkMappedPrincipals(t, "case_lower_access.json")
+	checkMappedPrincipals(t, "case_upper_access.json")
+}

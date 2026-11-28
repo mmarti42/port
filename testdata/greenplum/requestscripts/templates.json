@@ -16,5 +16,14 @@
   {"method":"eval native closure","profile":"attributes","template":"${{var n=2;function f(n){return eval('n*5');}f(3)}}/${{n}}","expected":"15/2"},
   {"method":"runtime eval refers to caller local named by request action","profile":"attributes","template":"${{var query=7;eval(String(ctx.getAction()))}}","expected":"7"},
   {"method":"runtime eval modifies shared template local","profile":"attributes","template":"${{var query=2;query}}/${{eval(String(ctx.getAction())+'+=3')}}/${{query}}","expected":"2/5/5"},
-  {"method":"runtime eval function sees its own argument","profile":"attributes","template":"${{function f(query){return eval(String(ctx.getAction()));} f(17)}}","expected":"17"}
+  {"method":"runtime eval function sees its own argument","profile":"attributes","template":"${{function f(query){return eval(String(ctx.getAction()));} f(17)}}","expected":"17"},
+  {"method":"literal eval after shared template mutations","profile":"attributes","template":"${{var n=1;n}}/${{eval('n*2',n+=2,n+=1)}}/${{n}}","expected":"1/8/4"},
+  {"method":"runtime eval after template argument assignment","profile":"attributes","template":"${{var query=1;eval(String(ctx.getAction()),query=8)}}/${{query}}","expected":"8/8"},
+  {"method":"later template string is never recompiled","profile":"attributes","template":"${{eval(12,'bad JavaScript {')}}","expected":"12"},
+  {"method":"malformed fragment is an empty replacement","profile":"attributes","template":"before${{var n = ;}}after","expected":"beforeafter"},
+  {"method":"neighboring scopes survive a syntax error","profile":"attributes","template":"${{var n=1;n}}/${{ctx.setResult(true);var broken=;}}/${{n+1}}","expected":"1//2"},
+  {"method":"argument spread in fragment","profile":"attributes","template":"${{eval(...[])}}","expected":""},
+  {"method":"a failed fragment leaves the existing result","profile":"attributes","template":"${{ctx.setResult(true);1}}-${{ctx.setResult(false);var n=;}}-${{ctx.getResult()}}","expected":"1--true"},
+  {"method":"spread fragment cannot mutate a shared lexical binding","profile":"attributes","template":"${{var n=1;n}}/${{n=9;Math.max(...[1])}}/${{eval('n')}}","expected":"1//1"},
+  {"method":"missing RHS of shared variable assignment","profile":"attributes","template":"${{var n=2;n}}/${{n+=;}}/${{n}}","expected":"2//2"}
 ]

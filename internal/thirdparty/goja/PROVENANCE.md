@@ -18,7 +18,15 @@ attaches this metadata itself. A host can install an additional resolver for
 an annotated call whose input arrives at runtime. The resolver checks that
 caller's lexical bindings, passes its AST to the same native Goja compiler,
 and can inspect the resulting value before it reaches the calling program.
+The checked instruction retains the call's argument count. Goja evaluates
+each operand in order and uses the first value as the input to direct eval.
 The resolver runs only when the runtime's eval guard is installed.
+
+Ranger scripts opt in to Rhino's script completion semantics through the
+validated program AST. The compiler records the result of each executed
+expression statement, including statements inside finally blocks. An empty
+branch keeps the prior result. Functions retain Goja's normal return semantics.
+The outer Ranger script begins with the null result of Ranger's safety preamble.
 
 `upstream.sha256` lists every copied file before patching. To reproduce the
 comparison offline, run `sh scripts/verify-goja.sh /path/to/goja-module`

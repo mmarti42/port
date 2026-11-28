@@ -1,0 +1,110 @@
+[
+  {
+    "method": "testBothStartAndEndTime",
+    "schedules": [
+      {
+        "startTime": "2024/01/12 00:00:00",
+        "endTime": "2024/01/13 00:00:00"
+      }
+    ],
+    "cases": [
+      {
+        "at": "2024-01-11T09:00:00Z",
+        "match": false
+      },
+      {
+        "at": "2024-01-12T09:00:00Z",
+        "match": true
+      },
+      {
+        "at": "2024-01-13T09:00:00Z",
+        "match": false
+      }
+    ]
+  },
+  {
+    "method": "testOnlyStartTime",
+    "schedules": [
+      {
+        "startTime": "2024/01/12 00:00:00"
+      }
+    ],
+    "cases": [
+      {
+        "at": "2024-01-11T09:00:00Z",
+        "match": false
+      },
+      {
+        "at": "2024-01-12T09:00:00Z",
+        "match": true
+      },
+      {
+        "at": "2024-01-13T09:00:00Z",
+        "match": true
+      }
+    ]
+  },
+  {
+    "method": "testOnlyEndTime",
+    "schedules": [
+      {
+        "endTime": "2024/01/13 00:00:00"
+      }
+    ],
+    "cases": [
+      {
+        "at": "2024-01-11T09:00:00Z",
+        "match": true
+      },
+      {
+        "at": "2024-01-12T09:00:00Z",
+        "match": true
+      },
+      {
+        "at": "2024-01-13T09:00:00Z",
+        "match": false
+      }
+    ]
+  },
+  {
+    "method": "testMultipleSchedules",
+    "schedules": [
+      {
+        "endTime": "2024/01/01 00:00:00"
+      },
+      {
+        "startTime": "2024/04/01 00:00:00"
+      },
+      {
+        "startTime": "2024/02/01 00:00:00",
+        "endTime": "2024/02/15 00:00:00"
+      }
+    ],
+    "cases": [
+      {
+        "at": "2023-12-31T09:00:00Z",
+        "match": true
+      },
+      {
+        "at": "2024-04-01T09:00:00Z",
+        "match": true
+      },
+      {
+        "at": "2024-02-01T09:00:00Z",
+        "match": true
+      },
+      {
+        "at": "2024-02-14T09:00:00Z",
+        "match": true
+      },
+      {
+        "at": "2024-01-01T09:00:00Z",
+        "match": false
+      },
+      {
+        "at": "2024-03-31T09:00:00Z",
+        "match": false
+      }
+    ]
+  }
+]

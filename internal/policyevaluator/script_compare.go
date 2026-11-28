@@ -20,12 +20,13 @@ const localReceiverBinding = "\x00RangerLocalReceiver"
 // reference in both cases. Adapt only loose comparison AST nodes, preserving
 // evaluation order and avoiding edits inside strings, comments and regexps.
 func compileHostComparisons(name, source string) (*goja.Program, error) {
-	if !strings.Contains(source, "==") && !strings.Contains(source, "!=") && !strings.Contains(source, "this") {
-		return goja.Compile(name, source, false)
-	}
 	program, err := parser.ParseFile(nil, name, source, 0, parser.WithDisableSourceMaps)
 	if err != nil {
 		return nil, err
+	}
+	if !strings.Contains(source, "==") && !strings.Contains(source, "!=") && !strings.Contains(source, "this") {
+		program.PreserveStatementResult = true
+		return goja.CompileAST(program, false)
 	}
 	return compileRangerAST(program)
 }
@@ -37,6 +38,7 @@ func compileRangerAST(program *ast.Program) (*goja.Program, error) {
 }
 
 func prepareRangerAST(program *ast.Program) {
+	program.PreserveStatementResult = true
 	seen := map[ast.Node]bool{}
 	var visit func(reflect.Value)
 	visit = func(v reflect.Value) {
@@ -55,6 +57,9 @@ func prepareRangerAST(program *ast.Program) {
 			}
 			if v.Kind() == reflect.Pointer {
 				if node, ok := v.Interface().(ast.Node); ok {
+					if script, ok := node.(*ast.Program); ok {
+						script.PreserveStatementResult = true
+					}
 					if seen[node] {
 						return
 					}

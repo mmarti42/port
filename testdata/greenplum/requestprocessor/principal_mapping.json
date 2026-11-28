@@ -1,0 +1,280 @@
+{
+  "service": {
+    "serviceName": "gpdb_dev", "policyVersion": 1,
+    "serviceDef": {"name":"greenplum","resources":[{"itemId":1,"name":"database","type":"string","level":1,"isValidLeaf":true,"mandatory":true}],"accessTypes":[{"itemId":1,"name":"select"},{"itemId":2,"name":"update"}],"contextEnrichers":[{"itemId":1,"name":"users","enricher":"org.apache.ranger.plugin.contextenricher.RangerUserStoreEnricher","enricherOptions":{"userStoreRetrieverClassName":"org.apache.ranger.plugin.contextenricher.RangerAdminUserStoreRetriever"}}]},
+    "policies": [
+      {"id":291000,"version":9,"name":"z","resources":{"database":{"values":["z"]}},"policyItems":[{"users":["z"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291001,"version":9,"name":"a","resources":{"database":{"values":["a"]}},"policyItems":[{"users":["a"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291002,"version":9,"name":"aa","resources":{"database":{"values":["aa"]}},"policyItems":[{"users":["Aa"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291003,"version":9,"name":"bb","resources":{"database":{"values":["bb"]}},"policyItems":[{"users":["BB"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291004,"version":9,"name":"alias","resources":{"database":{"values":["alias"]}},"policyItems":[{"users":["alias"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291005,"version":9,"name":"literal","resources":{"database":{"values":["literal"]}},"policyItems":[{"users":["raw@example.test"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291006,"version":9,"name":"shared","resources":{"database":{"values":["shared"]}},"policyItems":[{"users":["shared"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291007,"version":9,"name":"nbsp","resources":{"database":{"values":["nbsp"]}},"policyItems":[{"users":[" "],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291008,"version":9,"name":"blank","resources":{"database":{"values":["blank"]}},"policyItems":[{"users":["blank"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291009,"version":9,"name":"upper","resources":{"database":{"values":["upper"]}},"policyItems":[{"users":["STRASSE"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291010,"version":9,"name":"unknown","resources":{"database":{"values":["unknown"]}},"policyItems":[{"users":["outsider"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291011,"version":9,"name":"raw","resources":{"database":{"values":["raw"]}},"policyItems":[{"users":["MAIL_ALIAS@EXAMPLE.TEST"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291012,"version":9,"name":"local","resources":{"database":{"values":["local"]}},"policyItems":[{"users":["local"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291013,"version":9,"name":"requestgroup","resources":{"database":{"values":["requestgroup"]}},"policyItems":[{"groups":["request-team"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291014,"version":9,"name":"storedgroup","resources":{"database":{"values":["storedgroup"]}},"policyItems":[{"groups":["stored-team"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291015,"version":9,"name":"rawgroup","resources":{"database":{"values":["rawgroup"]}},"policyItems":[{"groups":["DB_REQUEST-TEAM"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291016,"version":9,"name":"mappedrole","resources":{"database":{"values":["mappedrole"]}},"policyItems":[{"roles":["read-role"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291017,"version":9,"name":"blankgroup","resources":{"database":{"values":["blankgroup"]}},"policyItems":[{"groups":[""],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]},
+      {"id":291018,"version":9,"name":"blankrole","resources":{"database":{"values":["blankrole"]}},"policyItems":[{"roles":["blank-role"],"accesses":[{"type":"select","isAllowed":true},{"type":"update","isAllowed":true}]}]}
+    ]
+  },
+  "roles": {"serviceName":"gpdb_dev","roleVersion":1,"rangerRoles":[{"name":"read-role","groups":[{"name":"stored-team"}]},{"name":"blank-role","groups":[{"name":""}]}]},
+  "stores": {
+    "za": {"userStoreVersion":7,"userAttrMapping":{"z":{"_emailAddress":"shared@example.test"},"a":{"_emailAddress":"shared@example.test"}},"userGroupMapping":{},"groupAttrMapping":{}},
+    "az": {"userStoreVersion":7,"userAttrMapping":{"a":{"_emailAddress":"shared@example.test"},"z":{"_emailAddress":"shared@example.test"}},"userGroupMapping":{},"groupAttrMapping":{}},
+    "aabb": {"userStoreVersion":7,"userAttrMapping":{"Aa":{"_emailAddress":"shared@example.test"},"BB":{"_emailAddress":"shared@example.test"}},"userGroupMapping":{},"groupAttrMapping":{}},
+    "bbaa": {"userStoreVersion":7,"userAttrMapping":{"BB":{"_emailAddress":"shared@example.test"},"Aa":{"_emailAddress":"shared@example.test"}},"userGroupMapping":{},"groupAttrMapping":{}},
+    "common": {"userStoreVersion":7,"userAttrMapping":{"alias":{"_emailAddress":"alias@example.test"},"local":{"_emailAddress":"mail_alias@example.test"}," ":{"_emailAddress":"nbsp@example.test"}," ":{"_emailAddress":"blank@example.test"}},"userGroupMapping":{"local":["stored-team"],"alias":["stored-team"]},"groupAttrMapping":{}}
+  },
+  "profiles": [
+    {
+      "name": "za dedup true", "store": "za",
+      "options": {"ConvertEmailToUsername":true,"DisableUserStoreStringDedup":false},
+      "serviceConfig": {},
+      "tests": [
+        {"user":"shared@example.test","database":"z","policyId":291000},
+        {"user":"shared@example.test","database":"a","policyId":-1},
+        {"user":"shared@unknown.test","database":"shared","policyId":291006}
+      ]
+    },
+    {
+      "name": "za dedup false", "store": "za",
+      "options": {"ConvertEmailToUsername":true,"DisableUserStoreStringDedup":true},
+      "serviceConfig": {},
+      "tests": [
+        {"user":"shared@example.test","database":"z","policyId":-1},
+        {"user":"shared@example.test","database":"a","policyId":291001},
+        {"user":"shared@unknown.test","database":"shared","policyId":291006}
+      ]
+    },
+    {
+      "name": "az dedup true", "store": "az",
+      "options": {"ConvertEmailToUsername":true,"DisableUserStoreStringDedup":false},
+      "serviceConfig": {},
+      "tests": [
+        {"user":"shared@example.test","database":"a","policyId":-1},
+        {"user":"shared@example.test","database":"z","policyId":291000},
+        {"user":"shared@unknown.test","database":"shared","policyId":291006}
+      ]
+    },
+    {
+      "name": "az dedup false", "store": "az",
+      "options": {"ConvertEmailToUsername":true,"DisableUserStoreStringDedup":true},
+      "serviceConfig": {},
+      "tests": [
+        {"user":"shared@example.test","database":"a","policyId":-1},
+        {"user":"shared@example.test","database":"z","policyId":291000},
+        {"user":"shared@unknown.test","database":"shared","policyId":291006}
+      ]
+    },
+    {
+      "name": "aabb dedup true", "store": "aabb",
+      "options": {"ConvertEmailToUsername":true,"DisableUserStoreStringDedup":false},
+      "serviceConfig": {},
+      "tests": [
+        {"user":"shared@example.test","database":"aa","policyId":-1},
+        {"user":"shared@example.test","database":"bb","policyId":291003},
+        {"user":"shared@unknown.test","database":"shared","policyId":291006}
+      ]
+    },
+    {
+      "name": "aabb dedup false", "store": "aabb",
+      "options": {"ConvertEmailToUsername":true,"DisableUserStoreStringDedup":true},
+      "serviceConfig": {},
+      "tests": [
+        {"user":"shared@example.test","database":"aa","policyId":-1},
+        {"user":"shared@example.test","database":"bb","policyId":291003},
+        {"user":"shared@unknown.test","database":"shared","policyId":291006}
+      ]
+    },
+    {
+      "name": "bbaa dedup true", "store": "bbaa",
+      "options": {"ConvertEmailToUsername":true,"DisableUserStoreStringDedup":false},
+      "serviceConfig": {},
+      "tests": [
+        {"user":"shared@example.test","database":"bb","policyId":-1},
+        {"user":"shared@example.test","database":"aa","policyId":291002},
+        {"user":"shared@unknown.test","database":"shared","policyId":291006}
+      ]
+    },
+    {
+      "name": "bbaa dedup false", "store": "bbaa",
+      "options": {"ConvertEmailToUsername":true,"DisableUserStoreStringDedup":true},
+      "serviceConfig": {},
+      "tests": [
+        {"user":"shared@example.test","database":"bb","policyId":-1},
+        {"user":"shared@example.test","database":"aa","policyId":291002},
+        {"user":"shared@unknown.test","database":"shared","policyId":291006}
+      ]
+    },
+    {
+      "name": "email only", "store": "common",
+      "options": {"ConvertEmailToUsername":true},
+      "serviceConfig": {},
+      "tests": [
+        {"user":"alias@example.test","database":"alias","policyId":291004},
+        {"user":"ALIAS@example.test","database":"alias","policyId":-1},
+        {"user":"alias@unregistered@domain","database":"alias","policyId":291004},
+        {"user":"@alias","database":"alias","policyId":-1},
+        {"user":"nbsp@example.test","database":"nbsp","policyId":291007},
+        {"user":"blank@example.test","database":"blank","policyId":291008},
+        {"user":"outsider","database":"unknown","policyId":291010}
+      ]
+    },
+    {
+      "name": "properties disabled", "store": "common",
+      "options": {"UseOnlyRangerGroups":true},
+      "serviceConfig": {"ranger.plugins.conf.ldap.username.caseconversion":"lower","ranger.plugins.conf.ldap.groupname.caseconversion":"upper"},
+      "tests": [
+        {"user":"raw@example.test","database":"literal","policyId":291005},
+        {"user":"alias@example.test","database":"alias","policyId":-1},
+        {"user":"MAIL_ALIAS@EXAMPLE.TEST","database":"raw","policyId":291011},
+        {"user":"alias","database":"requestgroup","policyId":291013,"groups":["request-team"]},
+        {"user":"alias","database":"storedgroup","policyId":-1},
+        {"user":"alias","database":"rawgroup","policyId":291015,"groups":["DB_REQUEST-TEAM"]}
+      ]
+    },
+    {
+      "name": "email groups and role replace", "store": "common",
+      "options": {"NameTransformation":true,"ConvertEmailToUsername":true,"UseRangerGroups":true,"UseOnlyRangerGroups":true},
+      "serviceConfig": {"ranger.plugins.conf.ldap.username.caseconversion":"lower","ranger.plugins.conf.ldap.groupname.caseconversion":"lower","ranger.plugins.conf.mapping.groupname.handler":"org.apache.ranger.ugsyncutil.transform.RegEx","ranger.plugins.conf.mapping.groupname.regex":"s/^db_//","ranger.plugins.conf.mapping.regex.separator":"/"},
+      "tests": [
+        {"user":"MAIL_ALIAS@EXAMPLE.TEST","database":"local","policyId":291012,"groups":["DB_REQUEST-TEAM","db_request-team"]},
+        {"user":"MAIL_ALIAS@EXAMPLE.TEST","database":"storedgroup","policyId":291014,"groups":["DB_REQUEST-TEAM","db_request-team"]},
+        {"user":"MAIL_ALIAS@EXAMPLE.TEST","database":"requestgroup","policyId":-1,"groups":["DB_REQUEST-TEAM","db_request-team"]},
+        {"user":"MAIL_ALIAS@EXAMPLE.TEST","database":"rawgroup","policyId":-1,"groups":["DB_REQUEST-TEAM","db_request-team"]},
+        {"user":"MAIL_ALIAS@EXAMPLE.TEST","database":"mappedrole","policyId":291016,"groups":["DB_REQUEST-TEAM","db_request-team"]},
+        {"user":"outsider","database":"requestgroup","policyId":-1,"groups":["DB_REQUEST-TEAM","db_request-team"]},
+        {"user":"outsider","database":"storedgroup","policyId":-1,"groups":["DB_REQUEST-TEAM","db_request-team"]},
+        {"user":"alias@example.test","database":"storedgroup","policyId":291014},
+        {"user":"outsider","database":"requestgroup","policyId":-1}
+      ]
+    },
+    {
+      "name": "email groups and role merge", "store": "common",
+      "options": {"NameTransformation":true,"ConvertEmailToUsername":true,"UseRangerGroups":true,"UseOnlyRangerGroups":false},
+      "serviceConfig": {"ranger.plugins.conf.ldap.username.caseconversion":"lower","ranger.plugins.conf.ldap.groupname.caseconversion":"lower","ranger.plugins.conf.mapping.groupname.handler":"org.apache.ranger.ugsyncutil.transform.RegEx","ranger.plugins.conf.mapping.groupname.regex":"s/^db_//","ranger.plugins.conf.mapping.regex.separator":"/"},
+      "tests": [
+        {"user":"MAIL_ALIAS@EXAMPLE.TEST","database":"local","policyId":291012,"groups":["DB_REQUEST-TEAM","db_request-team"]},
+        {"user":"MAIL_ALIAS@EXAMPLE.TEST","database":"storedgroup","policyId":291014,"groups":["DB_REQUEST-TEAM","db_request-team"]},
+        {"user":"MAIL_ALIAS@EXAMPLE.TEST","database":"requestgroup","policyId":291013,"groups":["DB_REQUEST-TEAM","db_request-team"]},
+        {"user":"MAIL_ALIAS@EXAMPLE.TEST","database":"rawgroup","policyId":-1,"groups":["DB_REQUEST-TEAM","db_request-team"]},
+        {"user":"MAIL_ALIAS@EXAMPLE.TEST","database":"mappedrole","policyId":291016,"groups":["DB_REQUEST-TEAM","db_request-team"]},
+        {"user":"outsider","database":"requestgroup","policyId":291013,"groups":["DB_REQUEST-TEAM","db_request-team"]},
+        {"user":"outsider","database":"storedgroup","policyId":-1,"groups":["DB_REQUEST-TEAM","db_request-team"]},
+        {"user":"alias@example.test","database":"storedgroup","policyId":291014},
+        {"user":"outsider","database":"requestgroup","policyId":-1}
+      ]
+    },
+    {
+      "name": "group case without mapper", "store": "common",
+      "options": {"NameTransformation":true},
+      "serviceConfig": {"ranger.plugins.conf.ldap.username.caseconversion":"upper","ranger.plugins.conf.ldap.groupname.caseconversion":"lower"},
+      "tests": [
+        {"user":"straße","database":"upper","policyId":291009},
+        {"user":"straße","database":"upper","policyId":291009,"groups":[]},
+        {"user":"straße","groups":["REQUEST"],"database":"upper","error":true},
+        {"user":"straße","database":"upper","policyId":291009,"groups":[null]},
+        {"user":"straße","database":"upper","policyId":291009,"groups":[null,null]},
+        {"user":"straße","groups":[""],"database":"upper","error":true},
+        {"user":"straße","groups":[null,""],"database":"upper","error":true},
+        {"user":"straße","groups":[null,"REQUEST"],"database":"upper","error":true}
+      ]
+    },
+    {
+      "name": "other case mode", "store": "common",
+      "options": {"NameTransformation":true},
+      "serviceConfig": {"ranger.plugins.conf.ldap.username.caseconversion":"lower ","ranger.plugins.conf.ldap.groupname.caseconversion":"unsupported"},
+      "tests": [
+        {"user":"MAIL_ALIAS@EXAMPLE.TEST","database":"raw","policyId":291011,"groups":["REQUEST"]}
+      ]
+    },
+    {
+      "name": "null and empty with mapper input", "store": "common",
+      "options": {"NameTransformation":true,"UseRangerGroups":false,"UseOnlyRangerGroups":false},
+      "serviceConfig": {"ranger.plugins.conf.mapping.groupname.handler":"org.apache.ranger.ugsyncutil.transform.RegEx","ranger.plugins.conf.mapping.groupname.regex":"s~^$~request-team~","ranger.plugins.conf.mapping.regex.separator":"~"},
+      "tests": [
+        {"user":"alias","database":"requestgroup","policyId":-1,"groups":[null]},
+        {"user":"alias","database":"requestgroup","policyId":291013,"groups":[""]},
+        {"user":"alias","database":"requestgroup","policyId":291013,"groups":["",null]},
+        {"user":"alias","database":"requestgroup","policyId":291013,"groups":[null,""]},
+        {"user":"alias","database":"requestgroup","policyId":291013,"groups":[null,"request-team"]},
+        {"user":"alias","database":"storedgroup","policyId":-1,"groups":[null]}
+      ]
+    },
+    {
+      "name": "null and empty without mapper input", "store": "common",
+      "options": {"UseRangerGroups":false,"UseOnlyRangerGroups":false},
+      "serviceConfig": {},
+      "tests": [
+        {"user":"alias","database":"blankgroup","policyId":-1,"groups":[null]},
+        {"user":"alias","database":"blankgroup","policyId":291017,"groups":[""]},
+        {"user":"alias","database":"blankgroup","policyId":291017,"groups":[null,""]},
+        {"user":"alias","database":"blankrole","policyId":-1,"groups":[null]},
+        {"user":"alias","database":"blankrole","policyId":-1,"groups":[""]},
+        {"user":"alias","database":"blankrole","policyId":-1,"groups":[null,""]},
+        {"user":"alias","database":"storedgroup","policyId":-1,"groups":[null]}
+      ]
+    },
+    {
+      "name": "null and empty with mapper union", "store": "common",
+      "options": {"NameTransformation":true,"UseRangerGroups":true,"UseOnlyRangerGroups":false},
+      "serviceConfig": {"ranger.plugins.conf.mapping.groupname.handler":"org.apache.ranger.ugsyncutil.transform.RegEx","ranger.plugins.conf.mapping.groupname.regex":"s~^$~request-team~","ranger.plugins.conf.mapping.regex.separator":"~"},
+      "tests": [
+        {"user":"alias","database":"requestgroup","policyId":-1,"groups":[null]},
+        {"user":"alias","database":"requestgroup","policyId":291013,"groups":[""]},
+        {"user":"alias","database":"requestgroup","policyId":291013,"groups":["",null]},
+        {"user":"alias","database":"requestgroup","policyId":291013,"groups":[null,""]},
+        {"user":"alias","database":"requestgroup","policyId":291013,"groups":[null,"request-team"]},
+        {"user":"alias","database":"storedgroup","policyId":291014,"groups":[null]}
+      ]
+    },
+    {
+      "name": "null and empty without mapper union", "store": "common",
+      "options": {"UseRangerGroups":true,"UseOnlyRangerGroups":false},
+      "serviceConfig": {},
+      "tests": [
+        {"user":"alias","database":"blankgroup","policyId":-1,"groups":[null]},
+        {"user":"alias","database":"blankgroup","policyId":291017,"groups":[""]},
+        {"user":"alias","database":"blankgroup","policyId":291017,"groups":[null,""]},
+        {"user":"alias","database":"blankrole","policyId":-1,"groups":[null]},
+        {"user":"alias","database":"blankrole","policyId":-1,"groups":[""]},
+        {"user":"alias","database":"blankrole","policyId":-1,"groups":[null,""]},
+        {"user":"alias","database":"storedgroup","policyId":291014,"groups":[null]}
+      ]
+    },
+    {
+      "name": "null and empty with mapper replace", "store": "common",
+      "options": {"NameTransformation":true,"UseRangerGroups":true,"UseOnlyRangerGroups":true},
+      "serviceConfig": {"ranger.plugins.conf.mapping.groupname.handler":"org.apache.ranger.ugsyncutil.transform.RegEx","ranger.plugins.conf.mapping.groupname.regex":"s~^$~request-team~","ranger.plugins.conf.mapping.regex.separator":"~"},
+      "tests": [
+        {"user":"alias","database":"requestgroup","policyId":-1,"groups":[null]},
+        {"user":"alias","database":"requestgroup","policyId":-1,"groups":[""]},
+        {"user":"alias","database":"requestgroup","policyId":-1,"groups":["",null]},
+        {"user":"alias","database":"requestgroup","policyId":-1,"groups":[null,""]},
+        {"user":"alias","database":"requestgroup","policyId":-1,"groups":[null,"request-team"]},
+        {"user":"alias","database":"storedgroup","policyId":291014,"groups":[null]}
+      ]
+    },
+    {
+      "name": "null and empty without mapper replace", "store": "common",
+      "options": {"UseRangerGroups":true,"UseOnlyRangerGroups":true},
+      "serviceConfig": {},
+      "tests": [
+        {"user":"alias","database":"blankgroup","policyId":-1,"groups":[null]},
+        {"user":"alias","database":"blankgroup","policyId":-1,"groups":[""]},
+        {"user":"alias","database":"blankgroup","policyId":-1,"groups":[null,""]},
+        {"user":"alias","database":"blankrole","policyId":-1,"groups":[null]},
+        {"user":"alias","database":"blankrole","policyId":-1,"groups":[""]},
+        {"user":"alias","database":"blankrole","policyId":-1,"groups":[null,""]},
+        {"user":"alias","database":"storedgroup","policyId":291014,"groups":[null]}
+      ]
+    }
+  ]
+}
