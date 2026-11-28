@@ -1,0 +1,90 @@
+{
+  "date": "2026-11-28",
+  "documentationBaseCommit": "be506a618109b0b7cb4020aff055b5464c5bc41f",
+  "sourceTree": "8959ba204d5bcfb3bd2df0f6cda6cef510599e04",
+  "execution": "Docker on a copy of the exact archived source tree with the documentation overlay",
+  "roles": {
+    "java": "oracle/deltas/RoleBootstrapOracle.java",
+    "go": "internal/policystore/role_bootstrap_test.go",
+    "sourceForms": [
+      "missing",
+      "null",
+      "object",
+      "empty",
+      "assigned",
+      "nameless"
+    ],
+    "aclExpansionModes": 2,
+    "http": "internal/refresher/initial_roles_test.go",
+    "httpBehavior": "cold 304 leaves membership empty; accepted version 4 survives 304 and 403 errors; held View and cache retain their generation"
+  },
+  "localAdminObservation": {
+    "service": "gpdb_dev",
+    "firstRequest": "lastKnownRoleVersion=-1",
+    "firstResponse": "HTTP 200, roleVersion=1, rangerRoles empty",
+    "repeatRequest": "lastKnownRoleVersion=1",
+    "repeatResponse": "HTTP 304, zero response bytes",
+    "scope": "observed on the local test Ranger Admin, not an assumption about every service"
+  },
+  "lookbehind": {
+    "mainCases": 315056,
+    "mainMatches": 313751,
+    "mainDiagnostics": 1305,
+    "focusedCases": 24624,
+    "focusedMatches": 23944,
+    "includedJavaSyntaxErrors": 6080,
+    "unpairedSubstitutionDiagnostics": 72,
+    "widthDiagnostics": 608,
+    "greenplumAccessCases": 15
+  },
+  "runtimeEval": {
+    "runtimeCases": 55,
+    "runtimeMatches": 39,
+    "runtimeInstallDiagnostics": 3,
+    "runtimeRequestDiagnostics": 13,
+    "lifecycleCases": 25,
+    "lifecycleMatches": 21,
+    "lifecycleDiagnostics": 4,
+    "previousLiteralCases": 62,
+    "previousLiteralMatches": 44,
+    "previousLiteralInstallDiagnostics": 16,
+    "previousLiteralRequestDiagnostics": 2,
+    "additionalTemplateChecks": 3
+  },
+  "historicalRecords": "verification-83e522a.json remains unchanged and records the earlier literal-only and canonical-class source tree",
+  "documentationChecks": [
+    {
+      "command": "Java JUnit RoleBootstrapOracle using pinned EmbeddedResourcePolicySource and RangerEmbeddedAuthorizer",
+      "result": "PASS on exact source tree 8959ba2"
+    },
+    {
+      "command": "go test ./internal/policystore -run 'TestEmbeddedRoleBootstrap|TestGreenplumLookbehindPrincipals|TestGreenplumLiteralEval|TestGreenplumRuntimeEval|TestRuntimeEvalGeneration' -count=1",
+      "result": "PASS; includes all 15 lookbehind policy inputs"
+    },
+    {
+      "command": "go test ./internal/refresher -run TestFirstRoleReplyNotModified -count=1",
+      "result": "PASS; cold 304, accepted role version 4, repeated 304, forbidden response, held View and cache"
+    },
+    {
+      "command": "go test ./internal/requestprocessor -run 'TestJavaLookbehind|TestLookbehindRunnerOptIn|TestLookbehindUTF16SearchAndSubstitution|TestGeneratedJavaPatternCorpus' -count=1",
+      "result": "PASS"
+    },
+    {
+      "command": "documented roles-direct, roles-member and roles-assigned check-access examples",
+      "result": "ALLOW 7602/3 without roles; DENY -1/null without membership; ALLOW 7601/2 with employee membership"
+    },
+    {
+      "command": "documented runtime-eval allow and deny check-access examples",
+      "result": "ALLOW 3001/2 for staff check; DENY -1/null for absent group"
+    },
+    {
+      "command": "Docker documentation link checker -http",
+      "result": "11 Markdown files, 207 links, 7 external HTTP 200 targets, zero failures after retry of transient GitHub TLS handshake timeouts"
+    }
+  ],
+  "previousDocumentationSourceTree": "6bbc201bf9e3a0d9ab3b98d19d59120dab6a7fdb",
+  "previousSourceChecks": [
+    "Go tests PASS",
+    "vet PASS"
+  ]
+}

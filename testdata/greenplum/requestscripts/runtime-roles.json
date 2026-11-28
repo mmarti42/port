@@ -1,0 +1,1 @@
+{"serviceName":"gpdb_dev","roleVersion":1,"rangerRoles":[{"name":"reader_role","users":[{"name":"alice"}]}]}

@@ -1,0 +1,168 @@
+package requestprocessor
+
+import (
+	"fmt"
+	"math"
+	"strconv"
+	"strings"
+)
+
+type lookWidth struct {
+	min, max, checkedPeak                            int64
+	singleChar                                       bool
+	group, nondeterministic, broad, invalid, unknown bool
+}
+
+func (atom patternAtom) lookWidth() lookWidth {
+	if atom.literal != nil {
+		return lookWidth{min: 1, max: 1, singleChar: true, broad: *atom.literal > 0xffff}
+	}
+	if atom.isSet {
+		return lookWidth{min: 1, max: 1, singleChar: true, broad: len(atom.set) > 0 && (atom.set[len(atom.set)-1].hi > 0xffff || len(intersect(atom.set, span(0xd800, 0xdfff))) > 0)}
+	}
+	return atom.width
+}
+func (a lookWidth) concat(b lookWidth) lookWidth {
+	if b.checkedPeak > 0 {
+		// Curly and GroupCurly reject signed overflow against the preceding
+		// maximum. Ordinary character-greedy nodes instead add with int wrap.
+		if a.max > math.MaxInt32 {
+			a.unknown = true
+		} else if b.checkedPeak > math.MaxInt32-a.max {
+			a.invalid = true
+		}
+		a.checkedPeak = max(a.checkedPeak, a.max+b.checkedPeak)
+	}
+	a.singleChar = false
+	a.min += b.min
+	a.max += b.max
+	a.invalid = a.invalid || b.invalid
+	a.unknown = a.unknown || b.unknown
+	a.broad = a.broad || b.broad
+	a.nondeterministic = a.nondeterministic || b.nondeterministic
+	if a.min > math.MaxInt32 {
+		a.unknown = true
+		a.min = math.MaxInt32
+	}
+
+	return a
+}
+func (a lookWidth) alternate(b lookWidth) lookWidth {
+	return lookWidth{checkedPeak: max(a.checkedPeak, b.checkedPeak), min: min(a.min, b.min), max: max(a.max, b.max), invalid: a.invalid || b.invalid, unknown: a.unknown || b.unknown, broad: a.broad || b.broad, nondeterministic: true}
+}
+func (a lookWidth) repeat(q string, possessive bool) lookWidth {
+	if q == "" {
+		return a
+	}
+	lazy := len(q) > 1 && strings.HasSuffix(q, "?")
+	if lazy {
+		q = q[:len(q)-1]
+	}
+	var lo, hi int64
+	switch q {
+	case "?":
+		hi = 1
+	case "*":
+		hi = math.MaxInt32
+	case "+":
+		lo, hi = 1, math.MaxInt32
+	default:
+		pair := strings.Split(strings.Trim(q, "{}"), ",")
+		lo, _ = strconv.ParseInt(pair[0], 10, 32)
+		hi = lo
+		if len(pair) == 2 {
+			if pair[1] == "" {
+				hi = math.MaxInt32
+			} else {
+				hi, _ = strconv.ParseInt(pair[1], 10, 32)
+			}
+		}
+	}
+	// JDK compiles a repeated nondeterministic group into Loop. Loop.study
+	// invalidates a lookbehind, even with a fixed written bound such as {1}.
+	if a.group && a.nondeterministic && !possessive && q != "?" {
+		a.invalid = true
+	}
+	if hi > 0 && a.max > math.MaxInt64/hi {
+		a.unknown = true
+		return a
+	}
+	newMin, newMax := a.min*lo, a.max*hi
+	optimizedCharGreedy := a.singleChar && !lazy && !possessive && (q == "+" || q == "*" || q == "{0,}" || q == "{1,}")
+	if q != "?" && !optimizedCharGreedy {
+		a.checkedPeak = newMax
+		if int32(newMax) < 0 {
+			a.invalid = true
+		}
+	}
+	a.singleChar = false
+	if newMin > math.MaxInt32 || newMax > math.MaxInt32 {
+		// The exact JDK maximum depends on its int arithmetic and Curly vs
+		// optimized character-greedy node. Diagnose unusual nested bounds.
+		a.unknown = true
+	}
+	a.min, a.max = min(newMin, int64(math.MaxInt32)), min(newMax, int64(math.MaxInt32))
+	a.nondeterministic = a.nondeterministic || lo != hi
+	return a
+}
+
+func (p *patternParser) forwardLookbehind(body string, negative bool, first, last int, width lookWidth, bodyStart int) (patternAtom, error) {
+	// Behind walks UTF-16 units. BehindS walks code points and is selected
+	// when the source of this assertion contains a literal supplementary rune.
+	hasSupplementary := false
+	for _, cp := range p.input[bodyStart : p.index-1] {
+		if cp > 0xffff {
+			hasSupplementary = true
+			break
+		}
+	}
+	// Behind computes max(0, end - rmax) with signed 32-bit arithmetic.
+	// For a negative rmax, the interval stays empty until this subtraction
+	// wraps. At and after that exact UTF-16 position, its lower end is zero.
+	var endGuard string
+	signedMax := int64(int32(width.max))
+	if signedMax < 0 {
+		if hasSupplementary && signedMax != math.MinInt32 {
+			return patternAtom{}, fmt.Errorf("%w: supplementary Java lookbehind width overflow", ErrUnsupportedRegex)
+		}
+		floor := signedMax - math.MinInt32
+		if floor > width.min {
+			p.utf16Lookbehind = true
+			endGuard = fmt.Sprintf("(?<=[\\s\\S]{%d})", floor)
+		}
+		width.max = math.MaxInt32
+	} else {
+		width.max = signedMax
+	}
+	if width.max < width.min {
+		if negative {
+			return patternAtom{regex: "(?=)"}, nil
+		}
+		return patternAtom{regex: "(?!)"}, nil
+	}
+	p.utf16Lookbehind = p.utf16Lookbehind || width.broad && !hasSupplementary
+	if p.lookbehindEnds == nil {
+		p.lookbehindEnds = make(map[string][]string)
+	}
+	marker := "JavaLookbehindEnd" + strconv.Itoa(len(p.lookbehindEnds)+1)
+	var captures []string
+	for index := first; index <= last; index++ {
+		captures = append(captures, strconv.Itoa(index))
+		if p.unicodeBackrefs[index] {
+			captures = append(captures, unicodeRefName(index))
+		}
+	}
+	p.lookbehindEnds[marker] = captures
+	window := fmt.Sprintf("{%d,%d}?", width.min, width.max)
+	if width.max >= math.MaxInt32 {
+		window = fmt.Sprintf("{%d,}?", width.min)
+	}
+	prefix := "?<="
+	if negative {
+		prefix = "?<!"
+	}
+	// The RTL window visits nearest starts first. The lookahead then runs
+	// the original condition forward, ending at the saved input position.
+	text := "(?:(?<" + marker + ">)(" + prefix + "(?=(?:" + body + ")\\k<" + marker + ">)[\\s\\S]" + window + endGuard + "))"
+	return patternAtom{regex: text}, nil
+}

@@ -161,7 +161,7 @@ func TestCanonicalOracle(t *testing.T) {
 		}
 	}
 	t.Logf("%d whole matches; %d focused cases, %d compile boundaries, %d search boundaries (including %d unpaired outputs), %d mismatches", len(corpus.Whole)*len(corpus.Masks), len(corpus.Cases), compileBoundaries, searchBoundaries, unpaired, failures)
-	if failures != 0 || len(corpus.Cases) != 4872 || compileBoundaries != 116 || searchBoundaries != 130 || unpaired != 105 {
+	if failures != 0 || len(corpus.Cases) != 4872 || compileBoundaries != 0 || searchBoundaries != 130 || unpaired != 105 {
 		t.Fail()
 	}
 }

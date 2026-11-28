@@ -32,12 +32,30 @@ func compileJavaRule(pattern string, whole bool) (replacementRule, error) {
 	}
 	re.MatchTimeout = time.Second
 	re.CaseInsensitiveBackref = compareJavaBackreference
+	re.SetLookbehindEnds(parser.lookbehindEnds)
+	var utf16Regex *regexp2.Regexp
+	if parser.utf16Lookbehind && canRenderLookbehindUTF16(pattern) {
+		unitsParser := &patternParser{input: parser.input, names: make(map[string]int), unicodeBackrefs: make(map[int]bool), utf16Mode: true}
+		unitExpr, parseErr := unitsParser.expression(false)
+		if parseErr != nil {
+			return replacementRule{}, parseErr
+		}
+		if whole {
+			unitExpr = "\\A(?:" + unitExpr + ")\\z"
+		}
+		utf16Regex, err = regexp2.Compile(unitExpr, regexp2.None)
+		if err != nil {
+			return replacementRule{}, err
+		}
+		utf16Regex.MatchTimeout = time.Second
+		utf16Regex.SetLookbehindEnds(unitsParser.lookbehindEnds)
+	}
 	var zeroWidth *javaZeroWidth
 	if !standaloneBoundary && parser.groups == 0 {
 		zeroWidth = compileZeroWidth(pattern, whole)
 	}
 	checkSearch := parser.graphemeVersion > 0 || parser.canonicalSurrogates && leaf == nil
-	return replacementRule{pattern: pattern, regex: re, names: parser.names, groups: parser.groups, bmpBoundary: parser.bmpBoundary, zeroWidth: zeroWidth, canonicalLeaf: leaf, graphemeBoundary: standaloneBoundary && !whole, graphemeSearch: checkSearch && !whole}, nil
+	return replacementRule{pattern: pattern, regex: re, utf16Regex: utf16Regex, names: parser.names, groups: parser.groups, bmpBoundary: parser.bmpBoundary, utf16Lookbehind: parser.utf16Lookbehind, zeroWidth: zeroWidth, canonicalLeaf: leaf, graphemeBoundary: standaloneBoundary && !whole, graphemeSearch: checkSearch && !whole}, nil
 }
 
 // JavaPattern compiles the same Java Pattern dialect as Ranger's name mapper.
@@ -57,6 +75,10 @@ func (p *JavaPattern) Matches(value string) (bool, error) {
 	nonBMP, err := p.rule.validateInput(value)
 	if err != nil {
 		return false, err
+	}
+	if nonBMP && p.rule.utf16Regex != nil {
+		_, units := lookbehindUnits(value)
+		return p.rule.utf16Regex.MatchRunes(units)
 	}
 	if p.rule.zeroWidth != nil && nonBMP {
 		_, positions, err := p.rule.zeroPositions(value, true)
@@ -82,6 +104,15 @@ func (p *JavaPattern) Find(value string) (string, bool, error) {
 	nonBMP, err := p.rule.validateInput(value)
 	if err != nil {
 		return "", false, err
+	}
+	if nonBMP && p.rule.utf16Regex != nil {
+		raw, units := lookbehindUnits(value)
+		hit, err := p.rule.utf16Regex.FindRunesMatch(units)
+		if err != nil || hit == nil {
+			return "", false, err
+		}
+		result, err := checkedUTF16(raw[hit.Index : hit.Index+hit.Length])
+		return result, err == nil, err
 	}
 	if p.rule.zeroWidth != nil && nonBMP {
 		_, positions, err := p.rule.zeroPositions(value, true)

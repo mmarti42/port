@@ -186,6 +186,7 @@ type Runtime struct {
 	_collator       *collate.Collator
 	parserOptions   []parser.Option
 	evalGuard       func(source String, direct bool, checked *js_ast.Program) error
+	evalResolver    func(source String, direct bool, site *js_ast.Program) (*js_ast.Program, func(Value) error, error)
 
 	symbolRegistry map[unistring.String]*Symbol
 
@@ -923,7 +924,21 @@ func (r *Runtime) SetEvalGuard(guard func(source String, direct bool, checked *j
 	r.evalGuard = guard
 }
 
+// SetEvalResolver prepares an AST for an annotated call when an eval guard
+// is installed. Its optional result check runs before the value reaches JS.
+func (r *Runtime) SetEvalResolver(f func(String, bool, *js_ast.Program) (*js_ast.Program, func(Value) error, error)) {
+	r.evalResolver = f
+}
+
 func (r *Runtime) eval(srcVal String, direct, strict bool, checked *js_ast.Program) Value {
+	var checkResult func(Value) error
+	if r.evalGuard != nil && r.evalResolver != nil {
+		var err error
+		checked, checkResult, err = r.evalResolver(srcVal, direct, checked)
+		if err != nil {
+			panic(r.NewTypeError(err.Error()))
+		}
+	}
 	if r.evalGuard == nil {
 		checked = nil
 	} else if err := r.evalGuard(srcVal, direct, checked); err != nil {
@@ -976,6 +991,11 @@ func (r *Runtime) eval(srcVal String, direct, strict bool, checked *js_ast.Progr
 		panic(ex)
 	}
 	vm.sp -= 2
+	if checkResult != nil {
+		if err := checkResult(retval); err != nil {
+			panic(r.NewTypeError(err.Error()))
+		}
+	}
 	return retval
 }
 

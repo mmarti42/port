@@ -47,15 +47,20 @@ func TestApacheRequestScriptValues(t *testing.T) {
 		read("greenplum/requestscripts/"+fixture, &extra)
 		rows = append(rows, extra...)
 	}
+	requestForProfile := func(name string) model.AccessRequest {
+		profile := data.Profiles[name]
+		req := model.AccessRequest{User: profile.User, UserGroups: profile.UserGroups, UserRoles: profile.UserRoles,
+			UserStore: &data.UserStore, Tags: data.TagSets[profile.TagSet], Resource: data.Resource, AccessType: "select", Action: "query",
+			AccessTime: &model.AccessTime{Time: time.UnixMilli(1767225600000)}}
+		if len(req.Tags) > 0 {
+			req.CurrentTag = &req.Tags[0]
+		}
+		return req
+	}
 	for _, row := range rows {
 		t.Run(row.Method+"/"+row.Script, func(t *testing.T) {
 			profile := data.Profiles[row.Profile]
-			req := model.AccessRequest{User: profile.User, UserGroups: profile.UserGroups, UserRoles: profile.UserRoles,
-				UserStore: &data.UserStore, Tags: data.TagSets[profile.TagSet], Resource: data.Resource, AccessType: "select", Action: "query",
-				AccessTime: &model.AccessTime{Time: time.UnixMilli(1767225600000)}}
-			if len(req.Tags) > 0 {
-				req.CurrentTag = &req.Tags[0]
-			}
+			req := requestForProfile(row.Profile)
 			program, err := compileScript(row.Method, row.Script)
 			if err != nil {
 				t.Fatal(err)
@@ -90,7 +95,7 @@ func TestApacheRequestScriptValues(t *testing.T) {
 	if _, err := newScriptRuntime(request, true); err == nil {
 		t.Fatal("expected eager JSON initialization failure")
 	}
-	var templates []struct{ Method, Template, Expected string }
+	var templates []struct{ Method, Profile, Template, Expected string }
 	read("greenplum/requestscripts/templates", &templates)
 	for _, row := range templates {
 		t.Run(row.Method, func(t *testing.T) {
@@ -99,7 +104,7 @@ func TestApacheRequestScriptValues(t *testing.T) {
 				t.Fatal(err)
 			}
 			for range 2 {
-				got, err := template.resolve(model.AccessRequest{})
+				got, err := template.resolve(requestForProfile(row.Profile))
 				if err != nil || got != row.Expected {
 					t.Fatalf("got %q, %v; want %q", got, err, row.Expected)
 				}

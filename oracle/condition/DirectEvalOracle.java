@@ -17,8 +17,17 @@ import org.junit.Test;
 public class DirectEvalOracle {
   @Test
   public void greenplumLiteralEvalPolicies() throws Exception {
+    verify("direct-eval.json");
+  }
+
+  @Test
+  public void greenplumRuntimeEval() throws Exception {
+    verify("runtime-eval.json");
+  }
+
+  private void verify(String filename) throws Exception {
     var json = new ObjectMapper();
-    var cases = json.readTree(Path.of("/fixtures/requestscripts/direct-eval.json").toFile());
+    var cases = json.readTree(Path.of("/fixtures/requestscripts", filename).toFile());
     var snapshot =
         (ObjectNode) json.readTree(Path.of("/fixtures/greenplum_programs.json").toFile());
     ObjectNode policy = (ObjectNode) snapshot.path("policies").get(0);
@@ -49,6 +58,12 @@ public class DirectEvalOracle {
     json.writeValue(dir.resolve(service + ".json").toFile(), snapshot);
     for (String suffix : new String[] {"_roles", "_tag", "_userstore"})
       Files.writeString(dir.resolve(service + suffix + ".json"), "{}");
+    if (filename.equals("runtime-eval.json")) {
+      Files.copy(
+          Path.of("/fixtures/requestscripts/runtime-roles.json"),
+          dir.resolve(service + "_roles.json"),
+          java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    }
     var config = new Properties();
     config.setProperty("ranger.authz.init.services", service);
     config.setProperty("ranger.authz.service." + service + ".servicetype", "greenplum");
@@ -75,9 +90,10 @@ public class DirectEvalOracle {
         JsonNode result = json.valueToTree(authorizer.authorize(wire));
         boolean allow = row.path("allow").asBoolean();
         String name = row.path("name").asText();
+        JsonNode info = result.at("/permissions/select/access/policy");
         if (!(allow ? "ALLOW" : "DENY").equals(result.path("decision").asText())
-            || result.at("/permissions/select/access/policy/id").asInt()
-                != (allow ? i + 2000 : -1)) {
+            || info.path("id").asInt() != (allow ? i + 2000 : -1)
+            || (allow ? info.path("version").asInt() != 2 : info.hasNonNull("version"))) {
           differences.add(name + " -> " + result);
         }
       }

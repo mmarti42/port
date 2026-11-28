@@ -160,5 +160,6 @@ func (p *patternParser) propertyAtom(set runeSet, outsideClass bool) patternAtom
 	} else {
 		p.lastCanonicalAtom = "(?:" + strings.Join(alternatives, "|") + ")"
 	}
-	return patternAtom{regex: p.lastCanonicalAtom}
+	wide := len(set) > 0 && (set[len(set)-1].hi > 0xffff || len(intersect(set, span(0xd800, 0xdfff))) > 0)
+	return patternAtom{regex: p.lastCanonicalAtom, width: lookWidth{min: 1, broad: wide, nondeterministic: true}}
 }

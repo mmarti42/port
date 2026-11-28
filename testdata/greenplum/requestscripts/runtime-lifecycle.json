@@ -1,0 +1,95 @@
+[
+ {
+  "version": 1,
+  "script": "eval(String(ctx.getRequestContextAttribute('code')))",
+  "rows": [
+   [
+    "true",
+    true
+   ],
+   [
+    "false",
+    false
+   ],
+   [
+    "throw new Error('example')",
+    false
+   ],
+   [
+    "missingRequestBinding",
+    false,
+    "unknown Ranger script binding"
+   ],
+   [
+    "true",
+    true
+   ],
+   [
+    "ctx.result=true; throw new Error('example')",
+    true
+   ],
+   [
+    "false",
+    false
+   ]
+  ]
+ },
+ {
+  "version": 2,
+  "script": "!Boolean(eval(String(ctx.getRequestContextAttribute('code'))))",
+  "rows": [
+   [
+    "true",
+    false
+   ],
+   [
+    "false",
+    true
+   ],
+   [
+    "var =",
+    false
+   ],
+   [
+    "false",
+    true
+   ],
+   [
+    "missingRequestBinding",
+    false,
+    "unknown Ranger script binding"
+   ],
+   [
+    "false",
+    true
+   ]
+  ]
+ },
+ {
+  "version": 3,
+  "script": "try { eval(String(ctx.getRequestContextAttribute('code'))); } catch (e) { true; }",
+  "rows": [
+   [
+    "false",
+    false
+   ],
+   [
+    "throw new Error('example')",
+    true
+   ],
+   [
+    "var =",
+    true
+   ],
+   [
+    "missingRequestBinding",
+    true,
+    "unknown Ranger script binding"
+   ],
+   [
+    "true",
+    true
+   ]
+  ]
+ }
+]

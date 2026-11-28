@@ -38,13 +38,34 @@
 
 ## Роли, группы, владелец, теги и зоны
 
-- Роли приходят отдельным `RangerRoles`. Учитываются группы, вложенные роли и `public`. Для условных обращений к ролям снимок может требоваться уже при загрузке.
+- Роли приходят отдельным `RangerRoles`. Учитываются группы, вложенные роли и `public`. До первого документа членство пустое. Прямые разрешения пользователям продолжают действовать.
 - `-use-ranger-groups` добавляет группы из user store, `-use-only-ranger-groups` заменяет ими входные группы. Без этих флагов нативное приложение передаёт группы само. HTTP требует делегирования для присланных групп.
 - Атрибут `OWNER` ресурса участвует в политике `{OWNER}`. В HTTP присланные атрибуты ресурса требуют делегирования.
 - Назначения тегов — отдельный `ServiceTags`. Сами теговые политики находятся в `ServicePolicies.tagPolicies`. У тегов есть способ сопоставления ресурса и периоды действия.
 - Зона выбирает собственный ресурсный репозиторий и связанные теговые политики. Она не определяется одним совпадением строки имени таблицы.
 
 Детальные сочетания приоритетов и исключений проверяются [матрицей](../GREENPLUM-6-COVERAGE.md). Готовые входы включают [теги](../../testdata/greenplum/greenplum_tags.json), [зоны](../../testdata/greenplum/zones/greenplum_zones.json) и [ACL](../../testdata/greenplum/acl/greenplum_permissions.json).
+
+### Запуск без документа ролей
+
+В [полном примере](../../testdata/greenplum/acl/bootstrap-policies.json) две записи дают доступ к разным базам.
+
+```json
+[
+  {"id":7601,"version":2,"resources":{"database":{"values":["member"]}},"policyItems":[{"roles":["employee"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":7602,"version":3,"resources":{"database":{"values":["direct"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}]}]}
+]
+```
+
+Без `-roles` первый запрос разрешён политикой `7602/3`, второй получает DENY с ID −1. Третья команда передаёт членство `alice` в `employee` и получает ALLOW по `7601/2`.
+
+```sh
+docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies testdata/greenplum/acl/bootstrap-policies.json < docs/users/examples/roles-direct.json'
+docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies testdata/greenplum/acl/bootstrap-policies.json < docs/users/examples/roles-member.json'
+docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies testdata/greenplum/acl/bootstrap-policies.json -roles docs/users/examples/roles-assigned.json < docs/users/examples/roles-member.json'
+```
+
+На холодном старте пропущенный документ, JSON `null`, `{}` и пустой список ролей означают отсутствие членства. Условие `ctx.isInRole('employee')` возвращает `false`, его отрицание возвращает `true`. Остальные условия политики оцениваются обычным образом. В ACL по умолчанию сохраняется имя роли. Раскрытие через `-disable-role-resolution=false` даёт только известные членства.
 
 ## Маски и фильтры строк
 
@@ -69,7 +90,7 @@ PDP выбирает и возвращает обязательство. Пот�
 
 ## Границы совместимости
 
-JavaScript исполняет Goja. Эталон наших проверок штатных условий использует Rhino в Java. Поддержанные объекты, функции, замыкания, массивы, `Map`, `Set` и request expressions перечислены в [матрице](../GREENPLUM-6-COVERAGE.md). Прямой `eval` поддержан для заранее проверенного строкового литерала. Динамически построенный код, косвенный `eval` и конструктор `Function` дают диагностику. Неизвестная привязка или Java-класс также даёт диагностику.
+JavaScript исполняет Goja. Эталон наших проверок штатных условий использует Rhino в Java. Поддержанные объекты, функции, замыкания, массивы, `Map`, `Set` и request expressions перечислены в [матрице](../GREENPLUM-6-COVERAGE.md). Прямой `eval` принимает строковый литерал или строку JavaScript, полученную во время запроса. Косвенный `eval`, конструктор `Function` и неподдержанные Java-привязки дают диагностику.
 
 В преобразовании имён поддержан значительный набор Java Pattern. Оставшиеся ограничения UTF-16, lookbehind и отдельных замен закреплены в [корпусе RegEx](../../testdata/apache/requestprocessor/README.md). Для неподдерживаемого правила возвращается диагностика.
 
@@ -91,10 +112,41 @@ docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev 
 docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies docs/users/examples/eval-policy.json < docs/users/examples/eval-deny.json'
 ```
 
-Исполняемый текст должен быть одним строковым литералом. Внутренний текст проверяется при установке политики, включая вложенный `eval`. Выражения `eval(String(ctx.getUser()))` и `eval("HAS_" + "NO_TAG")` возвращают ошибку `direct eval of JavaScript source requires a string literal`. Объявления `var`, `let`, `const` и функций внутри `eval` также пока диагностируются. Пустой вызов возвращает `undefined`. Заведомо нестроковый аргумент возвращается без исполнения.
+Литерал проверяется при установке политики, включая вложенный `eval`. Пустой вызов возвращает `undefined`. Заведомо нестроковый аргумент возвращается без исполнения. Строка из запроса проверяется перед выполнением по правилам следующего раздела.
+
+## Прямой eval со строкой из запроса
+
+Автор политики может явно выбрать поле контекста как исполняемый текст.
+
+```js
+eval(String(ctx.getRequestContextAttribute('code')))
+```
+
+В [полном снимке](examples/runtime-eval-policy.json) это условие проверяет доступ к `inventory`. Первый запрос передаёт `code` со значением `ctx.isInGroup('staff')` и получает ALLOW по `3001/2`. Второй передаёт проверку отсутствующей группы и получает DENY.
+
+```sh
+docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies docs/users/examples/runtime-eval-policy.json < docs/users/examples/runtime-eval-allow.json'
+docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies docs/users/examples/runtime-eval-policy.json < docs/users/examples/runtime-eval-deny.json'
+```
+
+Нативный CLI читает `context.code`. В публичном HTTP-запросе используется `context.additionalInfo.code`. Вызов `String(...)` преобразует Java-строку из Ranger-контекста в исполняемую строку JavaScript. Без преобразования Java-строка возвращается как значение.
+
+Входной текст может читать и менять внешние локальные переменные с сохранением их статического типа. Результатом могут быть boolean, number, string, `null` или `undefined`. Возвращение объекта, смена типа внешней переменной, верхнеуровневые объявления `var`/`let`/`const`/функций и неизвестные привязки дают диагностику. Повторная динамическая загрузка текста из уже динамического `eval` пока не поддержана. Макросы в поступившем тексте повторно не подставляются. У пойманной ошибки доступно `.name`. Явно созданный `Error` допускает прямое чтение `.name` и `.message`. Диагностика неподдержанной привязки сохраняется даже при `try/catch`.
 
 ## Канонически эквивалентные имена
 
 При встроенном флаге Java `(?c)` класс символов `[é]` принимает `é` и последовательность `e` с комбинируемым акцентом U+0301. Поэтому правило преобразования имени `(?c)[é]` может обработать оба написания. Совпавший текст сохраняет исходное написание при подстановке `$0`.
 
-Эта семантика применяется к классам символов и Unicode-свойствам JDK 17. Для сложного lookbehind с каноническим классом и результатов с одиночным суррогатом остаётся явная диагностика. [Закреплённые случаи и ограничения](../../testdata/apache/requestprocessor/README.md)
+Эта семантика применяется к классам символов и Unicode-свойствам JDK 17. Результаты с одиночным суррогатом и отдельные переполнения ширины lookbehind сохраняют явную диагностику. [Закреплённые случаи и ограничения](../../testdata/apache/requestprocessor/README.md)
+
+## Ретроспективные проверки при преобразовании имени
+
+Lookbehind проверяет текст перед текущей позицией и может сохранять группу захвата для подстановки. При правиле `(?<=(aa|a))b` на строке `aaab` JDK выбирает ближайшее начало и захватывает `a`. Цепочка правил в [полном снимке](../../testdata/greenplum/requestprocessor/lookbehind_access.json) преобразует `gp:xqx` в `xR`. Этот пользователь получает SELECT по политике `290022`. Имя `gp:qxx` превращается в `qxx` и получает отказ.
+
+В той же выгрузке правило `(?<=^(.a?))x$` превращает `😀x` в `😀reader` и выбирает разрешение `290022`. Имя `😀ax` остаётся прежним и получает отказ. JDK учитывает предел ширины этого lookbehind в единицах UTF-16.
+
+Пример проверяется следующей командой. Тест включает преобразование имён и сравнивает все 15 входов снимка.
+
+```sh
+docker compose run --rm dev go test ./internal/policystore -run TestGreenplumLookbehindPrincipals -count=1
+```

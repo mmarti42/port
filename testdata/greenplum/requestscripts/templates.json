@@ -13,5 +13,8 @@
   {"method":"literal eval value","profile":"attributes","template":"${{eval('1+2')}}","expected":"3"},
   {"method":"eval retained lexical value","profile":"attributes","template":"${{var n=4;n}}/${{eval('n+1')}}","expected":"4/5"},
   {"method":"eval mutation in shared template","profile":"attributes","template":"${{var n=4;n}}/${{eval('n+=3')}}/${{n}}","expected":"4/7/7"},
-  {"method":"eval native closure","profile":"attributes","template":"${{var n=2;function f(n){return eval('n*5');}f(3)}}/${{n}}","expected":"15/2"}
+  {"method":"eval native closure","profile":"attributes","template":"${{var n=2;function f(n){return eval('n*5');}f(3)}}/${{n}}","expected":"15/2"},
+  {"method":"runtime eval refers to caller local named by request action","profile":"attributes","template":"${{var query=7;eval(String(ctx.getAction()))}}","expected":"7"},
+  {"method":"runtime eval modifies shared template local","profile":"attributes","template":"${{var query=2;query}}/${{eval(String(ctx.getAction())+'+=3')}}/${{query}}","expected":"2/5/5"},
+  {"method":"runtime eval function sees its own argument","profile":"attributes","template":"${{function f(query){return eval(String(ctx.getAction()));} f(17)}}","expected":"17"}
 ]

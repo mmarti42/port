@@ -495,6 +495,10 @@ func (c scriptCheck) statement(s ast.Statement) (valueKind, error) {
 	case *ast.DoWhileStatement:
 		return c.loop(n.Test, n.Body)
 	case *ast.ThrowStatement:
+		if args, ok := c.constructedError(n.Argument); c.runtimeSource && ok {
+			_, err := c.localCall(args)
+			return void, err
+		}
 		_, err := c.expression(n.Argument)
 		return void, err
 	case *ast.TryStatement:

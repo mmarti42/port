@@ -36,8 +36,8 @@ func TestHadoopNameRules(t *testing.T) {
 }
 
 func TestNameRulesReportRegexCompatibilityErrors(t *testing.T) {
-	if _, err := NewNameRules("RULE:[1:$1]s/(?c)(?<=(?:[é]|a))X/x/", "PDP.TEST"); err == nil {
-		t.Fatal("published unsupported compound CANON_EQ lookbehind")
+	if _, err := NewNameRules(`RULE:[1:$1]s/(?<=\X)X/x/`, "PDP.TEST"); err == nil {
+		t.Fatal("published unsupported grapheme lookbehind")
 	}
 	r, err := NewNameRules("RULE:[1:$1]s//x/g DEFAULT", "PDP.TEST")
 	if err != nil {

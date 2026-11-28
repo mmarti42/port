@@ -78,6 +78,8 @@ public final class Oracle {
         runSuite(UserStoreDedupOracle.class, "publicDecisionsAcrossReadersAndCache");
         runSuite(CollectionPoliciesOracle.class, "greenplumCollectionPolicies");
         runSuite(DirectEvalOracle.class, "greenplumLiteralEvalPolicies");
+        runSuite(DirectEvalOracle.class, "greenplumRuntimeEval");
+        runSuite(org.apache.ranger.authz.embedded.RuntimeEvalLifecycle.class, "perRequestAndGeneration");
         runSuite(TestPolicyEngineForDeltas.class, "testPolicyEngine_hdfs_incremental_delete");
         DeltaOracle.capture();
         runSuite(EvaluatorStateOracle.class, "unchangedEvaluatorState");
@@ -142,9 +144,12 @@ public final class Oracle {
         runSuite(EmptyAssertionOracle.class, "greenplumAssertionPrincipals");
         runSuite(CanonicalOracle.class, "canonicalClasses");
         runSuite(CanonicalOracle.class, "greenplumCanonicalPrincipals");
+        runSuite(LookbehindOracle.class, "forwardSearchAndCaptureLifetime");
+        runSuite(LookbehindOracle.class, "greenplumLookbehindPrincipals");
         runSuite(GeolocationOracle.class, "localLookupAndReload");
         runSuite(org.apache.ranger.authz.embedded.PermissionsOracle.class, "resourcePermissions");
         runSuite(org.apache.ranger.authz.embedded.RoleResolutionOracle.class, "summariesFollowEvaluatorLifetime");
+        runSuite(org.apache.ranger.authz.embedded.RoleBootstrapOracle.class, "startBeforeRoleSnapshot");
         runSuite(org.apache.ranger.authz.embedded.TypedDefinitionOracle.class, "liveAndRestored");
         runSuite(org.apache.ranger.authz.embedded.AuthorizationOracle.class, "releaseEmbeddedTests");
         runSuite(org.apache.ranger.authz.embedded.AuthorizationOracle.class, "authorizationResponses");

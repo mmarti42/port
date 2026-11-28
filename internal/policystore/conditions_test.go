@@ -89,15 +89,12 @@ func TestRejectUnimplementedScriptBeforePublication(t *testing.T) {
 		"ctx['isInGroup']('lab_group')",
 		"ctx.getUser.constructor('return true')()",
 		"(0,IS_IN_GROUP)('lab_group')",
-		"eval(String(ctx.getUser()))",
-		"ctx.isInAnyRole()",
+		"eval(String(ctx.unavailable()))",
 		`IS_IN_GR\u004fUP('lab_group')`,
-		"IS_IN_ROLE('leaf')",
 		"ctx.getUser() === ctx.getResourceZone()",
 		"ctx.setResult('yes')",
 		"if (false) { missingRangerBinding(); } true",
 		"function unused() { return ctx.unimplemented(); } true",
-		"var group = URNAMES; true",
 		"try { ctx.getTag() } catch(e) { true }",
 	} {
 		t.Run(script, func(t *testing.T) {

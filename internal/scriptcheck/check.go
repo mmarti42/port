@@ -16,7 +16,7 @@ import (
 type Checker struct{ scriptCheck }
 
 func New(haveRoles bool) *Checker {
-	return &Checker{scriptCheck{haveRoles: haveRoles, scope: newScriptScope(nil)}}
+	return &Checker{scriptCheck{haveRoles: haveRoles, scope: newScriptScope(nil), sites: map[*ast.Program]RuntimeSite{}, caughtValueUse: new(bool)}}
 }
 
 // Parse validates all branches, including literal direct eval bodies, and
@@ -34,6 +34,9 @@ func (c *Checker) Validate(p *ast.Program, condition bool) error {
 	if err != nil {
 		return err
 	}
+	if (c.runtimeSource || len(c.sites) > 0) && *c.caughtValueUse {
+		return errors.New("runtime eval supports only the name of a caught error; Rhino error details are engine-specific")
+	}
 	if !condition && !(portableScalar(kind) || kind == hostText || kind == jsValue || kind == jsObject) {
 		return errors.New("expected a scalar request expression")
 	}
@@ -41,10 +44,13 @@ func (c *Checker) Validate(p *ast.Program, condition bool) error {
 }
 
 type scriptCheck struct {
-	haveRoles  bool
-	scope      *scriptScope
-	inFunction bool
-	evalTop    bool
+	haveRoles      bool
+	scope          *scriptScope
+	inFunction     bool
+	evalTop        bool
+	sites          map[*ast.Program]RuntimeSite
+	runtimeSource  bool
+	caughtValueUse *bool
 }
 
 type valueKind int
@@ -135,9 +141,15 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 		return c.localCall(node.ArgumentList)
 	case *ast.Identifier:
 		if kind, ok := c.scope.lookup(node.Name.String()); ok {
+			if kind == caughtError && c.caughtValueUse != nil {
+				*c.caughtValueUse = true
+			}
 			return kind, nil
 		}
 		if standardGlobal(node.Name.String()) {
+			if c.runtimeSource && isErrorConstructor(node.Name.String()) {
+				return void, errors.New("engine-specific error metadata in runtime eval is unsupported; use a direct throw or read name/message")
+			}
 			return standardBuiltin, nil
 		}
 		switch node.Name.String() {
@@ -343,6 +355,17 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 }
 
 func (c scriptCheck) property(left ast.Expression, key string) (valueKind, error) {
+	if id, ok := left.(*ast.Identifier); ok && key == "name" {
+		if kind, _ := c.scope.lookup(id.Name.String()); kind == caughtError {
+			return text, nil
+		}
+	}
+	if (key == "name" || key == "message") && c.runtimeSource {
+		if args, ok := c.constructedError(left); ok {
+			_, err := c.localCall(args)
+			return text, err
+		}
+	}
 	if root, ok := left.(*ast.Identifier); ok && root.Name.String() == "ctx" && key == "result" {
 		return boolean, nil
 	}
@@ -532,6 +555,16 @@ func (c scriptCheck) directEval(call *ast.CallExpression) (valueKind, error) {
 			// ECMAScript eval returns a non-string unchanged. The runtime
 			// guard still rejects any unchecked argument that is a JS string.
 			return kind, nil
+		case text, jsValue, scalar:
+			if c.sites == nil {
+				return void, errors.New("nested runtime source requires a separately validated site")
+			}
+			call.CheckedEval = &ast.Program{}
+			snapshot := c
+			snapshot.scope = cloneScope(c.scope)
+			snapshot.sites = nil
+			c.sites[call.CheckedEval] = RuntimeSite{snapshot}
+			return jsValue, nil
 		}
 		return void, errors.New("direct eval of JavaScript source requires a string literal")
 	}

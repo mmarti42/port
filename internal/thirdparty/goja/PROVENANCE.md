@@ -12,8 +12,13 @@ includes the MIT license and the Lucene and V8 notices for `ftoa`.
 `direct-eval.patch` adds an optional Goja runtime hook and a checked AST
 on direct eval call sites. Goja still owns the compiler, lexical environments
 and JavaScript execution. The default runtime parses the supplied JavaScript
-normally. In the PDP the hook requires the validated AST for that call and
-matching literal text. The parser never attaches this metadata itself.
+normally. In the PDP the hook requires a validated AST for that direct
+call and an exact match with the string's UTF-16 contents. The parser never
+attaches this metadata itself. A host can install an additional resolver for
+an annotated call whose input arrives at runtime. The resolver checks that
+caller's lexical bindings, passes its AST to the same native Goja compiler,
+and can inspect the resulting value before it reaches the calling program.
+The resolver runs only when the runtime's eval guard is installed.
 
 `upstream.sha256` lists every copied file before patching. To reproduce the
 comparison offline, run `sh scripts/verify-goja.sh /path/to/goja-module`

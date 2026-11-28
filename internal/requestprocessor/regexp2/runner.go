@@ -14,8 +14,9 @@ import (
 )
 
 type runner struct {
-	re   *Regexp
-	code *syntax.Code
+	lookbehindCaptures map[int][2]int
+	re                 *Regexp
+	code               *syntax.Code
 
 	runtextstart int // starting point for search
 
@@ -101,6 +102,15 @@ func (re *Regexp) run(quick bool, textstart int, input []rune) (*Match, error) {
 // and we could use a separate method Skip() that will quickly scan past
 // any characters that we know can't match.
 func (r *runner) scan(rt []rune, textstart int, quick bool, timeout time.Duration) (*Match, error) {
+	if len(r.re.lookbehindEnds) > 0 {
+		if r.lookbehindCaptures == nil {
+			r.lookbehindCaptures = make(map[int][2]int)
+		} else {
+			for group := range r.lookbehindCaptures {
+				delete(r.lookbehindCaptures, group)
+			}
+		}
+	}
 	r.timeout = timeout
 	r.ignoreTimeout = (time.Duration(math.MaxInt64) == timeout)
 	r.runtextstart = textstart
@@ -126,7 +136,7 @@ func (r *runner) scan(rt []rune, textstart int, quick bool, timeout time.Duratio
 			fmt.Printf("Firstchar search starting at %v stopping at %v\n", r.runtextpos, stoppos)
 		}
 
-		if r.findFirstChar() {
+		if len(r.re.lookbehindEnds) > 0 || r.findFirstChar() {
 			if err := r.checkTimeout(); err != nil {
 				return nil, err
 			}
@@ -628,9 +638,22 @@ func (r *runner) execute() error {
 
 			capnum := r.operand(0)
 
-			if r.runmatch.isMatched(capnum) {
-				start, length := r.runmatch.matchIndex(capnum), r.runmatch.matchLength(capnum)
-				if callback := r.re.CaseInsensitiveBackref; callback != nil && r.caseInsensitive && !r.rightToLeft {
+			saved, retained := r.lookbehindCaptures[capnum]
+			if matched := r.runmatch.isMatched(capnum); matched || retained {
+				start, length := saved[0], saved[1]
+				if matched {
+					start, length = r.runmatch.matchIndex(capnum), r.runmatch.matchLength(capnum)
+				}
+				if members, ok := r.re.lookbehindEnds[capnum]; ok {
+					if r.textPos() != start {
+						break
+					}
+					for _, g := range members {
+						if r.runmatch.isMatched(g) {
+							r.lookbehindCaptures[g] = [2]int{r.runmatch.matchIndex(g), r.runmatch.matchLength(g)}
+						}
+					}
+				} else if callback := r.re.CaseInsensitiveBackref; callback != nil && r.caseInsensitive && !r.rightToLeft {
 					name := ""
 					if capnum < len(r.re.capslist) {
 						name = r.re.capslist[capnum]
@@ -1407,6 +1430,9 @@ func (r *runner) initMatch() {
 func (r *runner) tidyMatch(quick bool) *Match {
 	if !quick {
 		match := r.runmatch
+		for g, span := range r.lookbehindCaptures {
+			match.addMatch(g, span[0], span[1])
+		}
 
 		r.runmatch = nil
 

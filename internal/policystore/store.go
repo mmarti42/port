@@ -116,8 +116,8 @@ func NewWithOptions(serviceName string, options Options) (*Store, error) {
 }
 
 // Install publishes both documents after successful validation and compilation.
-// Nil rolesJSON retains the installed role index. On first load, a policy that
-// uses roles requires an explicit roles snapshot, which may contain zero roles.
+// Nil rolesJSON retains the installed role index. Before the first roles
+// download Ranger evaluates policies with an empty set of memberships.
 func (s *Store) Install(policiesJSON, rolesJSON []byte) error {
 	return s.InstallDocuments(Documents{Policies: policiesJSON, Roles: rolesJSON})
 }
@@ -127,6 +127,13 @@ type Documents struct {
 	Policies, Roles, Tags, UserStore []byte
 	MultiUserStores                  map[string]json.RawMessage
 	MaterializedUserStore            bool
+}
+
+// EmbeddedResourcePolicySource returns no role update for JSON null.
+func (d *Documents) normalizeRoleUpdate() {
+	if bytes.Equal(bytes.TrimSpace(d.Roles), []byte("null")) {
+		d.Roles = nil
+	}
 }
 
 type installation struct {
@@ -201,6 +208,7 @@ func (s *Store) InstallUpdate(base View, input Documents) error {
 }
 
 func (s *Store) installLocked(input Documents, install installation) error {
+	input.normalizeRoleUpdate()
 	next := &generation{options: s.options}
 	previous := s.active.Load()
 	if previous != nil {
@@ -278,7 +286,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 		if err != nil {
 			return err
 		}
-		if roles.ServiceName != s.service {
+		if roles.ServiceName != "" && roles.ServiceName != s.service {
 			return fmt.Errorf("roles serviceName %q does not match %q", roles.ServiceName, s.service)
 		}
 		if err := checkVersion("role", roles.RoleVersion, next.roleVersion); err != nil {
@@ -286,6 +294,8 @@ func (s *Store) installLocked(input Documents, install installation) error {
 		}
 		next.roles, next.roleVersion = model.NewRoleIndex(roles), roles.RoleVersion
 		next.rolesSource = roles
+	} else if next.roles == nil {
+		next.roles = model.NewRoleIndex(nil)
 	}
 	if input.Tags != nil {
 		tags, err := model.ParseServiceTags(input.Tags)

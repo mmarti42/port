@@ -16,7 +16,7 @@ import static org.junit.Assert.assertEquals;
 /** Deterministic adversarial/property corpus, evaluated by Ranger's own RegEx. */
 public final class RegexCorpusOracle {
     private static final Gson JSON=new GsonBuilder().disableHtmlEscaping().create();
-    private static final List<String> UNSUPPORTED=List.of("\\uD83D","(?<=(a+))b","(?<=(aa|a))b","(a)(?<=\\1)b");
+    private static final List<String> UNSUPPORTED=List.of("\\uD83D");
     public static void main(String[] args)throws Exception {
         Logger logger=(Logger)LoggerFactory.getLogger("org.apache.ranger.ugsyncutil.transform");Level previous=logger.getLevel();logger.setLevel(Level.OFF);
         try(var writer=new OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(Path.of(args[0]))),java.nio.charset.StandardCharsets.UTF_8)){JSON.toJson(generate(),writer);}finally{logger.setLevel(previous);}
@@ -52,6 +52,7 @@ public final class RegexCorpusOracle {
         patterns.addAll(List.of("\\X","\\b{g}"));
         patterns.add("(?c)a");
         patterns.addAll(UNSUPPORTED);
+        patterns.addAll(List.of("(?<=(a+))b","(?<=(aa|a))b","(a)(?<=\\1)b"));
         List<String> inputs=new ArrayList<>(List.of("","a","b","ab","aba","aab","abab","aaab","aa","aA","Aa","AA","banana","abcdefabcdef","é","É","éÉ","éé","ı","İ","i","I","k","K","K","ſ","s","ß","ẞ","ßa","ẞa","αΑ","πΠ","a\nb","a\rb","a\r\nb","a\u0085b","a\u2028b","a\u2029b","a\n","a\r\n","abc 123","１２３","\u00a0","\u2007","\u200c","\u0301","a\u0301","_\u0301","😀","a😀b","𐐀𐐨","𐐀\u0301","\n\r\t\f\u000b","é.a #é.a #","-a]b"));
         Random random=new Random(2900);String alphabet="abcAB 09éÉıİkKßẞαπ\n\r\u0301";
         for(int i=0;i<35;i++){StringBuilder value=new StringBuilder();for(int j=0,n=random.nextInt(10);j<n;j++)value.append(alphabet.charAt(random.nextInt(alphabet.length())));inputs.add(value.toString());}

@@ -20,11 +20,12 @@ type mapper struct{ rules []replacementRule }
 type replacementRule struct {
 	pattern                          string
 	replacement                      string
-	regex                            *regexp2.Regexp
+	regex, utf16Regex                *regexp2.Regexp
 	names                            map[string]int
 	groups                           int
 	invalid                          bool
 	bmpBoundary                      bool
+	utf16Lookbehind                  bool
 	zeroWidth                        *javaZeroWidth
 	canonicalLeaf                    *canonicalLeaf
 	graphemeBoundary, graphemeSearch bool
@@ -151,6 +152,9 @@ func (rule replacementRule) validateInput(value string) (bool, error) {
 	if rule.bmpBoundary && nonBMP && rule.zeroWidth == nil {
 		return false, fmt.Errorf("%w: UTF-16 non-boundary on supplementary input", ErrUnsupportedRegex)
 	}
+	if rule.utf16Lookbehind && nonBMP && rule.utf16Regex == nil {
+		return false, fmt.Errorf("%w: captured Java lookbehind can start inside a UTF-16 surrogate pair", ErrUnsupportedRegex)
+	}
 	return nonBMP, nil
 }
 
@@ -158,6 +162,9 @@ func (rule replacementRule) replace(value string, all bool) (string, error) {
 	nonBMP, err := rule.validateInput(value)
 	if err != nil {
 		return "", err
+	}
+	if nonBMP && rule.utf16Regex != nil {
+		return rule.replaceLookbehindUTF16(value, all)
 	}
 	if rule.graphemeBoundary {
 		return rule.replaceGraphemeBoundaries(value, all)

@@ -15,7 +15,6 @@ type patternParser struct {
 	flags                                javaFlags
 	bmpBoundary                          bool
 	unicodeBackrefs                      map[int]bool
-	variableVersion, backrefVersion      int
 	graphemeVersion                      int
 	canonicalVersion                     int
 	canonicalSurrogates                  bool
@@ -23,12 +22,16 @@ type patternParser struct {
 	lastCanonicalSet                     runeSet
 	lastCanonicalStart, lastCanonicalEnd int
 	negativeProperty                     bool
+	lastWidth                            lookWidth
+	lookbehindEnds                       map[string][]string
+	utf16Lookbehind, utf16Mode           bool
 }
 type patternAtom struct {
 	regex          string
 	literal        *rune
 	control, isSet bool
 	set            runeSet
+	width          lookWidth
 }
 
 func javaPattern(pattern string) (string, *patternParser, error) {
@@ -118,15 +121,21 @@ func (p *patternParser) raw() rune {
 }
 func (p *patternParser) expression(group bool) (string, error) {
 	var branches []string
+	var width lookWidth
 	for {
 		branch, err := p.sequence()
 		if err != nil {
 			return "", err
 		}
 		branches = append(branches, branch)
+		if len(branches) == 1 {
+			width = p.lastWidth
+		} else {
+			width = width.alternate(p.lastWidth)
+		}
+		p.lastWidth = width
 		switch p.peek() {
 		case '|':
-			p.variableVersion++
 			p.take()
 			continue
 		case ')':
@@ -145,11 +154,12 @@ func (p *patternParser) expression(group bool) (string, error) {
 }
 func (p *patternParser) sequence() (string, error) {
 	var result strings.Builder
+	var width lookWidth
 	var literals []rune
 	runFlags := p.flags
 	flush := func() {
 		for _, cp := range literals {
-			result.WriteString(foldLiteral(cp, runFlags, len(literals) > 1).regex())
+			result.WriteString(p.renderSet(foldLiteral(cp, runFlags, len(literals) > 1)))
 		}
 		literals = nil
 	}
@@ -167,6 +177,7 @@ func (p *patternParser) sequence() (string, error) {
 		if err != nil {
 			return "", err
 		}
+		width = width.concat(atom.lookWidth().repeat(quantifier, possessive))
 		if atom.literal != nil && quantifier == "" {
 			if len(literals) > 0 && runFlags != flags {
 				flush()
@@ -177,8 +188,11 @@ func (p *patternParser) sequence() (string, error) {
 		}
 		flush()
 		text := atom.regex
+		if p.utf16Mode && atom.isSet {
+			text = p.renderSet(atom.set)
+		}
 		if atom.literal != nil {
-			text = foldLiteral(*atom.literal, flags, false).regex()
+			text = p.renderSet(foldLiteral(*atom.literal, flags, false))
 		}
 		if possessive {
 			result.WriteString("(?>(?:" + text + ")" + quantifier + ")")
@@ -187,6 +201,7 @@ func (p *patternParser) sequence() (string, error) {
 		}
 	}
 	flush()
+	p.lastWidth = width
 	return result.String(), nil
 }
 func (p *patternParser) atom() (patternAtom, error) {
@@ -337,16 +352,23 @@ func (p *patternParser) group() (patternAtom, error) {
 		p.groups++
 		prefix = "?<" + strconv.Itoa(p.groups) + ">"
 	}
-	beforeGroups, beforeVariables, beforeRefs, beforeGraphemes := p.groups, p.variableVersion, p.backrefVersion, p.graphemeVersion
+	beforeGroups, beforeGraphemes := p.groups, p.graphemeVersion
 	beforeCanonical := p.canonicalVersion
 	beforeSurrogates := p.canonicalSurrogates
 	bodyStart := p.index
 	body, err := p.expression(true)
+	width := p.lastWidth
 	p.flags = saved
 	if err != nil {
 		return patternAtom{}, err
 	}
 	if prefix == "?<=" || prefix == "?<!" {
+		if width.invalid {
+			return patternAtom{}, fmt.Errorf("Java lookbehind has no obvious maximum length")
+		}
+		if width.unknown {
+			return patternAtom{}, fmt.Errorf("%w: Java lookbehind width overflow", ErrUnsupportedRegex)
+		}
 		if p.canonicalVersion != beforeCanonical {
 			// The JDK assigns min width one and max width zero to a single
 			// NFCCharProperty. Behind's search interval is therefore empty.
@@ -357,25 +379,25 @@ func (p *patternParser) group() (patternAtom, error) {
 				}
 				return patternAtom{regex: "(?!)"}, nil
 			}
-			return patternAtom{}, fmt.Errorf("%w: canonical character class in Java lookbehind", ErrUnsupportedRegex)
 		}
 		if p.graphemeVersion != beforeGraphemes {
 			return patternAtom{}, fmt.Errorf("%w: Java grapheme in lookbehind", ErrUnsupportedRegex)
 		}
-		if p.backrefVersion != beforeRefs || p.groups != beforeGroups && p.variableVersion != beforeVariables {
-			return patternAtom{}, fmt.Errorf("%w: capture-sensitive variable lookbehind", ErrUnsupportedRegex)
-		}
+		return p.forwardLookbehind(body, prefix == "?<!", beforeGroups+1, p.groups, width, bodyStart)
 	}
 	if capture && p.unicodeBackrefs[beforeGroups] {
 		body = "(?<" + unicodeRefName(beforeGroups) + ">" + body + ")"
 	}
-	return patternAtom{regex: "(" + prefix + body + ")"}, nil
+	if prefix == "?=" || prefix == "?!" || prefix == "?<=" || prefix == "?<!" {
+		width = lookWidth{}
+	}
+	width.group = true
+	return patternAtom{regex: "(" + prefix + body + ")", width: width}, nil
 }
 func (p *patternParser) quantifier() (string, bool, error) {
 	var text string
 	switch p.peek() {
 	case '*', '+', '?':
-		p.variableVersion++
 		text = string(p.take())
 	case '{':
 		p.take()
@@ -404,9 +426,6 @@ func (p *patternParser) quantifier() (string, bool, error) {
 				digits.WriteRune(p.take())
 			}
 			second := digits.String()
-			if second != first {
-				p.variableVersion++
-			}
 			if second != "" {
 				high, err := strconv.ParseInt(second, 10, 32)
 				if err != nil || high < low {
@@ -516,7 +535,6 @@ func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 		return p.propertyAtom(set, !inClass), err
 	}
 	if cp >= '1' && cp <= '9' && !inClass {
-		p.backrefVersion++
 		number := int(cp - '0')
 		for p.peek() >= '0' && p.peek() <= '9' {
 			candidate := number*10 + int(p.peek()-'0')
@@ -527,12 +545,11 @@ func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 			number = candidate
 		}
 		if number > p.groups {
-			return patternAtom{regex: `(?!)`}, nil
+			return patternAtom{regex: `(?!)`, width: lookWidth{invalid: true}}, nil
 		}
 		return p.backreference(number), nil
 	}
 	if cp == 'k' && !inClass {
-		p.backrefVersion++
 		if p.take() != '<' {
 			return patternAtom{}, fmt.Errorf("invalid Java named reference")
 		}
@@ -556,7 +573,7 @@ func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 		case 'Z':
 			return patternAtom{regex: p.endAnchor(false)}, nil
 		case 'R':
-			return patternAtom{regex: `(?:\r\n|[\n\v\f\r\x85\u2028\u2029])`}, nil
+			return patternAtom{regex: `(?:\r\n|[\n\v\f\r\x85\u2028\u2029])`, width: lookWidth{min: 1, max: 2, nondeterministic: true}}, nil
 		case 'b', 'B':
 			if p.peek() == '{' {
 				return patternAtom{}, fmt.Errorf("%w: grapheme boundary", ErrUnsupportedRegex)

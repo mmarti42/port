@@ -95,8 +95,12 @@ func TestRolesRefreshAndInitialState(t *testing.T) {
 		t.Fatalf("uninitialized: %+v %v", got, err)
 	}
 	policies := rolePolicy(1, "outer")
-	if err := store.Install(policies, nil); err == nil {
-		t.Fatal("installed role-based policy before receiving roles")
+	if err := store.Install(policies, nil); err != nil {
+		t.Fatal(err)
+	}
+	expectDecision(t, store, req, false)
+	if store.Versions().Roles != -1 {
+		t.Fatal("empty initial membership has no downloaded role version", store.Versions())
 	}
 	if err := store.Install(policies, roleDoc(1, "outer")); err != nil {
 		t.Fatal(err)

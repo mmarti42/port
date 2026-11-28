@@ -40,6 +40,7 @@ type Regexp struct {
 	// and length describe the saved capture, position is the current input
 	// position. All offsets are rune indexes into text.
 	CaseInsensitiveBackref func(group string, text []rune, start, length, position int) (next int, matched bool, err error)
+	lookbehindEnds         map[int][]int
 
 	// read-only after Compile
 	pattern string       // as passed to Compile
@@ -55,6 +56,39 @@ type Regexp struct {
 	// cache of machines for running regexp
 	muRun  *sync.Mutex
 	runner []*runner
+}
+
+// SetLookbehindEnds registers synthetic zero-width groups before the first
+// match. A reference to such a group tests the saved input position and
+// commits the captures produced by Java's forward lookbehind condition.
+func (re *Regexp) SetLookbehindEnds(groups map[string][]string) {
+	if len(groups) == 0 {
+		return
+	}
+	re.lookbehindEnds = make(map[int][]int, len(groups))
+	index := func(name string) int {
+		n := re.GroupNumberFromName(name)
+		if re.caps != nil {
+			mapped, ok := re.caps[n]
+			if !ok {
+				return -1
+			}
+			n = mapped
+		}
+		return n
+	}
+	for name, members := range groups {
+		n := index(name)
+		if n < 0 {
+			continue
+		}
+		re.lookbehindEnds[n] = nil
+		for _, member := range members {
+			if g := index(member); g >= 0 {
+				re.lookbehindEnds[n] = append(re.lookbehindEnds[n], g)
+			}
+		}
+	}
 }
 
 // Compile parses a regular expression and returns, if successful,

@@ -32,6 +32,11 @@ func compileHostComparisons(name, source string) (*goja.Program, error) {
 
 // This traversal also reaches the checked AST attached to a literal eval.
 func compileRangerAST(program *ast.Program) (*goja.Program, error) {
+	prepareRangerAST(program)
+	return goja.CompileAST(program, false)
+}
+
+func prepareRangerAST(program *ast.Program) {
 	seen := map[ast.Node]bool{}
 	var visit func(reflect.Value)
 	visit = func(v reflect.Value) {
@@ -90,5 +95,4 @@ func compileRangerAST(program *ast.Program) (*goja.Program, error) {
 		}
 	}
 	visit(reflect.ValueOf(program.Body))
-	return goja.CompileAST(program, false)
 }

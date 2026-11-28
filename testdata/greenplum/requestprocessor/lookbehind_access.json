@@ -1,0 +1,41 @@
+{
+  "serviceName":"gpdb_dev",
+  "policyVersion":1,
+  "serviceDef":{
+    "name":"greenplum",
+    "resources":[{"itemId":1,"name":"database","type":"string","level":1,"isValidLeaf":true}],
+    "accessTypes":[{"itemId":1,"name":"select"}]
+  },
+  "serviceConfig":{
+    "ranger.plugins.conf.mapping.username.handler":"org.apache.ranger.ugsyncutil.transform.RegEx",
+    "ranger.plugins.conf.mapping.regex.separator":"~",
+    "ranger.plugins.conf.mapping.username.regex":"s~^gp:~~",
+    "ranger.plugins.conf.mapping.username.regex.1":"s~(?<=(aa|a))b~:$1:~",
+    "ranger.plugins.conf.mapping.username.regex.2":"s~(?:(?<=(x+))z|q)\\1~R~",
+    "ranger.plugins.conf.mapping.username.regex.3":"s~(?<=^(.a?))x$~reader~",
+    "ranger.plugins.conf.mapping.username.regex.4":"s~(a)(?<=\\1)b~invalid~",
+    "ranger.plugins.conf.mapping.username.regex.5":"s~!~Z~"
+  },
+  "policies":[{
+    "id":290022,"version":1,"name":"lookbehind principal readers","isAuditEnabled":true,
+    "resources":{"database":{"values":["orders"]}},
+    "policyItems":[{"users":["aaa:a:","xR","xxRx","a:a:!","😀xR","😀reader"],"accesses":[{"type":"select","isAllowed":true}]}]
+  }],
+  "tests":[
+    {"principal":"gp:aaab","effective":"aaa:a:","policyId":290022},
+    {"principal":"gp:ab","effective":"a:a:","policyId":-1},
+    {"principal":"gp:abb","effective":"a:a:b","policyId":-1},
+    {"principal":"gp:xqx","effective":"xR","policyId":290022},
+    {"principal":"gp:qxx","effective":"qxx","policyId":-1},
+    {"principal":"gp:xxzxx","effective":"xxRx","policyId":290022},
+    {"principal":"xxz","effective":"xxz","policyId":-1},
+    {"principal":"gp:ab!","effective":"a:a:!","policyId":290022},
+    {"principal":"gp:aba","effective":"a:a:a","policyId":-1},
+    {"principal":"bob","effective":"bob","policyId":-1},
+    {"principal":"😀xqx","effective":"😀xR","policyId":290022},
+    {"principal":"gp:!","effective":"!","policyId":-1},
+    {"principal":"😀x","effective":"😀reader","policyId":290022},
+    {"principal":"😀ax","effective":"😀ax","policyId":-1},
+    {"principal":"a😀x","effective":"a😀x","policyId":-1}
+  ]
+}

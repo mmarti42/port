@@ -11,13 +11,16 @@ import (
 	"github.com/mmarti42/port/internal/policystore"
 )
 
-func TestGreenplumLiteralEval(t *testing.T) {
+func TestGreenplumLiteralEval(t *testing.T) { checkEvalPolicies(t, "direct-eval.json") }
+func TestGreenplumRuntimeEval(t *testing.T) { checkEvalPolicies(t, "runtime-eval.json") }
+
+func checkEvalPolicies(t *testing.T, name string) {
 	var cases []struct {
-		Name, Script, Code, Diagnostic string
-		JSON                           *bool
-		Allow                          bool
+		Name, Script, Code, Diagnostic, RuntimeDiagnostic string
+		JSON                                              *bool
+		Allow, Roles                                      bool
 	}
-	suite, err := os.ReadFile("../../testdata/greenplum/requestscripts/direct-eval.json")
+	suite, err := os.ReadFile("../../testdata/greenplum/requestscripts/" + name)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +58,14 @@ func TestGreenplumLiteralEval(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = store.Install(snapshot, nil)
+			var roles []byte
+			if row.Roles {
+				roles, err = os.ReadFile("../../testdata/greenplum/requestscripts/runtime-roles.json")
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			err = store.Install(snapshot, roles)
 			if row.Diagnostic != "" {
 				if err == nil || !strings.Contains(err.Error(), row.Diagnostic) {
 					t.Fatalf("want %q, got %v", row.Diagnostic, err)
@@ -71,6 +81,12 @@ func TestGreenplumLiteralEval(t *testing.T) {
 				Context: &authz.Context{ServiceName: "gpdb_dev", AdditionalInfo: map[string]any{"code": row.Code}},
 			}
 			got, err := authz.Authorize(store.View(), "gpdb_dev", req)
+			if row.RuntimeDiagnostic != "" {
+				if err == nil || !strings.Contains(err.Error(), row.RuntimeDiagnostic) || got.Decision == "ALLOW" {
+					t.Fatalf("expected %q, got %v %v", row.RuntimeDiagnostic, got, err)
+				}
+				return
+			}
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -79,7 +95,7 @@ func TestGreenplumLiteralEval(t *testing.T) {
 				want, id = "DENY", -1
 			}
 			policy := got.Permissions["select"].Access.Policy
-			if got.Decision != want || policy.ID != id || row.Allow && (policy.Version == nil || *policy.Version != 2) {
+			if got.Decision != want || policy.ID != id || row.Allow && (policy.Version == nil || *policy.Version != 2) || !row.Allow && policy.Version != nil {
 				t.Fatalf("want %s policy %d, got %+v", want, id, got)
 			}
 		})

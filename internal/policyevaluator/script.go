@@ -84,6 +84,7 @@ type compiledScript struct {
 	code              *goja.Program
 	inspectIntrinsics bool
 	collectionSites   collectionSites
+	runtimeSites      map[*ast.Program]scriptcheck.RuntimeSite
 }
 
 func compileScript(name, source string) (*compiledScript, error) {
@@ -125,7 +126,11 @@ func compileScriptWith(name, source string, checker *scriptcheck.Checker) (*comp
 	if err != nil {
 		return nil, err
 	}
-	return &compiledScript{code: code, inspectIntrinsics: mayInspectIntrinsics(source), collectionSites: collectionCallSites(name, source)}, nil
+	res := &compiledScript{code: code, inspectIntrinsics: mayInspectIntrinsics(source), collectionSites: collectionCallSites(name, source)}
+	if checker != nil {
+		res.runtimeSites = checker.RuntimeSites()
+	}
+	return res, nil
 }
 
 func (c conditions) match(r model.AccessRequest) (bool, error) {
@@ -150,6 +155,7 @@ type scriptContext struct {
 	vm                  *goja.Runtime
 	err                 error
 	result              bool
+	runtimeSites        map[*ast.Program]scriptcheck.RuntimeSite
 }
 
 func (c *scriptContext) Get(key string) goja.Value {
@@ -257,8 +263,8 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 		}
 		return val
 	})
-	// Static validation covers all source in the policy, including function
-	// bodies. Dynamically compiled source would have no such validation.
+	// The Function constructor carries no Ranger-validated direct eval site.
+	// The native direct eval instruction uses the host guard and resolver below.
 	blockDynamic := vm.ToValue(func(call goja.FunctionCall) goja.Value {
 		ctx.err = fmt.Errorf("dynamically compiled policy code is unsupported")
 		panic(vm.NewTypeError(ctx.err.Error()))
@@ -267,8 +273,10 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 	ctx.functionConstructor = ctor
 	_ = ctor.Get("prototype").ToObject(vm).DefineDataProperty("constructor", blockDynamic, goja.FLAG_FALSE, goja.FLAG_FALSE, goja.FLAG_FALSE)
 	vm.SetParserOptions(parser.WithDisableSourceMaps)
+	state := &scriptRuntime{vm: vm, ctx: ctx, needsJSON: needsJSON}
+	state.installEvalResolver()
 	vm.SetEvalGuard(func(source goja.String, direct bool, body *ast.Program) error {
-		if !direct || body == nil || !source.StrictEquals(vm.ToValue(body.File.Source())) {
+		if !direct || body == nil || body.File == nil || !source.StrictEquals(vm.ToValue(body.File.Source())) {
 			ctx.err = fmt.Errorf("dynamically compiled policy code is unsupported")
 			return ctx.err
 		}
@@ -319,7 +327,8 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 			return nil, err
 		}
 	}
-	return &scriptRuntime{vm: vm, ctx: ctx, needsJSON: needsJSON, objectPrototype: vm.Get("Object").ToObject(vm).Get("prototype").ToObject(vm)}, nil
+	state.objectPrototype = vm.Get("Object").ToObject(vm).Get("prototype").ToObject(vm)
+	return state, nil
 }
 
 func (state *scriptRuntime) ensureIntrinsics() {
@@ -331,6 +340,12 @@ func (state *scriptRuntime) ensureIntrinsics() {
 
 func (state *scriptRuntime) run(program *compiledScript) (goja.Value, bool, error) {
 	vm, ctx := state.vm, state.ctx
+	if len(program.runtimeSites) > 0 {
+		if ctx.runtimeSites == nil {
+			ctx.runtimeSites = make(map[*ast.Program]scriptcheck.RuntimeSite)
+		}
+		maps.Copy(ctx.runtimeSites, program.runtimeSites)
+	}
 	if ctx.activeProgram != nil && ctx.activeProgram != program {
 		ctx.multiplePrograms = true
 	}

@@ -84,6 +84,24 @@ docker compose run --rm dev go test ./internal/refresher -run TestUserRetrieverS
 docker compose run --rm dev go test ./internal/requestprocessor -run 'TestCanonicalOracle|TestGeneratedJavaPatternCorpus' -count=1
 ```
 
-В [DirectEvalOracle](../../oracle/condition/DirectEvalOracle.java) настоящий embedded authorizer получает те же 62 скрипта. Go воспроизводит 41 допустимый ответ и требует точную диагностику для остальных 21 входа. Подстановка шаблонов проверяется отдельно. При расширении direct `eval` сравнивать Rhino и Goja на вложенных вызовах, lexical state, типах Java/JavaScript и отказах, которые скрипт пытается перехватить через `try/catch`.
+Первичный результат [DirectEvalOracle](../../oracle/condition/DirectEvalOracle.java) сохранён в [протоколе дерева 83e522a](../verification-83e522a.json). Актуальные runtime-корпусы перечислены ниже. При расширении direct `eval` сравнивать Rhino и Goja на вложенных вызовах, lexical state, типах Java/JavaScript и отказах, которые скрипт пытается перехватить через `try/catch`.
 
-Происхождение канонических классов описано в [корпусе RegEx](../../testdata/apache/requestprocessor/README.md). Закреплённые счётчики 310 007/5 049 защищают уже перенесённые случаи. Новое совпадение нужно сначала получить в оригинальном Java, затем переклассифицировать конкретный вектор и обновить счётчик.
+Происхождение канонических классов описано в [корпусе RegEx](../../testdata/apache/requestprocessor/README.md). Новое совпадение нужно сначала получить в оригинальном Java, затем переклассифицировать конкретный вектор и обновить актуальный счётчик. Исторические протоколы сохраняют результаты своих деревьев.
+
+## Проверки пустых ролей и lookbehind
+
+```sh
+docker compose run --rm dev go test ./internal/policystore -run 'TestEmbeddedRoleBootstrap|TestGreenplumLookbehindPrincipals' -count=1
+docker compose run --rm dev go test ./internal/refresher -run TestFirstRoleReplyNotModified -count=1
+docker compose run --rm dev go test ./internal/requestprocessor -run 'TestJavaLookbehind|TestLookbehindRunnerOptIn|TestLookbehindUTF16SearchAndSubstitution|TestGeneratedJavaPatternCorpus' -count=1
+```
+
+Java-эталоны находятся в [RoleBootstrapOracle](../../oracle/deltas/RoleBootstrapOracle.java) и [LookbehindOracle](../../oracle/requestprocessor/LookbehindOracle.java). Для ролей сравнивать прямой grant, обычную запись роли, `isInRole`, его отрицание, макрос и раскрытие ACL. Отдельно моделировать холодный 304 и ошибки endpoint. Для lookbehind сохранять порядок mapper-правил, захваты после проигранных альтернатив, UTF-16 позиции, реальные ошибки JDK и результат остановки цепочки. Новые счётчики основного корпуса равны 313 751/1 305. Исторические протоколы других деревьев сохраняют свои числа.
+
+## Проверки runtime eval
+
+```sh
+docker compose run --rm dev go test ./internal/policystore -run 'TestGreenplumLiteralEval|TestGreenplumRuntimeEval|TestRuntimeEvalGeneration' -count=1
+```
+
+Сопоставлять [runtime-eval](../../testdata/greenplum/requestscripts/runtime-eval.json), [runtime-lifecycle](../../testdata/greenplum/requestscripts/runtime-lifecycle.json) и [runtime-roles](../../testdata/greenplum/requestscripts/runtime-roles.json) через настоящий Java-authorizer. Проверять неисполненные ветки, попытку скрыть ошибку через `catch`, сохранение статического типа locals и pinned generation после смены политик/ролей. Ошибка выполнения должна оставлять рабочую версию Store неизменной.

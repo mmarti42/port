@@ -4,6 +4,8 @@ The five Go source files in this directory come from Doug Clark's `github.com/dl
 
 `regexp.go` adds the optional `CaseInsensitiveBackref` callback. `runner.go` calls it when the regex interpreter reaches a forward, case-insensitive reference to a captured group. The callback can indicate a mismatch, advance the input or report a Java-style operation error. With a nil callback the runner uses the original comparison. `match.go`, `fastclock.go` and `replace.go` retain their original contents.
 
+Name mapping also uses the optional `SetLookbehindEnds` registration. A generated empty capture marks the required end of the forward lookbehind body. Its reference compares the current input position and commits the body's capture offsets when it succeeds. The offsets survive failed alternatives and search candidates, and reset for each new search. Registered engines visit every candidate so a prefix optimization cannot skip a capture with an observable later reference. Engines without registered groups keep the upstream search behavior.
+
 The parser, bytecode, prefix search and character classes come from the original pinned `github.com/dlclark/regexp2/syntax` package. The Go implementation of the Java comparison and the JDK tables live in the parent directory. Other dependencies, including Goja, continue to import the upstream regexp2 package.
 
 `UPSTREAM.sha256` records the hashes of the original five source files and the two notices. Verify these against the downloaded upstream module with the project's Go container:

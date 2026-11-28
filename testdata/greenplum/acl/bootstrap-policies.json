@@ -1,0 +1,20 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 1,
+  "serviceDef": {
+    "name": "greenplum",
+    "id": 100,
+    "resources": [{"itemId": 1, "name": "database", "type": "string", "level": 1, "isValidLeaf": true}],
+    "accessTypes": [{"itemId": 1, "name": "select"}],
+    "policyConditions": [{"itemId": 1, "name": "_expression", "evaluator": "org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator"}]
+  },
+  "policies": [
+    {"id": 7601, "version": 2, "name": "employee role", "resources": {"database": {"values": ["member"]}}, "policyItems": [{"roles": ["employee"], "accesses": [{"type": "select", "isAllowed": true}]}]},
+    {"id": 7602, "version": 3, "name": "direct user", "resources": {"database": {"values": ["direct"]}}, "policyItems": [{"users": ["alice"], "accesses": [{"type": "select", "isAllowed": true}]}]},
+    {"id": 7603, "version": 4, "name": "script membership", "resources": {"database": {"values": ["script"]}}, "policyItems": [{"groups": ["public"], "accesses": [{"type": "select", "isAllowed": true}], "conditions": [{"type": "_expression", "values": ["ctx.isInRole('employee')"]}]}]},
+    {"id": 7604, "version": 5, "name": "script inverse membership", "resources": {"database": {"values": ["outside"]}}, "policyItems": [{"groups": ["public"], "accesses": [{"type": "select", "isAllowed": true}], "conditions": [{"type": "_expression", "values": ["!ctx.isInRole('employee')"]}]}]},
+    {"id": 7605, "version": 6, "name": "no candidate roles", "resources": {"database": {"values": ["any"]}}, "policyItems": [{"groups": ["public"], "accesses": [{"type": "select", "isAllowed": true}], "conditions": [{"type": "_expression", "values": ["ctx.isInAnyRole()"]}]}]},
+    {"id": 7606, "version": 7, "name": "macro membership", "resources": {"database": {"values": ["macro"]}}, "policyItems": [{"groups": ["public"], "accesses": [{"type": "select", "isAllowed": true}], "conditions": [{"type": "_expression", "values": ["IS_IN_ROLE('employee')"]}]}]},
+    {"id": 7607, "version": 8, "name": "role names binding", "resources": {"database": {"values": ["names"]}}, "policyItems": [{"groups": ["public"], "accesses": [{"type": "select", "isAllowed": true}], "conditions": [{"type": "_expression", "values": ["var group = URNAMES; true"]}]}]}
+  ]
+}
