@@ -53,6 +53,10 @@ type ServiceDef struct {
 	PolicyConditions  []ConditionDef    `json:"policyConditions"`
 	ContextEnrichers  []json.RawMessage `json:"contextEnrichers"`
 	Options           StringOptions     `json:"options"`
+
+	// Local plugin configuration, copied into the compiled service schema.
+	// The downloaded service definition cannot set this execution option.
+	DisableCustomConditions bool `json:"-"`
 }
 type ResourceDef struct {
 	Name                   string        `json:"name"`

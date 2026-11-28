@@ -5,6 +5,7 @@ import (
 
 	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/policyengine"
+	"github.com/mmarti42/port/internal/resourceacl"
 	"github.com/mmarti42/port/internal/securityzone"
 	"github.com/mmarti42/port/internal/snapshot"
 	"github.com/mmarti42/port/internal/transformpolicy"
@@ -17,6 +18,7 @@ type zoneRepositories struct {
 	matcher      *securityzone.Matcher
 	repositories map[string]*policyengine.RangerPolicyEngine
 	transforms   map[string]*transformpolicy.Engine
+	acls         map[string]*resourceacl.Repository
 	definitions  map[string]model.ServiceDef
 }
 
@@ -39,6 +41,7 @@ func (s *Store) compileZoneRepositories(incoming model.ServiceDef, doc *snapshot
 				def = old
 			}
 		}
+		def.DisableCustomConditions = s.options.DisableCustomConditions
 		zones.definitions[zoneName] = def
 		resourcePolicies := doc.Policies
 		if zoneName != "" {
@@ -109,12 +112,15 @@ func (z *zoneRepositories) connectEvaluators(previous *zoneRepositories, changes
 	for _, name := range append([]string{""}, z.matcher.Names()...) {
 		var resource, tag *policyengine.RangerPolicyEngine
 		var typedResource, typedTag *transformpolicy.Engine
+		var aclResource, aclTag *resourceacl.Repository
 		var changedResources, changedTags map[int64]bool
 		if previous != nil {
 			resource, typedResource = previous.repositories[name], previous.transforms[name]
+			aclResource = previous.acls[name]
 			changedResources = changes.Resources[name]
 			if name == "" || (z.matcher.HasTagService(name) && previous.matcher.HasTagService(name)) {
 				tag, typedTag = previous.repositories[name], previous.transforms[name]
+				aclTag = previous.acls[name]
 				changedTags = changes.Tags
 			}
 		}
@@ -122,9 +128,11 @@ func (z *zoneRepositories) connectEvaluators(previous *zoneRepositories, changes
 			// The default lists above already contain the new tag evaluators
 			// for touched IDs. Share those too.
 			tag, typedTag = z.repositories[""], z.transforms[""]
+			aclTag = z.acls[""]
 		}
 		z.repositories[name].InheritEvaluators(resource, tag, changedResources, changedTags)
 		z.transforms[name].InheritEvaluators(typedResource, typedTag, changedResources, changedTags)
+		z.acls[name].InheritEvaluators(aclResource, aclTag, changedResources, changedTags)
 	}
 }
 

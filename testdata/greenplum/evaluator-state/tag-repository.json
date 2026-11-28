@@ -1,0 +1,31 @@
+{
+  "scenarios": [
+    {"header":"standard","stages":[
+      {"operation":"full","enabled":["matched","matched"],"disabled":["absent","absent"]},
+      {"operation":"resource","enabled":["matched","matched"],"disabled":["absent","absent"]},
+      {"operation":"update","enabled":["matched","matched"],"disabled":["empty","absent"]},
+      {"operation":"delete","enabled":["empty","empty"],"disabled":["empty","absent"]},
+      {"operation":"create","enabled":["matched","matched"],"disabled":["matched","absent"]}
+    ]},
+    {"header":"absent","stages":[
+      {"operation":"full","enabled":["absent","absent"],"disabled":["absent","absent"]},
+      {"operation":"resource","enabled":["absent","empty"],"disabled":["absent","absent"]},
+      {"operation":"create","enabled":["matched","matched"],"disabled":["matched","absent"]},
+      {"operation":"resource-no-tag","enabled":["matched","absent"],"disabled":["matched","absent"]},
+      {"operation":"update","enabled":["matched","matched"],"disabled":["matched","absent"]},
+      {"operation":"delete","enabled":["empty","empty"],"disabled":["empty","absent"]}
+    ]},
+    {"header":"no-name","stages":[
+      {"operation":"full","enabled":["absent","absent"],"disabled":["absent","absent"]}
+    ]},
+    {"header":"empty-name","stages":[
+      {"operation":"full","enabled":["absent","absent"],"disabled":["absent","absent"]}
+    ]},
+    {"header":"space-name","stages":[
+      {"operation":"full","enabled":["matched","matched"],"disabled":["absent","absent"]}
+    ]},
+    {"header":"no-definition","stages":[
+      {"operation":"full","enabled":["absent","absent"],"disabled":["absent","absent"]}
+    ]}
+  ]
+}

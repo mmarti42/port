@@ -116,10 +116,11 @@ func compileContextEnrichers(doc *snapshot.ServicePolicies, state, previous *gen
 			userIndex++
 		}
 	}
-	state.usesAdminTags = state.usesAdminTags || !hasTags
+	implicitTags := !hasTags && !state.suppressImplicitTags
+	state.usesAdminTags = state.usesAdminTags || implicitTags
 	// Existing offline snapshots may supply ServiceTags directly without a Java
 	// retriever definition. Keep that explicit installation API working.
-	if !hasTags && state.enricher != nil {
+	if implicitTags && state.enricher != nil {
 		stages = append([]requestprocessor.ContextEnricher{tagStage{state.enricher}}, stages...)
 	}
 	if userIndex == 0 {

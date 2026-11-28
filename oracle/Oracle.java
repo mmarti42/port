@@ -82,6 +82,8 @@ public final class Oracle {
         runSuite(EvaluatorStateOracle.class, "unchangedEvaluatorState");
         runSuite(EvaluatorStateOracle.class, "definitionInDeltaAndCache");
         runSuite(EvaluatorStateOracle.class, "auditAndTagAssociationAfterCacheRestore");
+        runSuite(TagRepositoryOracle.class, "repositoryTransitions");
+        runSuite(TagRepositoryOracle.class, "tagAssignmentsFollowEnricherOwner");
         runSuite(TestPolicyEngine.class, "testPolicyEngine_hdfs_incremental_update_for_wildcard_evaluators");
         SnapshotUpdateOracle.capture("test_policyengine_hdfs_incremental_update_for_wildcard_evaluators.json");
         SnapshotUpdateOracle.capture("greenplum_wildcard_tag_zone_update.json");
@@ -130,10 +132,14 @@ public final class Oracle {
         runSuite(RequestProcessorOracle.class, "preprocessingAndRegex");
         runSuite(RegexCorpusOracle.class, "generatedJavaPatternCorpus");
         runSuite(GraphemeOracle.class, "graphemeOffsetsAndReplacements");
+        runSuite(BackreferenceOracle.class, "caseInsensitiveBackreferences");
+        runSuite(BackreferenceOracle.class, "greenplumMappedPrincipals");
         runSuite(GeolocationOracle.class, "localLookupAndReload");
         runSuite(org.apache.ranger.authz.embedded.PermissionsOracle.class, "resourcePermissions");
+        runSuite(org.apache.ranger.authz.embedded.RoleResolutionOracle.class, "summariesFollowEvaluatorLifetime");
         runSuite(org.apache.ranger.authz.embedded.AuthorizationOracle.class, "releaseEmbeddedTests");
         runSuite(org.apache.ranger.authz.embedded.AuthorizationOracle.class, "authorizationResponses");
+        runSuite(org.apache.ranger.authz.embedded.CustomConditionsOptionOracle.class, "embeddedOptionMatrix");
         for (String method : List.of("testValiditySchedulerInvalid", "testValiditySchedulerValid",
                 "testValiditySchedulerApplicable")) {
             runSuite(TestPolicyEngine.class, method);

@@ -29,15 +29,11 @@ func (v View) UserStoreSources(policies []byte) ([]UserStoreSource, error) {
 		}
 		return userStoreSources(v.state.policySource)
 	}
-	type serviceDef struct{ ContextEnrichers []json.RawMessage }
-	var header struct {
-		ServiceDef  serviceDef
-		TagPolicies struct{ ServiceDef serviceDef }
-	}
-	if err := json.Unmarshal(policies, &header); err != nil {
+	resource, tag, _, err := v.sourceDefinitions(policies)
+	if err != nil {
 		return nil, err
 	}
-	return sourcesFromDefinitions(header.TagPolicies.ServiceDef.ContextEnrichers, header.ServiceDef.ContextEnrichers)
+	return sourcesFromDefinitions(tag, resource)
 }
 func userStoreSources(doc *snapshot.ServicePolicies) ([]UserStoreSource, error) {
 	var tag []json.RawMessage

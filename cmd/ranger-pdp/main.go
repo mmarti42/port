@@ -44,6 +44,7 @@ func run(ctx context.Context, args []string) error {
 	defaultDelegates := flags.String("default-delegates", "", "comma-separated wildcard delegates allowed for all services")
 	policies := flags.String("policies", "", "local ServicePolicies file")
 	roles := flags.String("roles", "", "local RangerRoles file")
+	disableRoleResolution := flags.Bool("disable-role-resolution", true, "keep role names in resource permissions (false expands users and groups)")
 	tags := flags.String("tags", "", "local ServiceTags file")
 	tagResources := flags.String("tag-resource-dir", "", "mounted classpath resources for RangerFileBasedTagRetriever")
 	users := flags.String("userstore", "", "local RangerUserStore file")
@@ -52,6 +53,8 @@ func run(ctx context.Context, args []string) error {
 	cache := flags.String("cache", "", "file for the last complete accepted snapshot")
 	rangerGroups := flags.Bool("use-ranger-groups", false, "add Ranger group memberships")
 	dedupStrings := flags.Bool("dedup-strings", true, "apply Ranger's user-store dedup.strings setting")
+	disableCustomConditions := flags.Bool("disable-custom-conditions", false, "disable Ranger custom policy and item condition evaluators")
+	disableTagPolicies := flags.Bool("disable-tag-policy-evaluation", false, "disable the Ranger tag policy repository on full policy loads")
 	onlyGroups := flags.Bool("use-only-ranger-groups", false, "when using Ranger groups, replace request groups")
 	normalizeNames := flags.Bool("name-transformation", false, "apply built-in name case and RegEx mappings from serviceConfig")
 	emailNames := flags.Bool("convert-email-to-user", false, "map email through Ranger user store, falling back to its local part")
@@ -146,8 +149,11 @@ func run(ctx context.Context, args []string) error {
 	}
 	options := policystore.Options{UseRangerGroups: *rangerGroups, UseOnlyRangerGroups: *onlyGroups, CacheFile: *cache, AuditExcludeUsers: names(*exUsers), AuditExcludeGroups: names(*exGroups), AuditExcludeRoles: names(*exRoles)}
 	options.DisableUserStoreStringDedup = !*dedupStrings
+	options.DisableCustomConditions = *disableCustomConditions
+	options.DisableTagPolicyEvaluation = *disableTagPolicies
 	options.SuperUsers, options.SuperGroups = names(*su), names(*sg)
 	options.DefaultServiceForType = *defaultService
+	options.ResolveACLRoles = !*disableRoleResolution
 	options.NameTransformation, options.ConvertEmailToUsername = *normalizeNames, *emailNames
 	options.UseForwardedIPAddress, options.TrustedProxyAddresses = *forwarded, names(*forwardPeers)
 	options.ClusterName, options.ClusterType = *clusterName, *clusterType

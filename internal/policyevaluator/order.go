@@ -79,6 +79,9 @@ func (e *RangerDefaultPolicyEvaluator) initializeOrder(p model.Policy, s *Servic
 	if len(s.accessOrder) > 0 {
 		accessDiscount = int(math.Round(float64(25 * float32(len(accesses)) / float32(len(s.accessOrder)))))
 	}
+	if s.disableCustomConditions {
+		conditionCount = 0
+	}
 	e.order = 10000 - min(100, resourceDiscount) - principalDiscount - accessDiscount - max(0, 25-5*conditionCount)
 	e.accessPerms = accesses
 	e.allPerms = true

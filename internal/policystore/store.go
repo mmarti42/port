@@ -21,7 +21,6 @@ import (
 	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/policyevaluator"
 	"github.com/mmarti42/port/internal/requestprocessor"
-	"github.com/mmarti42/port/internal/resourceacl"
 	"github.com/mmarti42/port/internal/snapshot"
 	"github.com/mmarti42/port/internal/tagenricher"
 	"github.com/mmarti42/port/internal/transformpolicy"
@@ -37,40 +36,40 @@ type Store struct {
 }
 
 type generation struct {
-	processor          *requestprocessor.Processor
-	resourceTemplates  map[string][]string
-	rawTags            []byte
-	tagsFromAdmin      bool
-	fileTags           map[string]json.RawMessage
-	usesAdminTags      bool
-	lastFileTagVersion *int64
-	superPrincipals    model.SuperPrincipals
-	cached             cachedDocuments
-	options            Options
-	zones              *zoneRepositories
-	needsTags          bool
-	acls               map[string]*resourceacl.Repository
-	policyVersion      *int64
-	roles              *model.RoleIndex
-	roleVersion        *int64
-	policySource       *snapshot.ServicePolicies
-	tagSource          *model.ServiceTags
-	userSource         *model.RangerUserStore
-	userStoreDigest    [sha256.Size]byte
-	adminUserSource    *model.RangerUserStore
-	adminUserRaw       json.RawMessage
-	userStoreFromAdmin bool
-	manualUserStore    bool
-	usesAdminUserStore bool
-	multiUserStores    map[string]json.RawMessage
-	multiUserSources   map[string]*model.RangerUserStore
-	normalizationRaw   json.RawMessage
-	normalizationKey   string
-	rolesSource        *model.RangerRoles
-	enricher           *tagenricher.Enricher
-	geolocation        *geolocation.Providers
-	audit, tagAudit    auditfilter.Filters
-	auditExclusions    audit.Exclusions
+	processor            *requestprocessor.Processor
+	resourceTemplates    map[string][]string
+	rawTags              []byte
+	tagsFromAdmin        bool
+	fileTags             map[string]json.RawMessage
+	usesAdminTags        bool
+	suppressImplicitTags bool
+	lastFileTagVersion   *int64
+	superPrincipals      model.SuperPrincipals
+	cached               cachedDocuments
+	options              Options
+	zones                *zoneRepositories
+	needsTags            bool
+	policyVersion        *int64
+	roles                *model.RoleIndex
+	roleVersion          *int64
+	policySource         *snapshot.ServicePolicies
+	tagSource            *model.ServiceTags
+	userSource           *model.RangerUserStore
+	userStoreDigest      [sha256.Size]byte
+	adminUserSource      *model.RangerUserStore
+	adminUserRaw         json.RawMessage
+	userStoreFromAdmin   bool
+	manualUserStore      bool
+	usesAdminUserStore   bool
+	multiUserStores      map[string]json.RawMessage
+	multiUserSources     map[string]*model.RangerUserStore
+	normalizationRaw     json.RawMessage
+	normalizationKey     string
+	rolesSource          *model.RangerRoles
+	enricher             *tagenricher.Enricher
+	geolocation          *geolocation.Providers
+	audit, tagAudit      auditfilter.Filters
+	auditExclusions      audit.Exclusions
 }
 
 func New(serviceName string) (*Store, error) {
@@ -80,6 +79,8 @@ func New(serviceName string) (*Store, error) {
 // Options correspond to local Ranger plugin configuration, including request
 // preprocessing, trusted identities, audit and cache behavior.
 type Options struct {
+	DisableCustomConditions                                           bool
+	DisableTagPolicyEvaluation                                        bool
 	UserStoreFromAdmin                                                bool
 	DisableUserStoreStringDedup                                       bool
 	NameTransformation, ConvertEmailToUsername, UseForwardedIPAddress bool
@@ -87,6 +88,7 @@ type Options struct {
 	ClusterName, ClusterType                                          string
 	FallbackSupported                                                 bool
 	DefaultServiceForType                                             bool
+	ResolveACLRoles                                                   bool
 	SuperUsers, SuperGroups                                           []string
 	Audit                                                             audit.Sink
 	AuditAppType                                                      string
@@ -219,6 +221,8 @@ func (s *Store) installLocked(input Documents, install installation) error {
 		return ErrNotReady
 	}
 	incomingDef := doc.ServiceDef.ServiceDef
+	cacheDocument := *doc
+	next.suppressImplicitTags = s.options.DisableTagPolicyEvaluation
 	var previousZones *zoneRepositories
 	if install.policyChanges != nil {
 		if len(install.policyChanges.Resources) == 0 && len(install.policyChanges.Tags) == 0 && len(doc.SecurityZones) == 0 {
@@ -229,13 +233,30 @@ func (s *Store) installLocked(input Documents, install installation) error {
 		// The expanded wire document in input.Policies still has the new
 		// header, exactly as ServicePolicies.applyDelta writes it to cache.
 		doc.ServiceDef = previous.policySource.ServiceDef
-		if oldTags := previous.policySource.TagPolicies; oldTags != nil {
-			if doc.TagPolicies != nil {
-				doc.TagPolicies.ServiceDef = oldTags.ServiceDef
-			} else {
-				doc.TagPolicies = oldTags
-			}
+		oldTags := previous.policySource.TagPolicies
+		switch {
+		case len(install.policyChanges.Tags) == 0 || doc.TagPolicies == nil:
+			doc.TagPolicies = oldTags
+			next.suppressImplicitTags = previous.suppressImplicitTags
+		case oldTags != nil:
+			tag := *doc.TagPolicies
+			tag.ServiceDef = oldTags.ServiceDef
+			doc.TagPolicies = &tag
+		default:
+			// The first clone with tag deltas creates a repository using only
+			// CREATE entries. This constructor does not consult the full-load switch.
+			tag := *doc.TagPolicies
+			tag.Policies = install.policyChanges.CreatedTags
+			doc.TagPolicies = &tag
 		}
+	} else if input.Policies == nil {
+		next.suppressImplicitTags = previous.suppressImplicitTags
+	} else if tag := doc.TagPolicies; tag != nil && (s.options.DisableTagPolicyEvaluation || tag.ServiceName == "" || tag.ServiceDef == nil) {
+		next.suppressImplicitTags = true
+		doc.TagPolicies = nil
+	}
+	if doc.TagPolicies != nil {
+		next.suppressImplicitTags = false
 	}
 	if err := s.validateSnapshot(doc); err != nil {
 		return err
@@ -291,10 +312,12 @@ func (s *Store) installLocked(input Documents, install installation) error {
 	if err != nil {
 		return err
 	}
+	def.DisableCustomConditions = s.options.DisableCustomConditions
 	compiledDoc := *doc
 	if doc.TagPolicies != nil {
 		tagRepo := *doc.TagPolicies
 		tagDefinition := *tagRepo.ServiceDef
+		tagDefinition.DisableCustomConditions = s.options.DisableCustomConditions
 		tagDefinition.ContextEnrichers, err = consumeSnapshotEnrichers(tagDefinition.ContextEnrichers)
 		if err != nil {
 			return err
@@ -324,7 +347,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 	if previous != nil && doc == previous.policySource {
 		// Ranger delivers role, tag and user-store updates to the existing
 		// policy engine. Keep its lazily initialized permission filters.
-		next.zones, next.acls, next.needsTags = previous.zones, previous.acls, previous.needsTags
+		next.zones, next.needsTags = previous.zones, previous.needsTags
 	} else {
 		matcherDef := def
 		if previousZones != nil {
@@ -337,11 +360,11 @@ func (s *Store) installLocked(input Documents, install installation) error {
 		if err != nil {
 			return err
 		}
-		next.zones.connectEvaluators(previousZones, install.policyChanges)
-		next.acls, err = compileACLRepositories(&compiledDoc, next.zones)
+		next.zones.acls, err = compileACLRepositories(&compiledDoc, next.zones)
 		if err != nil {
 			return err
 		}
+		next.zones.connectEvaluators(previousZones, install.policyChanges)
 	}
 	environment := requestprocessor.Environment{UserStore: next.userSource, Zones: next.zones.matcher}
 	if next.roles != nil {
@@ -373,7 +396,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 			next.cached = previous.cached
 		}
 		if install.policyChanges != nil {
-			input.Policies, err = install.policyChanges.CacheDocument(doc)
+			input.Policies, err = install.policyChanges.CacheDocument(&cacheDocument)
 			if err != nil {
 				return err
 			}
@@ -532,11 +555,12 @@ func (s *Store) Evaluate(req model.AccessRequest) (model.AccessResult, error) {
 // View pins one installed generation for all access, masking and row-filter
 // checks in a compound request, including checks on different subresources.
 type View struct {
-	defaultService string
-	auditGroup     *audit.Group
-	skipAudit      bool
-	state          *generation
-	delegatedRoles []string
+	disableTagPolicies bool
+	defaultService     string
+	auditGroup         *audit.Group
+	skipAudit          bool
+	state              *generation
+	delegatedRoles     []string
 }
 
 // HasUserStoreDocument lets a file-backed refresh retain an unchanged user
@@ -546,7 +570,7 @@ func (v View) HasUserStoreDocument(raw []byte) bool {
 }
 
 func (s *Store) View() View {
-	v := View{state: s.active.Load()}
+	v := View{state: s.active.Load(), disableTagPolicies: s.options.DisableTagPolicyEvaluation}
 	if s.options.DefaultServiceForType {
 		v.defaultService = s.service
 	}

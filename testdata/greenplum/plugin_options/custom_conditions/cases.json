@@ -1,0 +1,279 @@
+{
+  "queries": [
+    {
+      "rrn": "table:analytics/public/policy",
+      "name": "policy",
+      "request": {
+        "accessTime": "20250201-00:00:00.000+0000",
+        "resource": {
+          "elements": {
+            "schema": "public",
+            "database": "analytics",
+            "table": "policy"
+          }
+        },
+        "user": "alice",
+        "action": "select",
+        "accessType": "select"
+      }
+    },
+    {
+      "rrn": "table:analytics/public/item",
+      "name": "item",
+      "request": {
+        "accessTime": "20250201-00:00:00.000+0000",
+        "resource": {
+          "elements": {
+            "schema": "public",
+            "database": "analytics",
+            "table": "item"
+          }
+        },
+        "user": "alice",
+        "action": "select",
+        "accessType": "select"
+      }
+    },
+    {
+      "rrn": "table:analytics/public/deny",
+      "name": "deny",
+      "request": {
+        "accessTime": "20250201-00:00:00.000+0000",
+        "resource": {
+          "elements": {
+            "schema": "public",
+            "database": "analytics",
+            "table": "deny"
+          }
+        },
+        "user": "alice",
+        "action": "select",
+        "accessType": "select"
+      }
+    },
+    {
+      "rrn": "table:analytics/public/allow_exception",
+      "name": "allow_exception",
+      "request": {
+        "accessTime": "20250201-00:00:00.000+0000",
+        "resource": {
+          "elements": {
+            "schema": "public",
+            "database": "analytics",
+            "table": "allow_exception"
+          }
+        },
+        "user": "alice",
+        "action": "select",
+        "accessType": "select"
+      }
+    },
+    {
+      "rrn": "table:analytics/public/deny_exception",
+      "name": "deny_exception",
+      "request": {
+        "accessTime": "20250201-00:00:00.000+0000",
+        "resource": {
+          "elements": {
+            "schema": "public",
+            "database": "analytics",
+            "table": "deny_exception"
+          }
+        },
+        "user": "alice",
+        "action": "select",
+        "accessType": "select"
+      }
+    },
+    {
+      "rrn": "table:analytics/public/native",
+      "name": "native",
+      "request": {
+        "accessTime": "20250201-00:00:00.000+0000",
+        "resource": {
+          "elements": {
+            "schema": "public",
+            "database": "analytics",
+            "table": "native"
+          }
+        },
+        "user": "alice",
+        "action": "select",
+        "accessType": "select"
+      }
+    },
+    {
+      "rrn": "table:analytics/public/order",
+      "name": "order",
+      "request": {
+        "accessTime": "20250201-00:00:00.000+0000",
+        "resource": {
+          "elements": {
+            "schema": "public",
+            "database": "analytics",
+            "table": "order"
+          }
+        },
+        "user": "alice",
+        "action": "select",
+        "accessType": "select"
+      }
+    },
+    {
+      "rrn": "column:analytics/public/mask_policy/account",
+      "name": "mask_policy",
+      "request": {
+        "accessTime": "20250201-00:00:00.000+0000",
+        "resource": {
+          "elements": {
+            "schema": "public",
+            "database": "analytics",
+            "table": "mask_policy",
+            "column": "account"
+          }
+        },
+        "user": "alice",
+        "action": "select",
+        "accessType": "select"
+      }
+    },
+    {
+      "rrn": "column:analytics/public/mask_item/account",
+      "name": "mask_item",
+      "request": {
+        "accessTime": "20250201-00:00:00.000+0000",
+        "resource": {
+          "elements": {
+            "schema": "public",
+            "database": "analytics",
+            "table": "mask_item",
+            "column": "account"
+          }
+        },
+        "user": "alice",
+        "action": "select",
+        "accessType": "select"
+      }
+    },
+    {
+      "rrn": "table:analytics/public/filter_policy",
+      "name": "filter_policy",
+      "request": {
+        "accessTime": "20250201-00:00:00.000+0000",
+        "resource": {
+          "elements": {
+            "schema": "public",
+            "database": "analytics",
+            "table": "filter_policy"
+          }
+        },
+        "user": "alice",
+        "action": "select",
+        "accessType": "select"
+      }
+    },
+    {
+      "rrn": "table:analytics/public/filter_item",
+      "name": "filter_item",
+      "request": {
+        "accessTime": "20250201-00:00:00.000+0000",
+        "resource": {
+          "elements": {
+            "schema": "public",
+            "database": "analytics",
+            "table": "filter_item"
+          }
+        },
+        "user": "alice",
+        "action": "select",
+        "accessType": "select"
+      }
+    },
+    {
+      "rrn": "column:analytics/public/mask_choice/account",
+      "name": "mask_choice",
+      "request": {
+        "accessTime": "20250201-00:00:00.000+0000",
+        "resource": {
+          "elements": {
+            "schema": "public",
+            "database": "analytics",
+            "table": "mask_choice",
+            "column": "account"
+          }
+        },
+        "user": "alice",
+        "action": "select",
+        "accessType": "select"
+      }
+    },
+    {
+      "rrn": "table:analytics/public/filter_choice",
+      "name": "filter_choice",
+      "request": {
+        "accessTime": "20250201-00:00:00.000+0000",
+        "resource": {
+          "elements": {
+            "schema": "public",
+            "database": "analytics",
+            "table": "filter_choice"
+          }
+        },
+        "user": "alice",
+        "action": "select",
+        "accessType": "select"
+      }
+    }
+  ],
+  "modes": [
+    {
+      "properties": {},
+      "name": "default",
+      "disabled": false
+    },
+    {
+      "properties": {
+        "ranger.authz.default.policyengine.option.disable.custom.conditions": "true"
+      },
+      "name": "default-true",
+      "disabled": true
+    },
+    {
+      "properties": {
+        "ranger.authz.servicetype.greenplum.policyengine.option.disable.custom.conditions": "true"
+      },
+      "name": "type-true",
+      "disabled": true
+    },
+    {
+      "properties": {
+        "ranger.authz.service.gpdb_dev.policyengine.option.disable.custom.conditions": "true"
+      },
+      "name": "service-true",
+      "disabled": true
+    },
+    {
+      "properties": {
+        "ranger.plugin.greenplum.policyengine.option.disable.custom.conditions": "true"
+      },
+      "name": "legacy-true",
+      "disabled": true
+    },
+    {
+      "properties": {
+        "ranger.authz.default.policyengine.option.disable.custom.conditions": "true",
+        "ranger.authz.service.gpdb_dev.policyengine.option.disable.custom.conditions": "false"
+      },
+      "name": "service-overrides-default",
+      "disabled": false
+    },
+    {
+      "properties": {
+        "ranger.plugin.greenplum.policyengine.option.disable.custom.conditions": "false",
+        "ranger.authz.service.gpdb_dev.policyengine.option.disable.custom.conditions": "true"
+      },
+      "name": "legacy-overrides-service",
+      "disabled": false
+    }
+  ]
+}

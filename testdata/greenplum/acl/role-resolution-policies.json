@@ -1,0 +1,23 @@
+{
+  "serviceName":"gpdb_dev","serviceId":100,"policyVersion":5,
+  "serviceDef":{
+    "id":100,"name":"greenplum","resources":[{"itemId":1,"name":"database","type":"string","level":1,"mandatory":true,"isValidLeaf":true}],
+    "accessTypes":[{"itemId":1,"name":"select"}],
+    "dataMaskDef":{"resources":[{"name":"database"}],"accessTypes":[{"itemId":1,"name":"select"}],"maskTypes":[{"itemId":1,"name":"MASK_CUSTOM"}]},
+    "rowFilterDef":{"resources":[{"name":"database"}],"accessTypes":[{"itemId":1,"name":"select"}]}
+  },
+  "policies":[
+    {"id":301,"version":1,"serviceType":"greenplum","name":"early access","resources":{"database":{"values":["early"]}},"policyItems":[{"roles":["outer","absent"],"accesses":[{"type":"select"}]}]},
+    {"id":302,"version":1,"serviceType":"greenplum","policyType":1,"name":"early mask","resources":{"database":{"values":["early"]}},"dataMaskPolicyItems":[{"roles":["outer","absent"],"accesses":[{"type":"select"}],"dataMaskInfo":{"dataMaskType":"MASK_CUSTOM","valueExpr":"'mask'"}}]},
+    {"id":303,"version":1,"serviceType":"greenplum","policyType":2,"name":"early filter","resources":{"database":{"values":["early"]}},"rowFilterPolicyItems":[{"roles":["outer","absent"],"accesses":[{"type":"select"}],"rowFilterInfo":{"filterExpr":"active"}}]},
+    {"id":304,"version":1,"serviceType":"greenplum","name":"late access","resources":{"database":{"values":["late"]}},"policyItems":[{"roles":["outer","absent"],"accesses":[{"type":"select"}]}]},
+    {"id":305,"version":1,"serviceType":"greenplum","name":"empty role","resources":{"database":{"values":["empty"]}},"policyItems":[{"roles":["absent"],"accesses":[{"type":"select"}]}]}
+  ],
+  "securityZones":{"sales":{"zoneName":"sales","resources":[{"database":["sales"]}],"containsAssociatedTagService":false,"policies":[]}},
+  "tagPolicies":{
+    "serviceName":"gp_tags","serviceId":120,"policyVersion":2,
+    "serviceDef":{"id":120,"name":"tag","resources":[{"itemId":1,"name":"tag","type":"string","level":1,"isValidLeaf":true}],"accessTypes":[{"itemId":1,"name":"greenplum:select"}],
+      "contextEnrichers":[{"itemId":1,"name":"TagEnricher","enricher":"org.apache.ranger.plugin.contextenricher.RangerTagEnricher","enricherOptions":{"tagRetrieverClassName":"org.apache.ranger.plugin.contextenricher.RangerAdminTagRetriever"}}]},
+    "policies":[{"id":310,"version":1,"serviceType":"tag","name":"classified","resources":{"tag":{"values":["CLASSIFIED"]}},"policyItems":[{"roles":["outer","absent"],"accesses":[{"type":"greenplum:select"}]}]}]
+  }
+}

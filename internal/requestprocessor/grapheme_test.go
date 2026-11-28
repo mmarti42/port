@@ -9,7 +9,7 @@ import (
 	"testing"
 	"unicode/utf16"
 
-	"github.com/dlclark/regexp2"
+	"github.com/mmarti42/port/internal/requestprocessor/regexp2"
 )
 
 func TestGraphemeOffsetsAndRangerResults(t *testing.T) {

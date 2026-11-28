@@ -100,7 +100,6 @@ public final class RegexCorpusOracle {
     private static String boundary(String pattern,String replacement,String input) {
         if(UNSUPPORTED.contains(pattern))return "pattern";
         if(pattern.equals("\\b{g}"))return "";
-        if((pattern.equals("(?i)(a)\\1")||pattern.equals("(?iu)(é)\\1"))&&input.codePoints().anyMatch(cp->cp>127))return "case-insensitive-backreference";
         if(input.codePoints().noneMatch(cp->cp>0xffff))return "";
         if(pattern.contains("\\B"))return "UTF16-nonboundary";
         if(!replacement.isEmpty())try {Matcher m=Pattern.compile(pattern).matcher(input);while(m.find())if(m.start()==m.end())return "UTF16-empty-match";}catch(PatternSyntaxException ignored){}

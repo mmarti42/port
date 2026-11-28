@@ -9,7 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/dlclark/regexp2"
+	"github.com/mmarti42/port/internal/requestprocessor/regexp2"
 )
 
 // RegEx.java parses substitution entries with Matcher.find, retains insertion
@@ -24,7 +24,7 @@ type replacementRule struct {
 	names                            map[string]int
 	groups                           int
 	invalid                          bool
-	asciiBackrefs, bmpBoundary       bool
+	bmpBoundary                      bool
 	graphemeBoundary, graphemeSearch bool
 }
 
@@ -47,7 +47,7 @@ func newMapper(handlerKey, base string, config map[string]*string) (*mapper, err
 	if value := config[RegexSeparator]; value != nil {
 		separator = *value
 	}
-	parserSource, _, _, _, _, _, err := javaPattern("s" + separator + "([^" + separator + "]*)" + separator + "([^" + separator + "]*)" + separator + "(g)?")
+	parserSource, _, _, _, _, err := javaPattern("s" + separator + "([^" + separator + "]*)" + separator + "([^" + separator + "]*)" + separator + "(g)?")
 	if err != nil {
 		if errors.Is(err, ErrUnsupportedRegex) {
 			return nil, err
@@ -70,6 +70,7 @@ func newMapper(handlerKey, base string, config map[string]*string) (*mapper, err
 			patterns = append(patterns, *value)
 		}
 	}
+	parser.CaseInsensitiveBackref = compareJavaBackreference
 	indices := make(map[string]int)
 	for _, entry := range patterns {
 		match, err := parser.FindStringMatch(entry)
@@ -119,7 +120,7 @@ func (m *mapper) transform(value string) (string, error) {
 		} // Java catches and stops at this rule.
 		updated, err := rule.replaceAll(value)
 		if err != nil {
-			if errors.Is(err, errReplacement) {
+			if errors.Is(err, errReplacement) || errors.Is(err, errJavaRefBounds) {
 				return value, nil
 			}
 			return "", fmt.Errorf("name mapping regex execution: %w", err)
@@ -141,9 +142,6 @@ func (rule replacementRule) validateInput(value string) (bool, error) {
 	}
 	nonBMP := false
 	for _, cp := range value {
-		if rule.asciiBackrefs && cp > 127 {
-			return false, fmt.Errorf("%w: case-insensitive backreference requires ASCII input", ErrUnsupportedRegex)
-		}
 		if cp > 0xffff {
 			nonBMP = true
 		}

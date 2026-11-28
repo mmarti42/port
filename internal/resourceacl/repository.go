@@ -15,11 +15,15 @@ type compiledPolicy struct {
 	eval   *policyevaluator.RangerDefaultPolicyEvaluator
 	access ACLs
 	tag    bool
+
+	conditionsDisabled bool
+	definition         *model.ServiceDef
+	resolved           resolvedSummary
 }
 
 // Repository holds resource and tag policy summaries for a single security zone.
 type Repository struct {
-	policies [3][]compiledPolicy
+	policies [3][]*compiledPolicy
 }
 
 func New(def model.ServiceDef, policies []model.Policy, tagDef *model.ServiceDef, tagPolicies []model.Policy) (*Repository, error) {
@@ -43,7 +47,7 @@ func New(def model.ServiceDef, policies []model.Policy, tagDef *model.ServiceDef
 		return nil, err
 	}
 	for kind := range r.policies {
-		slices.SortStableFunc(r.policies[kind], func(a, b compiledPolicy) int { return policyevaluator.Compare(a.eval, b.eval) })
+		slices.SortStableFunc(r.policies[kind], func(a, b *compiledPolicy) int { return policyevaluator.Compare(a.eval, b.eval) })
 	}
 	return r, nil
 }
@@ -76,7 +80,7 @@ func (r *Repository) add(def model.ServiceDef, policies []model.Policy, tag bool
 				return err
 			}
 		}
-		compiled := compiledPolicy{policy: p, tag: tag}
+		compiled := &compiledPolicy{policy: p, tag: tag, definition: &def, conditionsDisabled: def.DisableCustomConditions}
 		var err error
 		if kind == 0 {
 			compiled.eval, err = policyevaluator.Compile(p, schemas[kind])
@@ -96,7 +100,7 @@ func (r *Repository) add(def model.ServiceDef, policies []model.Policy, tag bool
 	return nil
 }
 
-func (p compiledPolicy) match(req model.AccessRequest) (matched, conditional bool, err error) {
+func (p *compiledPolicy) match(req model.AccessRequest) (matched, conditional bool, err error) {
 	if !p.tag {
 		return p.eval.ACLResourceMatch(req)
 	}
@@ -125,14 +129,19 @@ func (p compiledPolicy) match(req model.AccessRequest) (matched, conditional boo
 // The two flags indicate whether the resource is a valid leaf in each typed
 // hierarchy, as checked by RangerServiceDefHelper.isValidHierarchy.
 func (r *Repository) GetResourceACLs(req model.AccessRequest, maskLeaf, filterLeaf bool) (ACLs, error) {
+	return r.GetResourceACLsWithRoles(req, maskLeaf, filterLeaf, nil)
+}
+
+// GetResourceACLsWithRoles expands policy-item roles when an index is provided.
+// The matching evaluator captures that index when first building its summary.
+func (r *Repository) GetResourceACLsWithRoles(req model.AccessRequest, maskLeaf, filterLeaf bool, roles *model.RoleIndex) (ACLs, error) {
 	result := emptyACLs()
 	for kind, policies := range r.policies {
 		if kind == model.DataMask && !maskLeaf || kind == model.RowFilter && !filterLeaf {
 			continue
 		}
 		var lastPriority *int
-		for i := range policies {
-			candidate := &policies[i]
+		for _, candidate := range policies {
 			match, conditional, err := candidate.match(req)
 			if err != nil {
 				return ACLs{}, err
@@ -140,16 +149,16 @@ func (r *Repository) GetResourceACLs(req model.AccessRequest, maskLeaf, filterLe
 			if !match {
 				continue
 			}
-			p := &candidate.policy
-			conditional = conditional || len(p.Conditions) > 0 || len(p.ValiditySchedules) > 0
+			p, access := candidate.forRoles(roles)
+			conditional = conditional || (!candidate.conditionsDisabled && len(p.Conditions) > 0) || len(p.ValiditySchedules) > 0
 			if kind == 0 {
 				if lastPriority != nil && *lastPriority != p.PolicyPriority {
 					result.finalize()
 				}
 				lastPriority = &p.PolicyPriority
-				mergeACLs(result.Users, candidate.access.Users, *p, conditional)
-				mergeACLs(result.Groups, candidate.access.Groups, *p, conditional)
-				mergeACLs(result.Roles, candidate.access.Roles, *p, conditional)
+				mergeACLs(result.Users, access.Users, *p, conditional)
+				mergeACLs(result.Groups, access.Groups, *p, conditional)
+				mergeACLs(result.Roles, access.Roles, *p, conditional)
 			} else if kind == model.DataMask {
 				for _, it := range p.DataMaskPolicyItems {
 					result.DataMasks = append(result.DataMasks, transform(it, conditional))

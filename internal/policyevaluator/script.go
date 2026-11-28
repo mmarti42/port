@@ -36,6 +36,9 @@ func ConditionScript(def model.ConditionDef, values []string) (source string, in
 }
 
 func compileConditions(raw []model.Condition, s *ServiceSchema) (conditions, error) {
+	if s.disableCustomConditions {
+		return nil, nil
+	}
 	var result conditions
 	for _, c := range raw {
 		def, ok := s.conditions[c.Type]

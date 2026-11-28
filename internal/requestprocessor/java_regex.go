@@ -4,7 +4,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/dlclark/regexp2"
+	"github.com/mmarti42/port/internal/requestprocessor/regexp2"
 )
 
 func compileJavaRule(pattern string, whole bool) (replacementRule, error) {
@@ -15,7 +15,7 @@ func compileJavaRule(pattern string, whole bool) (replacementRule, error) {
 		// replacements are handled by replaceGraphemeBoundaries.
 		sourcePattern = "^"
 	}
-	source, names, groups, asciiRefs, bmpBoundary, hasGrapheme, err := javaPattern(sourcePattern)
+	source, names, groups, bmpBoundary, hasGrapheme, err := javaPattern(sourcePattern)
 	if err != nil {
 		return replacementRule{}, err
 	}
@@ -27,7 +27,8 @@ func compileJavaRule(pattern string, whole bool) (replacementRule, error) {
 		return replacementRule{}, err
 	}
 	re.MatchTimeout = time.Second
-	return replacementRule{pattern: pattern, regex: re, names: names, groups: groups, asciiBackrefs: asciiRefs, bmpBoundary: bmpBoundary, graphemeBoundary: standaloneBoundary && !whole, graphemeSearch: hasGrapheme && !whole}, nil
+	re.CaseInsensitiveBackref = compareJavaBackreference
+	return replacementRule{pattern: pattern, regex: re, names: names, groups: groups, bmpBoundary: bmpBoundary, graphemeBoundary: standaloneBoundary && !whole, graphemeSearch: hasGrapheme && !whole}, nil
 }
 
 // JavaPattern compiles the same Java Pattern dialect as Ranger's name mapper.

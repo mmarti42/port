@@ -15,6 +15,9 @@ import (
 // validateConditions checks every branch before publication. Testing for an
 // unimplemented JavaScript global with typeof can otherwise silently grant.
 func validateConditions(conditions []model.Condition, haveRoles bool, def model.ServiceDef) error {
+	if def.DisableCustomConditions {
+		return nil
+	}
 nextCondition:
 	for _, condition := range conditions {
 		var definition model.ConditionDef

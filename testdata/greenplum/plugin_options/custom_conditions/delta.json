@@ -1,0 +1,170 @@
+{
+  "policyDeltas": [
+    {
+      "policy": {
+        "policyItems": [
+          {
+            "accesses": [
+              {
+                "type": "select",
+                "isAllowed": true
+              }
+            ],
+            "users": [
+              "alice"
+            ],
+            "conditions": [
+              {
+                "type": "expression",
+                "values": [
+                  "true"
+                ]
+              }
+            ]
+          }
+        ],
+        "policyType": 0,
+        "resources": {
+          "schema": {
+            "values": [
+              "public"
+            ]
+          },
+          "database": {
+            "values": [
+              "analytics"
+            ]
+          },
+          "table": {
+            "values": [
+              "item"
+            ]
+          }
+        },
+        "id": 1102,
+        "service": "gpdb_dev",
+        "isEnabled": true,
+        "isAuditEnabled": true,
+        "serviceType": "greenplum",
+        "version": 2,
+        "name": "item"
+      },
+      "changeType": 1
+    }
+  ],
+  "serviceName": "gpdb_dev",
+  "serviceId": 100,
+  "serviceDef": {
+    "id": 100,
+    "name": "greenplum",
+    "updateTime": "2025-02-01T00:00:00Z",
+    "options": {
+      "enableDenyAndExceptionsInPolicies": "true"
+    },
+    "resources": [
+      {
+        "itemId": 1,
+        "name": "database",
+        "type": "string",
+        "level": 10,
+        "mandatory": true,
+        "isValidLeaf": false
+      },
+      {
+        "itemId": 2,
+        "name": "schema",
+        "parent": "database",
+        "type": "string",
+        "level": 20,
+        "mandatory": true,
+        "isValidLeaf": false
+      },
+      {
+        "itemId": 3,
+        "name": "table",
+        "parent": "schema",
+        "type": "string",
+        "level": 30,
+        "mandatory": true,
+        "isValidLeaf": true
+      },
+      {
+        "itemId": 4,
+        "name": "column",
+        "parent": "table",
+        "type": "string",
+        "level": 40,
+        "mandatory": true,
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      }
+    ],
+    "dataMaskDef": {
+      "resources": [
+        {
+          "name": "database"
+        },
+        {
+          "name": "schema"
+        },
+        {
+          "name": "table"
+        },
+        {
+          "name": "column"
+        }
+      ],
+      "accessTypes": [
+        {
+          "itemId": 1,
+          "name": "select"
+        }
+      ],
+      "maskTypes": [
+        {
+          "itemId": 1,
+          "name": "MASK_CUSTOM"
+        },
+        {
+          "itemId": 2,
+          "name": "MASK_NONE"
+        }
+      ]
+    },
+    "rowFilterDef": {
+      "resources": [
+        {
+          "name": "database"
+        },
+        {
+          "name": "schema"
+        },
+        {
+          "name": "table"
+        }
+      ],
+      "accessTypes": [
+        {
+          "itemId": 1,
+          "name": "select"
+        }
+      ]
+    },
+    "policyConditions": [
+      {
+        "name": "expression",
+        "evaluator": "org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator"
+      },
+      {
+        "name": "action",
+        "evaluator": "org.apache.ranger.plugin.conditionevaluator.RangerActionMatcher"
+      }
+    ]
+  },
+  "policyVersion": 2
+}

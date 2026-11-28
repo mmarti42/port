@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/dlclark/regexp2"
+	"github.com/mmarti42/port/internal/requestprocessor/regexp2"
 )
 
 //go:embed grapheme17.json.gz

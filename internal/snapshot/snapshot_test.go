@@ -158,7 +158,6 @@ func TestRejectInvalidSnapshots(t *testing.T) {
 		`{"serviceName":"dev","serviceDef":{"name":"greenplum"},"auditMode":false}`,
 		`{"serviceName":"dev","serviceDef":{"name":"greenplum"},"serviceConfig":{"bad":42}}`,
 		`{"serviceName":"dev","serviceDef":{"name":"greenplum"},"policyUpdateTime":"yesterday"}`,
-		`{"serviceName":"dev","serviceDef":{"name":"greenplum"},"tagPolicies":{}}`,
 		`{"serviceName":"dev","serviceDef":{"name":"greenplum"},"tagPolicies":[]}`,
 		`{"serviceName":"dev","serviceDef":{"name":"greenplum"},"tagPolicies":{"serviceName":"tags","serviceDef":{"name":"tag"},"policies":[null]}}`,
 		`{"serviceName":"dev","serviceDef":{"name":"greenplum"},"securityZones":{"bad":null}}`,

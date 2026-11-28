@@ -56,5 +56,9 @@ func (v View) GetResourceACLs(req model.AccessRequest) (resourceacl.ACLs, error)
 	if len(zones) == 1 {
 		zone = zones[0]
 	}
-	return v.state.acls[zone].GetResourceACLs(req, v.SupportsTransform(req.Resource, model.DataMask), v.SupportsTransform(req.Resource, model.RowFilter))
+	var roles *model.RoleIndex
+	if v.state.options.ResolveACLRoles {
+		roles = v.state.roles
+	}
+	return v.state.zones.acls[zone].GetResourceACLsWithRoles(req, v.SupportsTransform(req.Resource, model.DataMask), v.SupportsTransform(req.Resource, model.RowFilter), roles)
 }

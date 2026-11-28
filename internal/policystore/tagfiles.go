@@ -35,19 +35,17 @@ func (v View) NeedsAdminTags(policies []byte) (bool, error) {
 	if policies == nil {
 		return v.UsesAdminTags(), nil
 	}
-	type serviceDef struct {
-		ContextEnrichers []geolocation.Definition
-	}
-	var header struct {
-		ServiceDef  serviceDef
-		TagPolicies struct{ ServiceDef serviceDef }
-	}
-	if err := json.Unmarshal(policies, &header); err != nil {
+	resource, tag, implicit, err := v.sourceDefinitions(policies)
+	if err != nil {
 		return false, err
 	}
 	hasFile := false
-	for _, definitions := range [][]geolocation.Definition{header.TagPolicies.ServiceDef.ContextEnrichers, header.ServiceDef.ContextEnrichers} {
-		for _, def := range definitions {
+	for _, definitions := range [][]json.RawMessage{tag, resource} {
+		for _, raw := range definitions {
+			var def geolocation.Definition
+			if err := json.Unmarshal(raw, &def); err != nil {
+				return false, err
+			}
 			if _, file := tagFile(def); file {
 				hasFile = true
 			} else if def.Enricher == tagEnricherClass {
@@ -55,7 +53,7 @@ func (v View) NeedsAdminTags(policies []byte) (bool, error) {
 			}
 		}
 	}
-	return !hasFile, nil
+	return implicit && !hasFile, nil
 }
 
 func (v View) UsesAdminTags() bool {

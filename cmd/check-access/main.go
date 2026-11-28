@@ -21,21 +21,29 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 	service := flags.String("service", "", "expected Ranger service name")
 	policies := flags.String("policies", "", "full ServicePolicies JSON file")
 	roles := flags.String("roles", "", "optional RangerRoles JSON file")
+	disableRoleResolution := flags.Bool("disable-role-resolution", true, "keep role names in resource permissions (false expands users and groups)")
 	tags := flags.String("tags", "", "full ServiceTags JSON file for tag-based policies")
 	tagResources := flags.String("tag-resource-dir", "", "mounted classpath resources for RangerFileBasedTagRetriever")
 	users := flags.String("userstore", "", "optional RangerUserStore JSON file")
 	userResources := flags.String("userstore-resource-dir", "", "mounted classpath resources for Ranger multi-source user attributes")
 	rangerGroups := flags.Bool("use-ranger-groups", false, "add the user's Ranger groups to the request")
 	dedupStrings := flags.Bool("dedup-strings", true, "apply Ranger's user-store dedup.strings setting")
+	disableCustomConditions := flags.Bool("disable-custom-conditions", false, "disable Ranger custom policy and item condition evaluators")
+	disableTagPolicies := flags.Bool("disable-tag-policy-evaluation", false, "disable the Ranger tag policy repository on full policy loads")
 	onlyGroups := flags.Bool("use-only-ranger-groups", false, "with -use-ranger-groups, replace the request groups")
-	kind := flags.String("type", "access", "Ranger policy type: access, datamask or rowfilter")
+	kind := flags.String("type", "access", "Ranger evaluation: access, datamask, rowfilter or acl")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if *service == "" || *policies == "" || flags.NArg() != 0 {
 		return errors.New("usage: check-access -service NAME -policies FILE [-roles FILE] [-tags FILE] < request.json")
 	}
-	store, err := policystore.NewWithOptions(*service, policystore.Options{UseRangerGroups: *rangerGroups, UseOnlyRangerGroups: *onlyGroups, TagResourceDir: *tagResources, DisableUserStoreStringDedup: !*dedupStrings})
+	store, err := policystore.NewWithOptions(*service, policystore.Options{
+		UseRangerGroups: *rangerGroups, UseOnlyRangerGroups: *onlyGroups, TagResourceDir: *tagResources,
+		DisableUserStoreStringDedup: !*dedupStrings, DisableCustomConditions: *disableCustomConditions,
+		DisableTagPolicyEvaluation: *disableTagPolicies,
+		ResolveACLRoles:            !*disableRoleResolution,
+	})
 	if err != nil {
 		return err
 	}
@@ -56,7 +64,7 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 	if err := request.DecodeStrict(raw); err != nil {
 		return fmt.Errorf("decode request: %w", err)
 	}
-	if request.User == "" {
+	if *kind != "acl" && request.User == "" {
 		return errors.New("request must identify a user")
 	}
 	if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
@@ -64,6 +72,8 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 	}
 	var result any
 	switch *kind {
+	case "acl":
+		result, err = store.View().GetResourceACLs(request)
 	case "access":
 		result, err = store.Evaluate(request)
 	case "datamask":

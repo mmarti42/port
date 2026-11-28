@@ -145,9 +145,6 @@ func (t *TagPolicies) UnmarshalJSON(data []byte) error {
 	if err := rejectDeltas(source); err != nil {
 		return fmt.Errorf("tagPolicies: %w", err)
 	}
-	if strings.TrimSpace(decoded.ServiceName) == "" || decoded.ServiceDef == nil {
-		return errors.New("tagPolicies must include serviceName and serviceDef")
-	}
 	decoded.Source = source
 	if source.Presence("auditMode") == Missing {
 		mode := AuditDefault

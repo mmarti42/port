@@ -22,6 +22,7 @@ func ApplyPolicyDelta(base *ServicePolicies, raw []byte) ([]byte, error) {
 type PolicyChanges struct {
 	Resources                         map[string]map[int64]bool
 	Tags                              map[int64]bool
+	CreatedTags                       []Policy
 	cacheAuditMode, cacheTagAuditMode json.RawMessage
 }
 
@@ -80,6 +81,9 @@ func (c *PolicyChanges) record(zone string, deltas []policyChange) {
 	for _, delta := range deltas {
 		if *delta.Policy.ServiceType == "tag" {
 			c.Tags[delta.Policy.ID] = true
+			if *delta.ChangeType == 0 {
+				c.CreatedTags = append(c.CreatedTags, *delta.Policy)
+			}
 		} else {
 			if c.Resources[zone] == nil {
 				c.Resources[zone] = make(map[int64]bool)

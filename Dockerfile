@@ -10,6 +10,7 @@ RUN go test ./... && CGO_ENABLED=0 go build -trimpath -o /parity ./cmd/parity \
 
 FROM scratch AS native
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=build /src/internal/requestprocessor/regexp2/LICENSE /src/internal/requestprocessor/regexp2/ATTRIB /usr/share/licenses/regexp2/
 COPY --from=build /check-access /check-access
 ENTRYPOINT ["/check-access"]
 
@@ -19,10 +20,12 @@ RUN apk add --no-cache gcc musl-dev pkgconf krb5-dev \
 
 FROM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f AS pdp
 RUN apk add --no-cache ca-certificates krb5-libs
+COPY --from=build /src/internal/requestprocessor/regexp2/LICENSE /src/internal/requestprocessor/regexp2/ATTRIB /usr/share/licenses/regexp2/
 COPY --from=pdp-build /ranger-pdp /ranger-pdp
 ENTRYPOINT ["/ranger-pdp"]
 
 FROM oracle-image AS parity
+COPY --from=build /src/internal/requestprocessor/regexp2/LICENSE /src/internal/requestprocessor/regexp2/ATTRIB /usr/share/licenses/regexp2/
 COPY --from=build /parity /usr/local/bin/compare-ranger
 COPY testdata/apache/ /fixtures/
 COPY testdata/greenplum/ /fixtures/

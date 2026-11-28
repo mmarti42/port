@@ -58,9 +58,15 @@ public final class HttpProtocolOracle {
   }
 
   public static void main(String[] args) throws Exception {
+    verifyResourceOrderCanonicalization();
     System.setProperty("jdk.httpclient.allowRestrictedHeaders", "host");
     Path fixturePath = Path.of(args[0]);
     JsonObject fixture = JSON.fromJson(Files.readString(fixturePath), JsonObject.class);
+    for (JsonElement element : fixture.getAsJsonArray("cases")) {
+      JsonObject expected = element.getAsJsonObject().getAsJsonObject("expected");
+      if (expected != null && expected.has("wadl"))
+        canonicalizeWADL(expected.getAsJsonObject("wadl"));
+    }
     boolean generate = args.length > 2 && args[2].equals("--generate");
     System.setProperty("ranger.pdp.service.gp.delegation.users", "delegate");
     System.setProperty("ranger.pdp.service.*.delegation.users", "wilddelegate");
@@ -183,21 +189,111 @@ public final class HttpProtocolOracle {
       if (matcher.find()) result.addProperty("title", matcher.group(1));
     } else if (type.contains("xml")) {
       result.addProperty("bodyKind", "xml");
-      DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-      factory.setNamespaceAware(true);
-      factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
-      factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-      Element root =
-          factory
-              .newDocumentBuilder()
-              .parse(new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)))
-              .getDocumentElement();
-      result.add("wadl", describeXML(root, origin));
+      result.add("wadl", projectWADL(body, origin));
     } else {
       result.addProperty("bodyKind", "text");
       if (method.equals("OPTIONS")) result.addProperty("text", body);
     }
     return result;
+  }
+
+  private static JsonObject projectWADL(String body, String origin) throws Exception {
+    DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+    factory.setNamespaceAware(true);
+    factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+    factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+    Element root =
+        factory
+            .newDocumentBuilder()
+            .parse(new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)))
+            .getDocumentElement();
+    return canonicalizeWADL(describeXML(root, origin));
+  }
+
+  // Jersey map iteration can permute sibling resource declarations. Restrict
+  // sorting to contiguous WADL-resource runs with distinct explicit paths.
+  // All method/representation order and every attribute value remain compared.
+  private static JsonObject canonicalizeWADL(JsonObject element) {
+    JsonArray children = element.getAsJsonArray("children");
+    if (children == null) return element;
+    for (JsonElement child : children) canonicalizeWADL(child.getAsJsonObject());
+    for (int start = 0; start < children.size(); ) {
+      if (resourcePath(children.get(start)) == null) {
+        start++;
+        continue;
+      }
+      Set<String> seen = new HashSet<>();
+      boolean unique = true;
+      int end = start;
+      while (end < children.size()) {
+        String path = resourcePath(children.get(end));
+        if (path == null) break;
+        unique = seen.add(path) && unique;
+        end++;
+      }
+      if (unique) {
+        List<JsonElement> run = new ArrayList<>();
+        for (int index = start; index < end; index++) run.add(children.get(index));
+        run.sort(Comparator.comparing(HttpProtocolOracle::resourcePath));
+        for (int index = start; index < end; index++) children.set(index, run.get(index - start));
+      }
+      start = end;
+    }
+    return element;
+  }
+
+  private static String resourcePath(JsonElement element) {
+    JsonObject child = element.getAsJsonObject();
+    if (!"{http://wadl.dev.java.net/2009/02}resource".equals(child.get("name").getAsString()))
+      return null;
+    JsonObject attrs = child.getAsJsonObject("attributes");
+    return attrs != null && attrs.has("path") ? attrs.get("path").getAsString() : null;
+  }
+
+  private static void verifyResourceOrderCanonicalization() throws Exception {
+    String post =
+        "<method id=\"authorize\" name=\"POST\"><request><representation"
+            + " mediaType=\"application/json\"/></request><response><representation"
+            + " mediaType=\"application/json\"/></response></method>";
+    String options = "<method id=\"apply\" name=\"OPTIONS\"/>";
+    String first = "<resource path=\"/authorize\">" + post + options + "</resource>";
+    String second =
+        "<resource path=\"/permissions\"><method id=\"getResourcePermissions\""
+            + " name=\"POST\"/></resource>";
+    JsonObject want = projectResourceChildren(first + second);
+    if (!want.equals(projectResourceChildren(second + first)))
+      throw new AssertionError("sibling resource order is not canonical");
+    for (String changed :
+        List.of(
+            first.replace(post + options, options + post) + second,
+            first.replace("id=\"authorize\"", "id=\"different\"") + second,
+            first.replace("application/json", "text/plain") + second,
+            first
+                    .replace("request", "temporary")
+                    .replace("response", "request")
+                    .replace("temporary", "response")
+                + second,
+            first.replace("path=\"/authorize\"", "path=\"/different\"") + second)) {
+      if (want.equals(projectResourceChildren(changed)))
+        throw new AssertionError("canonicalization hid a functional XML change");
+    }
+    String a = "<resource path=\"same\"><method id=\"one\" name=\"GET\"/></resource>";
+    String b = "<resource path=\"same\"><method id=\"two\" name=\"GET\"/></resource>";
+    if (projectResourceChildren(a + b).equals(projectResourceChildren(b + a)))
+      throw new AssertionError("duplicate paths were reordered");
+    String separator = "<method id=\"separator\" name=\"GET\"/>";
+    if (projectResourceChildren(first + separator + second)
+        .equals(projectResourceChildren(second + separator + first)))
+      throw new AssertionError("resources moved across another XML element");
+  }
+
+  private static JsonObject projectResourceChildren(String children) throws Exception {
+    return projectWADL(
+        "<application xmlns=\"http://wadl.dev.java.net/2009/02\"><grammars/><resources"
+            + " base=\"http://pdp:6500/authz/\"><resource path=\"/v1\">"
+            + children
+            + "</resource></resources></application>",
+        "http://pdp:6500");
   }
 
   // Compare the complete functional tree, ignoring whitespace, namespace-prefix

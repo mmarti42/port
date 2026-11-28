@@ -13,7 +13,8 @@ type patternParser struct {
 	index, groups                   int
 	names                           map[string]int
 	flags                           javaFlags
-	asciiBackrefs, bmpBoundary      bool
+	bmpBoundary                     bool
+	unicodeBackrefs                 map[int]bool
 	variableVersion, backrefVersion int
 	graphemeVersion                 int
 }
@@ -24,10 +25,18 @@ type patternAtom struct {
 	set            runeSet
 }
 
-func javaPattern(pattern string) (string, map[string]int, int, bool, bool, bool, error) {
-	p := &patternParser{input: []rune(expandJavaQuotes(pattern)), names: make(map[string]int)}
+func javaPattern(pattern string) (string, map[string]int, int, bool, bool, error) {
+	input := []rune(expandJavaQuotes(pattern))
+	p := &patternParser{input: input, names: make(map[string]int), unicodeBackrefs: make(map[int]bool)}
 	result, err := p.expression(false)
-	return result, p.names, p.groups, p.asciiBackrefs, p.bmpBoundary, p.graphemeVersion > 0, err
+	if err == nil && len(p.unicodeBackrefs) > 0 {
+		// References can appear after the capture has closed. A second
+		// translation adds an identically scoped alias only to groups that
+		// need Unicode case folding at a reference site.
+		p = &patternParser{input: input, names: make(map[string]int), unicodeBackrefs: p.unicodeBackrefs}
+		result, err = p.expression(false)
+	}
+	return result, p.names, p.groups, p.bmpBoundary, p.graphemeVersion > 0, err
 }
 func expandJavaQuotes(pattern string) string {
 	var result strings.Builder
@@ -327,6 +336,9 @@ func (p *patternParser) group() (patternAtom, error) {
 			return patternAtom{}, fmt.Errorf("%w: capture-sensitive variable lookbehind", ErrUnsupportedRegex)
 		}
 	}
+	if capture && p.unicodeBackrefs[beforeGroups] {
+		body = "(?<" + unicodeRefName(beforeGroups) + ">" + body + ")"
+	}
 	return patternAtom{regex: "(" + prefix + body + ")"}, nil
 }
 func (p *patternParser) quantifier() (string, bool, error) {
@@ -486,12 +498,7 @@ func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 		if number > p.groups {
 			return patternAtom{regex: `(?!)`}, nil
 		}
-		ref := `\` + strconv.Itoa(number)
-		if p.flags.insensitive {
-			p.asciiBackrefs = true
-			ref = "(?i:" + ref + ")"
-		}
-		return patternAtom{regex: ref}, nil
+		return p.backreference(number), nil
 	}
 	if cp == 'k' && !inClass {
 		p.backrefVersion++
@@ -509,12 +516,7 @@ func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 		if !exists {
 			return patternAtom{}, fmt.Errorf("undefined Java group")
 		}
-		ref := `\` + strconv.Itoa(number)
-		if p.flags.insensitive {
-			p.asciiBackrefs = true
-			ref = "(?i:" + ref + ")"
-		}
-		return patternAtom{regex: ref}, nil
+		return p.backreference(number), nil
 	}
 	if !inClass {
 		switch cp {

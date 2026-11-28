@@ -1,0 +1,952 @@
+{
+  "policies": [
+    {
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "users": [
+            "alice"
+          ]
+        }
+      ],
+      "policyType": 0,
+      "resources": {
+        "schema": {
+          "values": [
+            "public"
+          ]
+        },
+        "database": {
+          "values": [
+            "analytics"
+          ]
+        },
+        "table": {
+          "values": [
+            "policy"
+          ]
+        }
+      },
+      "id": 1101,
+      "service": "gpdb_dev",
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "serviceType": "greenplum",
+      "version": 1,
+      "conditions": [
+        {
+          "type": "expression",
+          "values": [
+            "false"
+          ]
+        }
+      ],
+      "name": "policy"
+    },
+    {
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "users": [
+            "alice"
+          ],
+          "conditions": [
+            {
+              "type": "expression",
+              "values": [
+                "false"
+              ]
+            }
+          ]
+        }
+      ],
+      "policyType": 0,
+      "resources": {
+        "schema": {
+          "values": [
+            "public"
+          ]
+        },
+        "database": {
+          "values": [
+            "analytics"
+          ]
+        },
+        "table": {
+          "values": [
+            "item"
+          ]
+        }
+      },
+      "id": 1102,
+      "service": "gpdb_dev",
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "serviceType": "greenplum",
+      "version": 1,
+      "name": "item"
+    },
+    {
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "users": [
+            "alice"
+          ]
+        }
+      ],
+      "policyType": 0,
+      "denyPolicyItems": [
+        {
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "users": [
+            "alice"
+          ],
+          "conditions": [
+            {
+              "type": "expression",
+              "values": [
+                "false"
+              ]
+            }
+          ]
+        }
+      ],
+      "resources": {
+        "schema": {
+          "values": [
+            "public"
+          ]
+        },
+        "database": {
+          "values": [
+            "analytics"
+          ]
+        },
+        "table": {
+          "values": [
+            "deny"
+          ]
+        }
+      },
+      "id": 1103,
+      "service": "gpdb_dev",
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "serviceType": "greenplum",
+      "version": 1,
+      "name": "deny"
+    },
+    {
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "users": [
+            "alice"
+          ]
+        }
+      ],
+      "policyType": 0,
+      "allowExceptions": [
+        {
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "users": [
+            "alice"
+          ],
+          "conditions": [
+            {
+              "type": "expression",
+              "values": [
+                "false"
+              ]
+            }
+          ]
+        }
+      ],
+      "resources": {
+        "schema": {
+          "values": [
+            "public"
+          ]
+        },
+        "database": {
+          "values": [
+            "analytics"
+          ]
+        },
+        "table": {
+          "values": [
+            "allow_exception"
+          ]
+        }
+      },
+      "id": 1104,
+      "service": "gpdb_dev",
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "serviceType": "greenplum",
+      "version": 1,
+      "name": "allow_exception"
+    },
+    {
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "users": [
+            "alice"
+          ]
+        }
+      ],
+      "policyType": 0,
+      "denyPolicyItems": [
+        {
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "users": [
+            "alice"
+          ]
+        }
+      ],
+      "resources": {
+        "schema": {
+          "values": [
+            "public"
+          ]
+        },
+        "database": {
+          "values": [
+            "analytics"
+          ]
+        },
+        "table": {
+          "values": [
+            "deny_exception"
+          ]
+        }
+      },
+      "id": 1105,
+      "service": "gpdb_dev",
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "serviceType": "greenplum",
+      "version": 1,
+      "denyExceptions": [
+        {
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "users": [
+            "alice"
+          ],
+          "conditions": [
+            {
+              "type": "expression",
+              "values": [
+                "false"
+              ]
+            }
+          ]
+        }
+      ],
+      "name": "deny_exception"
+    },
+    {
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "users": [
+            "alice"
+          ],
+          "conditions": [
+            {
+              "type": "action",
+              "values": [
+                "approve"
+              ]
+            }
+          ]
+        }
+      ],
+      "policyType": 0,
+      "resources": {
+        "schema": {
+          "values": [
+            "public"
+          ]
+        },
+        "database": {
+          "values": [
+            "analytics"
+          ]
+        },
+        "table": {
+          "values": [
+            "native"
+          ]
+        }
+      },
+      "id": 1106,
+      "service": "gpdb_dev",
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "serviceType": "greenplum",
+      "version": 1,
+      "name": "native"
+    },
+    {
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "users": [
+            "alice"
+          ]
+        }
+      ],
+      "policyType": 0,
+      "resources": {
+        "schema": {
+          "values": [
+            "public"
+          ]
+        },
+        "database": {
+          "values": [
+            "analytics"
+          ]
+        },
+        "table": {
+          "values": [
+            "order"
+          ]
+        }
+      },
+      "id": 1201,
+      "service": "gpdb_dev",
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "serviceType": "greenplum",
+      "version": 1,
+      "conditions": [
+        {
+          "type": "expression",
+          "values": [
+            "true"
+          ]
+        }
+      ],
+      "name": "A-conditional"
+    },
+    {
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "users": [
+            "alice"
+          ]
+        }
+      ],
+      "policyType": 0,
+      "resources": {
+        "schema": {
+          "values": [
+            "public"
+          ]
+        },
+        "database": {
+          "values": [
+            "analytics"
+          ]
+        },
+        "table": {
+          "values": [
+            "order"
+          ]
+        }
+      },
+      "id": 1202,
+      "service": "gpdb_dev",
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "serviceType": "greenplum",
+      "version": 1,
+      "name": "Z-unconditional"
+    },
+    {
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "users": [
+            "alice"
+          ]
+        }
+      ],
+      "policyType": 0,
+      "resources": {
+        "schema": {
+          "values": [
+            "public"
+          ]
+        },
+        "database": {
+          "values": [
+            "analytics"
+          ]
+        },
+        "table": {
+          "values": [
+            "mask_policy",
+            "mask_item",
+            "filter_policy",
+            "filter_item",
+            "mask_choice",
+            "filter_choice"
+          ]
+        },
+        "column": {
+          "values": [
+            "*"
+          ]
+        }
+      },
+      "id": 1300,
+      "service": "gpdb_dev",
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "serviceType": "greenplum",
+      "version": 1,
+      "name": "base"
+    },
+    {
+      "policyType": 1,
+      "resources": {
+        "schema": {
+          "values": [
+            "public"
+          ]
+        },
+        "database": {
+          "values": [
+            "analytics"
+          ]
+        },
+        "table": {
+          "values": [
+            "mask_policy"
+          ]
+        },
+        "column": {
+          "values": [
+            "*"
+          ]
+        }
+      },
+      "id": 1301,
+      "service": "gpdb_dev",
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "serviceType": "greenplum",
+      "dataMaskPolicyItems": [
+        {
+          "dataMaskInfo": {
+            "valueExpr": "'redacted'",
+            "conditionExpr": "amount > 0",
+            "dataMaskType": "MASK_CUSTOM"
+          },
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "users": [
+            "alice"
+          ]
+        }
+      ],
+      "version": 1,
+      "conditions": [
+        {
+          "type": "expression",
+          "values": [
+            "false"
+          ]
+        }
+      ],
+      "name": "mask_policy"
+    },
+    {
+      "policyType": 1,
+      "resources": {
+        "schema": {
+          "values": [
+            "public"
+          ]
+        },
+        "database": {
+          "values": [
+            "analytics"
+          ]
+        },
+        "table": {
+          "values": [
+            "mask_item"
+          ]
+        },
+        "column": {
+          "values": [
+            "*"
+          ]
+        }
+      },
+      "id": 1302,
+      "service": "gpdb_dev",
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "serviceType": "greenplum",
+      "dataMaskPolicyItems": [
+        {
+          "dataMaskInfo": {
+            "valueExpr": "'redacted'",
+            "conditionExpr": "amount > 0",
+            "dataMaskType": "MASK_CUSTOM"
+          },
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "users": [
+            "alice"
+          ],
+          "conditions": [
+            {
+              "type": "expression",
+              "values": [
+                "false"
+              ]
+            }
+          ]
+        }
+      ],
+      "version": 1,
+      "name": "mask_item"
+    },
+    {
+      "policyType": 2,
+      "resources": {
+        "schema": {
+          "values": [
+            "public"
+          ]
+        },
+        "database": {
+          "values": [
+            "analytics"
+          ]
+        },
+        "table": {
+          "values": [
+            "filter_policy"
+          ]
+        }
+      },
+      "id": 1303,
+      "service": "gpdb_dev",
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "serviceType": "greenplum",
+      "version": 1,
+      "conditions": [
+        {
+          "type": "expression",
+          "values": [
+            "false"
+          ]
+        }
+      ],
+      "name": "filter_policy",
+      "rowFilterPolicyItems": [
+        {
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "rowFilterInfo": {
+            "filterExpr": "tenant_id = 42"
+          },
+          "users": [
+            "alice"
+          ]
+        }
+      ]
+    },
+    {
+      "policyType": 2,
+      "resources": {
+        "schema": {
+          "values": [
+            "public"
+          ]
+        },
+        "database": {
+          "values": [
+            "analytics"
+          ]
+        },
+        "table": {
+          "values": [
+            "filter_item"
+          ]
+        }
+      },
+      "id": 1304,
+      "service": "gpdb_dev",
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "serviceType": "greenplum",
+      "version": 1,
+      "rowFilterPolicyItems": [
+        {
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "rowFilterInfo": {
+            "filterExpr": "tenant_id = 42"
+          },
+          "users": [
+            "alice"
+          ],
+          "conditions": [
+            {
+              "type": "expression",
+              "values": [
+                "false"
+              ]
+            }
+          ]
+        }
+      ],
+      "name": "filter_item"
+    },
+    {
+      "policyType": 1,
+      "resources": {
+        "schema": {
+          "values": [
+            "public"
+          ]
+        },
+        "database": {
+          "values": [
+            "analytics"
+          ]
+        },
+        "table": {
+          "values": [
+            "mask_choice"
+          ]
+        },
+        "column": {
+          "values": [
+            "*"
+          ]
+        }
+      },
+      "id": 1351,
+      "service": "gpdb_dev",
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "serviceType": "greenplum",
+      "dataMaskPolicyItems": [
+        {
+          "dataMaskInfo": {
+            "valueExpr": "'first'",
+            "dataMaskType": "MASK_CUSTOM"
+          },
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "users": [
+            "alice"
+          ],
+          "conditions": [
+            {
+              "type": "expression",
+              "values": [
+                "false"
+              ]
+            }
+          ]
+        },
+        {
+          "dataMaskInfo": {
+            "valueExpr": "'second'",
+            "dataMaskType": "MASK_CUSTOM"
+          },
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "users": [
+            "alice"
+          ]
+        }
+      ],
+      "version": 1,
+      "name": "mask_choice"
+    },
+    {
+      "policyType": 2,
+      "resources": {
+        "schema": {
+          "values": [
+            "public"
+          ]
+        },
+        "database": {
+          "values": [
+            "analytics"
+          ]
+        },
+        "table": {
+          "values": [
+            "filter_choice"
+          ]
+        }
+      },
+      "id": 1352,
+      "service": "gpdb_dev",
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "serviceType": "greenplum",
+      "version": 1,
+      "rowFilterPolicyItems": [
+        {
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "rowFilterInfo": {
+            "filterExpr": "chosen = 1"
+          },
+          "users": [
+            "alice"
+          ],
+          "conditions": [
+            {
+              "type": "expression",
+              "values": [
+                "false"
+              ]
+            }
+          ]
+        },
+        {
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "rowFilterInfo": {
+            "filterExpr": "chosen = 2"
+          },
+          "users": [
+            "alice"
+          ]
+        }
+      ],
+      "name": "filter_choice"
+    }
+  ],
+  "serviceName": "gpdb_dev",
+  "serviceId": 100,
+  "serviceDef": {
+    "id": 100,
+    "name": "greenplum",
+    "updateTime": "2025-02-01T00:00:00Z",
+    "options": {
+      "enableDenyAndExceptionsInPolicies": "true"
+    },
+    "resources": [
+      {
+        "itemId": 1,
+        "name": "database",
+        "type": "string",
+        "level": 10,
+        "mandatory": true,
+        "isValidLeaf": false
+      },
+      {
+        "itemId": 2,
+        "name": "schema",
+        "parent": "database",
+        "type": "string",
+        "level": 20,
+        "mandatory": true,
+        "isValidLeaf": false
+      },
+      {
+        "itemId": 3,
+        "name": "table",
+        "parent": "schema",
+        "type": "string",
+        "level": 30,
+        "mandatory": true,
+        "isValidLeaf": true
+      },
+      {
+        "itemId": 4,
+        "name": "column",
+        "parent": "table",
+        "type": "string",
+        "level": 40,
+        "mandatory": true,
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      }
+    ],
+    "dataMaskDef": {
+      "resources": [
+        {
+          "name": "database"
+        },
+        {
+          "name": "schema"
+        },
+        {
+          "name": "table"
+        },
+        {
+          "name": "column"
+        }
+      ],
+      "accessTypes": [
+        {
+          "itemId": 1,
+          "name": "select"
+        }
+      ],
+      "maskTypes": [
+        {
+          "itemId": 1,
+          "name": "MASK_CUSTOM"
+        },
+        {
+          "itemId": 2,
+          "name": "MASK_NONE"
+        }
+      ]
+    },
+    "rowFilterDef": {
+      "resources": [
+        {
+          "name": "database"
+        },
+        {
+          "name": "schema"
+        },
+        {
+          "name": "table"
+        }
+      ],
+      "accessTypes": [
+        {
+          "itemId": 1,
+          "name": "select"
+        }
+      ]
+    },
+    "policyConditions": [
+      {
+        "name": "expression",
+        "evaluator": "org.example.NotAnInstalledEvaluator"
+      },
+      {
+        "name": "action",
+        "evaluator": "org.example.NotAnInstalledEvaluator"
+      }
+    ]
+  },
+  "policyVersion": 3
+}

@@ -1,0 +1,34 @@
+{
+  "unmatchedDecisions":{"sales":"NOT_DETERMINED"},
+  "roles":{"serviceName":"gpdb_dev","rangerRoles":[
+    {"name":"outer","users":[{"name":"direct#"}],"groups":[{"name":"dept#"}],"roles":[{"name":"middle"},{"name":"missing-child"}]},
+    {"name":"middle","roles":[{"name":"leaf"}]},
+    {"name":"leaf","users":[{"name":"user#"},{"name":"direct#"}],"groups":[{"name":"team#"}],"roles":[{"name":"middle"}]}
+  ]},
+  "stages":[
+    {"roles":1,"policies":"full","checks":[
+      {"resource":"early","policy":301,"version":1,"access":1,"mask":1,"filter":1},
+      {"resource":"classified","policy":310,"version":1,"access":1},
+      {"resource":"empty","policy":305,"version":1,"empty":true}
+    ]},
+    {"roles":2,"checks":[
+      {"resource":"early","policy":301,"version":1,"access":1,"mask":1,"filter":1},
+      {"resource":"late","policy":304,"version":1,"access":2},
+      {"resource":"sales","policy":310,"version":1,"access":1}
+    ]},
+    {"policies":"delta","checks":[
+      {"resource":"early","policy":301,"version":2,"access":2,"mask":2,"filter":1},
+      {"resource":"late","policy":304,"version":1,"access":2},
+      {"resource":"classified","policy":310,"version":1,"access":1}
+    ]},
+    {"roles":3,"checks":[
+      {"resource":"early","policy":301,"version":2,"access":2,"mask":2,"filter":1},
+      {"resource":"sales","policy":310,"version":1,"access":1}
+    ]},
+    {"policies":"full","version":7,"checks":[
+      {"resource":"early","policy":301,"version":1,"access":3,"mask":3,"filter":3},
+      {"resource":"late","policy":304,"version":1,"access":3},
+      {"resource":"sales","policy":310,"version":1,"access":3}
+    ]}
+  ]
+}

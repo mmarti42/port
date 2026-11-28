@@ -12,9 +12,11 @@ import (
 	"net/netip"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/policystore"
 )
 
@@ -120,6 +122,7 @@ func TestRealJerseyProtocolFixture(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+				canonicalizeWADL(tc.Expected.WADL)
 				if !reflect.DeepEqual(actual, tc.Expected.WADL) {
 					t.Errorf("WADL tree %#v, Java %#v", actual, tc.Expected.WADL)
 				}
@@ -190,8 +193,101 @@ func describeWADL(reader io.Reader, origin string) (map[string]any, error) {
 			return nil, err
 		}
 		if start, ok := token.(xml.StartElement); ok {
-			return describeWADLElement(decoder, start, origin)
+			result, err := describeWADLElement(decoder, start, origin)
+			if err == nil {
+				canonicalizeWADL(result)
+			}
+			return result, err
 		}
+	}
+}
+
+// Jersey builds sibling resource declarations from maps. Only contiguous runs
+// of WADL resources with distinct explicit paths are unordered. Method and MIME
+// order, duplicate paths, namespace names and all other XML content stay intact.
+func canonicalizeWADL(element map[string]any) {
+	children, _ := element["children"].([]any)
+	for _, child := range children {
+		if nested, ok := child.(map[string]any); ok {
+			canonicalizeWADL(nested)
+		}
+	}
+	resourcePath := func(child any) (string, bool) {
+		nested, ok := child.(map[string]any)
+		if !ok || nested["name"] != "{"+wadlNamespace+"}resource" {
+			return "", false
+		}
+		attrs, _ := nested["attributes"].(map[string]any)
+		path, ok := attrs["path"].(string)
+		return path, ok
+	}
+	for start := 0; start < len(children); {
+		if _, ok := resourcePath(children[start]); !ok {
+			start++
+			continue
+		}
+		seen := map[string]bool{}
+		end, unique := start, true
+		for end < len(children) {
+			path, ok := resourcePath(children[end])
+			if !ok {
+				break
+			}
+			unique = unique && !seen[path]
+			seen[path] = true
+			end++
+		}
+		if unique {
+			slices.SortFunc(children[start:end], func(a, b any) int {
+				left, _ := resourcePath(a)
+				right, _ := resourcePath(b)
+				return model.CompareJavaStrings(left, right)
+			})
+		}
+		start = end
+	}
+}
+
+func TestWADLCanonicalizesOnlyDistinctSiblingResources(t *testing.T) {
+	const post = `<method id="authorize" name="POST"><request><representation mediaType="application/json"/></request><response><representation mediaType="application/json"/></response></method>`
+	const options = `<method id="apply" name="OPTIONS"/>`
+	const first = `<resource path="/authorize">` + post + options + `</resource>`
+	const second = `<resource path="/permissions"><method id="getResourcePermissions" name="POST"/></resource>`
+	project := func(text string) map[string]any {
+		t.Helper()
+		body := `<application xmlns="http://wadl.dev.java.net/2009/02"><grammars/><resources base="http://pdp:6500/authz/"><resource path="/v1">` + text + `</resource></resources></application>`
+		result, err := describeWADL(strings.NewReader(body), "http://pdp:6500")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	want := project(first + second)
+	if actual := project(second + first); !reflect.DeepEqual(actual, want) {
+		t.Fatal("a real Jersey sibling-resource permutation was treated as an API change")
+	}
+	for name, changed := range map[string]string{
+		"method order":           strings.Replace(first, post+options, options+post, 1) + second,
+		"method ID":              strings.Replace(first, `id="authorize"`, `id="different"`, 1) + second,
+		"MIME":                   strings.Replace(first, `application/json`, `text/plain`, 1) + second,
+		"request response order": strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(first, "request", "temporary"), "response", "request"), "temporary", "response") + second,
+		"different path":         strings.Replace(first, `path="/authorize"`, `path="/other"`, 1) + second,
+	} {
+		t.Run(name, func(t *testing.T) {
+			if reflect.DeepEqual(project(changed), want) {
+				t.Fatal("canonicalization hid a functional XML change")
+			}
+		})
+	}
+	// Equal path declarations retain order, and another element splits a run.
+	duplicateA := `<resource path="same"><method id="one" name="GET"/></resource>`
+	duplicateB := `<resource path="same"><method id="two" name="GET"/></resource>`
+	if reflect.DeepEqual(project(duplicateA+duplicateB), project(duplicateB+duplicateA)) {
+		t.Fatal("duplicate resource paths were reordered")
+	}
+	separator := `<method id="separator" name="GET"/>`
+	if reflect.DeepEqual(project(first+separator+second), project(second+separator+first)) {
+		t.Fatal("resources were moved across another XML element")
 	}
 }
 func describeWADLElement(decoder *xml.Decoder, start xml.StartElement, origin string) (map[string]any, error) {

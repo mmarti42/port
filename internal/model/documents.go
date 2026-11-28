@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"sync"
 )
 
 // ModelObject contains the metadata inherited from RangerBaseModelObject.
@@ -188,6 +189,47 @@ func parseDocument[T any](data []byte) (*T, error) {
 type RoleIndex struct {
 	byUser  map[string]map[string]struct{}
 	byGroup map[string]map[string]struct{}
+	members func() map[string]*roleMembers
+}
+
+type roleMembers struct{ users, groups []string }
+
+// MembersForRoles returns the effective users and groups in a set of Ranger
+// roles, including principals inherited through nested roles.
+func (idx *RoleIndex) MembersForRoles(roles []string) (users, groups []string) {
+	members := idx.members()
+	for _, role := range roles {
+		if m := members[role]; m != nil {
+			users = append(users, m.users...)
+			groups = append(groups, m.groups...)
+		}
+	}
+	slices.Sort(users)
+	slices.Sort(groups)
+	return slices.Compact(users), slices.Compact(groups)
+}
+
+// Most installations keep role names in ACLs. Only build the reverse
+// membership index when the first policy requests expansion.
+func (idx *RoleIndex) invert() map[string]*roleMembers {
+	result := make(map[string]*roleMembers)
+	for i, mapping := range []map[string]map[string]struct{}{idx.byUser, idx.byGroup} {
+		for name, roles := range mapping {
+			for role := range roles {
+				m := result[role]
+				if m == nil {
+					m = new(roleMembers)
+					result[role] = m
+				}
+				if i == 0 {
+					m.users = append(m.users, name)
+				} else {
+					m.groups = append(m.groups, name)
+				}
+			}
+		}
+	}
+	return result
 }
 
 func NewRoleIndex(doc *RangerRoles) *RoleIndex {
@@ -195,6 +237,7 @@ func NewRoleIndex(doc *RangerRoles) *RoleIndex {
 		byUser:  make(map[string]map[string]struct{}),
 		byGroup: make(map[string]map[string]struct{}),
 	}
+	index.members = sync.OnceValue(index.invert)
 	if doc == nil {
 		return index
 	}
@@ -224,9 +267,6 @@ func NewRoleIndex(doc *RangerRoles) *RoleIndex {
 
 func addRoleMembers(mapping map[string]map[string]struct{}, members []RoleMember, role string) {
 	for _, member := range members {
-		if member.Name == "" {
-			continue
-		}
 		if mapping[member.Name] == nil {
 			mapping[member.Name] = make(map[string]struct{})
 		}
@@ -238,10 +278,16 @@ func addRoleMembers(mapping map[string]map[string]struct{}, members []RoleMember
 // the public group even if the caller supplies no groups. It returns sorted names.
 func (idx *RoleIndex) RolesForUserAndGroups(user string, groups []string) []string {
 	roles := make(map[string]struct{})
-	maps.Copy(roles, idx.byUser[user])
+	// RangerRolesUtil retains empty member names only in role-to-principal
+	// mappings. Its forward user/group-to-role mappings skip them.
+	if user != "" {
+		maps.Copy(roles, idx.byUser[user])
+	}
 	maps.Copy(roles, idx.byGroup["public"])
 	for _, group := range groups {
-		maps.Copy(roles, idx.byGroup[group])
+		if group != "" {
+			maps.Copy(roles, idx.byGroup[group])
+		}
 	}
 	return slices.Sorted(maps.Keys(roles))
 }

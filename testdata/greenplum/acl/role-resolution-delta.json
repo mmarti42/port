@@ -1,0 +1,9 @@
+{
+  "serviceName":"gpdb_dev","serviceId":100,"policyVersion":6,
+  "serviceDef":{"id":100,"name":"greenplum","resources":[{"itemId":1,"name":"database","type":"string","level":1,"isValidLeaf":true}],"accessTypes":[{"itemId":1,"name":"select"}]},
+  "securityZones":{"sales":{"zoneName":"sales","resources":[{"database":["sales"]}],"containsAssociatedTagService":false,"policyDeltas":[]}},
+  "policyDeltas":[
+    {"id":1,"changeType":1,"policy":{"id":301,"version":2,"serviceType":"greenplum","policyType":0,"name":"early access v2","resources":{"database":{"values":["early"]}},"policyItems":[{"roles":["outer","absent"],"accesses":[{"type":"select"}]}]}},
+    {"id":2,"changeType":1,"policy":{"id":302,"version":2,"serviceType":"greenplum","policyType":1,"name":"early mask v2","resources":{"database":{"values":["early"]}},"dataMaskPolicyItems":[{"roles":["outer","absent"],"accesses":[{"type":"select"}],"dataMaskInfo":{"dataMaskType":"MASK_CUSTOM","valueExpr":"'mask2'"}}]}}
+  ]
+}
