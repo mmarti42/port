@@ -50,16 +50,18 @@ func checkEmbeddedHTTP(t *testing.T, root, suite string, want int) {
 		}
 		return value
 	}
+	type response struct {
+		Status      int
+		ContentType string
+		JSON        json.RawMessage
+	}
 	var f struct {
 		Snapshot, RolesFile, UserStoreFile, TagsFile                string
 		NameTransformation, UseRangerGroups, ConvertEmailToUsername bool
 		Cases                                                       []struct {
 			Name, Path, Caller, Body string
-			Expected                 struct {
-				Status      int
-				ContentType string
-				JSON        json.RawMessage
-			}
+			Expected                 response
+			ExpectedGo               *response
 		}
 	}
 	if err := json.Unmarshal(read(suite), &f); err != nil || len(f.Cases) != want {
@@ -89,8 +91,12 @@ func checkEmbeddedHTTP(t *testing.T, root, suite string, want int) {
 			req.Header.Set("X-Probe-Caller", c.Caller)
 			res := httptest.NewRecorder()
 			handler.ServeHTTP(res, req)
-			if res.Code != c.Expected.Status || res.Header().Get("Content-Type") != c.Expected.ContentType || !reflect.DeepEqual(tree(res.Body.Bytes()), tree(c.Expected.JSON)) {
-				t.Fatalf("%s/%s: HTTP %d %s, expected %s", phase, c.Name, res.Code, res.Body.Bytes(), c.Expected.JSON)
+			expected := c.Expected
+			if c.ExpectedGo != nil {
+				expected = *c.ExpectedGo
+			}
+			if res.Code != expected.Status || res.Header().Get("Content-Type") != expected.ContentType || !reflect.DeepEqual(tree(res.Body.Bytes()), tree(expected.JSON)) {
+				t.Fatalf("%s/%s: HTTP %d %s, expected %s", phase, c.Name, res.Code, res.Body.Bytes(), expected.JSON)
 			}
 		}
 	}

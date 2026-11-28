@@ -166,7 +166,17 @@ docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev 
 
 Обычные функции Rhino с телом-выражением работают и в Go. Например, `function same(n) n; same(true)` разрешает доступ в обоих движках. Цикл `for each` перебирает значения перечислимых свойств JavaScript-объекта. Он пропускает пустые позиции разреженного массива и учитывает прототип.
 
-Если право зависит от членства пользователя в группе `staff`, используйте `ctx.isInGroup('staff')`. В проверенном запросе `alice` входит в `staff`, и оба PDP вернули ALLOW. Для `other` оба вернули DENY. При попытке перечислить сам Java-объект через `for each (var g in ctx.getUserGroups())` Go сообщает `for each enumeration of a Java host object is unsupported` при оценке запроса. В Rhino такой обход видит в том числе Java-члены объекта. [Входы, результаты и границы](../../testdata/greenplum/requestscripts/foreach-controls.md)
+Для проверки членства в группе используйте `ctx.isInGroup('staff')`, для подсчёта групп — `ctx.getUserGroups().size()`. Если условию нужны сами имена, их можно перебрать в массиве `UGNAMES`. В примере ниже доступ получает член группы `staff`.
+
+```js
+var found = false;
+for each (var name in UGNAMES) {
+    if (name === 'staff') found = true;
+}
+found
+```
+
+При обходе `ctx.getUserGroups()` Rhino перечисляет свойства Java-объекта. На проверенной JVM цикл посетил 26 значений даже при пустом списке групп. В Go PDP такой запрос получает HTTP 500. Для цикла по `UGNAMES`, проверки членства и подсчёта групп полные ответы обоих PDP совпали на запросах с пропущенным списком, пустым списком, разными группами и дубликатами. [Политики, запросы и результаты](../../testdata/greenplum/requestscripts/foreach-controls.md)
 
 Обычное отсутствующее имя теперь даёт `ReferenceError` и допускает проверку через `typeof`. Для неизвестного метода `ctx` и недоступного API хоста снимок отклоняется при установке. [Общие условия и границы](../../testdata/greenplum/requestscripts/static-syntax.json) · [Условия с отсутствующими именами](../../testdata/greenplum/embedded/absent-identifiers.json)
 
