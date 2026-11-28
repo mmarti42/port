@@ -81,6 +81,8 @@ public final class PermissionsOracle {
                 JsonNode tests;
                 if (suite.has("apacheExpected")) {
                     tests = mapper.readTree(fixtures.resolve(suite.get("apacheExpected").asText()).toFile());
+                } else if (suite.has("cases")) {
+                    tests = suite.get("cases");
                 } else {
                     ArrayNode inputs = mapper.createArrayNode();
                     for (JsonNode name : suite.get("resources")) {

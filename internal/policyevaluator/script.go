@@ -227,10 +227,24 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 	if badUsers && needsJSON {
 		return nil, fmt.Errorf("RangerUserStore has a null attribute mapping required by the script")
 	}
+	var nullMappingMessage string
+	var errorConstructor goja.Value
+	if badUsers {
+		mapping := "userAttrMapping"
+		if users.UserAttrMapping != nil {
+			mapping = "groupAttrMapping"
+		}
+		nullMappingMessage = fmt.Sprintf("java.lang.NullPointerException: Cannot invoke \"java.util.Map.get(Object)\" because %q is null", mapping)
+		errorConstructor = vm.Get("Error")
+	}
 	initAttributes := func() {
 		if badUsers {
-			ctx.err = fmt.Errorf("RangerUserStore has a null attribute mapping required by the script")
-			panic(vm.NewTypeError(ctx.err.Error()))
+			// The lazy Java call fails inside ScriptEngine.eval(). Rhino lets
+			// the script catch it; otherwise Ranger uses ctx.result (or false).
+			// Eager JSON initialization above fails outside that catch.
+			exception, _ := vm.New(errorConstructor, vm.ToValue(nullMappingMessage))
+			_ = exception.Set("name", "JavaException")
+			panic(exception)
 		}
 	}
 	inRole := func(role string) bool { initAttributes(); return slices.Contains(request.UserRoles, role) }

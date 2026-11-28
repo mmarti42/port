@@ -48,6 +48,7 @@ type generation struct {
 	cached             cachedDocuments
 	options            Options
 	zones              *zoneRepositories
+	needsTags          bool
 	acls               map[string]*resourceacl.Repository
 	policyVersion      *int64
 	roles              *model.RoleIndex
@@ -56,6 +57,16 @@ type generation struct {
 	tagSource          *model.ServiceTags
 	userSource         *model.RangerUserStore
 	userStoreDigest    [sha256.Size]byte
+	adminUserSource    *model.RangerUserStore
+	adminUserRaw       json.RawMessage
+	userStoreFromAdmin bool
+	manualUserStore    bool
+	usesAdminUserStore bool
+	multiUserStores    map[string]json.RawMessage
+	multiUserSources   map[string]*model.RangerUserStore
+	normalizationRaw   json.RawMessage
+	normalizationKey   string
+	rolesSource        *model.RangerRoles
 	enricher           *tagenricher.Enricher
 	geolocation        *geolocation.Providers
 	audit, tagAudit    auditfilter.Filters
@@ -106,18 +117,34 @@ func (s *Store) Install(policiesJSON, rolesJSON []byte) error {
 // Documents carries full downloads. Nil retains an installed component after a 304.
 type Documents struct {
 	Policies, Roles, Tags, UserStore []byte
+	MultiUserStores                  map[string]json.RawMessage
+	MaterializedUserStore            bool
 }
 
 type installation struct {
-	fromAdmin     bool
-	delta         bool
-	restoring     bool
-	savedTagFiles map[string]json.RawMessage
+	fromAdmin             bool
+	delta                 bool
+	restoring             bool
+	savedTagFiles         map[string]json.RawMessage
+	savedUserStoreOrigin  string
+	savedNormalizationRaw json.RawMessage
+	savedNormalizationKey string
 }
 
 func (s *Store) InstallDocuments(input Documents) error {
 	s.writer.Lock()
 	defer s.writer.Unlock()
+	return s.installLocked(input, installation{})
+}
+
+// InstallLocalIfCurrent publishes files and external user sources read for a
+// particular view. A concurrent policy replacement wins over the stale read.
+func (s *Store) InstallLocalIfCurrent(base View, input Documents) error {
+	s.writer.Lock()
+	defer s.writer.Unlock()
+	if base.state != s.active.Load() {
+		return ErrGenerationChanged
+	}
 	return s.installLocked(input, installation{})
 }
 
@@ -166,6 +193,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 	previous := s.active.Load()
 	if previous != nil {
 		next.roles, next.roleVersion = previous.roles, previous.roleVersion
+		next.rolesSource = previous.rolesSource
 		next.tagSource = previous.tagSource
 		next.rawTags = previous.rawTags
 		next.tagsFromAdmin = previous.tagsFromAdmin
@@ -207,6 +235,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 			return err
 		}
 		next.roles, next.roleVersion = model.NewRoleIndex(roles), roles.RoleVersion
+		next.rolesSource = roles
 	}
 	if input.Tags != nil {
 		tags, err := model.ParseServiceTags(input.Tags)
@@ -228,18 +257,8 @@ func (s *Store) installLocked(input Documents, install installation) error {
 		next.rawTags = bytes.Clone(input.Tags)
 		next.tagsFromAdmin = install.fromAdmin
 	}
-	if input.UserStore != nil {
-		users, err := model.ParseRangerUserStore(input.UserStore)
-		if err != nil {
-			return err
-		}
-		if next.userSource != nil {
-			if err := checkVersion("user store", users.UserStoreVersion, next.userSource.UserStoreVersion); err != nil {
-				return err
-			}
-		}
-		next.userSource = users
-		next.userStoreDigest = sha256.Sum256(input.UserStore)
+	if err := next.installUserStores(doc, previous, input, install); err != nil {
+		return err
 	}
 	// AbstractServiceStore uses this capability when preparing the service
 	// definition. The actual tag-policy repository is validated separately.
@@ -282,14 +301,19 @@ func (s *Store) installLocked(input Documents, install installation) error {
 			return err
 		}
 	}
-	var needsTags bool
-	next.zones, needsTags, err = s.compileZoneRepositories(def, &compiledDoc, next.roles != nil)
-	if err != nil {
-		return err
-	}
-	next.acls, err = compileACLRepositories(def, &compiledDoc, next.zones.matcher)
-	if err != nil {
-		return err
+	if previous != nil && doc == previous.policySource {
+		// Ranger delivers role, tag and user-store updates to the existing
+		// policy engine. Keep its lazily initialized permission filters.
+		next.zones, next.acls, next.needsTags = previous.zones, previous.acls, previous.needsTags
+	} else {
+		next.zones, next.needsTags, err = s.compileZoneRepositories(def, &compiledDoc, next.roles != nil)
+		if err != nil {
+			return err
+		}
+		next.acls, err = compileACLRepositories(def, &compiledDoc, next.zones.matcher)
+		if err != nil {
+			return err
+		}
 	}
 	environment := requestprocessor.Environment{UserStore: next.userSource, Zones: next.zones.matcher}
 	if next.roles != nil {
@@ -303,7 +327,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 	if err != nil {
 		return err
 	}
-	if next.tagSource == nil && len(next.fileTags) == 0 && (needsTags || next.tagAudit.HasFilters()) {
+	if next.tagSource == nil && len(next.fileTags) == 0 && (next.needsTags || next.tagAudit.HasFilters()) {
 		return errors.New("a full ServiceTags snapshot is required for tagPolicies on initial load")
 	}
 	next.processor, err = requestprocessor.New(requestprocessor.Options{
@@ -322,6 +346,15 @@ func (s *Store) installLocked(input Documents, install installation) error {
 		}
 		next.cached.merge(input)
 		next.cached.TagFiles, next.cached.TagsFromAdmin = next.fileTags, next.tagsFromAdmin
+		next.cached.MultiUserStores = cloneUserDocuments(next.multiUserStores)
+		next.cached.UserStore = bytes.Clone(next.adminUserRaw)
+		next.cached.UserStoreOrigin = "packet"
+		if next.userStoreFromAdmin {
+			next.cached.UserStoreOrigin = "admin"
+		} else if next.manualUserStore {
+			next.cached.UserStoreOrigin = "materialized"
+		}
+		next.cached.NormalizationUserStore, next.cached.NormalizationSource = bytes.Clone(next.normalizationRaw), next.normalizationKey
 		if !install.restoring || !maps.EqualFunc(install.savedTagFiles, next.fileTags, func(a, b json.RawMessage) bool { return bytes.Equal(a, b) }) {
 			if err := saveCache(s.options.CacheFile, s.service, next.cached); err != nil {
 				return err
@@ -465,7 +498,7 @@ type View struct {
 // HasUserStoreDocument lets a file-backed refresh retain an unchanged user
 // store from this specific published generation without recompiling policies.
 func (v View) HasUserStoreDocument(raw []byte) bool {
-	return v.state != nil && v.state.userSource != nil && sha256.Sum256(raw) == v.state.userStoreDigest
+	return v.state != nil && v.state.manualUserStore && v.state.adminUserSource != nil && sha256.Sum256(raw) == v.state.userStoreDigest
 }
 
 func (s *Store) View() View { return View{state: s.active.Load()} }

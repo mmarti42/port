@@ -9,6 +9,7 @@ RUN go test ./... && CGO_ENABLED=0 go build -trimpath -o /parity ./cmd/parity \
     && CGO_ENABLED=0 go build -trimpath -o /check-access ./cmd/check-access
 
 FROM scratch AS native
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build /check-access /check-access
 ENTRYPOINT ["/check-access"]
 

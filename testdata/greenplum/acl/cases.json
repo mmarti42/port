@@ -3,5 +3,9 @@
   {"snapshot":"acl/greenplum_permissions.json","resources":["table:lab/acl/basic","table:lab/acl/priority","table:lab/acl/exception","table:lab/acl/except_user","table:lab/acl/restricted","table:lab/acl/public_table","table:lab/private/example","table:lab/acl/condition","table:lab/acl/nested","table:lab/acl/none","schema:lab/acl"]},
   {"snapshot":"greenplum_tags.json","resources":["table:lab/public/plain","table:lab/public/published","table:lab/public/scheduled","table:lab/public/release_window"],"accessTime":1738368000000},
   {"snapshot":"greenplum_transforms.json","resources":["column:analytics/public/invoices/account","table:analytics/public/invoices","column:analytics/public/equal_priority/account","table:analytics/public/equal_priority"]},
-  {"snapshot":"zones/greenplum_zones.json","resources":["table:analytics/sales/orders","table:analytics/classified/orders","table:analytics/conflict/orders","table:archive/public/orders"]}
+  {"snapshot":"zones/greenplum_zones.json","resources":["table:analytics/sales/orders","table:analytics/classified/orders","table:analytics/conflict/orders","table:archive/public/orders"]},
+  {"snapshot":"embedded/set_order.json","cases":[
+    {"resource":{"name":"table:g/s/t","subResources":["column:b","column:a","column:a"]},"context":{"serviceName":"gpdb_dev","accessTime":1700000000000}},
+    {"resource":{"name":"schema:g/s","subResources":["column:AaAaAaAa","column:AaAaAaBB","column:AaAaBBAa","column:AaAaBBBB","column:AaBBAaAa","column:AaBBAaBB","column:AaBBBBAa","column:AaBBBBBB","column:BBAaAaAa","column:BBAaAaBB","column:BBAaBBAa","column:BBAaBBBB","column:BBBBAaAa","column:BBBBAaBB","column:BBBBBBAa","column:BBBBBBBB"]},"context":{"serviceName":"gpdb_dev","accessTime":1700000000000}}
+  ]}
 ]

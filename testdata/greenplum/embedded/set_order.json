@@ -1,0 +1,24 @@
+{
+  "serviceName": "gpdb_dev",
+  "serviceId": 100,
+  "policyVersion": 9,
+  "serviceDef": {
+    "id": 100,
+    "name": "greenplum",
+    "resources": [
+      {"itemId":1,"name":"database","type":"string","level":10,"mandatory":true,"isValidLeaf":false},
+      {"itemId":2,"name":"schema","parent":"database","type":"string","level":20,"mandatory":true,"isValidLeaf":false},
+      {"itemId":3,"name":"table","parent":"schema","type":"string","level":30,"mandatory":true,"isValidLeaf":true},
+      {"itemId":4,"name":"column","parent":"table","type":"string","level":40,"mandatory":true,"isValidLeaf":true}
+    ],
+    "accessTypes": [{"itemId":1,"name":"select"},{"itemId":2,"name":"update"}],
+    "dataMaskDef": {"resources":[{"name":"database"},{"name":"schema"},{"name":"table"},{"name":"column"}],"accessTypes":[{"itemId":1,"name":"select"},{"itemId":2,"name":"update"}],"maskTypes":[{"itemId":1,"name":"MASK_CUSTOM"},{"itemId":2,"name":"MASK_NONE"}]}
+  },
+  "policies": [
+    {"name":"grant a","id":801,"version":2,"isEnabled":true,"resources":{"database":{"values":["g"]},"schema":{"values":["s"]},"table":{"values":["t"]},"column":{"values":["a"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select"}]},{"users":["reporter"],"accesses":[{"type":"select"},{"type":"update"}]}]},
+    {"name":"grant b","id":802,"version":2,"isEnabled":true,"resources":{"database":{"values":["g"]},"schema":{"values":["s"]},"table":{"values":["t"]},"column":{"values":["b"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select"}]},{"users":["reporter"],"accesses":[{"type":"select"},{"type":"update"}]}]},
+    {"name":"explicit empty mask metadata","id":803,"version":4,"policyType":1,"isEnabled":true,"resources":{"database":{"values":["g"]},"schema":{"values":["s"]},"table":{"values":["t"]},"column":{"values":["a"]}},"dataMaskPolicyItems":[{"users":["reader"],"accesses":[{"type":"select"}],"dataMaskInfo":{"dataMaskType":"MASK_NONE","valueExpr":""}}]},
+    {"name":"display code a","id":804,"version":4,"policyType":1,"isEnabled":true,"resources":{"database":{"values":["g"]},"schema":{"values":["s"]},"table":{"values":["t"]},"column":{"values":["a"]}},"dataMaskPolicyItems":[{"users":["reporter"],"accesses":[{"type":"select"},{"type":"update"}],"dataMaskInfo":{"dataMaskType":"MASK_CUSTOM","valueExpr":"'exampleA'"}}]},
+    {"name":"display code b","id":805,"version":4,"policyType":1,"isEnabled":true,"resources":{"database":{"values":["g"]},"schema":{"values":["s"]},"table":{"values":["t"]},"column":{"values":["b"]}},"dataMaskPolicyItems":[{"users":["reporter"],"accesses":[{"type":"select"},{"type":"update"}],"dataMaskInfo":{"dataMaskType":"MASK_CUSTOM","valueExpr":"'exampleB'"}}]}
+  ]
+}

@@ -11,3 +11,4 @@ var errNoGSS = errors.New("inbound Kerberos requires the Linux ranger-pdp build 
 func NewAcceptor(principal, keytab string) (*Acceptor, error) { return nil, errNoGSS }
 func (*Acceptor) Accept([]byte) (string, []byte, error)       { return "", nil, errNoGSS }
 func (*Acceptor) Close()                                      {}
+func DefaultRealm() string                                    { return "" }

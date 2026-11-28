@@ -22,6 +22,7 @@ import (
 type aclSuite struct {
 	Snapshot, Tags, ApacheExpected string
 	Resources                      []string
+	Cases                          []authz.ResourcePermissionsRequest
 	AccessTime                     int64
 }
 type aclObservation struct {
@@ -62,6 +63,9 @@ func compareACLs(manifest, observations string, out io.Writer) error {
 			continue
 		}
 		names := suite.Resources
+		for _, test := range suite.Cases {
+			names = append(names, test.Resource.Name)
+		}
 		if suite.ApacheExpected != "" {
 			var tests []authz.ResourcePermissionsRequest
 			if err := readJSON(filepath.Join(root, suite.ApacheExpected), &tests); err != nil {

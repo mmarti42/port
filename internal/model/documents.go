@@ -150,6 +150,7 @@ type RoleMember struct {
 }
 
 type RangerUserStore struct {
+	display             *userStoreDisplay
 	UserStoreVersion    *int64                       `json:"userStoreVersion"`
 	UserStoreUpdateTime json.RawMessage              `json:"userStoreUpdateTime"`
 	UserAttrMapping     map[string]map[string]string `json:"userAttrMapping"`

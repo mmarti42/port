@@ -17,7 +17,10 @@ import static org.junit.Assert.assertEquals;
 public final class RegexCorpusOracle {
     private static final Gson JSON=new GsonBuilder().disableHtmlEscaping().create();
     private static final List<String> UNSUPPORTED=List.of("(?c)a","\\X","\\N{LATIN CAPITAL LETTER A}","[\\N{LATIN CAPITAL LETTER A}]","\\b{g}","\\uD83D","(?<=(a+))b","(?<=(aa|a))b","(a)(?<=\\1)b");
-    public static void main(String[] args)throws Exception {try(var writer=new OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(Path.of(args[0]))),java.nio.charset.StandardCharsets.UTF_8)){JSON.toJson(generate(),writer);}}
+    public static void main(String[] args)throws Exception {
+        Logger logger=(Logger)LoggerFactory.getLogger("org.apache.ranger.ugsyncutil.transform");Level previous=logger.getLevel();logger.setLevel(Level.OFF);
+        try(var writer=new OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(Path.of(args[0]))),java.nio.charset.StandardCharsets.UTF_8)){JSON.toJson(generate(),writer);}finally{logger.setLevel(previous);}
+    }
     @Test public void generatedJavaPatternCorpus()throws Exception {
         Logger logger=(Logger)LoggerFactory.getLogger("org.apache.ranger.ugsyncutil.transform");
         Level previous=logger.getLevel();logger.setLevel(Level.OFF);

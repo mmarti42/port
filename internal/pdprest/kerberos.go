@@ -5,6 +5,8 @@ import (
 	"encoding/base64"
 	"net/http"
 	"strings"
+
+	"github.com/mmarti42/port/internal/kerberos"
 )
 
 type principalKey struct{}
@@ -45,6 +47,10 @@ func JWTMethod(v *JWTVerifier) Method {
 }
 
 func KerberosMethod(accept func([]byte) (string, []byte, error)) Method {
+	return KerberosMethodWithRules(accept, nil)
+}
+
+func KerberosMethodWithRules(accept func([]byte) (string, []byte, error), rules *kerberos.NameRules) Method {
 	return Method{challenge: "Negotiate", check: func(r *http.Request) (string, string, bool) {
 		scheme, encoded, _ := strings.Cut(r.Header.Get("Authorization"), " ")
 		if !strings.EqualFold(scheme, "Negotiate") {
@@ -65,8 +71,10 @@ func KerberosMethod(accept func([]byte) (string, []byte, error)) Method {
 			}
 			return "", reply, true
 		}
-		user, _, _ := strings.Cut(principal, "@")
-		user, _, _ = strings.Cut(user, "/")
+		user, err := rules.Map(principal)
+		if err != nil {
+			return "", "Negotiate", true
+		}
 		return user, reply, true
 	}}
 }

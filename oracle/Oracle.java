@@ -74,6 +74,7 @@ public final class Oracle {
 
     public static void main(String[] args) throws Exception {
         FileTagRetrieverOracle.check();
+        runSuite(MultiSourceUserStoreOracle.class, "fileRoleAndHttpSources");
         runSuite(TestPolicyEngineForDeltas.class, "testPolicyEngine_hdfs_incremental_delete");
         DeltaOracle.capture();
         runSuite(TestPolicyEngine.class, "testPolicyEngine_hdfs_incremental_update_for_wildcard_evaluators");
@@ -119,6 +120,8 @@ public final class Oracle {
         runSuite(TagsOracle.class, "greenplumPathTags");
         runSuite(GeneratedCorpus.class, "greenplumCorpus");
         runSuite(RequestScriptOracle.class, "requestScriptValues");
+        runSuite(RequestScriptOracle.class, "missingGroupAttributeMapping");
+        runSuite(KerberosNameOracle.class, "authToLocal");
         runSuite(RequestProcessorOracle.class, "preprocessingAndRegex");
         runSuite(RegexCorpusOracle.class, "generatedJavaPatternCorpus");
         runSuite(GeolocationOracle.class, "localLookupAndReload");

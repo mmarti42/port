@@ -97,7 +97,7 @@ func newMapper(handlerKey, base string, config map[string]*string) (*mapper, err
 	}
 	for index := range result.rules {
 		rule := &result.rules[index]
-		translated, names, groups, asciiBackrefs, bmpBoundary, err := javaPattern(rule.pattern)
+		compiled, err := compileJavaRule(rule.pattern, false)
 		if errors.Is(err, ErrUnsupportedRegex) {
 			return nil, fmt.Errorf("name mapping pattern %q: %w", rule.pattern, err)
 		}
@@ -105,14 +105,8 @@ func newMapper(handlerKey, base string, config map[string]*string) (*mapper, err
 			rule.invalid = true
 			continue
 		}
-		rule.names, rule.groups = names, groups
-		rule.asciiBackrefs, rule.bmpBoundary = asciiBackrefs, bmpBoundary
-		rule.regex, err = regexp2.Compile(translated, regexp2.None)
-		if err != nil {
-			rule.invalid = true
-			continue
-		}
-		rule.regex.MatchTimeout = time.Second
+		compiled.replacement = rule.replacement
+		*rule = compiled
 	}
 	return result, nil
 }
@@ -137,20 +131,32 @@ func (m *mapper) transform(value string) (string, error) {
 var errReplacement = errors.New("invalid Java replacement")
 
 func (rule replacementRule) replaceAll(value string) (string, error) {
+	return rule.replace(value, true)
+}
+
+func (rule replacementRule) validateInput(value string) (bool, error) {
 	if !utf8.ValidString(value) {
-		return "", fmt.Errorf("%w: non-Unicode input string", ErrUnsupportedRegex)
+		return false, fmt.Errorf("%w: non-Unicode input string", ErrUnsupportedRegex)
 	}
 	nonBMP := false
 	for _, cp := range value {
 		if rule.asciiBackrefs && cp > 127 {
-			return "", fmt.Errorf("%w: case-insensitive backreference requires ASCII input", ErrUnsupportedRegex)
+			return false, fmt.Errorf("%w: case-insensitive backreference requires ASCII input", ErrUnsupportedRegex)
 		}
 		if cp > 0xffff {
 			nonBMP = true
 		}
 	}
 	if rule.bmpBoundary && nonBMP {
-		return "", fmt.Errorf("%w: UTF-16 non-boundary on supplementary input", ErrUnsupportedRegex)
+		return false, fmt.Errorf("%w: UTF-16 non-boundary on supplementary input", ErrUnsupportedRegex)
+	}
+	return nonBMP, nil
+}
+
+func (rule replacementRule) replace(value string, all bool) (string, error) {
+	nonBMP, err := rule.validateInput(value)
+	if err != nil {
+		return "", err
 	}
 	match, err := rule.regex.FindStringMatch(value)
 	if err != nil {
@@ -163,7 +169,7 @@ func (rule replacementRule) replaceAll(value string) (string, error) {
 	var result strings.Builder
 	last := 0
 	for match != nil {
-		if match.Length == 0 && nonBMP && rule.replacement != "" {
+		if all && match.Length == 0 && nonBMP && rule.replacement != "" {
 			return "", fmt.Errorf("%w: UTF-16 empty-match advancement on supplementary input", ErrUnsupportedRegex)
 		}
 		expanded, err := javaReplacement(rule.replacement, match, rule.names, rule.groups)
@@ -173,6 +179,9 @@ func (rule replacementRule) replaceAll(value string) (string, error) {
 		result.WriteString(string(runes[last:match.Index]))
 		result.WriteString(expanded)
 		last = match.Index + match.Length
+		if !all {
+			break
+		}
 		match, err = rule.regex.FindNextMatch(match)
 		if err != nil {
 			return "", err

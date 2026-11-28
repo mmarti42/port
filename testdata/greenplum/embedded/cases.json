@@ -127,5 +127,13 @@
     {"requestId":"dot template single database","user":{"name":"reader"},"access":{"resource":{"name":"database:analytics"},"permissions":["select"]}},
     {"requestId":"dot template dotted table value","user":{"name":"reader"},"access":{"resource":{"name":"table:analytics.public.orders"},"permissions":["select"]}},
     {"requestId":"dot template slashed table value","user":{"name":"reader"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]}}
+  ]},
+  {"snapshot":"embedded/set_order.json","cases":[
+    {"requestId":"order-ab","user":{"name":"reader"},"access":{"resource":{"name":"table:g/s/t","subResources":["column:a","column:b"]},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1700000000000}},
+    {"requestId":"order-ba","user":{"name":"reader"},"access":{"resource":{"name":"table:g/s/t","subResources":["column:b","column:a"]},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1700000000000}},
+    {"requestId":"empty-mask","user":{"name":"reader"},"access":{"resource":{"name":"column:g/s/t/a"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1700000000000}},
+    {"requestId":"duplicate","user":{"name":"reader"},"access":{"resource":{"name":"table:g/s/t","subResources":["column:b","column:b"]},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1700000000000}},
+    {"requestId":"display-ab","user":{"name":"reporter"},"access":{"permissions":["select","update"],"resource":{"name":"table:g/s/t","subResources":["column:a","column:b"]}},"context":{"serviceName":"gpdb_dev","accessTime":1700000000000}},
+    {"requestId":"display-ba","user":{"name":"reporter"},"access":{"permissions":["select","update"],"resource":{"name":"table:g/s/t","subResources":["column:b","column:a"]}},"context":{"serviceName":"gpdb_dev","accessTime":1700000000000}}
   ]}
 ]

@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/policystore"
+	"github.com/mmarti42/port/internal/refresher"
 )
 
 func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
@@ -22,6 +24,7 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 	tags := flags.String("tags", "", "full ServiceTags JSON file for tag-based policies")
 	tagResources := flags.String("tag-resource-dir", "", "mounted classpath resources for RangerFileBasedTagRetriever")
 	users := flags.String("userstore", "", "optional RangerUserStore JSON file")
+	userResources := flags.String("userstore-resource-dir", "", "mounted classpath resources for Ranger multi-source user attributes")
 	rangerGroups := flags.Bool("use-ranger-groups", false, "add the user's Ranger groups to the request")
 	onlyGroups := flags.Bool("use-only-ranger-groups", false, "with -use-ranger-groups, replace the request groups")
 	kind := flags.String("type", "access", "Ranger policy type: access, datamask or rowfilter")
@@ -35,7 +38,12 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if err := store.LoadFiles(*policies, *roles, *tags, *users); err != nil {
+	local := refresher.NewLocal(store, *userResources)
+	diagnostic, err := local.LoadFiles(context.Background(), *policies, *roles, *tags, *users)
+	if diagnostic != nil {
+		fmt.Fprintln(diagnostics, diagnostic)
+	}
+	if err != nil {
 		return fmt.Errorf("install snapshot: %w", err)
 	}
 	decoder := json.NewDecoder(input)

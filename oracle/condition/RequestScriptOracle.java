@@ -67,6 +67,26 @@ public final class RequestScriptOracle {
         }
     }
 
+    @Test
+    public void missingGroupAttributeMapping() throws Exception {
+        var request = new RangerAccessRequestImpl();
+        request.setUser("alice");
+        request.setUserGroups(Set.of("analysts"));
+        request.setUserRoles(Set.of());
+        request.setResource(new RangerAccessResourceImpl(Map.of("database", "db")));
+        request.setAccessType("select");
+        var users = new RangerUserStore();
+        users.setUserAttrMapping(Map.of("alice", Map.of("clearance", "approved")));
+        RangerAccessRequestUtil.setRequestUserStoreInContext(request.getContext(), users);
+        var engine = ScriptEngineUtil.createScriptEngine(null);
+        var cases = mapper.readTree(Path.of("/fixtures/requestscripts/null_group_mapping.json").toFile());
+        for (var row : cases) {
+            var lazy = new RangerRequestScriptEvaluator(request, engine, false);
+            assertEquals(row.toString(), row.path("expected").asBoolean(), lazy.evaluateConditionScript(row.path("script").asText()));
+        }
+        org.junit.Assert.assertThrows(NullPointerException.class, () -> new RangerRequestScriptEvaluator(request, engine, true));
+    }
+
     private RangerAccessRequest request(JsonNode data, JsonNode profile) {
         var req = new RangerAccessRequestImpl();
         var fields = data.path("resource");

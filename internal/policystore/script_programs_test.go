@@ -22,13 +22,21 @@ func TestGreenplumScriptPrograms(t *testing.T) {
 		}
 	}
 	read("programs", &programs)
+	profileJSON, err := os.ReadFile("../../testdata/apache/requestscripts/profiles.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var profile struct{ UserStore json.RawMessage }
+	if err := json.Unmarshal(profileJSON, &profile); err != nil {
+		t.Fatal(err)
+	}
 	for _, row := range programs {
 		t.Run(row.Method, func(t *testing.T) {
 			store, err := New("gpdb_dev")
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := store.Install(scriptPolicy(row.Script), roleDoc(1, "outer")); err != nil {
+			if err := store.InstallDocuments(Documents{Policies: scriptPolicy(row.Script), Roles: roleDoc(1, "outer"), UserStore: profile.UserStore}); err != nil {
 				t.Fatal(err)
 			}
 			req := functionRequest()

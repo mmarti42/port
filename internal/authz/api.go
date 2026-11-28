@@ -152,6 +152,26 @@ type MultiResult struct {
 	Accesses  []Result `json:"accesses"`
 }
 
+// Jackson deserializes these Set<String> fields into default HashSets.
+// Iteration order is observable: the first subresource at a given decision
+// priority provides the parent decision's policy ID, and the Java request
+// retains the last subresource between permission evaluations.
+func wireStringSet(values []string) []string {
+	if len(values) < 2 {
+		return values
+	}
+	seen := make(map[string]bool, len(values))
+	result := make([]string, 0, len(values))
+	for _, value := range values {
+		if !seen[value] {
+			seen[value] = true
+			result = append(result, value)
+		}
+	}
+	model.JavaHashMapOrder(result)
+	return result
+}
+
 func validateContext(ctx *Context, service string) error {
 	if ctx == nil {
 		return errors.New("AUTHZ-400-00-008: missing access context")
@@ -277,10 +297,8 @@ func authorize(v policystore.View, id string, user *User, access Access, ctx *Co
 	req.User, req.UserGroups, req.Action = user.Name, user.Groups, access.Action
 	req.ActionSpecified = access.actionSpecified
 	res := Result{RequestID: id, Decision: "ALLOW", Permissions: map[string]PermissionResult{}}
-	for _, permission := range access.Permissions {
-		if _, done := res.Permissions[permission]; done {
-			continue
-		}
+	subResources := wireStringSet(access.Resource.SubResources)
+	for _, permission := range wireStringSet(access.Permissions) {
 		// RangerAuthzPlugin reuses the request, including its last subresource,
 		// when it evaluates the next permission.
 		req.AccessType = permission
@@ -292,13 +310,10 @@ func authorize(v policystore.View, id string, user *User, access Access, ctx *Co
 			return Result{}, err
 		}
 		p := PermissionResult{Permission: permission, ResultInfo: info}
-		if len(access.Resource.SubResources) > 0 {
+		if len(subResources) > 0 {
 			p.Access = AccessResult{}
 			p.SubResources = make(map[string]ResultInfo)
-			for _, name := range access.Resource.SubResources {
-				if _, done := p.SubResources[name]; done {
-					continue
-				}
+			for _, name := range subResources {
 				req.Resource = resource
 				if strings.TrimSpace(name) != "" {
 					key, val, _ := strings.Cut(name, ":")
@@ -383,7 +398,11 @@ func evaluate(v policystore.View, req model.AccessRequest) (ResultInfo, error) {
 			return ResultInfo{}, err
 		}
 		if t.IsAccessDetermined && t.MaskType != nil && strings.TrimSpace(*t.MaskType) != "" {
-			out.DataMask = &DataMask{*t.MaskType, t.MaskValue, PolicyInfo{t.PolicyID, t.PolicyVersion}}
+			masked := t.MaskValue
+			if masked != nil && *masked == "" {
+				masked = nil
+			} // Jackson NON_EMPTY
+			out.DataMask = &DataMask{*t.MaskType, masked, PolicyInfo{t.PolicyID, t.PolicyVersion}}
 		}
 	}
 	return out, nil

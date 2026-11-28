@@ -17,7 +17,7 @@ The Go adapter deliberately rejects these remaining boundaries:
 ```sh
 docker compose --profile verification run --rm -v .:/src --entrypoint sh oracle-image -ec '
   mkdir -p /tmp/pattern-generator
-  javac -cp "lib/*" -d /tmp/pattern-generator /src/oracle/requestprocessor/*.java
+  javac -cp "lib/*:classes" -d /tmp/pattern-generator /src/oracle/requestprocessor/*.java
   java --add-opens java.base/java.util.regex=ALL-UNNAMED --add-opens java.base/java.lang=ALL-UNNAMED -cp "/tmp/pattern-generator:lib/*" org.apache.ranger.plugin.policyengine.UnicodeDataGenerator /src/internal/requestprocessor/unicode17.json.gz
   java -cp "/tmp/pattern-generator:/oracle/resources:lib/*" org.apache.ranger.plugin.policyengine.RegexCorpusOracle /src/testdata/apache/requestprocessor/patterns_generated.json.gz
 '

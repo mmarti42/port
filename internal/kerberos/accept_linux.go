@@ -5,12 +5,13 @@
 package kerberos
 
 /*
-#cgo pkg-config: krb5-gssapi
+#cgo pkg-config: krb5-gssapi krb5
 #include <stdlib.h>
 #include <string.h>
 #include <gssapi/gssapi.h>
 #include <gssapi/gssapi_ext.h>
 #include <gssapi/gssapi_krb5.h>
+#include <krb5.h>
 
 static OM_uint32 acquire(const char *principal, const char *keytab, gss_cred_id_t *out, OM_uint32 *minor) {
 	gss_name_t name = GSS_C_NO_NAME;
@@ -53,6 +54,22 @@ import (
 type Acceptor struct {
 	mu   sync.RWMutex
 	cred C.gss_cred_id_t
+}
+
+// DefaultRealm uses the same system configuration as the MIT acceptor.
+// Hadoop KerberosName uses the empty string if no default realm is available.
+func DefaultRealm() string {
+	var ctx C.krb5_context
+	if C.krb5_init_context(&ctx) != 0 {
+		return ""
+	}
+	defer C.krb5_free_context(ctx)
+	var realm *C.char
+	if C.krb5_get_default_realm(ctx, &realm) != 0 {
+		return ""
+	}
+	defer C.krb5_free_default_realm(ctx, realm)
+	return C.GoString(realm)
 }
 
 func NewAcceptor(principal, keytab string) (*Acceptor, error) {

@@ -29,5 +29,7 @@
   {"method":"literal own method","profile":"attributes","script":"var obj={toSource:function(){return 'local';}}; obj.toSource()==='local'","expected":true},
   {"method":"private counters","profile":"attributes","script":"var settings={limit:2,groups:['analysts','finance']}; settings.groups.map(function(g){return {name:g};}).length===settings.limit","expected":true},
   {"method":"numeric coercion","profile":"attributes","script":"var factor='3'; factor*2===6 && +'4'===4 && ('2' - 1)===1","expected":true},
-  {"method":"Reflect property selection","profile":"attributes","script":"var row={allow:false}; Reflect.get(row,'allow')===false","expected":true}
+  {"method":"Reflect property selection","profile":"attributes","script":"var row={allow:false}; Reflect.get(row,'allow')===false","expected":true},
+  {"method":"Java user attribute compared to JavaScript string","profile":"attributes","script":"GET_USER_ATTR('state') === 'CA'","expected":false},
+  {"method":"converted user attribute compared to JavaScript string","profile":"attributes","script":"String(GET_USER_ATTR('state')) === 'CA'","expected":true}
 ]

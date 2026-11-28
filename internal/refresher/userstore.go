@@ -1,0 +1,152 @@
+package refresher
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"slices"
+
+	"github.com/mmarti42/port/internal/adminclient"
+	"github.com/mmarti42/port/internal/model"
+	"github.com/mmarti42/port/internal/policystore"
+	"github.com/mmarti42/port/internal/userstoreretriever"
+)
+
+// The ordinary role endpoint is polled once for the whole generation. Each
+// multi-source retriever sees that same validated reply, including after a 304.
+type multiUserSource struct {
+	retriever *userstoreretriever.Retriever
+	roles     *model.RangerRoles
+	last      *model.RangerUserStore
+}
+
+// NewLocal uses the configured external user sources with policies and roles
+// supplied by files or the last accepted cache. It never contacts Ranger Admin.
+func NewLocal(store *policystore.Store, resourceDir string) *Refresher {
+	return &Refresher{store: store, userResources: resourceDir}
+}
+
+// LoadFiles initializes a local policy generation. Explicit materialized users
+// take precedence over retrieval. Separate a recoverable source error from a
+// failed install so the caller can report it while using the published view.
+func (r *Refresher) LoadFiles(ctx context.Context, policies, roles, tags, users string) (diagnostic, fatal error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	base := r.store.View()
+	docs, err := policystore.ReadFiles(policies, roles, tags, users)
+	if err != nil {
+		return nil, err
+	}
+	docs.MaterializedUserStore = docs.UserStore != nil
+	if !docs.MaterializedUserStore {
+		diagnostic, err = r.fetchUsers(ctx, base, &docs, nil)
+	}
+	if err != nil {
+		return diagnostic, err
+	}
+	return diagnostic, r.store.InstallLocalIfCurrent(base, docs)
+}
+
+func (s *multiUserSource) rolesIfUpdated(_ context.Context, version, _ int64) (*model.RangerRoles, error) {
+	if s.roles != nil && s.roles.RoleVersion != nil && version == *s.roles.RoleVersion {
+		return nil, nil
+	}
+	return s.roles, nil
+}
+
+// fetchUsers returns a recoverable source diagnostic separately from a fatal
+// download/configuration error. Ranger publishes successful sources while a
+// failing multi-source enricher keeps its own last accepted document.
+func (r *Refresher) fetchUsers(ctx context.Context, base policystore.View, docs *policystore.Documents, roleErr error) (diagnostic, fatal error) {
+	if r.userStoreFile != "" {
+		if roleErr != nil {
+			return nil, componentError("roles", roleErr)
+		}
+		raw, err := os.ReadFile(r.userStoreFile)
+		if err != nil {
+			return nil, componentError("user store", err)
+		}
+		if !base.HasUserStoreDocument(raw) {
+			docs.UserStore = raw
+			docs.MaterializedUserStore = true
+		}
+		return nil, nil
+	}
+	sources, err := base.UserStoreSources(docs.Policies)
+	if err != nil {
+		return nil, componentError("user store configuration", err)
+	}
+	hasMulti := slices.ContainsFunc(sources, func(source policystore.UserStoreSource) bool { return source.Key != "" })
+	if roleErr != nil && !hasMulti {
+		return nil, componentError("roles", roleErr)
+	}
+	if r.client != nil && slices.ContainsFunc(sources, func(source policystore.UserStoreSource) bool { return source.Key == "" }) {
+		version, activation := base.AdminUserStoreVersion(), r.activated.UserStore
+		if version < 0 {
+			activation = 0
+		}
+		if err := fetch(r.client.UserStore, ctx, version, activation, &docs.UserStore); err != nil {
+			return nil, componentError("user store", err)
+		}
+	}
+	if !hasMulti {
+		r.multiUsers = nil
+		return nil, nil
+	}
+	var roles *model.RangerRoles
+	if docs.Roles != nil {
+		roles, err = model.ParseRangerRoles(docs.Roles)
+		if err != nil {
+			return nil, componentError("roles", err)
+		}
+	} else {
+		roles = base.RolesDocument()
+	}
+	diagnostic = componentError("roles", roleErr)
+	next := make(map[string]*multiUserSource)
+	rawStores := make(map[string]json.RawMessage)
+	changed := false
+	for _, source := range sources {
+		if source.Key == "" {
+			continue
+		}
+		s := r.multiUsers[source.Key]
+		if s == nil {
+			s = new(multiUserSource)
+			s.retriever, err = userstoreretriever.New(source.Options, userstoreretriever.Environment{
+				ResourceDir: r.userResources, OptionOrder: source.OptionOrder, GetRolesIfUpdated: s.rolesIfUpdated,
+				HTTPClient: &http.Client{Timeout: adminclient.DefaultTimeout},
+			})
+			if err != nil {
+				return nil, componentError("multi-source user store configuration", err)
+			}
+		}
+		s.roles = roles
+		next[source.Key] = s
+		store, fetchErr := s.retriever.Refresh(ctx, r.activated.UserStore)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		previous := base.MultiUserDocument(source.Key)
+		raw := previous
+		if store != nil && (fetchErr == nil || store != s.last) {
+			raw, err = json.Marshal(store)
+			if err != nil {
+				return nil, fmt.Errorf("encode multi-source user store: %w", err)
+			}
+		}
+		s.last = store
+		diagnostic = errors.Join(diagnostic, componentError("multi-source user store", fetchErr))
+		rawStores[source.Key] = raw
+		changed = changed || !bytes.Equal(raw, previous)
+	}
+	r.multiUsers = next
+	if changed || docs.Policies != nil {
+		docs.MultiUserStores = rawStores
+	}
+	return diagnostic, nil
+}

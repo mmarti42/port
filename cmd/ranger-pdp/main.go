@@ -34,6 +34,7 @@ func run(ctx context.Context, args []string) error {
 	peers := flags.String("trusted-proxy", "127.0.0.1/32,::1/128", "comma-separated trusted proxy IP prefixes")
 	inPrincipal := flags.String("http-principal", "", "HTTP service principal for inbound Kerberos (replaces header authentication)")
 	inKeytab := flags.String("http-keytab", "", "HTTP service keytab for inbound Kerberos")
+	inNameRules := flags.String("http-name-rules", "DEFAULT", "Hadoop auth_to_local rules for the authenticated HTTP Kerberos principal")
 	methodList := flags.String("authn", "", "ordered authentication methods: header,jwt,kerberos (default: configured credentials or header)")
 	jwks := flags.String("jwt-jwks", "", "trusted JWT signing key set URL")
 	jwtKey := flags.String("jwt-public-key", "", "RSA verification key PEM file")
@@ -45,6 +46,7 @@ func run(ctx context.Context, args []string) error {
 	tagResources := flags.String("tag-resource-dir", "", "mounted classpath resources for RangerFileBasedTagRetriever")
 	users := flags.String("userstore", "", "local RangerUserStore file")
 	userSource := flags.String("userstore-source-file", "", "read the authoritative merged RangerUserStore file on each Admin refresh")
+	userResources := flags.String("userstore-resource-dir", "", "mounted classpath resources for Ranger multi-source user attributes")
 	cache := flags.String("cache", "", "file for the last complete accepted snapshot")
 	rangerGroups := flags.Bool("use-ranger-groups", false, "add Ranger group memberships")
 	onlyGroups := flags.Bool("use-only-ranger-groups", false, "when using Ranger groups, replace request groups")
@@ -102,7 +104,11 @@ func run(ctx context.Context, args []string) error {
 			return err
 		}
 		defer acceptor.Close()
-		methods["kerberos"] = pdprest.KerberosMethod(acceptor.Accept)
+		nameRules, err := kerberos.NewNameRules(*inNameRules, kerberos.DefaultRealm())
+		if err != nil {
+			return err
+		}
+		methods["kerberos"] = pdprest.KerberosMethodWithRules(acceptor.Accept, nameRules)
 		available = append(available, "kerberos")
 	}
 	order := names(*methodList)
@@ -165,11 +171,16 @@ func run(ctx context.Context, args []string) error {
 		log.Printf("cannot restore policy cache: %v", err)
 	}
 	initialUsers := *users
+	loader := refresher.NewLocal(store, *userResources)
 	if *userSource != "" && (store.Ready() || *policies != "") {
 		initialUsers = *userSource
 	}
 	if *policies != "" || *roles != "" || *tags != "" || initialUsers != "" {
-		if err := store.LoadFiles(*policies, *roles, *tags, initialUsers); err != nil {
+		diagnostic, err := loader.LoadFiles(ctx, *policies, *roles, *tags, initialUsers)
+		if diagnostic != nil {
+			log.Printf("snapshot user store: %v", diagnostic)
+		}
+		if err != nil {
 			return err
 		}
 	}
@@ -197,15 +208,21 @@ func run(ctx context.Context, args []string) error {
 			tr.Close()
 			return err
 		}
-		r := refresher.NewWithConfig(client, store, refresher.Config{
+		defer tr.Close()
+		loader = refresher.NewWithConfig(client, store, refresher.Config{
 			Deltas: refresher.DeltaOptions{Policies: *policyDeltas, Tags: *tagDeltas}, UserStoreFile: *userSource,
+			UserStoreResourceDir: *userResources,
 		})
+	}
+	// Explicit local -userstore stays a materialized snapshot. Otherwise
+	// multi-source attributes are polled even when policies come from disk.
+	if *admin != "" || *users == "" {
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			_ = r.Run(runCtx, *interval, func(err error) { log.Printf("snapshot refresh: %v", err) })
+			_ = loader.Run(runCtx, *interval, func(err error) { log.Printf("snapshot refresh: %v", err) })
 		}()
-		defer func() { cancel(); <-done; tr.Close() }()
+		defer func() { cancel(); <-done }()
 	}
 	stopped := make(chan struct{})
 	go func() {

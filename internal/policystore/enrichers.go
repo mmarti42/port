@@ -74,6 +74,11 @@ func compileContextEnrichers(doc *snapshot.ServicePolicies, state, previous *gen
 	geoStages := locations.Enrichers()
 	geoIndex := 0
 	var stages []requestprocessor.ContextEnricher
+	userSources, err := userStoreSources(doc)
+	if err != nil {
+		return nil, err
+	}
+	userIndex := 0
 	hasTags := false
 	state.fileTags = make(map[string]json.RawMessage)
 	for _, raw := range definitions {
@@ -103,12 +108,12 @@ func compileContextEnrichers(doc *snapshot.ServicePolicies, state, previous *gen
 			stages = append(stages, stage)
 			hasTags = true
 		case userEnricherClass:
-			if retriever := def.Options["userStoreRetrieverClassName"]; retriever != nil && *retriever == multiUserRetriever && state.options.UserStoreFromAdmin {
-				return nil, fmt.Errorf("context enricher %q: ordinary Ranger Admin user store cannot replace a merged multi-source user store; supply -userstore-source-file merged.json", def.Name)
+			users, _, err := state.userStoreForSource(userSources[userIndex])
+			if err != nil {
+				return nil, err
 			}
-			if retriever := def.Options["userStoreRetrieverClassName"]; retriever != nil && *retriever == multiUserRetriever && state.userSource == nil {
-				return nil, fmt.Errorf("context enricher %q: multi-source retriever requires a materialized merged user store; supply -userstore merged.json (Java URL/role retrievers are not executed)", def.Name)
-			}
+			stages = append(stages, userStoreStage{users})
+			userIndex++
 		}
 	}
 	state.usesAdminTags = state.usesAdminTags || !hasTags
@@ -116,6 +121,17 @@ func compileContextEnrichers(doc *snapshot.ServicePolicies, state, previous *gen
 	// retriever definition. Keep that explicit installation API working.
 	if !hasTags && state.enricher != nil {
 		stages = append([]requestprocessor.ContextEnricher{tagStage{state.enricher}}, stages...)
+	}
+	if userIndex == 0 {
+		users, _, err := state.userStoreForSource(userSources[0])
+		if err != nil {
+			return nil, err
+		}
+		stages = append([]requestprocessor.ContextEnricher{userStoreStage{users}}, stages...)
+	} else {
+		// AuthContext's normalization store is not automatically a request
+		// USERSTORE. Explicit enrichers write that context in their own order.
+		stages = append([]requestprocessor.ContextEnricher{userStoreStage{}}, stages...)
 	}
 	return stages, nil
 }

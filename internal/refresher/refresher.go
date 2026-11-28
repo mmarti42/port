@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"sync"
 	"time"
 
@@ -17,6 +16,8 @@ import (
 // accepted generation while independent Admin endpoints are being queried.
 type Refresher struct {
 	userStoreFile string
+	userResources string
+	multiUsers    map[string]*multiUserSource
 	deltas        DeltaOptions
 	client        *adminclient.Client
 	store         *policystore.Store
@@ -35,6 +36,8 @@ type Config struct {
 	// UserStoreFile supplies an already merged RangerUserStore for multi-source
 	// installations. The other three components continue to use Ranger Admin.
 	UserStoreFile string
+	// UserStoreResourceDir supplies resources otherwise loaded from Java's classpath.
+	UserStoreResourceDir string
 }
 
 // NewWithDeltas selects incremental protocols for conditional downloads.
@@ -44,7 +47,8 @@ func NewWithDeltas(client *adminclient.Client, store *policystore.Store, opts De
 }
 
 func NewWithConfig(client *adminclient.Client, store *policystore.Store, cfg Config) *Refresher {
-	return &Refresher{client: client, store: store, deltas: cfg.Deltas, userStoreFile: cfg.UserStoreFile}
+	return &Refresher{client: client, store: store, deltas: cfg.Deltas,
+		userStoreFile: cfg.UserStoreFile, userResources: cfg.UserStoreResourceDir}
 }
 
 func fetch[T any](call func(context.Context, int64, int64) (adminclient.Result[T], error), ctx context.Context, version, activated int64, output *[]byte) error {
@@ -63,7 +67,14 @@ func (r *Refresher) Refresh(ctx context.Context) error {
 	base := r.store.View()
 	versions := base.Versions()
 	var docs policystore.Documents
-	var errs [4]error
+	if r.client == nil {
+		diagnostic, err := r.fetchUsers(ctx, base, &docs, nil)
+		if err != nil || docs.MultiUserStores == nil {
+			return errors.Join(diagnostic, err)
+		}
+		return errors.Join(diagnostic, r.store.InstallUpdate(base, docs))
+	}
+	var errs [3]error
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		if r.deltas.Policies {
@@ -76,33 +87,23 @@ func (r *Refresher) Refresh(ctx context.Context) error {
 		}
 	})
 	wg.Go(func() { errs[1] = fetch(r.client.Roles, ctx, versions.Roles, r.activated.Roles, &docs.Roles) })
-	wg.Go(func() {
-		if r.userStoreFile == "" {
-			errs[3] = fetch(r.client.UserStore, ctx, versions.UserStore, r.activated.UserStore, &docs.UserStore)
-			return
-		}
-		raw, err := os.ReadFile(r.userStoreFile)
-		if err != nil {
-			errs[3] = err
-		} else if !base.HasUserStoreDocument(raw) {
-			docs.UserStore = raw
-		}
-	})
 	wg.Wait()
 	if errors.Is(errs[0], adminclient.ErrServiceNotFound) {
 		errs[0] = errors.Join(errs[0], r.store.UninstallIfCurrent(base))
 		r.activated = policystore.Versions{}
 	}
-	for i, err := range errs {
-		if err != nil {
-			return fmt.Errorf("refresh %s: %w", []string{"policies", "roles", "tags", "user store"}[i], err)
-		}
+	if errs[0] != nil || errs[2] != nil {
+		return errors.Join(componentError("policies", errs[0]), componentError("tags", errs[2]))
 	}
-	if docs.Policies == nil && docs.Roles == nil && docs.Tags == nil && docs.UserStore == nil {
+	diagnostic, err := r.fetchUsers(ctx, base, &docs, errs[1])
+	if err != nil {
+		return err
+	}
+	if docs.Policies == nil && docs.Roles == nil && docs.Tags == nil && docs.UserStore == nil && docs.MultiUserStores == nil {
 		if !r.store.Ready() {
 			return policystore.ErrNotReady
 		}
-		return nil
+		return diagnostic
 	}
 	if err := r.store.InstallUpdate(base, docs); err != nil {
 		replacePolicies := r.deltas.Policies && docs.Policies != nil && versions.Policies >= 0
@@ -120,6 +121,13 @@ func (r *Refresher) Refresh(ctx context.Context) error {
 				return errors.Join(err, downloadErr)
 			}
 			docs.Policies = full.RawJSON
+			// A recovery download can change the enricher list carried in the
+			// rejected delta. Re-select both Admin and multi-source documents.
+			docs.UserStore, docs.MultiUserStores = nil, nil
+			diagnostic, downloadErr = r.fetchUsers(ctx, base, &docs, errs[1])
+			if downloadErr != nil {
+				return errors.Join(err, downloadErr)
+			}
 			needTags, selectErr := base.NeedsAdminTags(docs.Policies)
 			if selectErr != nil {
 				return selectErr
@@ -156,7 +164,14 @@ func (r *Refresher) Refresh(ctx context.Context) error {
 	if docs.UserStore != nil {
 		r.activated.UserStore = now
 	}
-	return nil
+	return diagnostic
+}
+
+func componentError(component string, err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("refresh %s: %w", component, err)
 }
 
 func (r *Refresher) fetchTags(ctx context.Context, base policystore.View, policies []byte, out *[]byte) error {

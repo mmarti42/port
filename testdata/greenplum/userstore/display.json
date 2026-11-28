@@ -1,0 +1,32 @@
+[
+  {
+    "name": "names and membership after default dedup",
+    "store": {
+      "userStoreVersion": 9,
+      "userStoreUpdateTime": 1738368000123,
+      "userAttrMapping": {"z":{"secret-key":"never-render"},"a":{},"BB":{},"Aa":{}},
+      "groupAttrMapping": {"zz":{"another-secret":"never-render"},"x":{}},
+      "userGroupMapping": {"z":["last","first","last","Aa","BB"],"a":null},
+      "userCloudIdMapping": {"hidden-cloud-id":"z"}
+    },
+    "expected": "RangerUserStore={userStoreVersion=9, userStoreUpdateTime=Sat Feb 01 00:00:00 UTC 2025, users={BB Aa a z }, groups={zz x }, userGroupMapping={a[] z[Aa BB last first ] }}"
+  },
+  {
+    "name": "explicit null and hash-colliding names",
+    "store": {
+      "userStoreVersion": null,
+      "userStoreUpdateTime": null,
+      "userAttrMapping": {"BB":{"attribute":"secret-text"},"Aa":{},"é":{},"e":{}}
+    },
+    "expected": "RangerUserStore={userStoreVersion=null, userStoreUpdateTime=null, users={BB Aa é e }, groups={}, userGroupMapping={}}"
+  },
+  {
+    "name": "opposite ordering for two colliding names",
+    "store": {
+      "userStoreVersion": null,
+      "userStoreUpdateTime": null,
+      "userAttrMapping": {"Aa":{},"BB":{"attribute":"secret-text"},"é":{},"e":{}}
+    },
+    "expected": "RangerUserStore={userStoreVersion=null, userStoreUpdateTime=null, users={Aa BB é e }, groups={}, userGroupMapping={}}"
+  }
+]

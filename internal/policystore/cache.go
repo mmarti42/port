@@ -10,12 +10,16 @@ import (
 )
 
 type cachedDocuments struct {
-	Policies      json.RawMessage            `json:"policies,omitempty"`
-	Roles         json.RawMessage            `json:"roles,omitempty"`
-	Tags          json.RawMessage            `json:"tags,omitempty"`
-	UserStore     json.RawMessage            `json:"userStore,omitempty"`
-	TagFiles      map[string]json.RawMessage `json:"tagFiles,omitempty"`
-	TagsFromAdmin bool                       `json:"tagsFromAdmin,omitempty"`
+	Policies               json.RawMessage            `json:"policies,omitempty"`
+	Roles                  json.RawMessage            `json:"roles,omitempty"`
+	Tags                   json.RawMessage            `json:"tags,omitempty"`
+	UserStore              json.RawMessage            `json:"userStore,omitempty"`
+	MultiUserStores        map[string]json.RawMessage `json:"multiUserStores"`
+	UserStoreOrigin        string                     `json:"userStoreOrigin,omitempty"`
+	NormalizationUserStore json.RawMessage            `json:"normalizationUserStore,omitempty"`
+	NormalizationSource    string                     `json:"normalizationSource"`
+	TagFiles               map[string]json.RawMessage `json:"tagFiles,omitempty"`
+	TagsFromAdmin          bool                       `json:"tagsFromAdmin,omitempty"`
 }
 type cacheFile struct {
 	Format    int             `json:"format"`
@@ -35,6 +39,9 @@ func (d *cachedDocuments) merge(input Documents) {
 	}
 	if input.UserStore != nil {
 		d.UserStore = bytes.Clone(input.UserStore)
+	}
+	if input.MultiUserStores != nil {
+		d.MultiUserStores = cloneUserDocuments(input.MultiUserStores)
 	}
 }
 
@@ -67,7 +74,7 @@ func (s *Store) RestoreCache() error {
 	if d.Policies == nil && d.Roles == nil && d.Tags == nil && d.UserStore == nil {
 		return nil
 	}
-	return s.installLocked(Documents{Policies: d.Policies, Roles: d.Roles, Tags: d.Tags, UserStore: d.UserStore}, installation{restoring: true, fromAdmin: d.TagsFromAdmin, savedTagFiles: d.TagFiles})
+	return s.installLocked(Documents{Policies: d.Policies, Roles: d.Roles, Tags: d.Tags, UserStore: d.UserStore, MultiUserStores: d.MultiUserStores}, installation{restoring: true, fromAdmin: d.TagsFromAdmin, savedTagFiles: d.TagFiles, savedUserStoreOrigin: d.UserStoreOrigin, savedNormalizationRaw: d.NormalizationUserStore, savedNormalizationKey: d.NormalizationSource})
 }
 
 func saveCache(path, service string, docs cachedDocuments) error {

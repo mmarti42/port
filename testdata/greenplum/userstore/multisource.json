@@ -1,0 +1,334 @@
+{
+  "roleVersion": 22,
+  "rangerRoles": [
+    {
+      "name": "team.red",
+      "users": [
+        {
+          "name": "alice"
+        },
+        {
+          "name": "role-only"
+        }
+      ]
+    },
+    {
+      "name": "team.blue",
+      "users": [
+        {
+          "name": "alice"
+        }
+      ]
+    },
+    {
+      "name": "teamXodd",
+      "users": [
+        {
+          "name": "role-only"
+        }
+      ]
+    },
+    {
+      "name": "team.group",
+      "groups": [
+        {
+          "name": "example-group"
+        }
+      ]
+    },
+    {
+      "name": "xteam.nested",
+      "roles": [
+        {
+          "name": "team.red"
+        }
+      ]
+    }
+  ],
+  "file": "alice = FILE_VALUE\nfile-only=one,two\n escaped\\ key=two words\n",
+  "httpBody": {
+    "body": {
+      "alice": {
+        "common": [
+          "web",
+          "second",
+          "web"
+        ],
+        "empty": [],
+        "innerComma": [
+          "a,b",
+          "c"
+        ],
+        "spaced": [
+          " A ",
+          " Z"
+        ]
+      },
+      "web-only": {
+        "count": [
+          "7"
+        ]
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "attrs": {
+        "alice": {
+          "common": "web,second,web",
+          "innerComma": "a,b,c",
+          "spaced": " A , Z",
+          "team": "blue,xnested,red",
+          "empty": ""
+        },
+        "escaped key": {
+          "common": "two words"
+        },
+        "file-only": {
+          "common": "one,two"
+        },
+        "web-only": {
+          "count": "7"
+        },
+        "role-only": {
+          "team": "xnested,teamXodd,red"
+        }
+      },
+      "id": "good",
+      "null": false,
+      "sameInstance": false,
+      "sameVersion": false
+    },
+    {
+      "attrs": {
+        "alice": {
+          "common": "web,second,web",
+          "innerComma": "a,b,c",
+          "spaced": " A , Z",
+          "team": "blue,xnested,red",
+          "empty": ""
+        },
+        "escaped key": {
+          "common": "two words"
+        },
+        "file-only": {
+          "common": "one,two"
+        },
+        "web-only": {
+          "count": "7"
+        },
+        "role-only": {
+          "team": "xnested,teamXodd,red"
+        }
+      },
+      "id": "unchanged-input",
+      "null": false,
+      "sameInstance": false,
+      "sameVersion": false
+    },
+    {
+      "attrs": {
+        "alice": {
+          "common": "web,second,web",
+          "innerComma": "a,b,c",
+          "team": "blue,xnested,red",
+          "spaced": " A , Z",
+          "empty": ""
+        },
+        "escaped key": {
+          "common": "two words"
+        },
+        "file-only": {
+          "common": "one,two"
+        },
+        "role-only": {
+          "team": "xnested,teamXodd,red"
+        },
+        "web-only": {
+          "count": "7"
+        }
+      },
+      "id": "reverse-insertion",
+      "null": false,
+      "sameInstance": false,
+      "sameVersion": false
+    },
+    {
+      "attrs": {
+        "alice": {
+          "common": "FILE_VALUE",
+          "innerComma": "a,b,c",
+          "spaced": " A , Z",
+          "team": "blue,xnested,red",
+          "empty": ""
+        },
+        "escaped key": {
+          "common": "two words"
+        },
+        "file-only": {
+          "common": "one,two"
+        },
+        "web-only": {
+          "count": "7"
+        },
+        "role-only": {
+          "team": "xnested,teamXodd,red"
+        }
+      },
+      "id": "swap-source-names",
+      "null": false,
+      "sameInstance": false,
+      "sameVersion": false
+    },
+    {
+      "attrs": {
+        "alice": {
+          "team": "blue,xnested,red"
+        },
+        "role-only": {
+          "team": "xnested,teamXodd,red"
+        }
+      },
+      "id": "roles-only",
+      "null": false,
+      "sameInstance": false,
+      "sameVersion": false
+    },
+    {
+      "attrs": {
+        "alice": {
+          "common": "web,second,web",
+          "innerComma": "a,b,c",
+          "spaced": " A , Z",
+          "team": "blue,xnested,red",
+          "empty": ""
+        },
+        "escaped key": {
+          "common": "two words"
+        },
+        "file-only": {
+          "common": "one,two"
+        },
+        "web-only": {
+          "count": "7"
+        },
+        "role-only": {
+          "team": "xnested,teamXodd,red"
+        }
+      },
+      "id": "data-http-503-after-good",
+      "null": false,
+      "sameInstance": true,
+      "sameVersion": true
+    },
+    {
+      "id": "data-http-503-cold",
+      "null": true,
+      "sameInstance": false
+    },
+    {
+      "attrs": {
+        "alice": {
+          "common": "web,second,web",
+          "innerComma": "a,b,c",
+          "spaced": " A , Z",
+          "team": "blue,xnested,red",
+          "empty": ""
+        },
+        "escaped key": {
+          "common": "two words"
+        },
+        "file-only": {
+          "common": "one,two"
+        },
+        "web-only": {
+          "count": "7"
+        },
+        "role-only": {
+          "team": "xnested,teamXodd,red"
+        }
+      },
+      "id": "token-http-401-after-good",
+      "null": false,
+      "sameInstance": true,
+      "sameVersion": true
+    },
+    {
+      "attrs": {
+        "alice": {
+          "common": "web,second,web",
+          "innerComma": "a,b,c",
+          "spaced": " A , Z",
+          "team": "blue,xnested,red",
+          "empty": ""
+        },
+        "web-only": {
+          "count": "7"
+        },
+        "role-only": {
+          "team": "xnested,teamXodd,red"
+        }
+      },
+      "id": "missing-file-after-good",
+      "null": false,
+      "sameInstance": false,
+      "sameVersion": false
+    },
+    {
+      "attrs": {},
+      "id": "missing-file-only-cold",
+      "null": false,
+      "sameInstance": false,
+      "sameVersion": false
+    },
+    {
+      "attrs": {
+        "alice": {
+          "common": "web,second,web",
+          "innerComma": "a,b,c",
+          "spaced": " A , Z",
+          "team": "blue,xnested,red",
+          "empty": ""
+        },
+        "web-only": {
+          "count": "7"
+        },
+        "role-only": {
+          "team": "xnested,teamXodd,red"
+        }
+      },
+      "id": "roles-error-after-good",
+      "null": false,
+      "sameInstance": false,
+      "sameVersion": false
+    },
+    {
+      "attrs": {},
+      "id": "roles-error-cold",
+      "null": false,
+      "sameInstance": false,
+      "sameVersion": false
+    },
+    {
+      "attrs": {
+        "alice": {
+          "common": "web,second,web",
+          "innerComma": "a,b,c",
+          "spaced": " A , Z",
+          "team": "blue,xnested,red",
+          "empty": ""
+        },
+        "web-only": {
+          "count": "7"
+        },
+        "role-only": {
+          "team": "xnested,teamXodd,red"
+        }
+      },
+      "id": "wrong-scalar-after-good",
+      "null": false,
+      "sameInstance": true,
+      "sameVersion": true
+    }
+  ]
+}

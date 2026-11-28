@@ -1,0 +1,6 @@
+[
+  {"script":"true","expected":true},
+  {"script":"String(GET_USER_ATTR('clearance')) === 'approved'","expected":false},
+  {"script":"try { GET_USER_ATTR('clearance'); false; } catch (e) { e.name === 'JavaException' && e instanceof Error && !(e instanceof TypeError); }","expected":true},
+  {"script":"ctx.result = true; GET_USER_ATTR('clearance');","expected":true}
+]

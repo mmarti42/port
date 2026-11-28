@@ -49,6 +49,11 @@ func GetResourcePermissions(v policystore.View, service string, input ResourcePe
 
 // FromResourceACLs converts the raw engine result into the public embedded API.
 func FromResourceACLs(resource *Resource, acls resourceacl.ACLs) ResourcePermissions {
+	if resource != nil && len(resource.SubResources) > 1 {
+		echo := *resource
+		echo.SubResources = wireStringSet(resource.SubResources)
+		resource = &echo
+	}
 	return ResourcePermissions{Resource: resource, Users: permissions(acls.Users), Groups: permissions(acls.Groups), Roles: permissions(acls.Roles)}
 }
 

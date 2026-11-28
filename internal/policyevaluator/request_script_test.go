@@ -69,6 +69,27 @@ func TestApacheRequestScriptValues(t *testing.T) {
 			}
 		})
 	}
+	var nullable []struct {
+		Script   string
+		Expected bool
+	}
+	read("greenplum/requestscripts/null_group_mapping", &nullable)
+	request := model.AccessRequest{User: "alice", UserGroups: []string{"analysts"}, UserStore: &model.RangerUserStore{
+		UserAttrMapping: map[string]map[string]string{"alice": {"clearance": "approved"}},
+	}}
+	for _, row := range nullable {
+		p, err := compileScript("nullable", row.Script)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := runScript(scriptCondition{program: p}, request)
+		if err != nil || got != row.Expected {
+			t.Fatalf("%s: got %v, %v", row.Script, got, err)
+		}
+	}
+	if _, err := newScriptRuntime(request, true); err == nil {
+		t.Fatal("expected eager JSON initialization failure")
+	}
 	var templates []struct{ Method, Template, Expected string }
 	read("greenplum/requestscripts/templates", &templates)
 	for _, row := range templates {

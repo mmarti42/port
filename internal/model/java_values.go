@@ -302,6 +302,10 @@ func JavaValueString(value any) string {
 	switch v := value.(type) {
 	case nil:
 		return "null"
+	case *RangerUserStore:
+		return userStoreString(v)
+	case RangerUserStore:
+		return userStoreString(&v)
 	case javaObjectValue:
 		items := make([]string, 0, len(v.keys))
 		for _, k := range v.keys {
