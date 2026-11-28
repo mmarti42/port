@@ -58,4 +58,9 @@ RUN cd pdp/src && sha256sum -c ../sources.sha256 && mkdir ../classes \
 COPY pdp/ServletOracle.java pdp/wire/*.java pdp/probes/
 RUN javac -encoding UTF-8 -proc:none -cp 'pdp/classes:pdp/lib/*:classes:lib/*:jupiter.jar' -d pdp/classes pdp/probes/*.java
 COPY --chmod=0755 pdp/verify-pdp /usr/local/bin/verify-pdp
+COPY stock-model/ /oracle/stock-model/
+RUN cd /oracle/stock-model && sha256sum -c sources.sha256 && mkdir -p classes \
+    && javac -encoding UTF-8 -cp '/oracle/pdp/classes:/oracle/pdp/lib/*:/oracle/classes:/oracle/lib/*:/oracle/jupiter.jar' \
+        -d classes $(find src -name '*.java') StockModelOracle.java StockRefreshOracle.java
+
 ENTRYPOINT ["ranger-oracle"]

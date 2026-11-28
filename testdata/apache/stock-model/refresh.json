@@ -1,0 +1,8 @@
+[
+  {"restart":false,"status":200,"version":4,"javaKnown":-1,"active":4},
+  {"restart":false,"status":304,"javaKnown":4,"active":4},
+  {"restart":false,"status":503,"javaKnown":4,"active":4},
+  {"restart":false,"status":200,"version":5,"javaKnown":4,"active":5},
+  {"restart":true,"status":503,"javaKnown":-1,"active":5},
+  {"restart":false,"status":304,"javaKnown":5,"active":5}
+]

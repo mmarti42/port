@@ -3,8 +3,10 @@ package refresher
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"sync"
 	"time"
 
@@ -203,9 +205,11 @@ func (r *Refresher) fetchTags(ctx context.Context, base policystore.View, polici
 	err = fetch(tags, ctx, version, activation, out)
 	loadedCache = newRetriever && plan.CachedAdmin && *out == nil
 	var failure *adminclient.HTTPError
-	if plan.ExplicitAdmin && plan.CachedAdmin && errors.As(err, &failure) {
+	var syntax *json.SyntaxError
+	if plan.ExplicitAdmin && plan.CachedAdmin && ctx.Err() == nil &&
+		(errors.As(err, &failure) || errors.As(err, &syntax) || errors.Is(err, io.ErrUnexpectedEOF)) {
 		// RangerAdminTagRetriever retains its last ServiceTags; a full policy
-		// repository can use the cached tags when its own first poll fails.
+		// repository can use it even when the next response body is unreadable.
 		return loadedCache, err, nil
 	}
 	return loadedCache && err == nil, nil, err

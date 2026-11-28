@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+cp='/oracle/stock-model/classes:/fixtures/stock-model:/fixtures:/oracle/pdp/classes:/oracle/pdp/lib/*:/oracle/classes:/oracle/resources:/oracle/extra:/oracle/delta-resources:/oracle/lib/*:/oracle/jupiter.jar'
+(cd /oracle/stock-model && sha256sum -c sources.sha256)
+(cd /fixtures && sha256sum -c /oracle/stock-model/fixtures.sha256)
+java -cp "$cp" org.junit.runner.JUnitCore \
+    org.apache.ranger.plugin.model.validation.TestRangerServiceDefHelper \
+    org.apache.ranger.plugin.util.ServiceDefUtilTest \
+    org.apache.ranger.plugin.util.TestServiceTags
+java -cp "$cp" org.junit.platform.console.ConsoleLauncher execute \
+    --disable-banner --disable-ansi-colors --details=summary --include-engine=junit-jupiter --fail-if-no-tests \
+    --select-class org.apache.ranger.plugin.policyengine.TestPolicyRefresher
+java -cp "$cp" StockModelOracle /fixtures /fixtures/stock-model
+java -cp "$cp" StockRefreshOracle /fixtures/stock-model/refresh.json

@@ -155,6 +155,19 @@ docker compose run --rm dev go test ./internal/policyevaluator -run 'TestApacheR
 Для nullable scripts повторять все 196 исходов через `TestNullableGroupScripts` и `PrincipalMappingOracle.nullableGroupScripts`. Ошибка раннего JSON-prelude, пойманный JavaException и обычный DENY сравниваются отдельно. Диагностические эксперименты HashSet в `out/` не входят в число репозиторных регрессий.
 ## Реестр исходных Java-тестов Ranger
 
+### Модель сервиса, теги и обновление политик
+
+В Docker запускаются четыре исходных класса Ranger 2.9.0. JUnit 4 выполняет 9 методов `TestRangerServiceDefHelper`, 7 методов `ServiceDefUtilTest` и 9 методов `TestServiceTags`. JUnit Jupiter выполняет 13 методов `TestPolicyRefresher`. Перед запуском проверяются SHA-256 четырёх исходников и трёх файлов Apache. [Сценарий запуска](../../oracle/stock-model/verify) · [Входы и сопоставимые результаты](../../testdata/apache/stock-model/README.md)
+
+```sh
+docker compose --profile verification run --rm --build --entrypoint sh parity /oracle/stock-model/verify
+docker compose run --rm dev go test -count=1 ./internal/policystore ./internal/refresher -run TestStock
+```
+
+Общий набор `parity` также запускает эти классы. Go сравнивает с Java семь шаблонов имени ресурса, четыре раздела словаря прав с порядком implied grants, назначения тегов четырём ресурсам и версию активной политики после каждого из шести опросов. При недоступном Admin на перезапуске оба PDP публикуют версию 5. Java сначала запрашивает изменения с версии −1, а Go читает сохранённую версию 5 до запроса. Java отдельно проверяет граф и кеш иерархий, создание обработчика UserStore, идентификаторы дубликатов и синхронизацию потоков. [Проверка модели в Go](../../internal/policystore/stock_model_test.go) · [Проверка обновлений в Go](../../internal/refresher/stock_refresher_test.go)
+
+### Инвентаризация и предыдущие проверки
+
 [Машинный реестр](ranger-tests.json) перечисляет классы, методы, SHA-256 исходников и команды для всех 72 Java-файлов из [перечня тестов](../RANGER-2.9.0-INVENTORY.tsv). В 67 классах объявлено 424 метода с аннотацией `@Test`. Ещё пять файлов содержат вспомогательный код. Один метод может проверять несколько вариантов входных данных.
 
 К исходному срезу `bae9b38` добавлены 11 неизменённых классов Apache. Их 35 методов проверяют ACL, зоны безопасности, условия, интервалы времени и сопоставление ресурсов. Для каждого класса реестр указывает применимость к Greenplum, пути в Go и методы, ожидающие запуска. Для выражений указано, запускался ли оригинальный JUnit или проверялся результат реального Ranger через дополнительный тест. У resolver сохранены четыре исходных ожидания, расходящиеся с результатом Rhino.

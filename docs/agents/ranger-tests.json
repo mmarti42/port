@@ -815,26 +815,43 @@
         "/admin/service-defs/test-s3-servicedef.json"
       ],
       "greenplumApplicability": "core-resource-semantics",
-      "applicabilityBasis": "Девять методов runtime helper проверяют иерархии, циклы, forest, cache и typed resources. Это не Admin CRUD validator, важный незапущенный исходный набор.",
+      "applicabilityBasis": "Иерархия ресурсов задаёт шаблоны имён для запросов. Штатный JUnit также проверяет циклы, леса и кеш Java.",
       "goNavigation": [
+        "internal/policystore/stock_model_test.go",
         "internal/policyevaluator",
         "internal/securityzone",
         "internal/policystore"
       ],
-      "nextCandidatePriority": "high",
-      "additionalFreeze": null,
+      "nextCandidatePriority": "registered-stock-model",
+      "additionalFreeze": {
+        "status": "original-methods-passed-in-Docker",
+        "methods": [
+          "test_getResourceHierarchies",
+          "test_isResourceGraphValid_detectCycle",
+          "test_isResourceGraphValid_forest",
+          "test_isResourceGraphValid_forest_singleNodeTrees",
+          "test_cacheBehavior",
+          "test_getResourceHierarchies_with_leaf_specification",
+          "test_invalid_resourceHierarchies_with_leaf_specification",
+          "testRrnTemplateHive",
+          "testRrnTemplateS3"
+        ],
+        "sourcePath": "oracle/stock-model/src/org/apache/ranger/plugin/model/validation/TestRangerServiceDefHelper.java",
+        "sourceSha256": "ef62a0017b1d9abe620f5c82651dbf6f9495e3bf5d9518eff4c6b5a0d0a30168",
+        "sourceChanged": false,
+        "evidence": [
+          "oracle/stock-model/verify",
+          "oracle/stock-model/sources.sha256",
+          "oracle/stock-model/fixtures.sha256"
+        ],
+        "commandRefs": [
+          "stock-model-java",
+          "stock-model-go"
+        ],
+        "comparedInGo": "Seven resource-name templates in the unchanged Hive and S3 definitions."
+      },
       "baselineCommandRefs": [],
-      "uncoveredDeclaredMethods": [
-        "test_getResourceHierarchies",
-        "test_isResourceGraphValid_detectCycle",
-        "test_isResourceGraphValid_forest",
-        "test_isResourceGraphValid_forest_singleNodeTrees",
-        "test_cacheBehavior",
-        "test_getResourceHierarchies_with_leaf_specification",
-        "test_invalid_resourceHierarchies_with_leaf_specification",
-        "testRrnTemplateHive",
-        "testRrnTemplateS3"
-      ]
+      "uncoveredDeclaredMethods": []
     },
     {
       "class": "org.apache.ranger.plugin.model.validation.TestRangerServiceDefValidator",
@@ -1433,29 +1450,46 @@
       "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
       "literalFixtures": [],
       "greenplumApplicability": "snapshot-source-or-http-client",
-      "applicabilityBasis": "Источник снимков, refresh/остановка или HTTP/TLS. Java threading/Hadoop login не переносится дословно, но наблюдаемые коды,версии,cache и TLS требуют Go регрессии.",
+      "applicabilityBasis": "Для PDP наблюдаемы принятая версия политик и её восстановление после сбоя Admin. Время жизни потока и сигналы очереди проверяет штатный Java-тест.",
       "goNavigation": [
+        "internal/refresher/stock_refresher_test.go",
         "internal/refresher",
         "internal/adminclient"
       ],
-      "nextCandidatePriority": "high",
-      "additionalFreeze": null,
+      "nextCandidatePriority": "registered-stock-model",
+      "additionalFreeze": {
+        "status": "original-methods-passed-in-Docker",
+        "methods": [
+          "testLastActivationTimeInMillis",
+          "testStartRefresherLoadsInitialPolicies",
+          "testStopRefresherStopsThread",
+          "testSyncPoliciesWithAdminTriggersImmediateUpdate",
+          "testPolicyUpdateWithNewVersion",
+          "testHandlesServiceNotFoundException",
+          "testHandlesIOExceptionFromAdmin",
+          "testCachePersistence",
+          "testLoadFromCacheWhenAdminUnavailable",
+          "testMultipleConcurrentSyncRequests",
+          "testRefresherHandlesNullPolicyResponse",
+          "testActivationTimeTracking",
+          "testCorruptedCacheFileHandling"
+        ],
+        "sourcePath": "oracle/stock-model/src/org/apache/ranger/plugin/policyengine/TestPolicyRefresher.java",
+        "sourceSha256": "f7a6f46a84e653355cef5d9ad89461d6f2253c3c56e5a0beba9ad94aa4809c7f",
+        "sourceChanged": false,
+        "evidence": [
+          "oracle/stock-model/verify",
+          "oracle/stock-model/sources.sha256",
+          "oracle/stock-model/fixtures.sha256"
+        ],
+        "commandRefs": [
+          "stock-model-java",
+          "stock-model-go"
+        ],
+        "comparedInGo": "Six active-version observations, including HTTP 304, Admin failure and restart with a saved cache. The first conditional download after restart has a different known version in native Go."
+      },
       "baselineCommandRefs": [],
-      "uncoveredDeclaredMethods": [
-        "testLastActivationTimeInMillis",
-        "testStartRefresherLoadsInitialPolicies",
-        "testStopRefresherStopsThread",
-        "testSyncPoliciesWithAdminTriggersImmediateUpdate",
-        "testPolicyUpdateWithNewVersion",
-        "testHandlesServiceNotFoundException",
-        "testHandlesIOExceptionFromAdmin",
-        "testCachePersistence",
-        "testLoadFromCacheWhenAdminUnavailable",
-        "testMultipleConcurrentSyncRequests",
-        "testRefresherHandlesNullPolicyResponse",
-        "testActivationTimeTracking",
-        "testCorruptedCacheFileHandling"
-      ]
+      "uncoveredDeclaredMethods": []
     },
     {
       "class": "org.apache.ranger.plugin.policyengine.TestProjectProvider",
@@ -2341,24 +2375,41 @@
         "/test_servicedef-normalize.json"
       ],
       "greenplumApplicability": "core-policy-or-update",
-      "applicabilityBasis": "Автоматическое добавление UserStoreEnricher по ресурсам/условиям/mask/filter/full/delta/zone и нормализация accessTypes. Требуется сравнение с snapshot normalization Go.",
+      "applicabilityBasis": "Нормализация словаря и implied grants определяет доступные права компонента. Отдельные методы исходного JUnit проверяют автоматический выбор UserStoreEnricher.",
       "goNavigation": [
+        "internal/policystore/stock_model_test.go",
         "internal/policystore/enrichers.go",
         "internal/snapshot",
         "internal/policystore/store.go"
       ],
-      "nextCandidatePriority": "high",
-      "additionalFreeze": null,
+      "nextCandidatePriority": "registered-stock-model",
+      "additionalFreeze": {
+        "status": "original-methods-passed-in-Docker",
+        "methods": [
+          "testNoUserGroupAttrRef",
+          "testResourceUserGroupAttrRef",
+          "testPolicyConditionUserGroupAttrRef",
+          "testPolicyItemConditionUserGroupRef",
+          "testPolicyItemRowFilterExprUserGroupRef",
+          "testNormalizeAccessTypeDefs",
+          "testAccessTypeMarkers"
+        ],
+        "sourcePath": "oracle/stock-model/src/org/apache/ranger/plugin/util/ServiceDefUtilTest.java",
+        "sourceSha256": "29176335452a660b32e34841e1b391bc662ffec00f121e0de394935722a4ecce",
+        "sourceChanged": false,
+        "evidence": [
+          "oracle/stock-model/verify",
+          "oracle/stock-model/sources.sha256",
+          "oracle/stock-model/fixtures.sha256"
+        ],
+        "commandRefs": [
+          "stock-model-java",
+          "stock-model-go"
+        ],
+        "comparedInGo": "Names and ordered implied grants for four access-type sections. This comparison covers normalization. Implicit UserStore selection is tracked separately."
+      },
       "baselineCommandRefs": [],
-      "uncoveredDeclaredMethods": [
-        "testNoUserGroupAttrRef",
-        "testResourceUserGroupAttrRef",
-        "testPolicyConditionUserGroupAttrRef",
-        "testPolicyItemConditionUserGroupRef",
-        "testPolicyItemRowFilterExprUserGroupRef",
-        "testNormalizeAccessTypeDefs",
-        "testAccessTypeMarkers"
-      ]
+      "uncoveredDeclaredMethods": []
     },
     {
       "class": "org.apache.ranger.plugin.util.TestRangerDefaultHostnameVerifier",
@@ -2447,26 +2498,43 @@
       "baselineNote": "Ни один метод этого исходного класса не зарегистрирован в Oracle.java или verify-pdp на bae9b38.",
       "literalFixtures": [],
       "greenplumApplicability": "core-policy-or-update",
-      "applicabilityBasis": "Девять методов дедупликации тегов/назначений и повторных вызовов. Влияет на materialized ServiceTags, исходный JUnit не запускается.",
+      "applicabilityBasis": "Дедупликация назначений определяет набор тегов ресурса. Java-тест также проверяет идентификатор сохранённого экземпляра тега при повторном копировании.",
       "goNavigation": [
+        "internal/policystore/stock_model_test.go",
         "internal/model/servicetags_compat.go",
         "internal/tagenricher",
         "internal/refresher"
       ],
-      "nextCandidatePriority": "high",
-      "additionalFreeze": null,
+      "nextCandidatePriority": "registered-stock-model",
+      "additionalFreeze": {
+        "status": "original-methods-passed-in-Docker",
+        "methods": [
+          "testDedupEmpty",
+          "testDedup_NoDupTagsNoAttr",
+          "testDedup_NoDupTagsWithAttr",
+          "testDedup_DupTagsNoAttr",
+          "testDedup_DupTagsWithAttr",
+          "testDedup_DupTagsWithAttr_MultipleCalls",
+          "testDedupTags_DuplicateTagWithHigherId",
+          "testDedupTags_HigherIdTagAfterLowerIdRemoval",
+          "testDedupTags_DuplicateResourceToTagIds"
+        ],
+        "sourcePath": "oracle/stock-model/src/org/apache/ranger/plugin/util/TestServiceTags.java",
+        "sourceSha256": "f3d4d0a4590af443911143d7d0619e1d4ddb9fd21668ed46d0864aa5e285ce3f",
+        "sourceChanged": false,
+        "evidence": [
+          "oracle/stock-model/verify",
+          "oracle/stock-model/sources.sha256",
+          "oracle/stock-model/fixtures.sha256"
+        ],
+        "commandRefs": [
+          "stock-model-java",
+          "stock-model-go"
+        ],
+        "comparedInGo": "Effective tag types and attributes for four Greenplum resource assignments, including repeated IDs and two tags of the same type with different attributes."
+      },
       "baselineCommandRefs": [],
-      "uncoveredDeclaredMethods": [
-        "testDedupEmpty",
-        "testDedup_NoDupTagsNoAttr",
-        "testDedup_NoDupTagsWithAttr",
-        "testDedup_DupTagsNoAttr",
-        "testDedup_DupTagsWithAttr",
-        "testDedup_DupTagsWithAttr_MultipleCalls",
-        "testDedupTags_DuplicateTagWithHigherId",
-        "testDedupTags_HigherIdTagAfterLowerIdRemoval",
-        "testDedupTags_DuplicateResourceToTagIds"
-      ]
+      "uncoveredDeclaredMethods": []
     },
     {
       "class": "org.apache.ranger.authz.DummyAuthorizer",
@@ -3099,7 +3167,24 @@
     "patchSha256": "849014f7af62de4f7803ab855c22528ef67bcfc312e678f290968a5b0428b953",
     "verification": "Eleven original classes passed in one JVM. Registered verify-pdp also exited0. This is Java execution evidence, not a claim that every input has a Go public differential."
   },
+  "stockModelSuite": {
+    "baseCommit": "7b997fa6ea6efe7633d6dc803232ab6b48c4b986",
+    "originalClasses": 4,
+    "declaredMethodsPassed": 38,
+    "junit4": 25,
+    "junitJupiter": 13,
+    "runner": "oracle/stock-model/verify",
+    "fixtures": "testdata/apache/stock-model/README.md",
+    "nativeObservations": {
+      "resourceNameTemplates": 7,
+      "normalizedAccessTypeSections": 4,
+      "resourceTagAssignments": 4,
+      "refreshVersionSteps": 6
+    }
+  },
   "commands": {
+    "stock-model-java": "docker compose --profile verification run --rm --build --entrypoint sh parity /oracle/stock-model/verify",
+    "stock-model-go": "docker compose run --rm dev go test -count=1 ./internal/policystore ./internal/refresher -run TestStock",
     "full-parity": "docker compose --profile verification run --rm --build parity",
     "registered-pdp": "docker compose --profile verification run --rm --build --entrypoint sh parity -ec 'verify-pdp'",
     "go-race": "docker compose run --rm dev sh -ec 'apk add --no-cache gcc musl-dev >/dev/null && CGO_ENABLED=1 go test -race ./cmd/... ./internal/...'"

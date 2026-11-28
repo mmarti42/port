@@ -16,6 +16,8 @@ oracle/embedded/*.java -text -whitespace
 oracle/condition/RangerSimpleMatcher.java -text -whitespace
 oracle/deltas/TestPolicyEngineForDeltas.java -text -whitespace
 oracle/pdp/src/*.java -text -whitespace
+oracle/stock-model/src/**/*.java -text -whitespace
+testdata/apache/stock-model/test_servicedef-normalize.json -text -whitespace
 testdata/apache/deltas/*.json -text -whitespace
 testdata/apache/test_hive/*.properties -text -whitespace
 testdata/apache/policyengine/*.json -text -whitespace

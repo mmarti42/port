@@ -1,0 +1,14 @@
+{
+  "serviceName": "gpdb_dev", "tagVersion": 1, "isTagsDeduped": true,
+  "tags": {
+    "3":{"id":3,"type":"CLASSIFIED","attributes":{"level":"one"}},
+    "7":{"id":7,"type":"CLASSIFIED","attributes":{"level":"one"}},
+    "8":{"id":8,"type":"CLASSIFIED","attributes":{"level":"two"}},
+    "9":{"id":9,"type":"OWNER","attributes":{"level":"one"}}},
+  "serviceResources":[
+    {"id":1,"serviceName":"gpdb_dev","resourceElements":{"database":{"values":["one"]}}},
+    {"id":2,"serviceName":"gpdb_dev","resourceElements":{"database":{"values":["two"]}}},
+    {"id":3,"serviceName":"gpdb_dev","resourceElements":{"database":{"values":["three"]}}},
+    {"id":4,"serviceName":"gpdb_dev","resourceElements":{"database":{"values":["four"]}}}],
+  "resourceToTagIds":{"1":[7,3,7,8],"2":[9,3,9],"3":[7],"4":[]}
+}

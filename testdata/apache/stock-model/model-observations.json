@@ -1,0 +1,82 @@
+{
+  "templates": {
+    "hive": {
+      "database": "database",
+      "table": "database/table",
+      "udf": "database/udf",
+      "column": "database/table/column",
+      "url": "url"
+    },
+    "s3": {
+      "bucket": "bucket",
+      "path": "bucket/path"
+    }
+  },
+  "normalized": {
+    "access": {
+      "select": [],
+      "update": [],
+      "create": [],
+      "drop": [],
+      "alter": [],
+      "index": [],
+      "lock": [],
+      "all": [
+        "drop",
+        "serviceadmin",
+        "read",
+        "select",
+        "update",
+        "create",
+        "index",
+        "lock",
+        "refresh",
+        "repladmin",
+        "write",
+        "alter"
+      ],
+      "read": [],
+      "write": [],
+      "repladmin": [],
+      "serviceadmin": [],
+      "tempudfadmin": [],
+      "refresh": []
+    },
+    "marker": {
+      "_ALL": [
+        "all",
+        "drop",
+        "read",
+        "select",
+        "index",
+        "refresh",
+        "update",
+        "tempudfadmin",
+        "serviceadmin",
+        "create",
+        "lock",
+        "repladmin",
+        "write",
+        "alter"
+      ]
+    },
+    "mask": {
+      "select": []
+    },
+    "filter": {}
+  },
+  "tags": {
+    "1": [
+      "CLASSIFIED/one",
+      "CLASSIFIED/two"
+    ],
+    "2": [
+      "CLASSIFIED/one",
+      "OWNER/one"
+    ],
+    "3": [
+      "CLASSIFIED/one"
+    ],
+    "4": []
+  }
+}

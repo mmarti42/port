@@ -1,0 +1,4 @@
+ef62a0017b1d9abe620f5c82651dbf6f9495e3bf5d9518eff4c6b5a0d0a30168  src/org/apache/ranger/plugin/model/validation/TestRangerServiceDefHelper.java
+f7a6f46a84e653355cef5d9ad89461d6f2253c3c56e5a0beba9ad94aa4809c7f  src/org/apache/ranger/plugin/policyengine/TestPolicyRefresher.java
+29176335452a660b32e34841e1b391bc662ffec00f121e0de394935722a4ecce  src/org/apache/ranger/plugin/util/ServiceDefUtilTest.java
+f3d4d0a4590af443911143d7d0619e1d4ddb9fd21668ed46d0864aa5e285ce3f  src/org/apache/ranger/plugin/util/TestServiceTags.java

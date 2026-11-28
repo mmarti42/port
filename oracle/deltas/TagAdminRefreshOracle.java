@@ -4,6 +4,7 @@ import static org.junit.Assert.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -25,6 +26,8 @@ public class TagAdminRefreshOracle {
   private final ObjectMapper mapper = new ObjectMapper();
   private ObjectNode policies;
   private volatile JsonNode tags;
+  private volatile String tagBody;
+  private volatile boolean incompleteBody;
   private volatile int status;
   private volatile int policyVersion = 11;
   private volatile boolean serviceRemoved;
@@ -49,7 +52,7 @@ public class TagAdminRefreshOracle {
       tagPolls.add(code + " " + query);
       result =
           code == 200
-              ? tags.toString()
+              ? (tagBody == null ? tags.toString() : tagBody)
               : code == 404
                   ? "\"RANGER_ERROR_SERVICE_NOT_FOUND: ServiceName=gpdb_dev\""
                   : "{\"status\":\"unavailable\"}";
@@ -61,7 +64,9 @@ public class TagAdminRefreshOracle {
     }
     request.getResponseHeaders().set("Content-Type", "application/json");
     byte[] bytes = result.getBytes(StandardCharsets.UTF_8);
-    request.sendResponseHeaders(code, code == 304 || code == 204 ? -1 : bytes.length);
+    int length = bytes.length;
+    if (incompleteBody && path.contains("/tags/download/") && code == 200) length += 5;
+    request.sendResponseHeaders(code, code == 304 || code == 204 ? -1 : length);
     if (code != 304 && code != 204) request.getResponseBody().write(bytes);
     request.close();
   }
@@ -96,7 +101,7 @@ public class TagAdminRefreshOracle {
         mapper.valueToTree(
             plugin.authorize(mapper.treeToValue(req, RangerAuthzRequest.class), null));
     long id = result.at("/permissions/select/access/policy/id").asLong(-9);
-    assertEquals(id == 101 ? "ALLOW" : "DENY", result.path("decision").asText());
+    assertEquals(id == 101 || id == 202 ? "ALLOW" : "DENY", result.path("decision").asText());
     return id;
   }
 
@@ -140,18 +145,24 @@ public class TagAdminRefreshOracle {
       for (int coldStatus : new int[] {304, 403, 500}) {
         status = coldStatus;
         int start = tagPolls.size();
-        var plugin = new RangerAuthzPlugin("greenplum", SERVICE, "gpboot", config);
+        Path freshCache = Files.createDirectory(cache.resolve("cold-" + coldStatus));
+        Properties fresh = new Properties();
+        fresh.putAll(config);
+        fresh.setProperty(prefix + "policy.cache.dir", freshCache.toString());
+        var plugin = new RangerAuthzPlugin("greenplum", SERVICE, "gpboot", fresh);
         try {
           assertEquals(101, policy(plugin, "plain"));
           assertEquals(-1, policy(plugin, "unconfigured"));
+          assertEquals(101, policy(plugin, "held"));
+          assertEquals(-1, policy(plugin, "published"));
           checkTagPoll(start, status, -1);
           System.out.println(
               "TAG-HTTP cold="
                   + status
                   + " policyVersion="
                   + plugin.getPlugin().getPoliciesVersion()
-                  + " plain=101 disk="
-                  + Files.exists(cache.resolve("gpboot_gpdb_dev_tag.json")));
+                  + " plain=101 held=101 published=-1 disk="
+                  + Files.exists(freshCache.resolve("gpboot_gpdb_dev_tag.json")));
         } finally {
           plugin.cleanup();
         }
@@ -187,6 +198,30 @@ public class TagAdminRefreshOracle {
         assertEquals(12, plugin.getPlugin().getPoliciesVersion());
         assertEquals(203, policy(plugin, "held"));
         System.out.println("TAG-HTTP changed policy=12 held=203");
+
+        // Revoke the resource grant for plain while the tag endpoint returns an
+        // unreadable document. The previous tag grant and deny both remain live.
+        var tableValues = (ArrayNode) policies.at("/policies/0/resources/table/values");
+        assertEquals("plain", tableValues.get(0).asText());
+        tableValues.remove(0);
+        status = 200;
+        tagBody = "{\"tagVersion\":";
+        for (boolean truncated : new boolean[] {false, true}) {
+          incompleteBody = truncated;
+          policyVersion++;
+          start = tagPolls.size();
+          plugin.getPlugin().refreshPoliciesAndTags();
+          checkTagPoll(start, status, -1);
+          assertEquals(policyVersion, plugin.getPlugin().getPoliciesVersion());
+          assertEquals(-1, policy(plugin, "plain"));
+          assertEquals(203, policy(plugin, "held"));
+          assertEquals(202, policy(plugin, "published"));
+          assertEquals(7, mapper.readTree(savedFile.toFile()).path("tagVersion").asInt());
+          System.out.println("TAG-HTTP unreadable truncated=" + truncated
+              + " policyVersion=" + policyVersion + " plain=-1 held=203 published=202 cache=7");
+        }
+        tagBody = null;
+        incompleteBody = false;
       } finally {
         plugin.cleanup();
       }
@@ -197,6 +232,8 @@ public class TagAdminRefreshOracle {
         try {
           assertEquals(203, policy(restored, "held"));
           assertEquals(-1, policy(restored, "unconfigured"));
+          assertEquals(-1, policy(restored, "plain"));
+          assertEquals(202, policy(restored, "published"));
           checkTagPoll(start, status, -1);
           System.out.println("TAG-HTTP restart=" + status + " held=203");
         } finally {

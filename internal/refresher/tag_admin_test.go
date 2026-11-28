@@ -3,6 +3,7 @@ package refresher
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/mmarti42/port/internal/adminclient"
 	"github.com/mmarti42/port/internal/model"
@@ -52,6 +54,8 @@ func TestExplicitTagAdminPolls(t *testing.T) {
 		wantVersion string
 		removed     bool
 		empty       bool
+		unreadable  bool
+		truncated   bool
 	}
 	var active atomic.Pointer[poll]
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -70,6 +74,13 @@ func TestExplicitTagAdminPolls(t *testing.T) {
 		case strings.Contains(r.URL.Path, "/tags/"):
 			if got := r.URL.Query().Get("lastKnownVersion"); got != state.wantVersion {
 				t.Errorf("tag poll sent version %q; want %q", got, state.wantVersion)
+			}
+			if state.unreadable {
+				if state.truncated {
+					w.Header().Set("Content-Length", "40")
+				}
+				io.WriteString(w, `{"tagVersion":`)
+				return
 			}
 			w.WriteHeader(state.tagStatus)
 			if state.tagStatus == 200 {
@@ -107,7 +118,7 @@ func TestExplicitTagAdminPolls(t *testing.T) {
 	}
 	decision := func(v policystore.View, table string, id int64, allow bool) {
 		t.Helper()
-		req := model.AccessRequest{User: "fixture_reader", AccessType: "select", Resource: model.AccessResource{Elements: map[string]string{"database": "lab", "schema": "public", "table": table}}}
+		req := model.AccessRequest{User: "fixture_reader", AccessType: "select", AccessTime: &model.AccessTime{Time: time.UnixMilli(1738368000000)}, Resource: model.AccessResource{Elements: map[string]string{"database": "lab", "schema": "public", "table": table}}}
 		got, err := v.Evaluate(req)
 		if err != nil || got.PolicyID != id || got.IsAllowed != allow {
 			t.Fatalf("%s: want %d/%v, got %+v, %v", table, id, allow, got, err)
@@ -125,6 +136,12 @@ func TestExplicitTagAdminPolls(t *testing.T) {
 			t.Fatalf("cold tag HTTP %d: %v", status, err)
 		}
 	}
+	for _, truncated := range []bool{false, true} {
+		err := pollAdmin(poll{policy: packet(11), tagStatus: 200, wantVersion: "-1", unreadable: true, truncated: truncated})
+		if err == nil || store.Ready() {
+			t.Fatalf("cold unreadable tag document: ready=%v, err=%v", store.Ready(), err)
+		}
+	}
 	if err := pollAdmin(poll{policy: packet(11), tagStatus: 304, wantVersion: "-1"}); err != nil {
 		t.Fatal(err)
 	}
@@ -133,6 +150,8 @@ func TestExplicitTagAdminPolls(t *testing.T) {
 	}
 	decision(store.View(), "plain", 101, true)
 	decision(store.View(), "unconfigured", -1, false)
+	decision(store.View(), "held", 101, true)
+	decision(store.View(), "published", -1, false)
 	if err := pollAdmin(poll{tagStatus: 200, wantVersion: "-1"}); err != nil {
 		t.Fatal(err)
 	}
@@ -158,6 +177,29 @@ func TestExplicitTagAdminPolls(t *testing.T) {
 		t.Fatal(store.Versions(), held.Versions())
 	}
 	decision(store.View(), "held", 203, false)
+	// The next policy drops the resource grant for plain. Keep enforcing the
+	// known tag assignments while the endpoint produces unreadable data.
+	table := full["policies"].([]any)[0].(map[string]any)["resources"].(map[string]any)["table"].(map[string]any)
+	values := table["values"].([]any)
+	if values[0] != "plain" {
+		t.Fatalf("expected resource grant for plain, got %v", values)
+	}
+	table["values"] = values[1:]
+	for i, truncated := range []bool{false, true} {
+		version := 13 + i
+		err := pollAdmin(poll{policy: packet(version), tagStatus: 200, wantVersion: "-1", unreadable: true, truncated: truncated})
+		var syntax *json.SyntaxError
+		if truncated && !errors.Is(err, io.ErrUnexpectedEOF) || !truncated && !errors.As(err, &syntax) {
+			t.Fatalf("truncated=%t: expected tag download diagnostic, got %v", truncated, err)
+		}
+		if v := store.Versions(); v.Policies != int64(version) || v.Tags != 7 {
+			t.Fatalf("truncated=%t: versions %+v", truncated, v)
+		}
+		decision(store.View(), "plain", -1, false)
+		decision(store.View(), "held", 203, false)
+		decision(store.View(), "published", 202, true)
+		decision(held, "plain", 101, true)
+	}
 	for _, status := range []int{304, 403, 500} {
 		store, err = policystore.NewWithOptions("gpdb_dev", cache)
 		if err != nil {
@@ -177,6 +219,8 @@ func TestExplicitTagAdminPolls(t *testing.T) {
 		}
 		decision(store.View(), "held", 203, false)
 		decision(store.View(), "unconfigured", -1, false)
+		decision(store.View(), "plain", -1, false)
+		decision(store.View(), "published", 202, true)
 		if err := pollAdmin(poll{tagStatus: 304, wantVersion: "7"}); err != nil {
 			t.Fatal(err)
 		}

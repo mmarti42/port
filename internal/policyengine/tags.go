@@ -132,11 +132,15 @@ func componentAccessTypes(types []model.AccessTypeDef, component string) []model
 		}
 		t.Name = name
 		var implied []string
+		seen := make(map[string]bool, len(t.ImpliedGrants))
 		for _, grant := range t.ImpliedGrants {
-			if name, ok := componentAccess(grant, component); ok {
+			if name, ok := componentAccess(grant, component); ok && !seen[name] {
+				seen[name] = true
 				implied = append(implied, name)
 			}
 		}
+		// ServiceDefUtil collects normalized implied grants in a default Java HashSet.
+		model.JavaHashMapOrder(implied)
 		t.ImpliedGrants = implied
 		result = append(result, t)
 	}
