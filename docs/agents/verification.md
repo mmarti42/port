@@ -6,6 +6,8 @@
 
 ## Команды
 
+Короткие имена поясов JDK для JS-методов проверяет `docker compose run --rm dev go test ./internal/policyevaluator -run TestScriptTimeZone`. В `parity` четыре публичные Greenplum-политики проверяют `Before`, `After` и `Between` зимой и летом, со смещением и на соседних миллисекундах. [Политики](../../testdata/greenplum/embedded/script-time-zones.json)
+
 В общем прогоне `-schedule-oracle` сравнивает окна по дню недели и месяца. Эталон включает 240 расписаний и 289 моментов с шагом в 15 минут на расписание. Шаг по календарным дням воспроизводит `GregorianCalendar.add(DAY_OF_MONTH)`; сложение часов и минут идёт по прошедшему времени. [Генератор Apache-наблюдений](../../oracle/condition/ScheduleCalendarOracle.java) · [Операция календаря OpenJDK 17](https://github.com/openjdk/jdk17u/blob/master/src/java.base/share/classes/java/util/GregorianCalendar.java)
 
 | Проверка | Команда |

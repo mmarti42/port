@@ -1,0 +1,10 @@
+{
+  "serviceName":"gpdb_dev", "policyVersion":12,
+  "serviceDef":{"name":"greenplum","resources":[{"itemId":1,"name":"database","type":"string","level":1,"mandatory":true,"isValidLeaf":true}],"accessTypes":[{"itemId":1,"name":"select"}],"policyConditions":[{"itemId":1,"name":"expression","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator"}]},
+  "policies":[
+    {"id":9001,"version":3,"name":"winter script window","isAuditEnabled":true,"resources":{"database":{"values":["winter"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["ctx.isAccessTimeBetween('2027/01/05 10:00','2027/01/05 10:05',ctx.getAction())"]}]}]},
+    {"id":9002,"version":3,"name":"summer script window","isAuditEnabled":true,"resources":{"database":{"values":["summer"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["ctx.isAccessTimeBetween('2027/07/05 10:00','2027/07/05 10:05',ctx.getAction())"]}]}]},
+    {"id":9003,"version":3,"name":"after script window","isAuditEnabled":true,"resources":{"database":{"values":["after"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["ctx.isAccessTimeAfter('2027/07/05 10:00',ctx.getAction())"]}]}]},
+    {"id":9004,"version":3,"name":"before script window","isAuditEnabled":true,"resources":{"database":{"values":["before"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["ctx.isAccessTimeBefore('2027/01/05 10:00',ctx.getAction())"]}]}]}
+  ]
+}
