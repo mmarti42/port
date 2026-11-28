@@ -139,7 +139,7 @@ curl -sS -i --negotiate -u : -G \
 | `-convert-email-to-user` | Поиск `_emailAddress` в user store, иначе часть перед первым `@` |
 | `-use-forwarded-ip` | Выбрать forwarded IP при отсутствии `clientIpAddress` |
 | `-forwarded-trusted-proxies` | Точные строки remote IP для выбора forwarded IP. Не CIDR |
-| `-cluster-name`, `-cluster-type` | Поля кластера по умолчанию |
+| `-cluster-name`, `-cluster-type` | Значения кластера по умолчанию. В `cluster_name` события аудита попадает имя из `context.additionalInfo.clusterName`, в том числе пустая строка. При отсутствии имени или при `null` используется `-cluster-name`, по умолчанию `""`. [Настройка в Ranger Embedded](../../testdata/greenplum/audit/README.md#имя-кластера) |
 | `-super-users`, `-super-groups` | Штатные суперсубъекты плагина |
 | `-fallback-supported` | Вернуть NOT_DETERMINED там, где включён штатный fallback |
 | `-disable-custom-conditions` | По умолчанию `false`. Пропустить условия политик и записей |

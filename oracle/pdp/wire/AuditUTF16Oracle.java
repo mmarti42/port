@@ -11,6 +11,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Properties;
 import org.apache.ranger.audit.destination.FileAuditDestination;
+import org.apache.ranger.audit.model.AuditEventBase;
 import org.apache.ranger.audit.model.AuthzAuditEvent;
 import org.apache.ranger.audit.provider.MiscUtil;
 import org.apache.ranger.authz.model.RangerAuthzRequest;
@@ -66,14 +67,7 @@ public final class AuditUTF16Oracle {
                 // Exercise the actual UTF-8 JDK console stream as a separate boundary.
                 System.out.println("AUDIT_EVENT " + serialized);
                 Path folder = Files.createTempDirectory("ranger-real-file-audit-");
-                Properties fileConfig = new Properties();
-                fileConfig.setProperty("audit.file.dir", folder.toString());
-                fileConfig.setProperty("audit.file.filename.format", "events.jsonl");
-                FileAuditDestination destination = new FileAuditDestination();
-                destination.init(fileConfig, "audit.file");
-                destination.start();
-                boolean success = destination.log(List.of(event));
-                destination.stop();
+                boolean success = writeAuditFile(folder, List.of(event));
                 byte[] bytes = Files.readAllBytes(folder.resolve("events.jsonl"));
                 Files.write(output.resolve("file-" + i + ".jsonl"), bytes);
                 row.put("fileLogSuccess", success);
@@ -104,6 +98,74 @@ public final class AuditUTF16Oracle {
             }
         }
         System.err.println("AUDIT_UTF16 " + rows.size() + " matched authorizer/event/MiscUtil/file/stdout rows; charset=" + java.nio.charset.Charset.defaultCharset());
+        if (args.length > 4) {
+            verifyClusterNames(json, config, service, Path.of(args[4]));
+        }
+    }
+
+    private static void verifyClusterNames(ObjectMapper json, Properties base, String service, Path fixture) throws Exception {
+        JsonNode matrix = json.readTree(fixture.toFile());
+        int count = 0;
+        for (JsonNode profile : matrix.required("profiles")) {
+            Properties config = new Properties();
+            config.putAll(base);
+            profile.required("properties").fields().forEachRemaining(it -> config.setProperty(it.getKey(), it.getValue().textValue()));
+            List<AuditEventBase> events = new ArrayList<>();
+            List<String> expectedNames = new ArrayList<>();
+            RangerEmbeddedAuthorizer authorizer = new RangerEmbeddedAuthorizer(config);
+            try {
+                authorizer.init();
+                for (JsonNode test : matrix.required("requests")) {
+                    ObjectNode request = json.createObjectNode();
+                    request.putObject("user").put("name", "x");
+                    ObjectNode access = request.putObject("access");
+                    access.putObject("resource").put("name", "database:users0");
+                    access.putArray("permissions").add("select");
+                    request.putObject("context").put("serviceName", service)
+                            .put("accessTime", 1738368000000L).set("additionalInfo", test.required("additionalInfo"));
+                    Capture capture = new Capture();
+                    authorizer.authorize(json.treeToValue(request, RangerAuthzRequest.class), capture);
+                    if (capture.events().size() != 1) throw new AssertionError("expected one audit event");
+                    AuthzAuditEvent event = capture.events().iterator().next();
+                    String expected = (test.has("expected") ? test.get("expected") : profile.required("default")).textValue();
+                    JsonNode wire = json.readTree(MiscUtil.stringify(event)).required("cluster_name");
+                    if (!expected.equals(event.getClusterName()) || !wire.isTextual() || !expected.equals(wire.textValue())) {
+                        throw new AssertionError(profile.path("name") + "/" + test.path("name") + " expected " + expected
+                                + ", event " + event.getClusterName() + ", JSON " + wire);
+                    }
+                    events.add(event);
+                    expectedNames.add(test.has("fileExpected") ? test.get("fileExpected").textValue() : expected);
+                    count++;
+                }
+            } finally {
+                authorizer.close();
+            }
+            Path folder = Files.createTempDirectory("ranger-cluster-audit-");
+            if (!writeAuditFile(folder, events)) throw new AssertionError("audit file write failed");
+            List<String> actualNames = new ArrayList<>();
+            for (String line : Files.readAllLines(folder.resolve("events.jsonl"))) {
+                actualNames.add(json.readTree(line).required("cluster_name").textValue());
+            }
+            if (!expectedNames.equals(actualNames)) {
+                throw new AssertionError(profile.path("name") + ": expected " + expectedNames + ", file " + actualNames);
+            }
+        }
+        if (count == 0) throw new AssertionError("empty audit cluster fixture");
+        System.err.println("AUDIT_CLUSTER " + count + " embedded event/MiscUtil/file cluster_name values matched");
+    }
+
+    private static boolean writeAuditFile(Path folder, Collection<AuditEventBase> events) {
+        Properties config = new Properties();
+        config.setProperty("audit.file.dir", folder.toString());
+        config.setProperty("audit.file.filename.format", "events.jsonl");
+        FileAuditDestination destination = new FileAuditDestination();
+        destination.init(config, "audit.file");
+        destination.start();
+        try {
+            return destination.log(events);
+        } finally {
+            destination.stop();
+        }
     }
 
     private static List<Integer> units(String value) {

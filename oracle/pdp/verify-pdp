@@ -83,4 +83,5 @@ java -cp "$cp" PrincipalTemplateOracle /fixtures/requestscripts/principal-units/
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     org.apache.ranger.authz.embedded.AuditUTF16Oracle \
     /fixtures/requestprocessor/utf16_principals /results/audit-utf16 \
-    /fixtures/audit/utf16-events.json /results/audit-utf16.stdout > /results/audit-utf16.stdout
+    /fixtures/audit/utf16-events.json /results/audit-utf16.stdout \
+    /fixtures/audit/cluster-names.json > /results/audit-utf16.stdout

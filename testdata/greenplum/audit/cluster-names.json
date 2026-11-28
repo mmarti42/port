@@ -1,0 +1,19 @@
+{
+  "profiles": [
+    {"name":"unset","properties":{},"default":""},
+    {"name":"explicit-empty","properties":{"ranger.authz.service.gpdb_dev.access.cluster.name":""},"default":""},
+    {"name":"default-property","properties":{"ranger.authz.default.access.cluster.name":"standard"},"default":"standard"},
+    {"name":"type-property","properties":{"ranger.authz.default.access.cluster.name":"standard","ranger.authz.servicetype.greenplum.access.cluster.name":"gp-default"},"default":"gp-default"},
+    {"name":"service-property","properties":{"ranger.authz.servicetype.greenplum.access.cluster.name":"gp-default","ranger.authz.service.gpdb_dev.access.cluster.name":"склад-🌍"},"default":"склад-🌍"},
+    {"name":"plugin-property","properties":{"ranger.authz.service.gpdb_dev.access.cluster.name":"service-default","ranger.plugin.greenplum.access.cluster.name":"plugin-default"},"default":"plugin-default"},
+    {"name":"ambari-fallback","properties":{"ranger.authz.service.gpdb_dev.access.cluster.name":"","ranger.authz.service.gpdb_dev.ambari.cluster.name":"ambari-default"},"default":"ambari-default"},
+    {"name":"access-before-ambari","properties":{"ranger.authz.service.gpdb_dev.access.cluster.name":"access-default","ranger.authz.service.gpdb_dev.ambari.cluster.name":"ambari-default"},"default":"access-default"}
+  ],
+  "requests": [
+    {"name":"omitted","additionalInfo":{}},
+    {"name":"null","additionalInfo":{"clusterName":null}},
+    {"name":"empty","additionalInfo":{"clusterName":""},"expected":""},
+    {"name":"supplied","additionalInfo":{"clusterName":"request-west"},"expected":"request-west"},
+    {"name":"unicode","additionalInfo":{"clusterName":"запрос-🌒\ud800"},"expected":"запрос-🌒\ud800","fileExpected":"запрос-🌒?"}
+  ]
+}

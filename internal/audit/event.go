@@ -78,7 +78,10 @@ func Create(service string, serviceType *int64, fields []model.ResourceDef, r mo
 		Policy: result.PolicyID, Reason: optional(result.Reason), Agent: app, AgentHost: agentHostname,
 		Enforcer: "ranger-acl", LogType: "RangerAudit", Count: 1, Zone: optional(zone),
 		Session: optional(r.SessionID), ClientIP: optional(r.ClientIPAddress),
-		RequestData: optional(r.RequestData), ClientType: optional(r.ClientType), Cluster: optional(r.ClusterName),
+		RequestData: optional(r.RequestData), ClientType: optional(r.ClientType),
+	}
+	if r.ClusterNameSpecified || r.ClusterName != "" {
+		e.Cluster = &r.ClusterName
 	}
 	if r.ActionSpecified {
 		e.Access = &r.Action

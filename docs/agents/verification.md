@@ -193,6 +193,8 @@ docker compose --profile verification run --rm --build parity
 
 ## Аудит
 
+`TestAuditClusterNames` проверяет имя кластера в файле Go PDP через реальный HTTP-запрос. Для тех же 40 комбинаций `AuditUTF16Oracle` проверяет событие Ranger Embedded, JSON от `MiscUtil` и файл `FileAuditDestination` в JDK 17. [Конфигурации и запросы](../../testdata/greenplum/audit/cluster-names.json)
+
 ```sh
 docker compose run --rm dev go test -count=1 ./internal/audit ./internal/pdprest ./cmd/ranger-pdp -run 'Test.*Audit'
 docker compose --profile verification run --rm --build --entrypoint verify-pdp parity

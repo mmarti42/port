@@ -1,4 +1,14 @@
-# UTF-16 в событиях аудита
+# События аудита Greenplum
+
+## Имя кластера
+
+Если в `context.additionalInfo` отсутствует `clusterName` или указано `null`, в событие попадает настроенное имя кластера. По умолчанию это пустая строка. Переданная в запросе строка, в том числе `""`, имеет приоритет. В Go значение по умолчанию задаёт `ranger-pdp -cluster-name`.
+
+В Ranger Embedded свойство `ranger.authz.default.access.cluster.name` задаёт общее значение. Его последовательно переопределяют `ranger.authz.servicetype.greenplum.access.cluster.name`, `ranger.authz.service.gpdb_dev.access.cluster.name` для сервиса `gpdb_dev` и `ranger.plugin.greenplum.access.cluster.name`. Когда значение `access.cluster.name` пусто, плагин использует `ambari.cluster.name` при наличии такого свойства. [40 комбинаций конфигурации и запроса](cluster-names.json)
+
+Исходное расхождение `null` и `""` зафиксировано для версии `412f7de`. Теперь каждое имя сверяется в объекте события Ranger, JSON и файле JDK, а также в файле работающего Go PDP. Непарная единица UTF-16 сохраняется в событии и заменяется на `?` при записи в файл. [Исторический протокол](verification.json)
+
+## Строки UTF-16
 
 Эталон использует Apache Ranger 2.9.0 из закреплённого образа, настоящий RangerEmbeddedAuthorizer, RangerAuthzAuditHandler, provider.MiscUtil, destination.FileAuditDestination и JDK 17 System.out с UTF-8.
 

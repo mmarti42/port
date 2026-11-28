@@ -18,7 +18,7 @@ import (
 	"github.com/mmarti42/port/internal/jtext"
 )
 
-func startAuditPDP(t *testing.T, policies, destination string) (string, func()) {
+func startAuditPDP(t *testing.T, policies, destination string, options ...string) (string, func()) {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -29,6 +29,7 @@ func startAuditPDP(t *testing.T, policies, destination string) (string, func()) 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	args := []string{"-service", "gpdb_dev", "-policies", policies, "-listen", address, "-delegates", "delegate"}
+	args = append(args, options...)
 	if destination != "" {
 		args = append(args, "-audit-file", destination)
 	}
@@ -228,7 +229,8 @@ func TestAuditFilePreservesDecisionReason(t *testing.T) {
 		sample := cases[i]
 		var event struct {
 			Policy, Result int
-			Version        int `json:"policy_version"`
+			Version        int     `json:"policy_version"`
+			Cluster        *string `json:"cluster_name"`
 			Reason         json.RawMessage
 		}
 		if err := json.Unmarshal(line, &event); err != nil {
@@ -238,7 +240,7 @@ func TestAuditFilePreservesDecisionReason(t *testing.T) {
 		if sample.reason != "" {
 			wantReason = fmt.Sprintf("%q", sample.reason)
 		}
-		if event.Result != sample.result || event.Policy != sample.policy || event.Version != 7 || string(event.Reason) != wantReason {
+		if event.Result != sample.result || event.Policy != sample.policy || event.Version != 7 || string(event.Reason) != wantReason || event.Cluster == nil || *event.Cluster != "" {
 			t.Fatalf("%s audit event: %s", sample.resource, line)
 		}
 	}

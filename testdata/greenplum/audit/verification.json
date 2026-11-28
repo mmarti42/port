@@ -76,7 +76,7 @@
     "No built-in HDFS,Solr,ElasticSearch,CloudWatch,Log4j provider factory,rotation,async queue,retries or fsync acknowledgement.",
     "Audit delivery errors do not change authorization decisions.",
     "This probe compares user UTF-16 and complete HTTP results,not every event metadata default or rawbyte order.",
-    "Observed separate metadata gap:Java default cluster_name is empty string while current Go event is null;not changed by this encoding fix."
+    "On the UTF-16 baseline Java emitted an empty default cluster_name and Go emitted null. The later run on source tree 6f59389 verifies the corrected field in 40 configurations and requests from cluster-names.json."
   ],
   "scope": "No SQL integration or JavaScript portability change."
 }
