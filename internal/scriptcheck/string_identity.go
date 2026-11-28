@@ -13,7 +13,7 @@ func RuntimeStringIdentity(expr *ast.BinaryExpression) bool {
 	}
 	a, aok := stableStringRead(expr.Left)
 	b, bok := stableStringRead(expr.Right)
-	return aok && bok && a == b
+	return aok && bok && (a == b || a == "getUser" && b == "getAction" || a == "getAction" && b == "getUser")
 }
 
 // The same request field retains its Java String reference. This does not infer

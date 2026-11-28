@@ -110,7 +110,7 @@ func TestJavaStringReferenceIdentity(t *testing.T) {
 			t.Fatal("lost real Java reference counterexample")
 		}
 	}
-	exact, install, runtime := 0, 0, 0
+	exact, install, runtime, httpExact, httpRuntime := 0, 0, 0, 0, 0
 	for i, row := range cases {
 		t.Run(row.Name, func(t *testing.T) {
 			single := maps.Clone(document)
@@ -172,7 +172,8 @@ func TestJavaStringReferenceIdentity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if row.RuntimeDiagnostic != "" {
+			if row.RuntimeDiagnostic != "" && !strings.Contains(row.Name, "user action") {
+				httpRuntime++
 				if response.StatusCode != 500 {
 					t.Fatalf("want HTTP diagnostic, got %d %s", response.StatusCode, body)
 				}
@@ -186,10 +187,11 @@ func TestJavaStringReferenceIdentity(t *testing.T) {
 				t.Fatal(err)
 			}
 			assertStringIdentityJSON(t, decoded, httpJava[i].JSON)
+			httpExact++
 		})
 	}
-	if exact != 15 || install != 14 || runtime != 3 {
-		t.Fatalf("want 15 exact + 14 install + 3 runtime, got %d/%d/%d", exact, install, runtime)
+	if exact != 15 || install != 12 || runtime != 5 || httpExact != 18 || httpRuntime != 2 {
+		t.Fatalf("want native 15 exact + 12 install + 5 runtime and HTTP 18 exact + 2 runtime, got %d/%d/%d", exact, install, runtime)
 	}
 	t.Logf("String references: %d complete native/HTTP pairs, %d install and %d runtime diagnostics", exact, install, runtime)
 }

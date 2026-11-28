@@ -181,11 +181,12 @@ var emptyAssertionMatch = sync.OnceValue(func() *regexp2.Match {
 	return match
 })
 
-func (rule replacementRule) replaceUTF16Assertions(value string, all bool) (string, error) {
+func (rule replacementRule) replaceUTF16Assertions(value string, all bool, trace ...*bool) (string, error) {
 	units, positions, err := rule.zeroPositions(value, !all)
 	if err != nil || len(positions) == 0 {
 		return value, err
 	}
+	replacementMatched(trace)
 	insert, err := javaReplacement(rule.replacement, emptyAssertionMatch(), nil, 0)
 	if err != nil || insert == "" {
 		return value, err

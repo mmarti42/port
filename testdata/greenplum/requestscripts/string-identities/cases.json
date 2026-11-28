@@ -91,7 +91,7 @@
         }
       }
     },
-    "installDiagnostic": "comparing identities of two Java string objects is unsupported; use equals"
+    "runtimeDiagnostic": "independent Java strings have indistinguishable reference identities"
   },
   {
     "name": "different user action inside function",
@@ -155,7 +155,7 @@
         }
       }
     },
-    "installDiagnostic": "comparing identities of two Java string objects is unsupported; use equals"
+    "runtimeDiagnostic": "independent Java strings have indistinguishable reference identities"
   },
   {
     "name": "different user action loose value",

@@ -104,11 +104,12 @@ func (leaf *canonicalLeaf) search(value string, first bool) ([]uint16, []canonic
 	return units, hits
 }
 
-func (leaf *canonicalLeaf) replace(value, replacement string, all bool) (string, error) {
+func (leaf *canonicalLeaf) replace(value, replacement string, all bool, trace ...*bool) (string, error) {
 	units, hits := leaf.search(value, !all)
 	if len(hits) == 0 {
 		return value, nil
 	}
+	replacementMatched(trace)
 	var output []uint16
 	last := 0
 	for _, hit := range hits {

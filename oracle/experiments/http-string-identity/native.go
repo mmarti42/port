@@ -34,17 +34,22 @@ type observation struct {
 	NativeError string `json:"nativeError,omitempty"`
 }
 type counts struct {
-	Name        string `json:"name"`
-	Cases       int    `json:"cases"`
-	Exact       int    `json:"exact"`
-	Diagnostics int    `json:"diagnostics"`
-	JavaDigest  string `json:"javaDigest"`
-	GoDigest    string `json:"goDigest"`
+	Name          string `json:"name"`
+	Cases         int    `json:"cases"`
+	Exact         int    `json:"exact"`
+	Diagnostics   int    `json:"diagnostics"`
+	NativeUnknown int    `json:"nativeUnknown"`
+	JavaDigest    string `json:"javaDigest"`
+	GoDigest      string `json:"goDigest"`
 }
 type receipt struct {
-	Artifacts map[string]string
-	Profiles  []counts
-	Jackson   struct{ Version, CoreSHA256, DatabindSHA256 string }
+	Artifacts  map[string]string
+	Profiles   []counts
+	DTOCorners struct {
+		Cases  int
+		Digest string
+	}
+	Jackson struct{ Version, CoreSHA256, DatabindSHA256 string }
 }
 
 func main() {
@@ -72,7 +77,7 @@ func main() {
 		panic("profile count changed")
 	}
 	var summaries []counts
-	total, exact, diagnostics := 0, 0, 0
+	total, exact, diagnostics, nativeUnknown := 0, 0, 0, 0
 	for i, p := range profiles {
 		var document map[string]any
 		encoded, err := json.Marshal(base)
@@ -122,6 +127,9 @@ func main() {
 		got := counts{Name: p.Name, Cases: len(java), JavaDigest: digestHTTP(java), GoDigest: digestHTTP(goRows)}
 		for j, ref := range java {
 			row := goRows[j]
+			if strings.Contains(row.NativeError, "independent Java strings have indistinguishable reference identities") {
+				got.NativeUnknown++
+			}
 			if ref.Name != row.Name {
 				panic("different case order")
 			}
@@ -140,13 +148,47 @@ func main() {
 		total += got.Cases
 		exact += got.Exact
 		diagnostics += got.Diagnostics
-		fmt.Printf("%-15s %d exact + %d identity diagnostics / %d\n", p.Name, got.Exact, got.Diagnostics, got.Cases)
+		nativeUnknown += got.NativeUnknown
+		fmt.Printf("%-15s %d exact + %d HTTP diagnostics / %d; %d native unknown controls\n", p.Name, got.Exact, got.Diagnostics, got.Cases, got.NativeUnknown)
 	}
 	write(filepath.Join(*output, "summary.json"), summaries)
-	if total != 621 || exact != 519 || diagnostics != 102 {
+	if total != 621 || exact != 621 || diagnostics != 0 || nativeUnknown != 102 {
 		panic("total profile changed")
 	}
-	fmt.Printf("HTTP string identity: %d observations, %d complete matches, %d explicit identity diagnostics\n", total, exact, diagnostics)
+	fmt.Printf("HTTP string identity: %d observations, %d complete matches, %d HTTP diagnostics; %d native unknown controls\n", total, exact, diagnostics, nativeUnknown)
+	verifyDTOCorners(*data, *output, base, expected.DTOCorners.Cases, expected.DTOCorners.Digest)
+}
+
+func verifyDTOCorners(data, output string, policies map[string]any, count int, digest string) {
+	var fixture struct{ Cases []testCase }
+	read(filepath.Join(data, "dto-corners.json"), &fixture)
+	var java []observation
+	read(filepath.Join(output, "java-dto-corners.json"), &java)
+	store, err := policystore.New("gpdb_dev")
+	must(err)
+	raw, err := json.Marshal(policies)
+	must(err)
+	must(store.Install(raw, nil))
+	handler, err := pdprest.New(store, "gpdb_dev", func(*http.Request) string { return "delegate" }, map[string][]string{"gpdb_dev": {"delegate"}})
+	must(err)
+	server := httptest.NewServer(handler)
+	defer server.Close()
+	var rows []observation
+	for _, test := range fixture.Cases {
+		response, err := http.Post(server.URL+test.Path, "application/json", strings.NewReader(test.Body))
+		must(err)
+		body, err := io.ReadAll(response.Body)
+		must(response.Body.Close())
+		must(err)
+		row := observation{Name: test.Name, Status: response.StatusCode}
+		must(json.Unmarshal(body, &row.JSON))
+		rows = append(rows, row)
+	}
+	write(filepath.Join(output, "go-dto-corners.json"), rows)
+	if len(rows) != 8 || len(java) != count || count != 8 || digestHTTP(rows) != digest || digestHTTP(java) != digest {
+		panic(fmt.Sprintf("DTO corner mismatch: Java %s Go %s expected %s", digestHTTP(java), digestHTTP(rows), digest))
+	}
+	fmt.Printf("DTO origins: %d complete Java/Go HTTP matches\n", len(rows))
 }
 
 // The corpus uses scalar name/action fields only. This mirrors their actual

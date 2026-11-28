@@ -81,22 +81,23 @@ func widenUnits(raw []uint16) []rune {
 	return input
 }
 
-func (rule replacementRule) replaceLookbehindUTF16(value string, all bool) (string, error) {
+func (rule replacementRule) replaceLookbehindUTF16(value string, all bool, trace ...*bool) (string, error) {
 	raw := jtext.Units(value)
-	out, err := rule.replaceUnits(raw, all)
+	out, err := rule.replaceUnits(raw, all, trace...)
 	if err != nil {
 		return "", err
 	}
 	return jtext.FromUnits(out), nil
 }
 
-func (rule replacementRule) replaceUnits(raw []uint16, all bool) ([]uint16, error) {
+func (rule replacementRule) replaceUnits(raw []uint16, all bool, trace ...*bool) ([]uint16, error) {
 	input := widenUnits(raw)
 	re := rule.utf16Regex
 	hit, err := re.FindRunesMatch(input)
 	if err != nil || hit == nil {
 		return raw, err
 	}
+	replacementMatched(trace)
 	var out []uint16
 	last := 0
 	for hit != nil {

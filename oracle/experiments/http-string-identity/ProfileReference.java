@@ -16,7 +16,7 @@ public final class ProfileReference {
         if (selected == null) throw new IllegalArgumentException("unknown profile " + args[1]);
         ObjectNode policies = (ObjectNode) json.readTree(data.resolve("policies.json").toFile());
         policies.set("serviceConfig", selected.get("serviceConfig"));
-        ObjectNode fixture = (ObjectNode) json.readTree(data.resolve("http.json").toFile());
+        ObjectNode fixture = (ObjectNode) json.readTree(data.resolve(args.length > 3 ? args[3] : "http.json").toFile());
         selected.path("options").fields().forEachRemaining(entry -> fixture.set(entry.getKey(), entry.getValue()));
         Path work = Files.createTempDirectory("string-origin-profile-");
         if (selected.path("userStore").asBoolean()) {

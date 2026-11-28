@@ -317,6 +317,7 @@ func decodeEntity[T any](w http.ResponseWriter, request *http.Request) (*T, stri
 		parseFailure(w, fmt.Errorf("cannot deserialize request object from %T", wire))
 		return nil, "", false
 	}
+	stringIdentities := observeHTTPStringIdentities(object)
 	normalizeWire(object)
 	id, err := opaqueRequestID(object, original[:prefix])
 	if err != nil {
@@ -339,6 +340,7 @@ func decodeEntity[T any](w http.ResponseWriter, request *http.Request) (*T, stri
 		parseFailure(w, err)
 		return nil, "", false
 	}
+	stringIdentities.bind(&result)
 	return &result, media, true
 }
 func parseFailure(w http.ResponseWriter, err error) {

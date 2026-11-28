@@ -1,0 +1,92 @@
+{
+  "checked": "2026-11-28",
+  "sourceCommit": "b6d41925f2f23d7727633a284ee8f4307f32799b",
+  "sourceTree": "9db33196815027029a6c296743da4e99396a7049",
+  "ranger": "2.9.0",
+  "apacheCommit": "0aad6958efb0bd40b1fcac28a7cab2837e80e20e",
+  "jackson": {
+    "version": "2.17.2",
+    "coreSHA256": "721a189241dab0525d9e858e5cb604d3ecc0ede081e2de77d6f34fa5779a5b46",
+    "databindSHA256": "c04993f33c0f845342653784f14f38373d005280e6359db5f808701cfae73c0c"
+  },
+  "artifacts": {
+    "http.json": "5278adc9ffe888b1f700d1fc442722d1e3aa2af7a96a9ad8db825209bb8587f5",
+    "policies.json": "e66f3b353fa512772cc32df756e89f913234d700e5ba686679fda0f84928d8d0",
+    "profiles.json": "285cdabe65a2b438caa0cd0b4a54b47e00d0334e8126780ab4f36a19d3b300b7",
+    "users.json": "65eb1a29d556767bcc572af7849e4f71f256bc9c877cbde1993058900759de78"
+  },
+  "profiles": [
+    {
+      "name": "default",
+      "cases": 69,
+      "exact": 55,
+      "diagnostics": 14,
+      "javaDigest": "c51101a6cb6cbb913bfbba9acc1e52daca6d7c22429ec070fccf9ffb81ab4195",
+      "goDigest": "e49ae577d8e04d8e357af2fdcc741652039bcd11d96add3402d0efdddcb00aff"
+    },
+    {
+      "name": "name-on-none",
+      "cases": 69,
+      "exact": 55,
+      "diagnostics": 14,
+      "javaDigest": "c51101a6cb6cbb913bfbba9acc1e52daca6d7c22429ec070fccf9ffb81ab4195",
+      "goDigest": "e49ae577d8e04d8e357af2fdcc741652039bcd11d96add3402d0efdddcb00aff"
+    },
+    {
+      "name": "lower",
+      "cases": 69,
+      "exact": 54,
+      "diagnostics": 15,
+      "javaDigest": "84148e3fae01aa5108a7d27b26ecb298837fed637df0a58b87d24352616cfc18",
+      "goDigest": "28678b082c6d16395279ed5836fa85965cf17fe7604a34ff2bbaaa9d2c577dd4"
+    },
+    {
+      "name": "upper",
+      "cases": 69,
+      "exact": 66,
+      "diagnostics": 3,
+      "javaDigest": "09b77d8409e14cdd5705d70134fedbd1095c47ba9a0a42e4488b7d13bd98f4f1",
+      "goDigest": "4c5cdb9fc3ed45aa44c90a4da57d1ab6c887718499e300dd73a6e9aabdc1f5f7"
+    },
+    {
+      "name": "regex-nomatch",
+      "cases": 69,
+      "exact": 55,
+      "diagnostics": 14,
+      "javaDigest": "c51101a6cb6cbb913bfbba9acc1e52daca6d7c22429ec070fccf9ffb81ab4195",
+      "goDigest": "e49ae577d8e04d8e357af2fdcc741652039bcd11d96add3402d0efdddcb00aff"
+    },
+    {
+      "name": "regex-identity",
+      "cases": 69,
+      "exact": 55,
+      "diagnostics": 14,
+      "javaDigest": "a0052587679ef1cc087bb5403fe4344bbdf2c0bf3a3f90f09f3214fa139b5e83",
+      "goDigest": "e49ae577d8e04d8e357af2fdcc741652039bcd11d96add3402d0efdddcb00aff"
+    },
+    {
+      "name": "regex-empty",
+      "cases": 69,
+      "exact": 68,
+      "diagnostics": 1,
+      "javaDigest": "c8bf33ad5c0ce18cb279280666ddf307ca82453549032f8a2ce4239af57436c9",
+      "goDigest": "d71949233f27c0a3d27733a08bb5928665f7168001e5243c2d54bf3345e2d5d1"
+    },
+    {
+      "name": "regex-literal",
+      "cases": 69,
+      "exact": 58,
+      "diagnostics": 11,
+      "javaDigest": "7665c1a672dd2544e815b4341637764571a879011ccf4d8108aed0fc2b477f33",
+      "goDigest": "eabc367a8fa869bfa187f4fa430acd6c1a00c25daf909240aa27fe75b8406b37"
+    },
+    {
+      "name": "email-store",
+      "cases": 69,
+      "exact": 53,
+      "diagnostics": 16,
+      "javaDigest": "1af5372e9ceb1343c7d362f45bd009f91577e1b9c7ddfcb6dea2f497e01f95ff",
+      "goDigest": "c646b51a7f72d1df792a1f288e55a3366c1f9ba20c0744c5cbf930de3c0d62dd"
+    }
+  ]
+}

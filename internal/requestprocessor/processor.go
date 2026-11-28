@@ -47,11 +47,14 @@ type ContextEnricher interface {
 	EnrichContext(*model.AccessRequest) error
 }
 type Environment struct {
-	UserStore        *model.RangerUserStore
-	Roles            Roles
-	Zones            Zones
-	Enricher         Enricher
-	ContextEnrichers []ContextEnricher
+	UserStore *model.RangerUserStore
+	// UserStoreFreshStrings is set only for a freshly decoded materialized
+	// Gson document. Admin, MultiSource and restored cache origins are unknown.
+	UserStoreFreshStrings bool
+	Roles                 Roles
+	Zones                 Zones
+	Enricher              Enricher
+	ContextEnrichers      []ContextEnricher
 }
 
 type Processor struct {
@@ -61,6 +64,7 @@ type Processor struct {
 	userMapper, groupMapper *mapper
 	emailToUser             map[string]string
 	userGroups              map[string][]string
+	userNameIdentities      map[string]model.JavaStringIdentity
 }
 
 func New(options Options, config map[string]*string, environment Environment) (*Processor, error) {
@@ -94,6 +98,14 @@ func New(options Options, config map[string]*string, environment Environment) (*
 		}
 		if options.ConvertEmailToUsername {
 			p.emailToUser = environment.UserStore.UsersByEmail()
+			if environment.UserStoreFreshStrings {
+				p.userNameIdentities = map[string]model.JavaStringIdentity{}
+				for _, name := range p.emailToUser {
+					if _, ok := p.userNameIdentities[name]; !ok {
+						p.userNameIdentities[name] = model.FreshJavaString(name)
+					}
+				}
+			}
 		}
 	}
 	return p, nil
@@ -128,10 +140,19 @@ func (p *Processor) PreProcess(request model.AccessRequest) (model.AccessRequest
 		request.ClusterTypeSpecified = true
 	}
 	if p.options.NameTransformation {
+		before := request.User
 		request.User = convertCase(request.User, p.userCase)
+		traceIdentity := request.UserStringIdentity.Known() || request.ActionStringIdentity.Known()
+		if traceIdentity && before != request.User {
+			request.UserStringIdentity = model.FreshJavaString(request.User)
+		}
 		if p.userMapper != nil {
 			var err error
-			request.User, err = p.userMapper.transform(request.User)
+			var identity *model.JavaStringIdentity
+			if traceIdentity {
+				identity = &request.UserStringIdentity
+			}
+			request.User, err = p.userMapper.transformTracked(request.User, identity)
 			if err != nil {
 				return model.AccessRequest{}, err
 			}
@@ -162,6 +183,11 @@ func (p *Processor) PreProcess(request model.AccessRequest) (model.AccessRequest
 			user := p.emailToUser[request.User]
 			if model.JavaBlank(user) {
 				user = request.User[:at]
+				if request.UserStringIdentity.Known() || request.ActionStringIdentity.Known() {
+					request.UserStringIdentity = model.FreshJavaString(user)
+				}
+			} else {
+				request.UserStringIdentity = p.userNameIdentities[user]
 			}
 			request.User = user
 		}

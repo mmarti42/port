@@ -121,20 +121,7 @@ func newMapper(handlerKey, base string, config map[string]*string) (*mapper, err
 }
 
 func (m *mapper) transform(value string) (string, error) {
-	for _, rule := range m.rules {
-		if rule.invalid {
-			break
-		}
-		updated, err := rule.replaceAll(value)
-		if errors.Is(err, errReplacement) || errors.Is(err, errJavaRefBounds) {
-			break
-		}
-		if err != nil {
-			return "", fmt.Errorf("name mapping regex execution: %w", err)
-		}
-		value = updated
-	}
-	return value, nil
+	return m.transformTracked(value, nil)
 }
 
 var errReplacement = errors.New("invalid Java replacement")
@@ -163,28 +150,32 @@ func (rule replacementRule) validateInput(value string) (bool, error) {
 }
 
 func (rule replacementRule) replace(value string, all bool) (string, error) {
+	return rule.replaceTracked(value, all, nil)
+}
+
+func (rule replacementRule) replaceTracked(value string, all bool, matched *bool) (string, error) {
 	if !utf8.ValidString(value) && jtext.Valid(value) {
 		unitRule, err := rule.forUnpaired()
 		if err != nil {
 			return "", err
 		}
-		return unitRule.replaceLookbehindUTF16(value, all)
+		return unitRule.replaceLookbehindUTF16(value, all, matched)
 	}
 	nonBMP, err := rule.validateInput(value)
 	if err != nil {
 		return "", err
 	}
 	if nonBMP && rule.needsUTF16Input && rule.utf16Regex != nil {
-		return rule.replaceLookbehindUTF16(value, all)
+		return rule.replaceLookbehindUTF16(value, all, matched)
 	}
 	if rule.graphemeBoundary {
-		return rule.replaceGraphemeBoundaries(value, all)
+		return rule.replaceGraphemeBoundaries(value, all, matched)
 	}
 	if nonBMP && rule.zeroWidth != nil {
-		return rule.replaceUTF16Assertions(value, all)
+		return rule.replaceUTF16Assertions(value, all, matched)
 	}
 	if nonBMP && rule.canonicalLeaf != nil {
-		return rule.canonicalLeaf.replace(value, rule.replacement, all)
+		return rule.canonicalLeaf.replace(value, rule.replacement, all, matched)
 	}
 	match, err := rule.regex.FindStringMatch(value)
 	if err != nil {
@@ -192,6 +183,9 @@ func (rule replacementRule) replace(value string, all bool) (string, error) {
 	}
 	if match == nil && !rule.graphemeSearch {
 		return value, nil
+	}
+	if match != nil && matched != nil {
+		*matched = true
 	}
 	runes := []rune(value)
 	var result strings.Builder

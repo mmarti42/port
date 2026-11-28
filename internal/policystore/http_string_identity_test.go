@@ -1,0 +1,84 @@
+package policystore
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/mmarti42/port/internal/model"
+)
+
+// A materialized input is a proof about that particular decoder invocation,
+// not a permanent trust bit on the filename/source or a restored generation.
+func TestEmailStringOriginFollowsAcceptedGeneration(t *testing.T) {
+	const base = "../../testdata/greenplum/"
+	policies, err := os.ReadFile(base + "greenplum_access.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(policies, &doc); err != nil {
+		t.Fatal(err)
+	}
+	doc["serviceDef"].(map[string]any)["contextEnrichers"] = []any{map[string]any{"name": "users", "enricher": "org.apache.ranger.plugin.contextenricher.RangerUserStoreEnricher", "enricherOptions": map[string]any{"userStoreRetrieverClassName": "org.apache.ranger.plugin.contextenricher.RangerAdminUserStoreRetriever"}}}
+	policies, err = json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	users := []byte(`{"userStoreVersion":7,"userAttrMapping":{"true":{"_emailAddress":"alias@example.test"}},"groupAttrMapping":{},"userGroupMapping":{}}`)
+	options := Options{ConvertEmailToUsername: true, CacheFile: filepath.Join(t.TempDir(), "cache.json")}
+	store, err := NewWithOptions("gpdb_dev", options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.InstallDocuments(Documents{Policies: policies, UserStore: users, MaterializedUserStore: true}); err != nil {
+		t.Fatal(err)
+	}
+	held := store.View()
+	check := func(view View, known bool) {
+		t.Helper()
+		prepared, err := view.PrepareAccess(model.AccessRequest{User: "alias@example.test", Action: "true", UserStringIdentity: model.FreshJavaString("alias@example.test"), ActionStringIdentity: model.JSONBooleanString(true), Resource: model.AccessResource{Elements: map[string]string{"database": "identity"}}, AccessType: "select"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		same, found := prepared.request.UserStringIdentity.Same(prepared.request.ActionStringIdentity)
+		if prepared.request.User != "true" || found != known || found && same {
+			t.Fatalf("email origin user=%q known=%v same=%v", prepared.request.User, found, same)
+		}
+		// The next permission starts from the effective user and origin.
+		next, err := prepared.Next(model.AccessRequest{User: "original", Action: "true", ActionStringIdentity: prepared.request.ActionStringIdentity, Resource: prepared.request.Resource, AccessType: "select"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if same, found := prepared.request.UserStringIdentity.Same(next.request.UserStringIdentity); known && (!found || !same) {
+			t.Fatal("permission discarded effective origin")
+		}
+	}
+	check(held, true)
+	if err := store.InstallDocuments(Documents{}); err != nil {
+		t.Fatal(err)
+	}
+	check(store.View(), true)
+	restored, err := NewWithOptions("gpdb_dev", options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := restored.RestoreCache(); err != nil {
+		t.Fatal(err)
+	}
+	check(restored.View(), false)
+	if err := restored.InstallDocuments(Documents{}); err != nil {
+		t.Fatal(err)
+	}
+	check(restored.View(), false)
+	admin, err := NewWithOptions("gpdb_dev", Options{ConvertEmailToUsername: true, UserStoreFromAdmin: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := admin.InstallDocuments(Documents{Policies: policies, UserStore: users}); err != nil {
+		t.Fatal(err)
+	}
+	check(admin.View(), false)
+	check(held, true)
+}

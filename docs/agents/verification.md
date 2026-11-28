@@ -240,6 +240,14 @@ docker compose --profile verification run --build --rm parity
 
 В Docker `ImplicitUserStoreOracle` проверяет настоящий Java authorizer на 17 профилях. Для 29 состояний в каждом сравниваются четыре решения, версия политик и наличие объявления в кешированной схеме. Отдельно проверяются 37 входов обнаружения ссылок на атрибуты. В частности, после первой ссылки в дельте прежний обработчик остаётся активным до перестроения репозитория. Для воспроизведения выполните `docker compose run --rm dev go test ./internal/policystore -run TestImplicit -count=1`, затем общий Docker parity. [Конфигурации, эталон и классы Apache](../../testdata/greenplum/plugin_options/implicit_users/README.md)
 
+## Происхождение user/action по HTTP
+
+Команда `docker compose -f oracle/experiments/http-string-identity/compose.yaml run --rm --build verifier` заново выполняет 621 запрос к реальному Ranger HTTP и Go HTTP, восемь дополнительных DTO-проверок и 102 native-контроля неизвестной ссылки. Сравниваются полные публичные JSON-ответы. Отдельный исходный RegEx проверяет 315056 allocation-наблюдений и 300 focused входов. [Входы, версия Jackson и границы](../../oracle/experiments/http-string-identity/README.md)
+
+Происхождение фиксируется до normalizeWire и закрыто для JSON. При переносе нового декодера проверяйте String, Boolean, number, пустую строку, escape, null и отсутствие поля. Успешная RegEx-замена с прежним текстом создаёт новую Java-ссылку. Отсутствие совпадения сохраняет её. PreparedAccess.Next переносит effective user между permissions, новый access в authorizeMulti берёт исходный user. Игнорируемые access/accesses не участвуют в происхождении связанного DTO. При отсутствующем user HTTP principal не подставляется.
+
+Равный текст из общего native-входа, Admin/MultiSource email и восстановленного Jackson-кэша не доказывает ссылочную идентичность. Регрессии `TestStringOriginsCannotBeSuppliedByJSON`, `TestHTTPIdentityUsesBoundDTOOnly` и `TestEmailStringOriginFollowsAcceptedGeneration` защищают эти границы. JVM и новые возможности скрипта не добавляются.
+
 ## Скрипты запроса и экземпляры тегов
 
 JUnit Vintage запускает шесть методов `RangerRequestScriptEvaluatorTest` из Ranger 2.9.0. В проект включены их исходные тела и используемые ими вспомогательные методы. Проверяются атрибуты запроса, отсутствующие значения, операции с коллекциями, время, несколько экземпляров одного типа тега и множество типов. Отдельно прогоняются 279 выражений из первых четырёх наборов. [Состав выборки и сверка с выпуском Apache](../../oracle/request-scripts/README.md)

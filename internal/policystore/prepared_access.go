@@ -25,6 +25,7 @@ func (v View) PrepareAccess(req model.AccessRequest) (PreparedAccess, error) {
 // context, but the request retains the previous effective user, groups and roles.
 func (p PreparedAccess) Next(req model.AccessRequest) (PreparedAccess, error) {
 	req.User = p.request.User
+	req.UserStringIdentity = p.request.UserStringIdentity
 	req.UserGroups = p.request.UserGroups
 	req.NullUserGroup = p.request.NullUserGroup
 	req.NullGroupAt = p.request.NullGroupAt

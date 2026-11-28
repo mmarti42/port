@@ -45,10 +45,20 @@
     "raceToolchain": "go1.25.4 linux/amd64; gcc (Alpine 14.2.0) 14.2.0"
   },
   "artifacts": {
-    "cases.json": "7f3342792068b135734e90b1ac3452080e8d9b39d81b46786bcd9cafb4045cb7",
+    "cases.json": "7a1269806c823ee23bd401c4f1ce8fb2530ddb778b0e0bea2f0d207d62b2d3bf",
     "policies.json": "1faae4e29212e4c6dd8155ba50273e6762c45fd526edc4eb84cbe681a43a5c3f",
     "java-native.json": "e4ac920904307a4a49327819b09eba4890d4385c28a9a03139d6145eb237a122",
     "java-http.json": "1d7f10a2988d5a9eae31d31ad93edc08affd9fd8bc6de313dcab63ba49573313",
     "http.json": "01e5df6efc6e950f0b70463c5f9594f2ff6f5807215eb82a4d2042232bdb987d"
+  },
+  "httpProvenance": {
+    "nativeExact": 15,
+    "nativeInstallDiagnostics": 12,
+    "httpRuntimeDiagnostics": 2,
+    "sourceCommit": "cd5e9ce59547125248122718fb3148aabf82bd78",
+    "httpExact": 18,
+    "nativeRuntimeDiagnostics": 5,
+    "httpInstallDiagnostics": 12,
+    "sourceTree": "e0363aa372c8f4ba2533ca35649f8eb97e0f89bd"
   }
 }

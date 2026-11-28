@@ -134,14 +134,16 @@ func (c conditions) match(r model.AccessRequest) (bool, error) {
 // An absent Ranger binding is an implementation error even if the script catches
 // a JavaScript exception. An authorization result cannot depend on that absence.
 type scriptContext struct {
-	activeProgram       *compiledScript
-	multiplePrograms    bool
-	functionConstructor *goja.Object
-	methods             map[string]goja.Value
-	wrapped             map[string]goja.Value
-	vm                  *goja.Runtime
-	err                 error
-	result              bool
+	activeProgram                *compiledScript
+	multiplePrograms             bool
+	functionConstructor          *goja.Object
+	methods                      map[string]goja.Value
+	wrapped                      map[string]goja.Value
+	vm                           *goja.Runtime
+	err                          error
+	result                       bool
+	stringIdentities             map[*goja.Object]model.JavaStringIdentity
+	userIdentity, actionIdentity model.JavaStringIdentity
 }
 
 func (c *scriptContext) Get(key string) goja.Value {
@@ -166,6 +168,18 @@ func (c *scriptContext) Get(key string) goja.Value {
 			case "getUser", "getAction", "getClientType", "getClientIPAddress", "getSessionId", "getRequestData", "getCurrentTagType":
 				if stable == nil {
 					stable = scriptString(c.vm, scriptText(v))
+					id := model.JavaStringIdentity{}
+					if key == "getUser" {
+						id = c.userIdentity
+					} else if key == "getAction" {
+						id = c.actionIdentity
+					}
+					if id.Known() {
+						if c.stringIdentities == nil {
+							c.stringIdentities = map[*goja.Object]model.JavaStringIdentity{}
+						}
+						c.stringIdentities[stable.(*goja.Object)] = id
+					}
 				}
 				return stable
 			}
@@ -246,7 +260,7 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 		}
 		return vm.ToValue(left.Equals(right))
 	})
-	ctx := &scriptContext{vm: vm, wrapped: map[string]goja.Value{}}
+	ctx := &scriptContext{vm: vm, wrapped: map[string]goja.Value{}, userIdentity: request.UserStringIdentity, actionIdentity: request.ActionStringIdentity}
 	vm.EnableRhinoIteration(func() {
 		ctx.err = fmt.Errorf("for each enumeration of a Java host object is unsupported")
 		panic(vm.NewTypeError("%s", ctx.err))
@@ -258,6 +272,9 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 		if aObject && bObject && a != b {
 			x, y := a.HostBindingValue(), b.HostBindingValue()
 			if x != nil && y != nil && x.StrictEquals(y) {
+				if same, known := ctx.stringIdentities[a].Same(ctx.stringIdentities[b]); known {
+					return vm.ToValue(same)
+				}
 				ctx.err = fmt.Errorf("independent Java strings have indistinguishable reference identities")
 				panic(vm.NewTypeError(ctx.err.Error()))
 			}

@@ -1,0 +1,60 @@
+{
+  "cases": [
+    {
+      "name": "single ignores accesses Boolean String",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":true},\"context\":{\"serviceName\":\"gpdb_dev\"},\"access\":{\"action\":true,\"resource\":{\"name\":\"database:identity\"},\"permissions\":[\"select\"]},\"accesses\":[{\"action\":\"true\",\"resource\":{\"name\":\"database:identity\"},\"permissions\":[\"select\"]}]}",
+      "expected": {}
+    },
+    {
+      "name": "single ignores accesses String Boolean",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":true},\"context\":{\"serviceName\":\"gpdb_dev\"},\"access\":{\"action\":\"true\",\"resource\":{\"name\":\"database:identity\"},\"permissions\":[\"select\"]},\"accesses\":[{\"action\":true,\"resource\":{\"name\":\"database:identity\"},\"permissions\":[\"select\"]}]}",
+      "expected": {}
+    },
+    {
+      "name": "multi ignores access",
+      "path": "/authz/v1/authorizeMulti",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":true},\"context\":{\"serviceName\":\"gpdb_dev\"},\"access\":{\"action\":true,\"resource\":{\"name\":\"database:identity\"},\"permissions\":[\"select\"]},\"accesses\":[{\"action\":\"true\",\"resource\":{\"name\":\"database:identity\"},\"permissions\":[\"select\"]},{\"action\":true,\"resource\":{\"name\":\"database:identity\"},\"permissions\":[\"select\"]}]}",
+      "expected": {}
+    },
+    {
+      "name": "user omitted no principal fallback",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"context\":{\"serviceName\":\"gpdb_dev\"},\"access\":{\"action\":\"delegate\",\"resource\":{\"name\":\"database:identity\"},\"permissions\":[\"select\"]}}",
+      "expected": {}
+    },
+    {
+      "name": "user null no principal fallback",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":null,\"context\":{\"serviceName\":\"gpdb_dev\"},\"access\":{\"action\":\"delegate\",\"resource\":{\"name\":\"database:identity\"},\"permissions\":[\"select\"]}}",
+      "expected": {}
+    },
+    {
+      "name": "user empty no principal fallback",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{},\"context\":{\"serviceName\":\"gpdb_dev\"},\"access\":{\"action\":\"delegate\",\"resource\":{\"name\":\"database:identity\"},\"permissions\":[\"select\"]}}",
+      "expected": {}
+    },
+    {
+      "name": "user name-null no principal fallback",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":null},\"context\":{\"serviceName\":\"gpdb_dev\"},\"access\":{\"action\":\"delegate\",\"resource\":{\"name\":\"database:identity\"},\"permissions\":[\"select\"]}}",
+      "expected": {}
+    },
+    {
+      "name": "user JSON distinct from principal",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"delegate\"},\"context\":{\"serviceName\":\"gpdb_dev\"},\"access\":{\"action\":\"delegate\",\"resource\":{\"name\":\"database:identity\"},\"permissions\":[\"select\"]}}",
+      "expected": {}
+    }
+  ]
+}

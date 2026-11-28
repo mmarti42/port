@@ -83,7 +83,8 @@ func (rule replacementRule) checkGraphemeSearch(input []rune, start int, m *rege
 
 // The standalone \b{g} always finds an empty match at the start and then
 // exactly one at the end of each cluster. It never splits a surrogate pair.
-func (rule replacementRule) replaceGraphemeBoundaries(value string, all bool) (string, error) {
+func (rule replacementRule) replaceGraphemeBoundaries(value string, all bool, trace ...*bool) (string, error) {
+	replacementMatched(trace)
 	empty, err := rule.regex.FindStringMatch("")
 	if err != nil {
 		return "", err

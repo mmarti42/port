@@ -16,12 +16,13 @@ import (
 )
 
 type User struct {
-	Name        string         `json:"name"`
-	Groups      []string       `json:"groups,omitempty"`
-	Roles       []string       `json:"roles,omitempty"`
-	Attributes  map[string]any `json:"attributes,omitempty"`
-	nullGroup   bool
-	nullGroupAt int
+	Name           string         `json:"name"`
+	Groups         []string       `json:"groups,omitempty"`
+	Roles          []string       `json:"roles,omitempty"`
+	Attributes     map[string]any `json:"attributes,omitempty"`
+	nullGroup      bool
+	nullGroupAt    int
+	stringIdentity model.JavaStringIdentity
 }
 
 // HasGroups reports whether Java received a nonempty group set. Supplying a
@@ -120,6 +121,7 @@ type Access struct {
 	Permissions     []string  `json:"permissions"`
 	actionSpecified bool
 	jsonNull        bool
+	stringIdentity  model.JavaStringIdentity
 }
 
 func (a *Access) UnmarshalJSON(data []byte) error {
@@ -396,6 +398,7 @@ func authorize(v policystore.View, id string, user *User, access Access, ctx *Co
 	req.NullUserGroup = user.nullGroup
 	req.NullGroupAt = user.nullGroupAt
 	req.ActionSpecified = access.actionSpecified
+	req.UserStringIdentity, req.ActionStringIdentity = user.stringIdentity, access.stringIdentity
 	res := Result{RequestID: id, Decision: "ALLOW", Permissions: map[string]PermissionResult{}}
 	subResources := wireStringSet(access.Resource.SubResources)
 	prepare := v.PrepareAccess
