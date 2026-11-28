@@ -1,0 +1,7 @@
+<configuration>
+  <appender name="console" class="ch.qos.logback.core.ConsoleAppender">
+    <target>System.err</target>
+    <encoder><pattern>%level %logger{36} - %msg%n</pattern></encoder>
+  </appender>
+  <root level="ERROR"><appender-ref ref="console"/></root>
+</configuration>

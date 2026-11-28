@@ -1,0 +1,203 @@
+// Package policyevaluator ports RangerDefaultPolicyEvaluator and its access items.
+package policyevaluator
+
+import (
+	"cmp"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/mmarti42/port/internal/model"
+)
+
+type Decision int
+
+const (
+	NoMatch Decision = iota
+	Allow
+	Deny
+)
+
+// RangerDefaultPolicyEvaluator compiles the resource sets, conditions and items of one policy.
+type RangerDefaultPolicyEvaluator struct {
+	Priority                                        int
+	Audit, HasDeny                                  bool
+	id                                              int64
+	version                                         *int64
+	name                                            string
+	order                                           int
+	denyAllElse                                     bool
+	resources                                       []resourceSet
+	conditions                                      conditions
+	allows, denies, allowExceptions, denyExceptions items
+}
+
+func Compile(p model.Policy, schema *ServiceSchema) (*RangerDefaultPolicyEvaluator, error) {
+	if p.PolicyType != 0 || p.ZoneName != "" || len(p.ValiditySchedules) != 0 {
+		return nil, fmt.Errorf("only unzoned ACCESS policies without validity schedules are supported")
+	}
+	e := &RangerDefaultPolicyEvaluator{
+		id: p.ID, version: copyVersion(p.Version), name: p.Name, Priority: p.PolicyPriority,
+		Audit:   p.IsAuditEnabled == nil || *p.IsAuditEnabled,
+		HasDeny: p.IsDenyAllElse || len(p.DenyPolicyItems) != 0, denyAllElse: p.IsDenyAllElse,
+		order: evaluationOrder(p, schema),
+	}
+	var err error
+	for _, fields := range append([]map[string]model.PolicyResource{p.Resources}, p.AdditionalResources...) {
+		if err := validateHierarchy(schema, fields); err != nil {
+			return nil, err
+		}
+		set := resourceSet{}
+		for name, resource := range fields {
+			set[name], err = compileResource(schema.resources[name], resource)
+			if err != nil {
+				return nil, fmt.Errorf("resource %s: %w", name, err)
+			}
+		}
+		e.resources = append(e.resources, set)
+	}
+	if e.conditions, err = compileConditions(p.Conditions, schema); err != nil {
+		return nil, err
+	}
+	if e.allows, err = compileItems(p.PolicyItems, schema); err != nil {
+		return nil, err
+	}
+	if schema.enableDeny {
+		if e.denies, err = compileItems(p.DenyPolicyItems, schema); err != nil {
+			return nil, err
+		}
+		if e.allowExceptions, err = compileItems(p.AllowExceptions, schema); err != nil {
+			return nil, err
+		}
+		if e.denyExceptions, err = compileItems(p.DenyExceptions, schema); err != nil {
+			return nil, err
+		}
+	}
+	return e, nil
+}
+
+func copyVersion(v *int64) *int64 {
+	if v == nil {
+		return nil
+	}
+	value := *v
+	return &value
+}
+
+func (e *RangerDefaultPolicyEvaluator) Origin() (int64, *int64) {
+	return e.id, copyVersion(e.version)
+}
+
+// Compare follows RangerPolicyEvaluator.PolicyEvalOrderComparator.
+func Compare(a, b *RangerDefaultPolicyEvaluator) int {
+	if a.Priority != b.Priority {
+		return cmp.Compare(b.Priority, a.Priority)
+	}
+	if a.HasDeny != b.HasDeny {
+		if a.HasDeny {
+			return -1
+		}
+		return 1
+	}
+	if a.order != b.order {
+		return cmp.Compare(a.order, b.order)
+	}
+	return strings.Compare(a.name, b.name)
+}
+
+func (e *RangerDefaultPolicyEvaluator) Applies(r model.AccessRequest) (bool, error) {
+	for _, set := range e.resources {
+		if set.matches(r.Resource.Elements) {
+			return e.conditions.match(r)
+		}
+	}
+	return false, nil
+}
+
+func (e *RangerDefaultPolicyEvaluator) Decide(r model.AccessRequest) (Decision, error) {
+	for _, check := range []struct {
+		decision     Decision
+		base, except items
+	}{{Deny, e.denies, e.denyExceptions}, {Allow, e.allows, e.allowExceptions}} {
+		matched, err := check.base.match(r)
+		if err != nil {
+			return NoMatch, err
+		}
+		if matched {
+			exempt, err := check.except.match(r)
+			if err != nil {
+				return NoMatch, err
+			}
+			if !exempt {
+				return check.decision, nil
+			}
+		}
+	}
+	if e.denyAllElse {
+		return Deny, nil
+	}
+	return NoMatch, nil
+}
+
+type item struct {
+	accesses             map[string]bool
+	users, groups, roles []string
+	everyone             bool
+	conditions           conditions
+}
+type items []item
+
+func compileItems(raw []model.PolicyItem, s *ServiceSchema) (items, error) {
+	var result items
+	for _, it := range raw {
+		c, err := compileConditions(it.Conditions, s)
+		if err != nil {
+			return nil, err
+		}
+		i := item{accesses: map[string]bool{}, users: slices.Clone(it.Users), groups: slices.Clone(it.Groups), roles: slices.Clone(it.Roles), conditions: c, everyone: slices.Contains(it.Groups, "public")}
+		for _, user := range it.Users {
+			switch user {
+			case "{OWNER}":
+				return nil, fmt.Errorf("resource owner is unsupported")
+			case "{USER}":
+				i.everyone = true
+			}
+		}
+		for _, access := range it.Accesses {
+			name := strings.ToLower(access.Type)
+			implied, ok := s.grants[name]
+			if !ok {
+				return nil, fmt.Errorf("unknown policy access %q", name)
+			}
+			if access.IsAllowed == nil || *access.IsAllowed {
+				i.accesses[name] = true
+				for _, grant := range implied {
+					i.accesses[strings.ToLower(grant)] = true
+				}
+			}
+		}
+		result = append(result, i)
+	}
+	return result, nil
+}
+
+func intersects(a, b []string) bool {
+	for _, v := range a {
+		if slices.Contains(b, v) {
+			return true
+		}
+	}
+	return false
+}
+
+func (items items) match(r model.AccessRequest) (bool, error) {
+	for _, i := range items {
+		if i.accesses[r.AccessType] && (i.everyone || slices.Contains(i.users, r.User) || intersects(i.groups, r.UserGroups) || intersects(i.roles, r.UserRoles)) {
+			ok, err := i.conditions.match(r)
+			if err != nil || ok {
+				return ok, err
+			}
+		}
+	}
+	return false, nil
+}

@@ -1,0 +1,71 @@
+package policyevaluator
+
+import (
+	"math"
+	"strings"
+
+	"github.com/mmarti42/port/internal/model"
+)
+
+// evaluationOrder mirrors RangerOptimizedPolicyEvaluator.computeEvalOrder. The
+// order selects the reported policy ID when several policies grant an access.
+func evaluationOrder(p model.Policy, s *ServiceSchema) int {
+	resourceDiscount := 0
+	for _, resource := range p.Resources {
+		if len(resource.Values) == 0 {
+			continue
+		}
+		discount := 0
+		for _, value := range resource.Values {
+			switch {
+			case value == "*" || value == "":
+				discount = 25
+			case strings.Contains(value, "*"):
+				discount = max(discount, 10)
+			case strings.Contains(value, "?"):
+				discount = max(discount, 5)
+			}
+		}
+		if discount < 25 {
+			if resource.IsExcludes {
+				discount += 5
+			}
+			if resource.IsRecursive {
+				discount += 5
+			}
+		}
+		resourceDiscount += discount
+	}
+	users, groups, accesses := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	everyone := p.IsDenyAllElse
+	conditionCount := len(p.Conditions)
+	for index, list := range [][]model.PolicyItem{p.PolicyItems, p.DenyPolicyItems, p.AllowExceptions, p.DenyExceptions} {
+		for _, item := range list {
+			for _, name := range item.Users {
+				users[name] = true
+				everyone = everyone || strings.EqualFold(name, "{USER}")
+			}
+			for _, name := range item.Groups {
+				groups[name] = true
+				everyone = everyone || strings.EqualFold(name, "public")
+			}
+			for _, access := range item.Accesses {
+				if access.IsAllowed == nil || *access.IsAllowed {
+					accesses[access.Type] = true
+				}
+			}
+			if index == 0 || s.enableDeny {
+				conditionCount += len(item.Conditions)
+			}
+		}
+	}
+	principalDiscount := min(25, len(users)+len(groups))
+	if everyone {
+		principalDiscount = 25
+	}
+	accessDiscount := 0
+	if len(s.grants) > 0 {
+		accessDiscount = int(math.Round(25 * float64(len(accesses)) / float64(len(s.grants))))
+	}
+	return 10000 - min(100, resourceDiscount) - principalDiscount - accessDiscount - max(0, 25-5*conditionCount)
+}

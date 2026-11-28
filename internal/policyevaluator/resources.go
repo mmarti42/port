@@ -1,0 +1,187 @@
+package policyevaluator
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+
+	"github.com/mmarti42/port/internal/model"
+)
+
+const defaultMatcher = "org.apache.ranger.plugin.resourcematcher.RangerDefaultResourceMatcher"
+const scriptEvaluator = "org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator"
+
+// ServiceSchema holds field, access and condition definitions supplied by Ranger.
+type ServiceSchema struct {
+	resources  map[string]resourceDef
+	grants     map[string][]string
+	conditions map[string]bool
+	enableDeny bool
+}
+
+type resourceDef struct {
+	parent               string
+	wildcard, ignoreCase bool
+}
+
+func NewServiceSchema(def model.ServiceDef) (*ServiceSchema, error) {
+	s := &ServiceSchema{resources: map[string]resourceDef{}, grants: map[string][]string{}, conditions: map[string]bool{}, enableDeny: true}
+	if len(def.ContextEnrichers) != 0 {
+		return nil, fmt.Errorf("context enrichers are unsupported")
+	}
+	for key, value := range def.Options {
+		if key != "enableDenyAndExceptionsInPolicies" {
+			return nil, fmt.Errorf("unsupported service option %q", key)
+		}
+		s.enableDeny = strings.EqualFold(value, "true")
+	}
+	for _, field := range def.Resources {
+		if field.Matcher != "" && field.Matcher != defaultMatcher {
+			return nil, fmt.Errorf("unsupported resource matcher %q", field.Matcher)
+		}
+		if len(field.AccessTypeRestrictions) != 0 {
+			return nil, fmt.Errorf("access-type restrictions on %q are unsupported", field.Name)
+		}
+		settings := resourceDef{parent: field.Parent, wildcard: true, ignoreCase: true}
+		for key, value := range field.MatcherOptions {
+			switch key {
+			case "wildCard":
+				settings.wildcard = strings.EqualFold(value, "true")
+			case "ignoreCase":
+				settings.ignoreCase = strings.EqualFold(value, "true")
+			default:
+				return nil, fmt.Errorf("unsupported matcher option %q on %s", key, field.Name)
+			}
+		}
+		if _, exists := s.resources[field.Name]; exists || field.Name == "" {
+			return nil, fmt.Errorf("invalid or duplicate resource %q", field.Name)
+		}
+		s.resources[field.Name] = settings
+	}
+	for name := range s.resources {
+		seen := map[string]bool{}
+		for key := name; key != ""; {
+			field, ok := s.resources[key]
+			if !ok || seen[key] {
+				return nil, fmt.Errorf("missing ancestor or cycle at resource %q", key)
+			}
+			seen[key] = true
+			key = field.parent
+		}
+	}
+	for _, access := range def.AccessTypes {
+		s.grants[strings.ToLower(access.Name)] = append([]string(nil), access.ImpliedGrants...)
+	}
+	for _, implied := range s.grants {
+		for _, child := range implied {
+			if next, ok := s.grants[strings.ToLower(child)]; !ok || len(next) > 0 {
+				return nil, fmt.Errorf("unsupported nested or unknown implied grant %q", child)
+			}
+		}
+	}
+	for _, condition := range def.PolicyConditions {
+		if condition.Evaluator != scriptEvaluator || len(condition.EvaluatorOptions) != 0 {
+			return nil, fmt.Errorf("unsupported condition evaluator or options for %q", condition.Name)
+		}
+		s.conditions[condition.Name] = true
+	}
+	return s, nil
+}
+
+// A SELF request or policy names the consecutive levels of one resource hierarchy.
+func validateHierarchy[T any](schema *ServiceSchema, fields map[string]T) error {
+	if len(fields) == 0 {
+		return fmt.Errorf("empty resource is unsupported")
+	}
+	children := map[string]bool{}
+	for name := range fields {
+		field, ok := schema.resources[name]
+		if !ok {
+			return fmt.Errorf("unknown resource %q", name)
+		}
+		if field.parent != "" {
+			if _, ok := fields[field.parent]; !ok {
+				return fmt.Errorf("resource %q requires parent %q", name, field.parent)
+			}
+		}
+		if children[field.parent] {
+			return fmt.Errorf("resources span multiple branches at %q", field.parent)
+		}
+		children[field.parent] = true
+	}
+	return nil
+}
+
+func (s *ServiceSchema) ValidateRequest(request model.AccessRequest) error {
+	if _, ok := s.grants[strings.ToLower(request.AccessType)]; !ok || strings.HasPrefix(request.AccessType, "_") {
+		return fmt.Errorf("unsupported access type %q", request.AccessType)
+	}
+	return validateHierarchy(s, request.Resource.Elements)
+}
+
+type resourceMatcher struct {
+	any, excludes bool
+	values        []*regexp.Regexp
+}
+
+func compileResource(def resourceDef, resource model.PolicyResource) (resourceMatcher, error) {
+	m := resourceMatcher{excludes: resource.IsExcludes}
+	for _, value := range resource.Values {
+		if value == "" {
+			continue
+		}
+		if strings.ContainsAny(value, "{}") {
+			return m, fmt.Errorf("dynamic resource values are unsupported: %q", value)
+		}
+		if strings.Trim(value, "*") == "" && def.wildcard {
+			m.any = true
+			continue
+		}
+		pattern := regexp.QuoteMeta(value)
+		if def.wildcard {
+			pattern = strings.NewReplacer(`\*`, ".*", `\?`, ".").Replace(pattern)
+		}
+		flags := "(?s)"
+		if def.ignoreCase {
+			flags = "(?is)"
+		}
+		p, err := regexp.Compile(flags + "^" + pattern + "$")
+		if err != nil {
+			return m, err
+		}
+		m.values = append(m.values, p)
+	}
+	m.any = m.any || len(m.values) == 0
+	return m, nil
+}
+
+func (m resourceMatcher) matches(value string) bool {
+	if value == "" || value == "*" {
+		return m.any && !m.excludes
+	}
+	matched := m.any
+	for _, pattern := range m.values {
+		if pattern.MatchString(value) {
+			matched = true
+			break
+		}
+	}
+	return matched != m.excludes
+}
+
+type resourceSet map[string]resourceMatcher
+
+func (set resourceSet) matches(request map[string]string) bool {
+	for name, value := range request {
+		m, ok := set[name]
+		if !ok || !m.matches(value) {
+			return false
+		}
+	}
+	for name, m := range set {
+		if _, present := request[name]; !present && !m.matches("") {
+			return false
+		}
+	}
+	return true
+}

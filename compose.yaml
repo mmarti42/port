@@ -7,6 +7,16 @@ services:
       - go-build:/root/.cache/go-build
       - go-mod:/go/pkg/mod
     command: ["go", "test", "./..."]
+  oracle-image:
+    build: ./oracle
+    profiles: ["verification"]
+  parity:
+    build:
+      context: .
+      target: parity
+      additional_contexts:
+        oracle-image: service:oracle-image
+    profiles: ["verification"]
 volumes:
   go-build:
   go-mod:

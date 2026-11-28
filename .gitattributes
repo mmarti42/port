@@ -2,3 +2,4 @@
 testdata/apache/*.json -text -whitespace
 LICENSE.txt -text -whitespace
 NOTICE.txt -text -whitespace
+oracle/TestPolicyEngine.java -text -whitespace
