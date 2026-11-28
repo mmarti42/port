@@ -87,7 +87,13 @@ func bindRangerMacros(c *scriptContext, r model.AccessRequest, user map[string]s
 		}
 		return c.vm.ToValue(s)
 	}
-	for key, value := range map[string]string{"getClientIPAddress": r.ClientIPAddress, "getClientType": r.ClientType, "getAction": r.Action, "getSessionId": r.SessionID, "getRequestData": r.RequestData} {
+	bind("getClientIPAddress", func() goja.Value {
+		if r.HasClientIP() {
+			return c.vm.ToValue(r.ClientIPAddress)
+		}
+		return goja.Null()
+	})
+	for key, value := range map[string]string{"getClientType": r.ClientType, "getAction": r.Action, "getSessionId": r.SessionID, "getRequestData": r.RequestData} {
 		bind(key, func() goja.Value { return nullable(value) })
 	}
 	bind("getCurrentTagType", func() goja.Value {

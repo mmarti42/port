@@ -137,3 +137,7 @@ func (e *TransformPolicy) MatchItem(r model.AccessRequest) (*model.TransformResu
 	}
 	return nil, nil
 }
+
+func (e *TransformPolicy) HasMatchableTransformItem(r model.AccessRequest, accesses []string) bool {
+	return matchesAggregates(r, accesses, e.members, e.allows, e.denies, e.allowExceptions, e.denyExceptions)
+}

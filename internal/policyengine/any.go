@@ -18,21 +18,20 @@ func decideAccess(p *policyevaluator.RangerDefaultPolicyEvaluator, r model.Acces
 	return decision, err
 }
 
-// anyAccessState follows evaluatePolicyItems and getCompositeAccessResult for
-// _any. Ranger retains a separate result per access across policy evaluators.
+// anyAccessState retains the result for each access across all policies. A
+// group permits if any member permits; multiple groups must all be satisfied.
 type anyAccessState struct {
-	accesses  []string
+	required  model.RequestedAccess
 	decisions map[string]accessDecision
 }
 
 func (s *anyAccessState) evaluate(p *policyevaluator.RangerDefaultPolicyEvaluator, r model.AccessRequest, match policyevaluator.MatchType) (accessDecision, error) {
-	// By default all service accesses form one OR group. When descendant deny
-	// is honored Ranger instead requires all singleton access groups to allow.
-	shortCircuit := policyevaluator.Allow
-	if !r.IgnoreDescendantDeny() {
-		shortCircuit = policyevaluator.Deny
+	outerType := r.AccessType
+	if len(s.required.IgnoreUnlessDenied) > 0 && !p.HasMatchableItem(r, s.required.Types) {
+		return accessDecision{}, nil
 	}
-	for _, access := range s.accesses {
+	r.ScriptAccessType = &outerType
+	for _, access := range s.required.Types {
 		r.AccessType = access
 		decision, err := decideAccess(p, r, match)
 		if err != nil {
@@ -41,21 +40,23 @@ func (s *anyAccessState) evaluate(p *policyevaluator.RangerDefaultPolicyEvaluato
 		if decision == policyevaluator.NoMatch {
 			continue
 		}
-		old, found := s.decisions[access]
-		if !found || p.Priority > old.policy.Priority || (p.Priority == old.policy.Priority && old.decision != decision) {
+		old, exists := s.decisions[access]
+		if !exists || p.Priority > old.policy.Priority || p.Priority == old.policy.Priority && decision != old.decision && (decision == policyevaluator.Deny || s.required.Any) {
 			s.decisions[access] = accessDecision{decision, p}
 		}
-		if decision == shortCircuit {
+		if s.required.Any && (r.IgnoreDescendantDeny() && decision == policyevaluator.Allow || !r.IgnoreDescendantDeny() && decision == policyevaluator.Deny) {
 			break
 		}
 	}
-	for _, access := range s.accesses {
-		if d := s.decisions[access]; d.decision == shortCircuit {
-			return d, nil
-		}
+	origin, allowed, decided := s.required.CompositeResult(func(key string) (bool, bool) {
+		d, ok := s.decisions[key]
+		return d.decision == policyevaluator.Allow, ok
+	})
+	if !decided {
+		return accessDecision{}, nil
 	}
-	if len(s.decisions) != 0 && len(s.decisions) == len(s.accesses) {
-		return s.decisions[s.accesses[0]], nil
+	if origin == "" && allowed {
+		return accessDecision{decision: policyevaluator.Allow}, nil
 	}
-	return accessDecision{}, nil
+	return s.decisions[origin], nil
 }

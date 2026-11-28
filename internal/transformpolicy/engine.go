@@ -112,7 +112,15 @@ func (e *Engine) EvaluateWithTags(r model.AccessRequest, policyType int, tags []
 	r.AccessTime = &model.AccessTime{Time: at}
 	r.Tags = tags
 	r.CurrentTag = nil
-	result, tagPriority, err := e.evaluateTags(&r, policyType, at)
+	access, err := r.RequestedAccess(e.schema.AccessTypes())
+	if err != nil {
+		return model.TransformResult{}, err
+	}
+	var composite *transformAccess
+	if len(access.Types) > 0 && (r.IsAny() || len(access.Types) > 1 || access.Types[0] != r.AccessType || len(access.Groups) > 0 || len(access.IgnoreUnlessDenied) > 0) {
+		composite = &transformAccess{requested: access, results: map[string]transformDecision{}}
+	}
+	result, tagPriority, err := e.evaluateTags(&r, policyType, at, composite)
 	if err != nil {
 		return model.TransformResult{}, err
 	}
@@ -140,7 +148,7 @@ func (e *Engine) EvaluateWithTags(r model.AccessRequest, policyType int, tags []
 		}
 		result.IsAudited = result.IsAudited || p.Audit
 		if !final {
-			got, err := e.matchItem(p, r)
+			got, err := composite.matchItem(p, r)
 			if err != nil {
 				return model.TransformResult{}, err
 			}
@@ -184,7 +192,7 @@ func NewWithTags(def model.ServiceDef, policies []model.Policy, userRoles, group
 	return e, nil
 }
 
-func (e *Engine) evaluateTags(r *model.AccessRequest, kind int, at time.Time) (model.TransformResult, int, error) {
+func (e *Engine) evaluateTags(r *model.AccessRequest, kind int, at time.Time, composite *transformAccess) (model.TransformResult, int, error) {
 	initial, priority := r.InitialResult()
 	result := model.TransformResult{AccessResult: initial}
 	if e.tagPolicies != nil && len(r.Tags) > 0 {
@@ -245,7 +253,7 @@ func (e *Engine) evaluateTags(r *model.AccessRequest, kind int, at time.Time) (m
 		if result.IsAccessDetermined {
 			continue
 		}
-		got, err := e.matchItem(p, tr)
+		got, err := composite.matchItem(p, tr)
 		if err != nil {
 			return model.TransformResult{}, 0, err
 		}
@@ -277,16 +285,47 @@ func tagMatchRank(match string) int {
 	}
 }
 
-func (e *Engine) matchItem(policy *policyevaluator.TransformPolicy, r model.AccessRequest) (*model.TransformResult, error) {
-	if !r.IsAny() {
+type transformDecision struct {
+	result   model.TransformResult
+	priority int
+}
+type transformAccess struct {
+	requested model.RequestedAccess
+	results   map[string]transformDecision
+}
+
+func (s *transformAccess) matchItem(policy *policyevaluator.TransformPolicy, r model.AccessRequest) (*model.TransformResult, error) {
+	if s == nil {
 		return policy.MatchItem(r)
 	}
-	for _, access := range e.schema.AccessTypes() {
+	if len(s.requested.IgnoreUnlessDenied) > 0 && !policy.HasMatchableTransformItem(r, s.requested.Types) {
+		return nil, nil
+	}
+	outerType := r.AccessType
+	r.ScriptAccessType = &outerType
+	for _, access := range s.requested.Types {
 		r.AccessType = access
 		got, err := policy.MatchItem(r)
-		if err != nil || got != nil {
-			return got, err
+		if err != nil {
+			return nil, err
+		}
+		if got == nil {
+			continue
+		}
+		if old, ok := s.results[access]; !ok || policy.Priority > old.priority {
+			s.results[access] = transformDecision{*got, policy.Priority}
+		}
+		if s.requested.Any && r.IgnoreDescendantDeny() {
+			break
 		}
 	}
-	return nil, nil
+	origin, allowed, decided := s.requested.CompositeResult(func(name string) (bool, bool) { _, ok := s.results[name]; return ok, ok })
+	if !decided || !allowed {
+		return nil, nil
+	}
+	if origin == "" {
+		return &model.TransformResult{AccessResult: model.AccessResult{IsAllowed: true, PolicyID: -1}}, nil
+	}
+	result := s.results[origin].result
+	return &result, nil
 }

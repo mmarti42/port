@@ -3,7 +3,6 @@ package authz
 import (
 	"time"
 
-	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/policystore"
 	"github.com/mmarti42/port/internal/resourceacl"
 )
@@ -41,8 +40,7 @@ func GetResourcePermissions(v policystore.View, service string, input ResourcePe
 	if ctx.AccessTime > 0 {
 		at = time.UnixMilli(ctx.AccessTime)
 	}
-	req := model.AccessRequest{FromResourceTemplate: true, Resource: resource, AccessTime: &model.AccessTime{Time: at}, ClientIPAddress: ctx.ClientIPAddress, ForwardedIPAddresses: ctx.ForwardedIPAddresses, Context: ctx.AdditionalInfo}
-	acls, err := v.GetResourceACLs(req)
+	acls, err := v.GetResourceACLs(ctx.request(resource, at))
 	if err != nil {
 		return ResourcePermissions{}, err
 	}

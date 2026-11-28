@@ -74,6 +74,8 @@ public final class Oracle {
     }
 
     public static void main(String[] args) throws IOException {
+        runSuite(TestPolicyEngineForDeltas.class, "testPolicyEngine_hdfs_incremental_delete");
+        DeltaOracle.capture();
         for (String method : List.of("testPolicyEngine_PolicyPriority", "testPolicyEngine_with_roles",
                 "testPolicyEngin_policyWithAdditionalResources", "testPolicyEngine_hiveMasking",
                 "testPolicyEngine_hiveMaskingWithReqExpressions", "testPolicyEngine_resourceWithReqExpressions",
@@ -82,13 +84,17 @@ public final class Oracle {
                 "testPolicyEngine_superUserGroups", "testPolicyEngine_superUserAccess",
                 "testPolicyEngine_descendant_tags", "testPolicyEngine_descendantTagsDeny", "testPolicyEngine_hiveTagMasking",
                 "testResourceHierarchyTags", "testPolicyEngine_hive_with_partial_resource_policies",
-                "testPolicyEngine_with_owner", "testPolicyEngine_temporary","testPolicyEngine_hive")) {
+                "testPolicyEngine_with_owner", "testPolicyEngine_temporary", "testPolicyEngine_hive",
+                "testMultipleAccessAuthorization", "testPolicyEngin_markerAccessTypes")) {
             runSuite(TestPolicyEngine.class, method);
             runSuite(ObservedPolicyEngineTest.class, method);
         }
         runSuite(ObservedPolicyEngineTest.class, "testGreenplumAccess");
         runSuite(ObservedPolicyEngineTest.class, "testGreenplumConditions");
         runSuite(ObservedPolicyEngineTest.class, "testGreenplumMatchers");
+        runSuite(ObservedPolicyEngineTest.class, "testGreenplumComposite");
+        runSuite(CompositeInitializationOracle.class, "initializedCompositeDecision");
+        runSuite(ObservedPolicyEngineTest.class, "testGreenplumPrograms");
         runSuite(org.apache.ranger.plugin.contextenricher.TestTagEnricher.class, "testTagEnricher_hive");
         runSuite(org.apache.ranger.plugin.contextenricher.TestTagEnricher.class, "testRangerTagsForEvalSort");
         runSuite(TagsOracle.class, "observeApacheTagMatches");
@@ -97,6 +103,7 @@ public final class Oracle {
         runSuite(TagsOracle.class, "greenplumZones");
         runSuite(GeneratedCorpus.class, "greenplumCorpus");
         runSuite(RequestScriptOracle.class, "requestScriptValues");
+        runSuite(RequestProcessorOracle.class, "preprocessingAndRegex");
         runSuite(org.apache.ranger.authz.embedded.PermissionsOracle.class, "resourcePermissions");
         runSuite(org.apache.ranger.authz.embedded.AuthorizationOracle.class, "releaseEmbeddedTests");
         runSuite(org.apache.ranger.authz.embedded.AuthorizationOracle.class, "authorizationResponses");

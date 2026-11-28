@@ -70,17 +70,25 @@ public final class AuthorizationOracle {
                     if (apache && !test.has("request")) continue;
                     ObjectNode request = (ObjectNode)(apache ? test.get("request") : test.deepCopy());
                     if (!request.has("context")) request.putObject("context").put("serviceName",service).put("accessTime",1738368000000L);
-                    JsonNode result;
-                    if (request.has("accesses")) {
-                        result = mapper.valueToTree(authorizer.authorize(mapper.treeToValue(request,RangerMultiAuthzRequest.class)));
-                    } else {
-                        var actual = authorizer.authorize(mapper.treeToValue(request,RangerAuthzRequest.class));
-                        if (apache) assertEquals(request.get("requestId").asText(),mapper.treeToValue(test.get("result"),RangerAuthzResult.class),actual);
-                        result = mapper.valueToTree(actual);
-                    }
                     ObjectNode row = rows.addObject().put("snapshot",path);
                     row.set("request",request);
-                    row.set("result",result);
+                    JsonNode expectedError = suite.path("expectedErrors").get(request.path("requestId").asText());
+                    try {
+                        JsonNode result;
+                        if (request.has("accesses")) {
+                            result = mapper.valueToTree(authorizer.authorize(mapper.treeToValue(request,RangerMultiAuthzRequest.class)));
+                        } else {
+                            var actual = authorizer.authorize(mapper.treeToValue(request,RangerAuthzRequest.class));
+                            if (apache) assertEquals(request.get("requestId").asText(),mapper.treeToValue(test.get("result"),RangerAuthzResult.class),actual);
+                            result = mapper.valueToTree(actual);
+                        }
+                        if (expectedError != null) throw new AssertionError("expected authorization error: " + request);
+                        row.set("result",result);
+                    } catch (org.apache.ranger.authz.api.RangerAuthzException e) {
+                        if (expectedError == null) throw e;
+                        assertEquals(request.toString(), expectedError.asText(), e.getErrorCode().getCode());
+                        row.put("error", e.getMessage());
+                    }
                 }
             } finally {
                 authorizer.close();

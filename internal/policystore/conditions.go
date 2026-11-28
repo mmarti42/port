@@ -63,35 +63,25 @@ func validateResourceExpressions(resources map[string]model.PolicyResource, def 
 }
 
 func validateProgram(source string, haveRoles, condition bool) error {
-	check := scriptCheck{haveRoles: haveRoles}
+	check := scriptCheck{haveRoles: haveRoles, scope: newScriptScope(nil)}
 	program, err := parser.ParseFile(nil, "", policyevaluator.PrepareScript(source), 0, parser.WithDisableSourceMaps)
 	if err != nil {
 		return err
 	}
-	for _, statement := range program.Body {
-		if _, ok := statement.(*ast.EmptyStatement); ok {
-			continue
-		}
-		expr, ok := statement.(*ast.ExpressionStatement)
-		if !ok {
-			return fmt.Errorf("unsupported statement %T", statement)
-		}
-		kind, err := check.expression(expr.Expression)
-		if err != nil {
-			return err
-		}
-		if condition && kind != boolean && kind != void {
-			return errors.New("expected a boolean expression or ctx.setResult")
-		}
-		if !condition && kind != boolean && kind != text && kind != hostText && kind != number {
-			return errors.New("expected a scalar request expression")
-		}
+	kind, err := check.statements(program.Body)
+	if err != nil {
+		return err
+	}
+	// A condition with a non-boolean completion uses ctx.getResult().
+	if !condition && !(portableScalar(kind) || kind == hostText) {
+		return errors.New("expected a scalar request expression")
 	}
 	return nil
 }
 
 type scriptCheck struct {
 	haveRoles bool
+	scope     *scriptScope
 }
 
 type valueKind int
@@ -116,6 +106,9 @@ const (
 	javaSet
 	javaDate
 	javaTag
+	scalar
+	localFunction
+	scalarList
 )
 
 func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
@@ -127,13 +120,24 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 	case *ast.NullLiteral:
 		return null, nil
 	case *ast.ArrayLiteral:
+		kind := textList
 		for _, item := range node.Value {
-			if err := c.expect(item, text); err != nil {
+			itemKind, err := c.expression(item)
+			if err != nil {
 				return void, err
 			}
+			if !portableScalar(itemKind) {
+				return void, errors.New("expected scalar array element")
+			}
+			if itemKind != text {
+				kind = scalarList
+			}
 		}
-		return textList, nil
+		return kind, nil
 	case *ast.Identifier:
+		if kind, ok := c.scope.lookup(node.Name.String()); ok {
+			return kind, nil
+		}
 		switch node.Name.String() {
 		case "tag":
 			return javaTag, nil
@@ -169,10 +173,18 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 			}
 			return c.property(node.Left, literal.Value.String())
 		}
-		if _, ok := node.Member.(*ast.NumberLiteral); ok {
-			return text, c.expect(node.Left, textList)
+		left, err := c.expression(node.Left)
+		if err != nil {
+			return void, err
 		}
-		return void, errors.New("expected a literal attribute name or array index")
+		if left != textList && left != scalarList && left != text {
+			return void, errors.New("expected a literal attribute name or array index")
+		}
+		result := text
+		if left == scalarList {
+			result = scalar
+		}
+		return result, c.expect(node.Member, number)
 	case *ast.StringLiteral:
 		return text, nil
 	case *ast.CallExpression:
@@ -180,7 +192,13 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 	case *ast.UnaryExpression:
 		switch node.Operator {
 		case token.NOT:
-			return boolean, c.expect(node.Operand, boolean)
+			_, err := c.expression(node.Operand)
+			return boolean, err
+		case token.INCREMENT, token.DECREMENT:
+			if _, err := c.localTarget(node.Operand); err != nil {
+				return void, err
+			}
+			return number, c.expect(node.Operand, number)
 		case token.MINUS, token.PLUS:
 			return number, c.expect(node.Operand, number)
 		case token.TYPEOF:
@@ -191,10 +209,7 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 	case *ast.BinaryExpression:
 		switch node.Operator {
 		case token.LOGICAL_AND, token.LOGICAL_OR:
-			if err := c.expect(node.Left, boolean); err != nil {
-				return void, err
-			}
-			return boolean, c.expect(node.Right, boolean)
+			return c.alternatives(node.Left, node.Right)
 		case token.EQUAL, token.NOT_EQUAL, token.STRICT_EQUAL, token.STRICT_NOT_EQUAL:
 			left, err := c.expression(node.Left)
 			if err != nil {
@@ -222,19 +237,63 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 				if err != nil {
 					return void, err
 				}
-				if k != text && k != number {
+				if k != text && k != number && k != scalar {
 					return void, errors.New("expected a numeric or text operand")
 				}
 			}
 			return boolean, nil
 		case token.PLUS:
-			if err := c.expect(node.Left, text); err != nil {
+			l, err := c.expression(node.Left)
+			if err != nil {
 				return void, err
 			}
-			return text, c.expect(node.Right, text)
+			r, err := c.expression(node.Right)
+			if err != nil {
+				return void, err
+			}
+			if l == text || r == text {
+				return text, nil
+			}
+			if l == number && r == number {
+				return number, nil
+			}
+			if portableScalar(l) && portableScalar(r) {
+				return scalar, nil
+			}
+			return void, errors.New("expected scalar operands to +")
+		case token.MINUS, token.MULTIPLY, token.SLASH, token.REMAINDER:
+			if err := c.expect(node.Left, number); err != nil {
+				return void, err
+			}
+			return number, c.expect(node.Right, number)
 		default:
 			return void, fmt.Errorf("unsupported binary operator %s", node.Operator)
 		}
+	case *ast.AssignExpression:
+		return c.assignment(node)
+	case *ast.ConditionalExpression:
+		if _, err := c.expression(node.Test); err != nil {
+			return void, err
+		}
+		return c.alternatives(node.Consequent, node.Alternate)
+	case *ast.SequenceExpression:
+		return c.expressions(node.Sequence)
+	case *ast.TemplateLiteral:
+		if node.Tag != nil {
+			return void, errors.New("tagged templates are unsupported")
+		}
+		_, err := c.expressions(node.Expressions)
+		return text, err
+	case *ast.FunctionLiteral:
+		if node.Async || node.Generator {
+			return void, errors.New("expected synchronous function")
+		}
+		return localFunction, c.function(node.ParameterList, node.Body, node.Name)
+	case *ast.ArrowFunctionLiteral:
+		if node.Async {
+			return void, errors.New("expected synchronous function")
+		}
+		return localFunction, c.function(node.ParameterList, node.Body, nil)
 	default:
 		return void, fmt.Errorf("unsupported expression %T", expr)
 	}
@@ -303,7 +362,7 @@ func (c scriptCheck) property(left ast.Expression, key string) (valueKind, error
 		case "mVal":
 			return multiValueMap, nil
 		}
-	case textList, text:
+	case textList, scalarList, text, scalar:
 		if key == "length" {
 			return number, nil
 		}
@@ -316,7 +375,7 @@ func (c scriptCheck) expect(expr ast.Expression, want valueKind) error {
 	if err != nil {
 		return err
 	}
-	if got != want && !(want == text && got == hostText) {
+	if got != want && !(got == scalar && portableScalar(want)) && !(want == text && got == hostText) {
 		return errors.New("unsupported operand or argument type")
 	}
 	return nil
@@ -325,6 +384,29 @@ func (c scriptCheck) expect(expr ast.Expression, want valueKind) error {
 func (c scriptCheck) call(call *ast.CallExpression) (valueKind, error) {
 	args := call.ArgumentList
 	if f, ok := call.Callee.(*ast.Identifier); ok {
+		if kind, ok := c.scope.lookup(f.Name.String()); ok {
+			if kind != localFunction {
+				return void, fmt.Errorf("%s is not a locally declared function", f.Name.String())
+			}
+			for _, a := range args {
+				k, err := c.expression(a)
+				if err != nil {
+					return void, err
+				}
+				if !portableScalar(k) {
+					return void, errors.New("local function expects portable scalar arguments")
+				}
+			}
+			return scalar, nil
+		}
+		if len(args) == 1 {
+			for name, kind := range map[string]valueKind{"String": text, "Number": number, "Boolean": boolean} {
+				if f.Name.String() == name {
+					_, err := c.expression(args[0])
+					return kind, err
+				}
+			}
+		}
 		if f.Name.String() == "J" && len(args) == 1 {
 			_, err := c.expression(args[0])
 			return text, err
@@ -363,18 +445,40 @@ func (c scriptCheck) call(call *ast.CallExpression) (valueKind, error) {
 	if kind == javaMap || kind == javaList || kind == javaTagsList || kind == javaSet || kind == javaDate || kind == javaTag {
 		return c.javaCall(kind, method, args)
 	}
+	if kind == text || kind == scalar {
+		switch method {
+		case "toLowerCase", "toUpperCase", "trim":
+			if len(args) == 0 {
+				return text, nil
+			}
+		case "startsWith", "endsWith":
+			if len(args) == 1 {
+				return boolean, c.expect(args[0], text)
+			}
+		}
+	}
 	if len(args) == 1 {
 		arg, err := c.expression(args[0])
 		if err != nil {
 			return void, err
 		}
 		switch method {
+		case "some", "every", "filter", "map":
+			if (kind == textList || kind == scalarList) && arg == localFunction {
+				if method == "filter" {
+					return kind, nil
+				}
+				if method == "map" {
+					return scalarList, nil
+				}
+				return boolean, nil
+			}
 		case "includes":
-			if kind == textList || kind == text {
+			if kind == textList || kind == text || kind == scalarList || kind == scalar {
 				return boolean, nil
 			}
 		case "indexOf":
-			if kind == textList || kind == text {
+			if kind == textList || kind == text || kind == scalarList || kind == scalar {
 				return number, nil
 			}
 		case "intersects":
@@ -532,7 +636,7 @@ func (c scriptCheck) hostCall(method string, args []ast.Expression) (valueKind, 
 		if err != nil {
 			return void, err
 		}
-		if k != text && k != hostText && k != null {
+		if k != text && k != hostText && k != null && k != scalar {
 			return void, fmt.Errorf("expected a string or null argument to ctx.%s", method)
 		}
 	}

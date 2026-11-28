@@ -143,17 +143,24 @@ func nullable[T any](version *T) any {
 }
 
 func compareFixture(path string, oracle map[key]observation, w io.Writer) (int, int, error) {
+	if filepath.Base(path) == "test_policyengine_hdfs_incremental_delete.json" {
+		return comparePolicyDeltas(path, oracle, w)
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return 0, 0, err
 	}
 	var javaOnly map[int]string
-	if filepath.Base(path) == "test_policyengine_hive.json" {
-		// The embedded resource-name API accepts one qualified string.
-		// Apache's low-level fixture also exercises a Java collection and
-		// a map with an impossible gap in the resource-name hierarchy.
-		// The original Java JUnit still executes both requests unchanged.
-		javaOnly = map[int]string{3: "collection-valued URI resource", 42: "column without a table"}
+	base := filepath.Base(path)
+	// Embedded resource names and individual subResources are strings.
+	// Both original Java JUnit methods also test a collection as one URI value.
+	switch base {
+	case "test_policyengine_hive.json":
+		javaOnly = map[int]string{3: "collection-valued URI resource"}
+	case "test_policyengine_marker_access_types.json":
+		javaOnly = map[int]string{0: "collection-valued URI resource"}
+	}
+	if len(javaOnly) > 0 {
 		var raw map[string]json.RawMessage
 		if err := json.Unmarshal(data, &raw); err != nil {
 			return 0, 0, err
@@ -188,7 +195,33 @@ func compareFixture(path string, oracle map[key]observation, w io.Writer) (int, 
 	if err := loadApacheTagFile(&input, filepath.Dir(path)); err != nil {
 		return 0, 0, err
 	}
-	switch filepath.Base(path) {
+	switch base {
+	case "test_policyengine_hive.json":
+		// A subResource may append a column directly to a database. Use
+		// the same evaluation path that Authorize takes for that resource.
+		input.Tests[42].Request.FromResourceTemplate = true
+	case "test_policyengine_marker_access_types.json":
+		input.Tests[40].Request.FromResourceTemplate = true
+	case "test_policyengine_hdfs_multiple_accesses.json":
+		// No client address or geographical condition in this fixture;
+		// the file-backed enricher has no value to attach to any request.
+		input.ServiceDef.ContextEnrichers = nil
+		for _, test := range input.Tests {
+			// Apache's RangerAccessRequestDeserializer explicitly restores
+			// Set<Set<String>> for this native API before evaluating the case.
+			ctx := test.Request.Context
+			if groups := ctx["ALLACCESSTYPEGROUPS"]; groups != nil {
+				raw, err := json.Marshal(groups)
+				if err != nil {
+					return 0, 0, err
+				}
+				var set [][]string
+				if err := json.Unmarshal(raw, &set); err != nil {
+					return 0, 0, err
+				}
+				ctx["ALLACCESSTYPEGROUPS"] = set
+			}
+		}
 	case "test_policyengine_hive_default_policies.json":
 		// This fixture advertises two Hive SQL planning evaluators, though
 		// none of its policies reference them. Unknown used conditions still
@@ -297,9 +330,11 @@ func main() {
 	authzFixture := flag.String("authz-fixture", "", "manifest of single and multi embedded authorization requests")
 	authzOracle := flag.String("authz-oracle", "/results/java-authz.json", "embedded authorization responses from Ranger")
 	flag.Parse()
-	if err := run(*oraclePath, flag.Args(), os.Stdout); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+	if flag.NArg() != 0 || (*tagFixture == "" && *aclFixture == "" && *authzFixture == "") {
+		if err := run(*oraclePath, flag.Args(), os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 	}
 	if *tagFixture != "" {
 		if err := compareTagMatches(*tagFixture, *tagOracle, os.Stdout); err != nil {

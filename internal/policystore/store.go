@@ -18,6 +18,7 @@ import (
 	"github.com/mmarti42/port/internal/auditfilter"
 	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/policyevaluator"
+	"github.com/mmarti42/port/internal/requestprocessor"
 	"github.com/mmarti42/port/internal/resourceacl"
 	"github.com/mmarti42/port/internal/snapshot"
 	"github.com/mmarti42/port/internal/tagenricher"
@@ -34,6 +35,7 @@ type Store struct {
 }
 
 type generation struct {
+	processor         *requestprocessor.Processor
 	resourceTemplates map[string][]string
 	rawTags           []byte
 	superPrincipals   model.SuperPrincipals
@@ -56,15 +58,19 @@ func New(serviceName string) (*Store, error) {
 	return NewWithOptions(serviceName, Options{})
 }
 
-// Options correspond to the plugin flags .use.rangerGroups and .use.only.rangerGroups.
+// Options correspond to local Ranger plugin configuration, including request
+// preprocessing, trusted identities, audit and cache behavior.
 type Options struct {
-	FallbackSupported                                        bool
-	SuperUsers, SuperGroups                                  []string
-	Audit                                                    audit.Sink
-	AuditAppType                                             string
-	AuditExcludeUsers, AuditExcludeGroups, AuditExcludeRoles []string
-	UseRangerGroups, UseOnlyRangerGroups                     bool
-	CacheFile                                                string
+	NameTransformation, ConvertEmailToUsername, UseForwardedIPAddress bool
+	TrustedProxyAddresses                                             []string
+	ClusterName, ClusterType                                          string
+	FallbackSupported                                                 bool
+	SuperUsers, SuperGroups                                           []string
+	Audit                                                             audit.Sink
+	AuditAppType                                                      string
+	AuditExcludeUsers, AuditExcludeGroups, AuditExcludeRoles          []string
+	UseRangerGroups, UseOnlyRangerGroups                              bool
+	CacheFile                                                         string
 }
 
 func NewWithOptions(serviceName string, options Options) (*Store, error) {
@@ -72,6 +78,7 @@ func NewWithOptions(serviceName string, options Options) (*Store, error) {
 		return nil, errors.New("expected a Greenplum service name")
 	}
 	options.AuditExcludeUsers = slices.Clone(options.AuditExcludeUsers)
+	options.TrustedProxyAddresses = slices.Clone(options.TrustedProxyAddresses)
 	options.SuperUsers = slices.Clone(options.SuperUsers)
 	options.SuperGroups = slices.Clone(options.SuperGroups)
 	options.AuditExcludeGroups = slices.Clone(options.AuditExcludeGroups)
@@ -238,9 +245,6 @@ func (s *Store) installLocked(input Documents, restoring bool) error {
 		if tagRepo.ServiceDef.Name != "tag" {
 			return fmt.Errorf("tagPolicies has unsupported service type %q", tagRepo.ServiceDef.Name)
 		}
-		if err := validateServiceConfig(tagRepo.ServiceConfig); err != nil {
-			return err
-		}
 		next.tagAudit, err = compileAuditFilters(tagRepo.ServiceDef.ServiceDef, tagRepo.ServiceConfig, next.roles != nil)
 		if err != nil {
 			return err
@@ -257,6 +261,22 @@ func (s *Store) installLocked(input Documents, restoring bool) error {
 	}
 	if next.tagSource == nil && (needsTags || next.tagAudit.HasFilters()) {
 		return errors.New("a full ServiceTags snapshot is required for tagPolicies on initial load")
+	}
+	environment := requestprocessor.Environment{UserStore: next.userSource, Zones: next.zones.matcher}
+	if next.roles != nil {
+		environment.Roles = next.roles
+	}
+	if next.enricher != nil {
+		environment.Enricher = next.enricher
+	}
+	next.processor, err = requestprocessor.New(requestprocessor.Options{
+		NameTransformation: s.options.NameTransformation, ConvertEmailToUsername: s.options.ConvertEmailToUsername,
+		UseRangerGroups: s.options.UseRangerGroups, UseOnlyRangerGroups: s.options.UseOnlyRangerGroups,
+		UseForwardedIPAddress: s.options.UseForwardedIPAddress, TrustedProxyAddresses: s.options.TrustedProxyAddresses,
+		ClusterName: s.options.ClusterName, ClusterType: s.options.ClusterType,
+	}, doc.ServiceConfig, environment)
+	if err != nil {
+		return fmt.Errorf("serviceConfig request processor: %w", err)
 	}
 	next.resourceTemplates = buildResourceTemplates(def)
 	if s.options.CacheFile != "" {
@@ -320,28 +340,8 @@ func (s *Store) validateSnapshot(doc *snapshot.ServicePolicies) error {
 	case doc.AuditMode != nil && *doc.AuditMode != snapshot.AuditDefault && *doc.AuditMode != "audit-all" && *doc.AuditMode != "audit-none":
 		return fmt.Errorf("unsupported auditMode %q", *doc.AuditMode)
 	}
-	return validateServiceConfig(doc.ServiceConfig)
-}
-
-// ServiceREST uses download.auth.users on the server. RangerAuthContext
-// forwards the other keys below to the request processor. With case conversion
-// disabled and no replacement patterns, the standard RegEx mapper is identity.
-func validateServiceConfig(config map[string]*string) error {
-	for key, value := range config {
-		switch key {
-		case "policy.download.auth.users", "ranger.plugins.conf.mapping.regex.separator", auditfilter.ConfigKey, audit.ExcludeUsers, audit.ExcludeGroups, audit.ExcludeRoles, model.SuperUsersConfig, model.SuperGroupsConfig:
-			continue
-		case "ranger.plugins.conf.ldap.username.caseconversion", "ranger.plugins.conf.ldap.groupname.caseconversion":
-			if value == nil || *value == "none" {
-				continue
-			}
-		case "ranger.plugins.conf.mapping.username.handler", "ranger.plugins.conf.mapping.groupname.handler":
-			if value == nil || *value == "org.apache.ranger.ugsyncutil.transform.RegEx" {
-				continue
-			}
-		}
-		return fmt.Errorf("unsupported serviceConfig setting %q", key)
-	}
+	// ServicePolicies also contains Admin-side settings. Each runtime consumer
+	// validates the properties it reads during generation construction.
 	return nil
 }
 
@@ -352,14 +352,13 @@ func validatePolicy(p snapshot.Policy, haveRoles bool, service string, def model
 	if p.ServiceType != nil && *p.ServiceType != def.Name {
 		return fmt.Errorf("unsupported policy serviceType %q", *p.ServiceType)
 	}
-	var extra struct {
-		Options map[string]json.RawMessage `json:"options"`
-	}
-	if err := json.Unmarshal(p.OriginalJSON(), &extra); err != nil {
-		return err
-	}
-	if len(extra.Options) != 0 {
-		return errors.New("unsupported policy options")
+	// RangerPolicy.options is retained as JSON metadata. The release ACCESS,
+	// DATAMASK and ROWFILTER evaluators do not read this map.
+	if raw := p.Field("options"); raw != nil {
+		var metadata map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &metadata); err != nil {
+			return fmt.Errorf("policy options: %w", err)
+		}
 	}
 	if p.PolicyType != model.DataMask && len(p.DataMaskPolicyItems) > 0 {
 		return errors.New("data masks on a non-DATAMASK policy")
@@ -553,33 +552,19 @@ func (v View) prepare(req model.AccessRequest) (model.AccessRequest, error) {
 	if len(req.UserRoles) != 0 {
 		return req, errors.New("userRoles are determined by the installed Ranger roles snapshot")
 	}
-	req.UserStore = state.userSource
-	if state.options.UseRangerGroups && state.userSource != nil {
-		groups := state.userSource.UserGroupMapping[req.User]
-		if state.options.UseOnlyRangerGroups {
-			req.UserGroups = slices.Clone(groups)
-		} else if len(groups) > 0 {
-			combined := append(slices.Clone(req.UserGroups), groups...)
-			slices.Sort(combined)
-			req.UserGroups = slices.Compact(combined)
-		}
-	}
-	req.SuperUser = state.superPrincipals.Contains(req.User, req.UserGroups)
-	req.FallbackSupported = state.options.FallbackSupported
 	if len(v.delegatedRoles) > 0 {
 		req.UserRoles = v.delegatedRoles
-	} else if state.roles != nil {
-		req.UserRoles = state.roles.RolesForUserAndGroups(req.User, req.UserGroups)
 	}
 	if req.AccessTime == nil {
 		req.AccessTime = &model.AccessTime{Time: time.Now()}
 	}
-	req.Tags, req.CurrentTag = nil, nil
-	var err error
-	if state.enricher != nil {
-		req.Tags, err = state.enricher.Enrich(req)
+	processed, err := state.processor.PreProcess(req)
+	if err != nil {
+		return model.AccessRequest{}, err
 	}
-	return req, err
+	processed.SuperUser = state.superPrincipals.Contains(processed.User, processed.UserGroups)
+	processed.FallbackSupported = state.options.FallbackSupported
+	return processed, nil
 }
 
 func (state *generation) initialAudit(req model.AccessRequest, result model.AccessResult) model.AccessResult {

@@ -45,10 +45,10 @@ func (v View) Resource(name string) (model.AccessResource, error) {
 	kind, value, ok := strings.Cut(name, ":")
 	path, known := v.state.resourceTemplates[kind]
 	if !known {
-		return model.AccessResource{}, fmt.Errorf("%s: resource type not found", kind)
+		return model.AccessResource{}, fmt.Errorf("AUTHZ-400-00-009: %s: resource type not found", kind)
 	}
 	if !ok || strings.TrimSpace(value) == "" {
-		return model.AccessResource{}, errors.New("invalid resource - empty")
+		return model.AccessResource{}, errors.New("AUTHZ-400-00-016: invalid resource - empty")
 	}
 	elements := make(map[string]string, len(path))
 	var part strings.Builder
@@ -69,7 +69,7 @@ func (v View) Resource(name string) (model.AccessResource, error) {
 		escaped = false
 	}
 	if n != len(path)-1 {
-		return model.AccessResource{}, fmt.Errorf("invalid resource %q - does not match template %q", value, strings.Join(path, "/"))
+		return model.AccessResource{}, fmt.Errorf("AUTHZ-400-00-017: invalid resource \"%s\" - does not match template \"%s\"", value, strings.Join(path, "/"))
 	}
 	elements[path[n]] = part.String()
 	return model.AccessResource{Elements: elements}, nil

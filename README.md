@@ -49,6 +49,32 @@ docker compose --profile pdp run --rm pdp-client
 
 Для входа с Bearer JWT укажите доверенный ключ через `-jwt-public-key` или адрес набора ключей через `-jwt-jwks`. Флаг `-jwt-audiences` задаёт допустимые аудитории, а `-authn` задаёт порядок методов, например `-authn jwt,kerberos`. Имя пользователя PDP берёт из `sub` подписанного токена.
 
+Флаг `-convert-email-to-user` включает обработку имени из email: сначала точный поиск `_emailAddress` в Ranger user store, затем, если соответствия нет, часть перед первым `@`. Например, этот запуск сопоставляет `alice@example.org` с `alice` из тестового снимка и заполняет поля кластера:
+
+```sh
+docker compose --profile pdp run --rm pdp -service gpdb_dev \
+  -policies /data/greenplum/greenplum_access.json \
+  -userstore /data/apache/requestprocessor/userstore.json \
+  -convert-email-to-user -cluster-name dev -cluster-type on-prem
+```
+
+Запрос с `user.name: "alice@example.org"`, заголовком `X-Remote-User: alice@example.org` и правом `select` на `table:analytics/public/orders` получает `ALLOW`. Флаги `-use-ranger-groups` и `-use-only-ranger-groups` соответственно дополняют или заменяют входные группы после преобразования имени.
+
+Для контекста с forwarded IP второй пример включает штатное правило Ranger — первый адрес из массива при отсутствии `clientIpAddress`:
+
+```sh
+docker compose --profile pdp run --rm pdp -service gpdb_dev \
+  -policies /data/greenplum/greenplum_access.json -use-forwarded-ip
+```
+
+```json
+{"user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","forwardedIpAddresses":["203.0.113.7","192.0.2.10"]}}
+```
+
+Здесь IP запроса для условий и аудита — `203.0.113.7`. Приложение, отправляющее JSON, формирует цепочку адресов. Явно заданный `clientIpAddress`, включая пустую строку, сохраняется. `-forwarded-trusted-proxies` принимает точные строки IP, без CIDR, и сравнивает их с `AccessRequest.remoteIPAddress`; штатный embedded HTTP-контракт Ranger не передаёт это поле, поэтому непустой список в таком запросе отключает выбор forwarded IP. Независимый флаг `-trusted-proxy` управляет доверием к заголовку аутентификации HTTP и принимает CIDR.
+
+Флаг `-name-transformation` отдельно включает регистр и стандартный `RegEx` из `ServicePolicies.serviceConfig`. Поддерживаются ключи `ranger.plugins.conf.ldap.username.caseconversion` / `groupname.caseconversion` (`lower`, `upper`), `ranger.plugins.conf.mapping.username.handler` / `groupname.handler` со значением `org.apache.ranger.ugsyncutil.transform.RegEx`, `username.regex` / `groupname.regex` под тем же префиксом `ranger.plugins.conf.mapping` и `regex.separator`. Дополнительные правила имеют суффиксы `.1`, `.2` до первого пропуска. Задавайте separator явно, например `/` для `s/@EXAMPLE\\.ORG$//`: upstream не подставляет `/` при отсутствующем ключе. Порядок обработки: регистр → RegEx → email → Ranger groups → роли, зоны и теги. Пользовательская JSON-отметка `ISREQUESTPREPROCESSED` не пропускает этот этап.
+
 ## Обновление из Ranger Admin
 
 Для подключения к своему сервису укажите в аргументах контейнера
@@ -72,9 +98,11 @@ docker compose --profile pdp run --rm pdp-client
 docker compose --profile verification run --rm --build parity
 ```
 
-Команда собирает оба движка и запускает оригинальные JUnit-методы `testPolicyEngine_PolicyPriority`, `testPolicyEngine_with_roles` и `testPolicyEngin_policyWithAdditionalResources`. Копия того же класса записывает фактические решения Java, в том числе для запросов Greenplum из `testdata/greenplum/`. Библиотеки движка взяты из официального образа Apache Ranger 2.9.0. Для условий Java использует Rhino, Go — goja. Для запуска достаточно Docker с Compose.
+Команда собирает Go PDP и эталон Apache Ranger 2.9.0. Оригинальные JUnit-тесты выполняются с библиотеками из официального образа Apache. Дополнительный прогон записывает решения Java на общих входах Apache и Greenplum, включая каждую из 13 стадий теста инкрементального изменения политик. Для скриптовых условий Java использует Rhino, Go — goja. Для запуска достаточно Docker с Compose.
 
 Для каждого запроса сравниваются `isAccessDetermined`, `isAllowed`, `isAudited`, `policyId` и `policyVersion`, включая `null`. При расхождении команда выводит имя сценария, поле и оба значения и завершается с ошибкой. Обмен идёт через JSON внутри одноразового контейнера.
+
+Для составных прав важен момент инициализации политики. В повторных запусках теста с `IGNOREIFNOTDENIEDACCESSTYPES` параллельный обход запросов через Java `parallelStream()` давал и `ALLOW`, и `DENY` на одном снимке для одного пользователя. В Go элементы политики компилируются при установке снимка. Для воспроизводимого сравнения собственная серия `greenplum_composite.json` задаёт порядок запросов. Отдельный JUnit-тест на свежем Java-движке сначала проверяет назначенное право, затем дважды проверяет составной запрос другого пользователя. Оба раза ожидается `DENY`. Исходные наборы Apache по-прежнему исполняются параллельно.
 
 ## Навигация по исходным классам
 
@@ -88,8 +116,11 @@ docker compose --profile verification run --rm --build parity
 | `ServicePolicies` | `internal/snapshot.ServicePolicies` | Чтение полной выгрузки с метаданными, зональными и теговыми политиками |
 | `ServiceTags`, `RangerRoles`, `RangerUserStore` | одноимённые типы в `internal/model` | Теги, снимок ролей и атрибуты пользователей и групп |
 | `RangerRolesUtil`, `RangerAuthContext` | `internal/model.RoleIndex` | Эффективные роли пользователя с учётом групп, вложенных ролей и группы `public` |
+| `RangerDefaultRequestProcessor`, `RegEx` | `internal/requestprocessor` | Нормализация имён, email, групп, IP и полей кластера перед обогащением |
 | `RangerValidityScheduleValidator`, `RangerValidityScheduleEvaluator` | `internal/validityschedule` | Проверка календарных правил и применимости политики на момент запроса |
 | `RangerAdminRESTClient` | `internal/adminclient.Client` | Условная загрузка политик, ролей, тегов и пользователей по HTTP(S) |
+| `RangerPolicyDeltaUtil`, `RangerServiceTagsDeltaUtil` | `internal/snapshot.ApplyPolicyDelta`, `internal/snapshot.ApplyTagDelta` | Установка обновлений и восстановление полного снимка |
+| `RangerDefaultRequestProcessor` | `internal/requestprocessor.Processor` | Подготовка пользователя, групп, IP-адреса и контекста для оценки запроса |
 | `RangerTagEnricher`, `RangerTagForEval` | `internal/tagenricher.Enricher`, `internal/model.TagForEval` | Назначения, наследование и сроки применимости тегов ресурса |
 | `RangerAuditPolicyEvaluator` | `internal/auditfilter.Filters` | Правила аудита для ресурсного и тегового репозитория |
 | `RangerZoneResourceMatcher`, `RangerPolicyRepository` | `internal/securityzone`, `internal/policystore` | Выбор зоны и её ресурсных и теговых политик |
@@ -109,6 +140,8 @@ docker compose --profile verification run --rm --build parity
 
 Для интеграции с существующим расширением границей проекта служит запрос и ответ PDP. Как расширение собирает контекст и применяет решение внутри Greenplum, определяется его реализацией. Ранее созданный [стенд с экспериментальным адаптером](greenplum/README.md) хранится отдельно.
 
-Для 26 запросов к ACL компаратор сверяет как внутренний `RangerResourceACLs`, так и публичный ответ `/permissions`. Четыре запроса взяты из оригинального набора Apache `tests_resource_permissions.json`. Набор Greenplum дополняет их проверками ролей, `public`, исключений, приоритетов, тегов, зон и политик маскирования и фильтрации.
+Компаратор сверяет 27 ответов ACL, в том числе публичный `/permissions`. Четыре запроса взяты из оригинального набора Apache `tests_resource_permissions.json`. Набор Greenplum дополняет их проверками ролей, `public`, исключений, приоритетов, тегов, зон, подразумеваемых прав, масок и фильтров строк. Для `/authorize` и `/authorizeMulti` сравниваются также имена полей JSON, опущенные значения и текст ошибок проверки запроса.
 
 Офлайн-команда принимает `-type access|datamask|rowfilter`. Снимок атрибутов можно передать через `-userstore`. Флаги `-use-ranger-groups` и `-use-only-ranger-groups` управляют источником групп пользователя. При неподдерживаемой настройке или выражении установка завершается диагностикой. Покрытие остальных штатных условий, параметров и вариантов запроса отслеживается по матрице Greenplum 6.
+
+Для преобразования имён проверены 34 общих Java/Go сценария, включая группы, порядок правил, captures и proxy IP. Преобразование регистра использует Unicode root locale. Произвольные Java-классы mapper не загружаются; специфические флаги Java `d/u/U`, possessive quantifiers, пересечения классов и `java*` properties отклоняются. Regex имеет ограничение времени выполнения; неоднозначный email в user store отклоняется при включённом преобразовании. Ошибка группы при case conversion без group mapper воспроизводится как диагностическая ошибка (в Ranger 2.9 это null-mapper exception). [Исходник preprocessing](https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/main/java/org/apache/ranger/plugin/service/RangerDefaultRequestProcessor.java) · [Исходник RegEx](https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/ugsync-util/src/main/java/org/apache/ranger/ugsyncutil/transform/RegEx.java)

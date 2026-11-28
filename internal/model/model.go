@@ -158,6 +158,8 @@ type AccessRequest struct {
 	ContextResource         string           `json:"-"`
 	ResourceZones           []string         `json:"-"`
 	FromResourceTemplate    bool             `json:"-"`
+	ScriptAccessType        *string          `json:"-"`
+	Preprocessed            bool             `json:"-"`
 }
 
 // AccessTime accepts Ranger's TestPolicyEngine Gson timestamp and RFC3339.
@@ -178,9 +180,9 @@ func (r *AccessRequest) decodeJSON(data []byte, strict bool) error {
 	type wire AccessRequest
 	var decoded struct {
 		wire
-		Address *string `json:"clientIPAddress"`
-		Remote *string `json:"remoteIPAddress"`
-		Cluster *string `json:"clusterName"`
+		Address     *string `json:"clientIPAddress"`
+		Remote      *string `json:"remoteIPAddress"`
+		Cluster     *string `json:"clusterName"`
 		ClusterKind *string `json:"clusterType"`
 	}
 	d := json.NewDecoder(bytes.NewReader(data))
@@ -195,9 +197,18 @@ func (r *AccessRequest) decodeJSON(data []byte, strict bool) error {
 		r.ClientIPAddress = *decoded.Address
 		r.ClientIPSpecified = true
 	}
-	if decoded.Remote!=nil{r.RemoteIPAddress=*decoded.Remote;r.RemoteIPSpecified=true}
-	if decoded.Cluster!=nil{r.ClusterName=*decoded.Cluster;r.ClusterNameSpecified=true}
-	if decoded.ClusterKind!=nil{r.ClusterType=*decoded.ClusterKind;r.ClusterTypeSpecified=true}
+	if decoded.Remote != nil {
+		r.RemoteIPAddress = *decoded.Remote
+		r.RemoteIPSpecified = true
+	}
+	if decoded.Cluster != nil {
+		r.ClusterName = *decoded.Cluster
+		r.ClusterNameSpecified = true
+	}
+	if decoded.ClusterKind != nil {
+		r.ClusterType = *decoded.ClusterKind
+		r.ClusterTypeSpecified = true
+	}
 	return nil
 }
 

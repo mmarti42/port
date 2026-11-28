@@ -17,7 +17,8 @@ import (
 )
 
 type wireSuite struct {
-	FallbackSupported bool
+	ExpectedErrors                 map[string]string
+	FallbackSupported              bool
 	Snapshot, Tags, ApacheExpected string
 	AdditionalPolicies             []json.RawMessage
 	Cases                          []json.RawMessage
@@ -28,6 +29,7 @@ type wireRequest struct {
 	Accesses  json.RawMessage
 }
 type wireObservation struct {
+	Error    string
 	Snapshot string
 	Request  json.RawMessage
 	Result   json.RawMessage
@@ -49,7 +51,7 @@ func compareAuthorization(manifest, oracle string, out io.Writer) error {
 			return err
 		}
 		key := [2]string{row.Snapshot, req.RequestID}
-		if _, ok := byRequest[key]; ok || req.RequestID == "" || len(row.Result) == 0 {
+		if _, ok := byRequest[key]; ok || req.RequestID == "" || (len(row.Result) == 0) == (row.Error == "") {
 			return fmt.Errorf("invalid Java authorization observation %v", key)
 		}
 		byRequest[key] = row
@@ -96,6 +98,13 @@ func compareAuthorization(manifest, oracle string, out io.Writer) error {
 				if err = json.Unmarshal(row.Request, &request); err == nil {
 					got, err = authz.Authorize(store.View(), service, request)
 				}
+			}
+			if suite.ExpectedErrors[test.RequestID] != "" {
+				if row.Error == "" || err == nil || err.Error() != row.Error {
+					failures = append(failures, fmt.Errorf("%s: Java error %q, Go error %v", test.RequestID, row.Error, err))
+				}
+				count++
+				continue
 			}
 			if err != nil {
 				failures = append(failures, fmt.Errorf("%s: %w", test.RequestID, err))
@@ -213,7 +222,7 @@ func wireStore(root string, suite wireSuite) (*policystore.Store, string, error)
 			return nil, "", err
 		}
 	}
-	store, err := policystore.NewWithOptions(doc.ServiceName,policystore.Options{FallbackSupported:suite.FallbackSupported})
+	store, err := policystore.NewWithOptions(doc.ServiceName, policystore.Options{FallbackSupported: suite.FallbackSupported})
 	if err != nil {
 		return nil, "", err
 	}

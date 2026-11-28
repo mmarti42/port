@@ -1,0 +1,28 @@
+{
+  "serviceName": "gpdb_dot",
+  "policyVersion": 1,
+  "serviceDef": {
+    "id": 110,
+    "name": "greenplum",
+    "updateTime": "2025-02-01T00:00:00.000Z",
+    "options": {"rrnResourceSepChar": "."},
+    "resources": [
+      {"itemId": 1, "name": "database", "type": "string", "level": 10, "isValidLeaf": true},
+      {"itemId": 2, "name": "schema", "type": "string", "level": 20, "parent": "database", "isValidLeaf": false},
+      {"itemId": 3, "name": "table", "type": "string", "level": 30, "parent": "schema", "isValidLeaf": true}
+    ],
+    "accessTypes": [{"itemId": 1, "name": "select"}]
+  },
+  "policies": [
+    {
+      "id": 1201, "version": 1, "name": "Read analytics",
+      "resources": {"database": {"values": ["analytics"]}},
+      "policyItems": [{"users": ["reader"], "accesses": [{"type": "select", "isAllowed": true}]}]
+    },
+    {
+      "id": 1202, "version": 2, "name": "Read orders",
+      "resources": {"database": {"values": ["analytics"]}, "schema": {"values": ["public"]}, "table": {"values": ["orders"]}},
+      "policyItems": [{"users": ["reader"], "accesses": [{"type": "select", "isAllowed": true}]}]
+    }
+  ]
+}

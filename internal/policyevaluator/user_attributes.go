@@ -101,6 +101,18 @@ func userAttributeBindings(ctx *scriptContext, r model.AccessRequest, needsJSON 
 		"forwardedAddresses": append([]string{}, r.ForwardedIPAddresses...), "remoteIPAddress": optional(r.RemoteIPAddress),
 		"requestData": optional(r.RequestData), "resource": resource, "resourceMatchingScope": scope, "user": r.User,
 		"userGroups": groupNames, "userRoles": roles, "userAttributes": user, "userGroupAttributes": groupAttributes, "uga": uga}
+	if r.ClientIPSpecified {
+		req["clientIPAddress"] = r.ClientIPAddress
+	}
+	if r.ClusterNameSpecified {
+		req["clusterName"] = r.ClusterName
+	}
+	if r.ClusterTypeSpecified {
+		req["clusterType"] = r.ClusterType
+	}
+	if r.RemoteIPSpecified {
+		req["remoteIPAddress"] = r.RemoteIPAddress
+	}
 	if r.AccessTime != nil {
 		req["accessTime"] = r.AccessTime.UnixMilli()
 	}

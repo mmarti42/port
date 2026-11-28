@@ -14,22 +14,24 @@ import (
 // Java collection methods used by Ranger scripts. Every object belongs to a
 // single request VM, including the arrays returned by toArray or map.keySet.
 func scriptList(vm *goja.Runtime, values []any) *goja.Object {
-	array := vm.NewArray(values...)
+	items:=make([]any,len(values))
+	for i,v:=range values{items[i]=stringFromHost(vm,vm.ToValue(v))}
+	array := vm.NewArray(items...)
 	method := func(name string, fn any) {
 		_ = array.DefineDataProperty(name, vm.ToValue(fn), goja.FLAG_FALSE, goja.FLAG_FALSE, goja.FLAG_FALSE)
 	}
 	method("size", func() int { return len(values) })
 	method("isEmpty", func() bool { return len(values) == 0 })
 	method("contains", func(value goja.Value) bool {
-		return slices.ContainsFunc(values, func(v any) bool { return vm.ToValue(v).StrictEquals(value) })
+		return slices.ContainsFunc(values, func(v any) bool { return vm.ToValue(v).StrictEquals(unwrapScriptString(value)) })
 	})
 	method("get", func(i int) goja.Value {
 		if i < 0 || i >= len(values) {
 			panic(vm.NewTypeError("index outside Java list"))
 		}
-		return vm.ToValue(values[i])
+		return vm.ToValue(items[i])
 	})
-	method("toArray", func() *goja.Object { return vm.NewArray(values...) })
+	method("toArray", func() *goja.Object { return vm.NewArray(items...) })
 	return array
 }
 
@@ -44,14 +46,14 @@ func stringCollection(vm *goja.Runtime, values []string) *goja.Object {
 func scriptMap(vm *goja.Runtime, values map[string]string) *goja.Object {
 	object := vm.NewObject()
 	for k, v := range values {
-		_ = object.Set(k, v)
+		_ = object.Set(k, scriptString(vm,v))
 	}
 	method := func(name string, fn any) {
 		_ = object.DefineDataProperty(name, vm.ToValue(fn), goja.FLAG_FALSE, goja.FLAG_FALSE, goja.FLAG_FALSE)
 	}
 	method("get", func(k string) goja.Value {
 		if v, ok := values[k]; ok {
-			return vm.ToValue(v)
+			return scriptString(vm,v)
 		}
 		return goja.Null()
 	})
@@ -125,10 +127,10 @@ func bindScriptObjects(c *scriptContext, r model.AccessRequest, globals map[stri
 	if t := r.CurrentTag; t != nil {
 		attrs = t.Attributes
 		o := vm.NewObject()
-		_ = o.Set("getType", func() string { return t.Type })
+		_ = o.Set("getType", func() *goja.Object { return scriptString(vm,t.Type) })
 		_ = o.Set("getAttributes", func() *goja.Object { return scriptMap(vm, attrs) })
-		_ = o.Set("getMatchType", func() string { return t.MatchType })
-		_ = o.Set("type", t.Type)
+		_ = o.Set("getMatchType", func() *goja.Object { return scriptString(vm,t.MatchType) })
+		_ = o.Set("type", scriptString(vm,t.Type))
 		_ = o.Set("attributes", scriptMap(vm, attrs))
 		tag = o
 	}

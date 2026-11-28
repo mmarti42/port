@@ -2,6 +2,12 @@
 # Observe each policy type after the original assertions and audit processing.
 {
     gsub(/TestPolicyEngine/, "ObservedPolicyEngineTest")
+    if (index($0, "tests.parallelStream().forEach(test -> {")) {
+        # The original Apache fixtures keep their parallel evaluation. Our
+        # composite fixture checks an optimized evaluator after its first use.
+        sub(/tests\.parallelStream\(\)/, "(testName.endsWith(\"/greenplum_composite.json\") ? tests.stream() : tests.parallelStream())")
+        orderedComposite++
+    }
     print
     if (index($0, "public class ObservedPolicyEngineTest {")) {
         print "    @Test public void testGreenplumAccess() {"
@@ -12,6 +18,12 @@
         print "    }"
         print "    @Test public void testGreenplumMatchers() {"
         print "        runTestsFromResourceFiles(new String[]{\"/policyengine/greenplum_matchers.json\"});"
+        print "    }"
+        print "    @Test public void testGreenplumComposite() {"
+        print "        runTestsFromResourceFiles(new String[]{\"/policyengine/greenplum_composite.json\"});"
+        print "    }"
+        print "    @Test public void testGreenplumPrograms() {"
+        print "        runTestsFromResourceFiles(new String[]{\"/policyengine/greenplum_programs.json\"});"
         print "    }"
         generated++
     }
@@ -25,5 +37,5 @@
     }
 }
 END {
-    if (observations != 1 || generated != 1 || transformObservations != 2) exit 1
+    if (observations != 1 || generated != 1 || transformObservations != 2 || orderedComposite != 1) exit 1
 }

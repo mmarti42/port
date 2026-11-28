@@ -46,6 +46,12 @@ func run(ctx context.Context, args []string) error {
 	cache := flags.String("cache", "", "file for the last complete accepted snapshot")
 	rangerGroups := flags.Bool("use-ranger-groups", false, "add Ranger group memberships")
 	onlyGroups := flags.Bool("use-only-ranger-groups", false, "when using Ranger groups, replace request groups")
+	normalizeNames := flags.Bool("name-transformation", false, "apply built-in name case and RegEx mappings from serviceConfig")
+	emailNames := flags.Bool("convert-email-to-user", false, "map email through Ranger user store, falling back to its local part")
+	forwarded := flags.Bool("use-forwarded-ip", false, "extract client IP from forwardedAddresses when clientIPAddress is absent")
+	forwardPeers := flags.String("forwarded-trusted-proxies", "", "comma-separated exact remote IP strings trusted for Ranger forwardedAddresses (empty trusts all)")
+	clusterName := flags.String("cluster-name", "", "default access-request cluster name")
+	clusterType := flags.String("cluster-type", "", "default access-request cluster type")
 	admin := flags.String("admin-url", "", "Ranger Admin HTTP(S) base URL")
 	legacy := flags.Bool("admin-legacy-endpoints", false, "use non-secure download paths")
 	ca := flags.String("admin-ca", "", "additional PEM CA certificates for Ranger Admin")
@@ -126,6 +132,9 @@ func run(ctx context.Context, args []string) error {
 	}
 	options := policystore.Options{UseRangerGroups: *rangerGroups, UseOnlyRangerGroups: *onlyGroups, CacheFile: *cache, AuditExcludeUsers: names(*exUsers), AuditExcludeGroups: names(*exGroups), AuditExcludeRoles: names(*exRoles)}
 	options.SuperUsers, options.SuperGroups = names(*su), names(*sg)
+	options.NameTransformation, options.ConvertEmailToUsername = *normalizeNames, *emailNames
+	options.UseForwardedIPAddress, options.TrustedProxyAddresses = *forwarded, names(*forwardPeers)
+	options.ClusterName, options.ClusterType = *clusterName, *clusterType
 	options.FallbackSupported = *fallback
 	if *auditFile != "" {
 		f := os.Stdout

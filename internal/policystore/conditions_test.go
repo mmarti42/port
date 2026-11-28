@@ -84,6 +84,9 @@ func TestRejectUnimplementedScriptBeforePublication(t *testing.T) {
 		"IS_IN_ROLE('leaf')",
 		"ctx.getUser() === 'lab_member'",
 		"ctx.setResult('yes')",
+		"if (false) { missingRangerBinding(); } true",
+		"function unused() { return ctx.unimplemented(); } true",
+		"var group = URNAMES; true",
 		"try { ctx.getTag() } catch(e) { true }",
 	} {
 		t.Run(script, func(t *testing.T) {

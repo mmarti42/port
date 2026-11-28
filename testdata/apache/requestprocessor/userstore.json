@@ -1,0 +1,6 @@
+{
+  "userStoreVersion": 1,
+  "userAttrMapping": {"alice": {"_emailAddress": "alice@example.org"}},
+  "userGroupMapping": {"alice": ["analysts"]},
+  "groupAttrMapping": {}
+}

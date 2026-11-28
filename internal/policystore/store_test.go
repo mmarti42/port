@@ -13,7 +13,13 @@ import (
 )
 
 func TestGreenplumServiceSnapshot(t *testing.T) {
-	data, err := os.ReadFile("../../testdata/greenplum/greenplum_access.json")
+	for _, name := range []string{"greenplum_access", "greenplum_programs"} {
+		t.Run(name, func(t *testing.T) { testGreenplumSnapshot(t, name) })
+	}
+}
+
+func testGreenplumSnapshot(t *testing.T, name string) {
+	data, err := os.ReadFile("../../testdata/greenplum/" + name + ".json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,16 +138,13 @@ func TestFailedInstallKeepsPoliciesAndRoles(t *testing.T) {
 		{"wrong policy service", replace(`"service":"gpdb_dev"`, `"service":"another"`), string(roleDoc(4, "new")), "policy service"},
 		{"wrong tag service type", replace(`"policies":[`, `"tagPolicies":{"serviceName":"tags","serviceDef":{"name":"hive"}},"policies":[`), string(roleDoc(4, "new")), "tagPolicies"},
 		{"invalid zone document", replace(`"policies":[`, `"securityZones":{"zone":null},"policies":[`), string(roleDoc(4, "new")), "securityZones"},
-		{"unknown service configuration", replace(`"policies":[`, `"serviceConfig":{"unimplemented.plugin.setting":"sample"},"policies":[`), string(roleDoc(4, "new")), "serviceConfig"},
 		{"malformed audit filter", replace(`"policies":[`, `"serviceConfig":{"ranger.plugin.audit.filters":"[bad]"},"policies":[`), string(roleDoc(4, "new")), "ranger.plugin.audit.filters"},
-		{"name conversion", replace(`"policies":[`, `"serviceConfig":{"ranger.plugins.conf.ldap.username.caseconversion":"upper"},"policies":[`), string(roleDoc(4, "new")), "serviceConfig"},
-		{"regex pattern", replace(`"policies":[`, `"serviceConfig":{"ranger.plugins.conf.mapping.username.regex":"s/a/b/g"},"policies":[`), string(roleDoc(4, "new")), "serviceConfig"},
 		{"custom transformer", replace(`"policies":[`, `"serviceConfig":{"ranger.plugins.conf.mapping.groupname.handler":"custom.Mapper"},"policies":[`), string(roleDoc(4, "new")), "serviceConfig"},
 		{"unknown audit mode", replace(`"policies":[`, `"auditMode":"invalid","policies":[`), string(roleDoc(4, "new")), "auditMode"},
 		{"policy deltas", replace(`"policies":[`, `"policyDeltas":[],"policies":[`), string(roleDoc(4, "new")), "policyDeltas"},
 		{"mask without service definition", replace(`"policyItems":[`, `"policyType":1,"policyItems":[`), string(roleDoc(4, "new")), "policy 11"},
 		{"mask items in access", replace(`"policyItems":[`, `"dataMaskPolicyItems":[{}],"policyItems":[`), string(roleDoc(4, "new")), "data masks"},
-		{"policy options", replace(`"policyItems":[`, `"options":{"extension":true},"policyItems":[`), string(roleDoc(4, "new")), "policy options"},
+		{"invalid policy options", replace(`"policyItems":[`, `"options":["extension"],"policyItems":[`), string(roleDoc(4, "new")), "policy options"},
 		{"unknown access", replace(`"type":"execute"`, `"type":"invalid"`), string(roleDoc(4, "new")), "unknown policy access"},
 		{"wrong role service", base, `{"serviceName":"another"}`, "roles serviceName"},
 		{"malformed roles", base, "", "RangerRoles"},

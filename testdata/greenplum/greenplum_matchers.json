@@ -1,8 +1,9 @@
 {
   "serviceName": "gpdb_dev",
   "policyVersion": 1,
+  "serviceConfig": {"ranger.plugin.service.admins":"fixture_reader","policy.download.auth.users":"gpplugin","admin.display.name":"Greenplum"},
   "serviceDef": {
-    "id": 100, "name": "greenplum", "options": {"enableDenyAndExceptionsInPolicies":"true","enableImplicitConditionExpression":"true"},
+    "id": 100, "name": "greenplum", "options": {"enableDenyAndExceptionsInPolicies":"true","enableImplicitConditionExpression":"true","ui.resource.label":"SQL objects"},
     "resources": [
       {"itemId":1,"name":"database","type":"string","level":10,"mandatory":true,"isValidLeaf":false},
       {"itemId":2,"name":"schema","type":"string","parent":"database","level":20,"mandatory":true,"isValidLeaf":false},

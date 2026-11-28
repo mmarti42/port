@@ -44,15 +44,8 @@ func NewServiceSchema(def model.ServiceDef) (*ServiceSchema, error) {
 	if len(def.ContextEnrichers) != 0 {
 		return nil, fmt.Errorf("context enrichers are unsupported")
 	}
-	for key, value := range def.Options {
-		switch key {
-		case "enableDenyAndExceptionsInPolicies":
-			s.enableDeny = strings.EqualFold(value, "true")
-		case "enableTagBasedPolicies", "ui.pages", "enableImplicitConditionExpression", "rrnResourceSepChar":
-			// Administrative display / repository flags have no per-item semantics.
-		default:
-			return nil, fmt.Errorf("unsupported service option %q", key)
-		}
+	if value, exists := def.Options["enableDenyAndExceptionsInPolicies"]; exists {
+		s.enableDeny = strings.EqualFold(value, "true")
 	}
 	for _, field := range def.Resources {
 		if field.Matcher != "" && field.Matcher != defaultMatcher && field.Matcher != pathMatcher && field.Matcher != urlMatcher {
@@ -184,7 +177,7 @@ func validateHierarchy[T any](schema *ServiceSchema, fields map[string]T) error 
 }
 
 func (s *ServiceSchema) ValidateRequest(request model.AccessRequest) error {
-	if !request.IsAny() && request.AccessType != "_admin" && request.AccessType != model.SuperUserAccess && (!s.hasAccess(request.AccessType) || strings.HasPrefix(request.AccessType, "_")) {
+	if !request.FromResourceTemplate && !request.IsAny() && request.AccessType != "_admin" && request.AccessType != model.SuperUserAccess && (!s.hasAccess(request.AccessType) || strings.HasPrefix(request.AccessType, "_")) {
 		return fmt.Errorf("unsupported access type %q", request.AccessType)
 	}
 	if request.ResourceMatchingScope != "" && request.ResourceMatchingScope != "SELF" && request.ResourceMatchingScope != "SELF_OR_DESCENDANTS" {

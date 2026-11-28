@@ -1,6 +1,42 @@
 [
+  {"snapshot":"greenplum_access.json","expectedErrors":{
+    "missing user":"AUTHZ-400-00-003",
+    "missing access":"AUTHZ-400-00-004",
+    "missing access list":"AUTHZ-400-00-004",
+    "missing resource":"AUTHZ-400-00-005",
+    "empty resource name":"AUTHZ-400-00-006",
+    "subresource wrong scope":"AUTHZ-400-00-007",
+    "missing context":"AUTHZ-400-00-008",
+    "unknown resource type":"AUTHZ-400-00-009",
+    "missing rights":"AUTHZ-400-00-012",
+    "missing service":"AUTHZ-400-00-013",
+    "empty name after colon":"AUTHZ-400-00-016",
+    "incomplete resource path":"AUTHZ-400-00-017",
+    "unknown configured service":"E_AUTHZ--400-00-001",
+    "missing default for type":"E_AUTHZ--400-00-002"
+  },"cases":[
+    {"requestId":"unspecified right","user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":[""]}},
+    {"requestId":"unconfigured right","user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":["nonexistent"]}},
+    {"requestId":"missing user","user":null,"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]}},
+    {"requestId":"missing access","user":{"name":"alice"},"access":null},
+    {"requestId":"missing access list","user":{"name":"alice"},"accesses":[]},
+    {"requestId":"missing resource","user":{"name":"alice"},"access":{"resource":null,"permissions":["select"]}},
+    {"requestId":"empty resource name","user":{"name":"alice"},"access":{"resource":{"name":""},"permissions":["select"]}},
+    {"requestId":"subresource wrong scope","user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/public/orders","nameMatchScope":"SELF_OR_ANY_DESCENDANT","subResources":["column:id"]},"permissions":["select"]}},
+    {"requestId":"missing context","user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]},"context":null},
+    {"requestId":"unknown resource type","user":{"name":"alice"},"access":{"resource":{"name":"missing:orders"},"permissions":["select"]}},
+    {"requestId":"missing rights","user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":[]}},
+    {"requestId":"missing service","user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]},"context":{}},
+    {"requestId":"empty name after colon","user":{"name":"alice"},"access":{"resource":{"name":"table:"},"permissions":["select"]}},
+    {"requestId":"incomplete resource path","user":{"name":"alice"},"access":{"resource":{"name":"table:analytics"},"permissions":["select"]}},
+    {"requestId":"unknown configured service","user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]},"context":{"serviceName":"does_not_exist"}},
+    {"requestId":"missing default for type","user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]},"context":{"serviceType":"does_not_exist"}}
+  ]},
   {"snapshot":"test_hive/dev_hive.json","tags":"test_hive/dev_hive_tag.json","apacheExpected":"test_hive/tests_authz.json"},
   {"snapshot":"greenplum_access.json","cases":[
+    {"requestId":"unknown subresource on permitted table","user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/public/orders","subResources":["unknown:detail"]},"permissions":["select"]}},
+    {"requestId":"subresource skips schema","user":{"name":"alice"},"access":{"resource":{"name":"database:analytics","subResources":["table:orders"]},"permissions":["select"]}},
+    {"requestId":"missing hierarchy and complete resource in same batch","user":{"name":"alice"},"accesses":[{"resource":{"name":"database:analytics","subResources":["table:orders"]},"permissions":["select"]},{"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]}]},
     {"requestId":"allowed and denied permissions","user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":["select","insert"]}},
     {"requestId":"table owner","user":{"name":"alice"},"access":{"resource":{"name":"table:analytics/private/orders","attributes":{"OWNER":"alice"}},"permissions":["select"]}},
     {"requestId":"one allowed and one denied subresource","user":{"name":"alice"},"access":{"resource":{"name":"schema:analytics/public","subResources":["table:orders","table:missing"]},"permissions":["select","insert"]}},
@@ -42,5 +78,10 @@
   ]},
   {"snapshot":"zones/greenplum_zones.json","cases":[
     {"requestId":"zone dispatch in a batch","user":{"name":"fixture_reader"},"accesses":[{"resource":{"name":"table:analytics/classified/orders"},"permissions":["select"]},{"resource":{"name":"table:archive/public/orders"},"permissions":["select"]}]}
+  ]},
+  {"snapshot":"embedded/dot_separator.json","cases":[
+    {"requestId":"dot template single database","user":{"name":"reader"},"access":{"resource":{"name":"database:analytics"},"permissions":["select"]}},
+    {"requestId":"dot template dotted table value","user":{"name":"reader"},"access":{"resource":{"name":"table:analytics.public.orders"},"permissions":["select"]}},
+    {"requestId":"dot template slashed table value","user":{"name":"reader"},"access":{"resource":{"name":"table:analytics/public/orders"},"permissions":["select"]}}
   ]}
 ]

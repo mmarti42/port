@@ -259,9 +259,7 @@ func intersects(a, b []string) bool {
 
 func (items items) match(r model.AccessRequest) (bool, error) {
 	for _, i := range items {
-		isOwner := i.owner && r.Resource.OwnerUser != nil && *r.Resource.OwnerUser == r.User
-		subject := i.everyone || isOwner || slices.Contains(i.users, r.User) || intersects(i.groups, r.UserGroups) || intersects(i.roles, r.UserRoles)
-		if !subject {
+		if !i.hasSubject(r) {
 			continue
 		}
 		// RangerDefaultPolicyItemEvaluator checks only delegateAdmin after the
@@ -277,4 +275,31 @@ func (items items) match(r model.AccessRequest) (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+func (i item) hasSubject(r model.AccessRequest) bool {
+	return i.everyone || i.owner && r.Resource.OwnerUser != nil && *r.Resource.OwnerUser == r.User || slices.Contains(i.users, r.User) || intersects(i.groups, r.UserGroups) || intersects(i.roles, r.UserRoles)
+}
+
+// HasMatchableItem checks the principal and access aggregates used by
+// RangerOptimizedPolicyEvaluator before deriving an ignore-if-not-denied grant.
+func (e *RangerDefaultPolicyEvaluator) HasMatchableItem(r model.AccessRequest, accesses []string) bool {
+	if e.denyAllElse {
+		return true
+	}
+	return matchesAggregates(r, accesses, e.allows, e.denies, e.allowExceptions, e.denyExceptions)
+}
+
+func matchesAggregates(r model.AccessRequest, accesses []string, lists ...items) bool {
+	principal, operation := false, r.IsAny()
+	for _, list := range lists {
+		for _, i := range list {
+			principal = principal || i.hasSubject(r)
+			operation = operation || i.accesses[r.AccessType] || r.AccessType == "_admin" && i.delegateAdmin || slices.ContainsFunc(accesses, func(s string) bool { return i.accesses[s] })
+			if principal && operation {
+				return true
+			}
+		}
+	}
+	return false
 }

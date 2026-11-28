@@ -90,13 +90,29 @@ func (c conditions) match(r model.AccessRequest) (bool, error) {
 // a JavaScript exception. An authorization result cannot depend on that absence.
 type scriptContext struct {
 	methods map[string]goja.Value
+	wrapped map[string]goja.Value
 	vm      *goja.Runtime
 	err     error
 }
 
 func (c *scriptContext) Get(key string) goja.Value {
+	if fn:=c.wrapped[key];fn!=nil{return fn}
 	if f, ok := c.methods[key]; ok {
-		return f
+		call,_:=goja.AssertFunction(f)
+		var stable goja.Value
+		fn:=c.vm.ToValue(func(args goja.FunctionCall) goja.Value{
+			v,err:=call(args.This,args.Arguments...)
+			if err!=nil{panic(err)}
+			if _,ok:=v.(goja.String);!ok{return v}
+			switch key{
+			case "getUser","getAction","getClientType","getClientIPAddress","getSessionId","getRequestData","getCurrentTagType":
+				if stable==nil{stable=scriptString(c.vm,v.String())}
+				return stable
+			}
+			return scriptString(c.vm,v.String())
+		})
+		c.wrapped[key]=fn
+		return fn
 	}
 	c.err = fmt.Errorf("unsupported Ranger script binding ctx.%s", key)
 	panic(c.vm.NewTypeError(c.err.Error()))
@@ -119,9 +135,14 @@ func runScript(script scriptCondition, request model.AccessRequest) (bool, error
 }
 
 func runProgram(program *goja.Program, request model.AccessRequest, needsJSON bool) (goja.Value, bool, error) {
+	// RangerAccessRequestWrapper.getReadOnlyCopy returns the underlying
+	// request. Script conditions therefore see its original access type.
+	if request.ScriptAccessType != nil {
+		request.AccessType = *request.ScriptAccessType
+	}
 	vm := goja.New()
 	result := false
-	ctx := &scriptContext{vm: vm}
+	ctx := &scriptContext{vm: vm,wrapped:map[string]goja.Value{}}
 	users := request.UserStore
 	badUsers := users != nil && (users.UserAttrMapping == nil || len(request.UserGroups) > 0 && users.GroupAttrMapping == nil)
 	if badUsers && needsJSON {
@@ -159,7 +180,13 @@ func runProgram(program *goja.Program, request model.AccessRequest, needsJSON bo
 		return nil, false, ctx.err
 	}
 	if err != nil {
+		// RangerRequestScriptEvaluator.evaluateScriptImpl catches ScriptException.
+		// Undefined external bindings and the native execution limit remain
+		// errors; a JS type error falls back to the current ctx result.
+		if exc,ok:=err.(*goja.Exception);ok {
+			if obj,ok:=exc.Value().(*goja.Object);ok && obj.Get("name").String()=="TypeError" { return goja.Null(),result,nil }
+		}
 		return nil, false, fmt.Errorf("evaluate Ranger script: %w", err)
 	}
-	return value, result, nil
+	return unwrapScriptString(value), result, nil
 }

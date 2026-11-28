@@ -1,0 +1,26 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 1,
+  "serviceDef": {"id":100,"name":"greenplum","resources":[{"name":"database","level":1,"type":"string","mandatory":true,"isValidLeaf":true}],"accessTypes":[{"name":"select"},{"name":"update"},{"name":"insert"}],"dataMaskDef":{"resources":[{"name":"database"}],"accessTypes":[{"name":"select"},{"name":"update"}],"maskTypes":[{"name":"CUSTOM","itemId":1}]},"rowFilterDef":{"resources":[{"name":"database"}],"accessTypes":[{"name":"select"},{"name":"update"}]}},
+  "policies": [
+    {"id":801,"name":"policyItems-select","isAuditEnabled":true,"resources":{"database":{"values":["reports"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}]}]},
+    {"id":802,"name":"denyPolicyItems-update","isAuditEnabled":true,"resources":{"database":{"values":["reports"]}},"denyPolicyItems":[{"users":["alice"],"accesses":[{"type":"update","isAllowed":true}]}]},
+    {"id":803,"name":"policyItems-insert","isAuditEnabled":true,"resources":{"database":{"values":["reports"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"insert","isAllowed":true}]}]},
+    {"id":804,"name":"policyItems-update","isAuditEnabled":true,"resources":{"database":{"values":["warehouse"]}},"policyItems":[{"users":["alice"],"accesses":[{"type":"update","isAllowed":true}]}]},
+    {"id":811,"version":3,"policyType":1,"name":"mask on select","resources":{"database":{"values":["reports"]}},"dataMaskPolicyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}],"dataMaskInfo":{"dataMaskType":"CUSTOM","valueExpr":"'safe'"}}]},
+    {"id":812,"version":4,"policyType":2,"name":"filter on select","resources":{"database":{"values":["reports"]}},"rowFilterPolicyItems":[{"users":["alice"],"accesses":[{"type":"select","isAllowed":true}],"rowFilterInfo":{"filterExpr":"order_id > 0"}}]}
+  ],
+  "tests": [
+    {"name":"Concrete request supplies another existing grant","request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"warehouse"}},"context":{"ALLACCESSTYPES":["update"],"ISANYACCESS":false}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"Concrete request supplies only an ungranted operation","request":{"user":"alice","accessType":"update","resource":{"elements":{"database":"warehouse"}},"context":{"ALLACCESSTYPES":["select"],"ISANYACCESS":false}},"result":{"isAllowed":false,"isAudited":true}},
+    {"name":"One requested type grants across a mixed set","request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"reports"}},"context":{"ALLACCESSTYPES":["select","update"],"ISANYACCESS":false}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"One requested type grants with ISANYACCESS","request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"reports"}},"context":{"ALLACCESSTYPES":["select","update"],"ISANYACCESS":true}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"Only requested access has an explicit deny","request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"reports"}},"context":{"ALLACCESSTYPES":["update"],"ISANYACCESS":false}},"result":{"isAllowed":false,"isAudited":true}},
+    {"name":"Unknown subject remains denied","request":{"user":"bob","accessType":"select","resource":{"elements":{"database":"reports"}},"context":{"ALLACCESSTYPES":["update","select"],"ISANYACCESS":true}},"result":{"isAllowed":false,"isAudited":true}},
+    {"name":"Explicit empty list uses outer request","request":{"user":"alice","accessType":"update","resource":{"elements":{"database":"warehouse"}},"context":{"ALLACCESSTYPES":[],"ISANYACCESS":false}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"Ignore unless denied on explicit deny","request":{"user":"alice","accessType":"update","resource":{"elements":{"database":"reports"}},"context":{"ALLACCESSTYPES":["update"],"ISANYACCESS":false,"IGNOREIFNOTDENIEDACCESSTYPES":["update"]}},"result":{"isAllowed":false,"isAudited":true}},
+    {"name":"Ignore unless denied on missing access with a matching principal","request":{"user":"alice","accessType":"update","resource":{"elements":{"database":"warehouse"}},"context":{"ALLACCESSTYPES":["insert"],"ISANYACCESS":false,"IGNOREIFNOTDENIEDACCESSTYPES":["insert"]}},"result":{"isAllowed":true,"isAudited":true}},
+    {"name":"Ignore unless denied with a different principal","request":{"user":"bob","accessType":"update","resource":{"elements":{"database":"warehouse"}},"context":{"ALLACCESSTYPES":["insert"],"ISANYACCESS":false,"IGNOREIFNOTDENIEDACCESSTYPES":["insert"]}},"result":{"isAllowed":false,"isAudited":true}},
+    {"name":"Mask/filter follow supplied concrete access set","request":{"user":"alice","accessType":"update","resource":{"elements":{"database":"reports"}},"context":{"ALLACCESSTYPES":["select"],"ISANYACCESS":false}},"result":{"isAllowed":true,"isAudited":true},"dataMaskResult":{"policyId":811,"additionalInfo":{"maskType":"CUSTOM","maskCondition":null,"maskedValue":"'safe'"}},"rowFilterResult":{"policyId":812,"additionalInfo":{"filterExpr":"order_id > 0"}}}
+  ]
+}

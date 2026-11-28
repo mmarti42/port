@@ -60,6 +60,13 @@ func compareResult(w io.Writer, k key, wanted expected, ref observation, got mod
 		switch k.Suite {
 		case "test_policyengine_policylevel_conditions.json", "test_policyengine_audit_filter_hive.json", "test_policyengine_resource_hierarchy_tags.json", "test_policyengine_hive_default_policies.json", "test_policyengine_hive.json":
 			compareFixtureID = false
+		case "test_policyengine_marker_access_types.json":
+			// Case 41 specifies policy 3. The original JUnit asserts only
+			// the booleans here; the observed Java and Go decisions use 9.
+			compareFixtureID = k.Index != 41
+		case "test_policyengine_hdfs_multiple_accesses.json":
+			// Case 0 specifies policy 6; the grouped request returns 5.
+			compareFixtureID = k.Index != 0
 		}
 	}
 	if wanted.PolicyID != nil && compareFixtureID {

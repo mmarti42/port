@@ -190,6 +190,7 @@ func TagRequest(r model.AccessRequest, t *model.TagForEval) model.AccessRequest 
 	// The RangerTagAccessRequest constructor copies network identity and action;
 	// cluster name/type from the underlying resource request are not copied.
 	r.ClusterName, r.ClusterType = "", ""
+	r.ClusterNameSpecified, r.ClusterTypeSpecified = false, false
 	r.Resource = model.AccessResource{Elements: map[string]string{"tag": t.Type}, OwnerUser: r.Resource.OwnerUser}
 	return r
 }

@@ -2,6 +2,7 @@
 package authz
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -36,6 +37,25 @@ type Context struct {
 	ClientIPAddress      string         `json:"clientIpAddress,omitempty"`
 	ForwardedIPAddresses []string       `json:"forwardedIpAddresses,omitempty"`
 	AdditionalInfo       map[string]any `json:"additionalInfo,omitempty"`
+	clientIPSpecified    bool
+}
+
+// Ranger distinguishes an explicitly empty IP address from a missing one
+// when selecting an address from the proxy chain.
+func (ctx *Context) UnmarshalJSON(data []byte) error {
+	type plain Context
+	var decoded struct {
+		plain
+		IP *string `json:"clientIpAddress"`
+	}
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	*ctx = Context(decoded.plain)
+	if decoded.IP != nil {
+		ctx.ClientIPAddress, ctx.clientIPSpecified = *decoded.IP, true
+	}
+	return nil
 }
 type Request struct {
 	RequestID string   `json:"requestId,omitempty"`
@@ -72,7 +92,7 @@ type ResultInfo struct {
 	RowFilter *RowFilter   `json:"rowFilter,omitempty"`
 }
 type PermissionResult struct {
-	Permission string `json:"permission"`
+	Permission string `json:"permission,omitempty"`
 	ResultInfo
 	SubResources map[string]ResultInfo `json:"subResources,omitempty"`
 }
@@ -89,12 +109,20 @@ type MultiResult struct {
 
 func validateContext(ctx *Context, service string) error {
 	if ctx == nil {
-		return errors.New("missing access context")
+		return errors.New("AUTHZ-400-00-008: missing access context")
 	}
-	if ctx.ServiceName == "" && ctx.ServiceType == "" {
-		return errors.New("service name or service type is mandatory")
+	nameMissing, typeMissing := strings.TrimSpace(ctx.ServiceName) == "", strings.TrimSpace(ctx.ServiceType) == ""
+	if nameMissing && typeMissing {
+		return errors.New("AUTHZ-400-00-013: service name or service type is mandatory")
 	}
-	if (ctx.ServiceName != "" && ctx.ServiceName != service) || (ctx.ServiceType != "" && ctx.ServiceType != "greenplum") {
+	if typeMissing && ctx.ServiceName != service {
+		return fmt.Errorf("E_AUTHZ--400-00-001: No service type found for service %s", ctx.ServiceName)
+	}
+	if nameMissing && ctx.ServiceType != "greenplum" {
+		// The release error interpolates the unresolved default service name.
+		return errors.New("E_AUTHZ--400-00-002: No default service found for service type null")
+	}
+	if (!nameMissing && ctx.ServiceName != service) || (!typeMissing && ctx.ServiceType != "greenplum") {
 		return fmt.Errorf("unknown Ranger service %q (%s)", ctx.ServiceName, ctx.ServiceType)
 	}
 	return nil
@@ -102,29 +130,29 @@ func validateContext(ctx *Context, service string) error {
 
 func validateAccess(access *Access) error {
 	if access == nil {
-		return errors.New("missing access info")
+		return errors.New("AUTHZ-400-00-004: missing access info")
 	}
 	if err := validateResource(access.Resource); err != nil {
 		return err
 	}
 	if len(access.Permissions) == 0 {
-		return errors.New("permissions is empty. Nothing to authorize")
+		return errors.New("AUTHZ-400-00-012: permissions is empty. Nothing to authorize")
 	}
 	return nil
 }
 
 func validateResource(r *Resource) error {
 	if r == nil {
-		return errors.New("missing resource info")
+		return errors.New("AUTHZ-400-00-005: missing resource info")
 	}
 	if r.Name == "" {
-		return errors.New("missing resource name")
+		return errors.New("AUTHZ-400-00-006: missing resource name")
 	}
 	switch r.NameMatchScope {
 	case "", "SELF":
 	case "SELF_OR_ANY_CHILD", "SELF_OR_ANY_DESCENDANT":
 		if len(r.SubResources) > 0 {
-			return errors.New("subresources require SELF scope")
+			return fmt.Errorf("AUTHZ-400-00-007: invalid name match scope %s. For {1}, valid scopes are [{2}]", r.NameMatchScope)
 		}
 	default:
 		return fmt.Errorf("invalid name match scope %q", r.NameMatchScope)
@@ -138,7 +166,7 @@ func Authorize(v policystore.View, service string, input Request) (Result, error
 	v, finish := v.BeginAudit()
 	defer finish()
 	if input.User == nil || strings.TrimSpace(input.User.Name) == "" {
-		return Result{}, errors.New("missing user info")
+		return Result{}, errors.New("AUTHZ-400-00-003: missing user info")
 	}
 	if err := validateAccess(input.Access); err != nil {
 		return Result{}, err
@@ -157,10 +185,10 @@ func AuthorizeMulti(v policystore.View, service string, input MultiRequest) (Mul
 	v, finish := v.BeginAudit()
 	defer finish()
 	if input.User == nil || strings.TrimSpace(input.User.Name) == "" {
-		return MultiResult{}, errors.New("missing user info")
+		return MultiResult{}, errors.New("AUTHZ-400-00-003: missing user info")
 	}
 	if len(input.Accesses) == 0 {
-		return MultiResult{}, errors.New("missing access info")
+		return MultiResult{}, errors.New("AUTHZ-400-00-004: missing access info")
 	}
 	for i := range input.Accesses {
 		if err := validateAccess(&input.Accesses[i]); err != nil {
@@ -200,31 +228,19 @@ func authorize(v policystore.View, id string, user *User, access Access, ctx *Co
 		owner := fmt.Sprint(raw)
 		resource.OwnerUser = &owner
 	}
-	req := model.AccessRequest{FromResourceTemplate: true, User: user.Name, UserGroups: user.Groups, Action: access.Action, AccessTime: &model.AccessTime{Time: time.UnixMilli(at)}, Resource: resource}
-	req.ClientIPAddress, req.ForwardedIPAddresses, req.Context = ctx.ClientIPAddress, ctx.ForwardedIPAddresses, ctx.AdditionalInfo
-	if val := ctx.AdditionalInfo["clientType"]; val != nil {
-		req.ClientType = fmt.Sprint(val)
-	}
-	if val := ctx.AdditionalInfo["clusterName"]; val != nil {
-		req.ClusterName = fmt.Sprint(val)
-	}
-	if val := ctx.AdditionalInfo["clusterType"]; val != nil {
-		req.ClusterType = fmt.Sprint(val)
-	}
-	if data, ok := ctx.AdditionalInfo["requestData"]; ok && data != nil {
-		req.RequestData = fmt.Sprint(data)
-	}
+	req := ctx.request(resource, time.UnixMilli(at))
+	req.User, req.UserGroups, req.Action = user.Name, user.Groups, access.Action
 	res := Result{RequestID: id, Decision: "ALLOW", Permissions: map[string]PermissionResult{}}
 	for _, permission := range access.Permissions {
 		if _, done := res.Permissions[permission]; done {
 			continue
 		}
-		if permission == "" {
-			return Result{}, errors.New("permission not found")
-		}
 		// RangerAuthzPlugin reuses the request, including its last subresource,
 		// when it evaluates the next permission.
 		req.AccessType = permission
+		if req.AccessType == "" {
+			req.AccessType = "_any"
+		}
 		info, err := evaluate(v, req)
 		if err != nil {
 			return Result{}, err
@@ -262,6 +278,24 @@ func authorize(v policystore.View, id string, user *User, access Access, ctx *Co
 		}
 	}
 	return res, nil
+}
+
+// request mirrors RangerAuthzPlugin.initializeRequest for both decisions and ACLs.
+func (ctx *Context) request(resource model.AccessResource, at time.Time) model.AccessRequest {
+	text := func(key string) string {
+		if value := ctx.AdditionalInfo[key]; value != nil {
+			return fmt.Sprint(value)
+		}
+		return ""
+	}
+	return model.AccessRequest{
+		FromResourceTemplate: true, Resource: resource, AccessTime: &model.AccessTime{Time: at},
+		ClientIPAddress: ctx.ClientIPAddress, ClientIPSpecified: ctx.clientIPSpecified,
+		ForwardedIPAddresses: ctx.ForwardedIPAddresses,
+		ClientType: text("clientType"), ClusterName: text("clusterName"), ClusterType: text("clusterType"),
+		ClusterNameSpecified: ctx.AdditionalInfo["clusterName"] != nil, ClusterTypeSpecified: ctx.AdditionalInfo["clusterType"] != nil,
+		RequestData: text("requestData"), Context: ctx.AdditionalInfo,
+	}
 }
 
 func rank(s string) int {

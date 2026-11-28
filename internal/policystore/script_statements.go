@@ -1,0 +1,373 @@
+package policystore
+
+import (
+	"errors"
+	"fmt"
+
+	"github.com/dop251/goja/ast"
+	"github.com/dop251/goja/token"
+)
+
+// The checker follows lexical scopes and visits code even when the current
+// request could never execute it. The JavaScript VM evaluates the program.
+type scriptScope struct {
+	parent   *scriptScope
+	vars     map[string]valueKind
+	function bool
+}
+
+func newScriptScope(parent *scriptScope) *scriptScope {
+	return &scriptScope{parent: parent, vars: map[string]valueKind{}, function: parent == nil}
+}
+
+func (s *scriptScope) owner(name string) *scriptScope {
+	for ; s != nil; s = s.parent {
+		if _, ok := s.vars[name]; ok {
+			return s
+		}
+	}
+	return nil
+}
+
+func (s *scriptScope) lookup(name string) (valueKind, bool) {
+	if owner := s.owner(name); owner != nil {
+		return owner.vars[name], true
+	}
+	return void, false
+}
+
+func (c scriptCheck) child() scriptCheck {
+	c.scope = newScriptScope(c.scope)
+	return c
+}
+
+func portableScalar(k valueKind) bool {
+	return k == scalar || k == number || k == boolean || k == text || k == null
+}
+
+func joined(left, right valueKind) (valueKind, error) {
+	if left == right {
+		return left, nil
+	}
+	if portableScalar(left) && portableScalar(right) {
+		return scalar, nil
+	}
+	if left == void {
+		return right, nil
+	}
+	if right == void {
+		return left, nil
+	}
+	return void, errors.New("cannot combine incompatible Ranger script values")
+}
+
+func (c scriptCheck) alternatives(left, right ast.Expression) (valueKind, error) {
+	l, err := c.expression(left)
+	if err != nil {
+		return void, err
+	}
+	r, err := c.expression(right)
+	if err != nil {
+		return void, err
+	}
+	return joined(l, r)
+}
+
+func (c scriptCheck) expressions(exprs []ast.Expression) (valueKind, error) {
+	kind := void
+	for _, expr := range exprs {
+		var err error
+		kind, err = c.expression(expr)
+		if err != nil {
+			return void, err
+		}
+	}
+	return kind, nil
+}
+
+func (c scriptCheck) localTarget(expr ast.Expression) (string, error) {
+	name, ok := expr.(*ast.Identifier)
+	if !ok || c.scope.owner(name.Name.String()) == nil {
+		return "", errors.New("assignment requires a declared local variable")
+	}
+	return name.Name.String(), nil
+}
+
+func (c scriptCheck) assignment(a *ast.AssignExpression) (valueKind, error) {
+	name, err := c.localTarget(a.Left)
+	if err != nil {
+		return void, err
+	}
+	right, err := c.expression(a.Right)
+	if err != nil {
+		return void, err
+	}
+	owner := c.scope.owner(name)
+	left := owner.vars[name]
+	switch a.Operator {
+	case token.ASSIGN:
+		// Both branches can assign to the same outer variable. Retain a
+		// conservative type for references following the conditional.
+		kind, err := joined(left, right)
+		if err != nil {
+			return void, err
+		}
+		owner.vars[name] = kind
+	case token.ADD_ASSIGN, token.SUBTRACT_ASSIGN, token.MULTIPLY_ASSIGN, token.QUOTIENT_ASSIGN, token.REMAINDER_ASSIGN,
+		token.PLUS, token.MINUS, token.MULTIPLY, token.SLASH, token.REMAINDER:
+		if !(portableScalar(left) && portableScalar(right)) {
+			return void, errors.New("compound assignment requires scalar operands")
+		}
+		if left == text && (a.Operator == token.ADD_ASSIGN || a.Operator == token.PLUS) {
+			return text, nil
+		}
+		if left != number && left != scalar {
+			return void, errors.New("compound assignment requires numeric operands")
+		}
+	default:
+		return void, fmt.Errorf("unsupported assignment %s", a.Operator)
+	}
+	return right, nil
+}
+
+func (c scriptCheck) declare(target ast.BindingTarget, kind valueKind, varScoped bool) error {
+	id, ok := target.(*ast.Identifier)
+	if !ok {
+		return errors.New("expected a local variable name")
+	}
+	name := id.Name.String()
+	switch name {
+	case "ctx", "_ctx", "REQ", "RES", "USER", "UG", "UGA", "UGNAMES", "URNAMES", "TAGS", "TAGNAMES", "TAG", "tag", "tagAttr", "Object", "Array", "String", "Boolean", "Number", "J", "undefined":
+		return fmt.Errorf("local variable shadows Ranger or standard binding %q", name)
+	}
+	scope := c.scope
+	for varScoped && !scope.function {
+		scope = scope.parent
+	}
+	scope.vars[name] = kind
+	return nil
+}
+
+func (c scriptCheck) bindings(bindings []*ast.Binding, varScoped bool) error {
+	for _, binding := range bindings {
+		k := null
+		if binding.Initializer != nil {
+			var err error
+			k, err = c.expression(binding.Initializer)
+			if err != nil {
+				return err
+			}
+		}
+		if err := c.declare(binding.Target, k, varScoped); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (c scriptCheck) function(params *ast.ParameterList, body ast.ConciseBody, name *ast.Identifier) error {
+	child := c.child()
+	child.scope.function = true
+	if name != nil {
+		if err := child.declare(name, localFunction, false); err != nil {
+			return err
+		}
+	}
+	if params.Rest != nil {
+		return errors.New("rest parameters are unsupported")
+	}
+	for _, p := range params.List {
+		if p.Initializer != nil {
+			if _, err := child.expression(p.Initializer); err != nil {
+				return err
+			}
+		}
+		if err := child.declare(p.Target, scalar, false); err != nil {
+			return err
+		}
+	}
+	switch b := body.(type) {
+	case *ast.BlockStatement:
+		_, err := child.statements(b.List)
+		return err
+	case *ast.ExpressionBody:
+		return child.returnValue(b.Expression)
+	}
+	return errors.New("unsupported function body")
+}
+
+func (c scriptCheck) returnValue(expr ast.Expression) error {
+	if expr == nil {
+		return nil
+	}
+	k, err := c.expression(expr)
+	if err != nil {
+		return err
+	}
+	if !portableScalar(k) {
+		return errors.New("a local function must return a portable scalar")
+	}
+	return nil
+}
+
+func (c scriptCheck) statements(body []ast.Statement) (valueKind, error) {
+	// Named functions are visible to calls preceding their declarations.
+	for _, s := range body {
+		if decl, ok := s.(*ast.FunctionDeclaration); ok {
+			if err := c.declare(decl.Function.Name, localFunction, false); err != nil {
+				return void, err
+			}
+		}
+	}
+	result := void
+	for _, s := range body {
+		k, err := c.statement(s)
+		if err != nil {
+			return void, err
+		}
+		if k != void {
+			result = k
+		}
+	}
+	return result, nil
+}
+
+func (c scriptCheck) loop(test ast.Expression, body ast.Statement) (valueKind, error) {
+	if test != nil {
+		if _, err := c.expression(test); err != nil {
+			return void, err
+		}
+	}
+	return c.statement(body)
+}
+
+func (c scriptCheck) rangeLoop(into ast.ForInto, source ast.Expression, body ast.Statement, keys bool) (valueKind, error) {
+	kind, err := c.expression(source)
+	if err != nil {
+		return void, err
+	}
+	value := text
+	if keys {
+		switch kind {
+		case textList, scalarList, attributeMap, groupMap, multiValueMap:
+		default:
+			return void, errors.New("expected an enumerable object")
+		}
+	} else {
+		switch kind {
+		case textList, text:
+		case scalarList:
+			value = scalar
+		default:
+			return void, errors.New("expected an iterable scalar collection")
+		}
+	}
+	child := c.child()
+	switch i := into.(type) {
+	case *ast.ForIntoVar:
+		err = child.declare(i.Binding.Target, value, true)
+	case *ast.ForDeclaration:
+		err = child.declare(i.Target, value, false)
+	case *ast.ForIntoExpression:
+		var name string
+		name, err = child.localTarget(i.Expression)
+		if err == nil {
+			owner := child.scope.owner(name)
+			owner.vars[name], err = joined(owner.vars[name], value)
+		}
+	default:
+		err = errors.New("unsupported loop binding")
+	}
+	if err != nil {
+		return void, err
+	}
+	return child.statement(body)
+}
+
+func (c scriptCheck) statement(s ast.Statement) (valueKind, error) {
+	switch n := s.(type) {
+	case nil, *ast.EmptyStatement, *ast.BranchStatement:
+		return void, nil
+	case *ast.ExpressionStatement:
+		return c.expression(n.Expression)
+	case *ast.BlockStatement:
+		return c.child().statements(n.List)
+	case *ast.VariableStatement:
+		return void, c.bindings(n.List, true)
+	case *ast.LexicalDeclaration:
+		return void, c.bindings(n.List, false)
+	case *ast.FunctionDeclaration:
+		_, err := c.expression(n.Function)
+		return void, err
+	case *ast.ReturnStatement:
+		return void, c.returnValue(n.Argument)
+	case *ast.IfStatement:
+		if _, err := c.expression(n.Test); err != nil {
+			return void, err
+		}
+		a, err := c.statement(n.Consequent)
+		if err != nil {
+			return void, err
+		}
+		b, err := c.statement(n.Alternate)
+		if err != nil {
+			return void, err
+		}
+		return joined(a, b)
+	case *ast.ForStatement:
+		child := c.child()
+		var err error
+		switch i := n.Initializer.(type) {
+		case nil:
+		case *ast.ForLoopInitializerVarDeclList:
+			err = child.bindings(i.List, true)
+		case *ast.ForLoopInitializerLexicalDecl:
+			err = child.bindings(i.LexicalDeclaration.List, false)
+		case *ast.ForLoopInitializerExpression:
+			_, err = child.expression(i.Expression)
+		default:
+			err = errors.New("unsupported for initializer")
+		}
+		if err != nil {
+			return void, err
+		}
+		if n.Update != nil {
+			if _, err = child.expression(n.Update); err != nil {
+				return void, err
+			}
+		}
+		return child.loop(n.Test, n.Body)
+	case *ast.ForInStatement:
+		return c.rangeLoop(n.Into, n.Source, n.Body, true)
+	case *ast.ForOfStatement:
+		return c.rangeLoop(n.Into, n.Source, n.Body, false)
+	case *ast.WhileStatement:
+		return c.loop(n.Test, n.Body)
+	case *ast.DoWhileStatement:
+		return c.loop(n.Test, n.Body)
+	case *ast.SwitchStatement:
+		if _, err := c.expression(n.Discriminant); err != nil {
+			return void, err
+		}
+		child := c.child()
+		k := void
+		for _, clause := range n.Body {
+			if clause.Test != nil {
+				if _, err := child.expression(clause.Test); err != nil {
+					return void, err
+				}
+			}
+			v, err := child.statements(clause.Consequent)
+			if err != nil {
+				return void, err
+			}
+			k, err = joined(k, v)
+			if err != nil {
+				return void, err
+			}
+		}
+		return k, nil
+	default:
+		return void, fmt.Errorf("unsupported statement %T", s)
+	}
+}

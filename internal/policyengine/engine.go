@@ -64,8 +64,12 @@ func (e *RangerPolicyEngine) EvaluateWithTags(request model.AccessRequest, tags 
 	request.Tags = tags
 	request.CurrentTag = nil
 	var anyAccess *anyAccessState
-	if request.IsAny() {
-		anyAccess = &anyAccessState{accesses: e.schema.AccessTypes(), decisions: map[string]accessDecision{}}
+	required, err := request.RequestedAccess(e.schema.AccessTypes())
+	if err != nil {
+		return model.AccessResult{}, err
+	}
+	if len(required.Types) > 0 && (request.IsAny() || len(required.Types) > 1 || required.Types[0] != request.AccessType || len(required.Groups) > 0 || len(required.IgnoreUnlessDenied) > 0) {
+		anyAccess = &anyAccessState{required: required, decisions: map[string]accessDecision{}}
 	}
 	at := time.Now()
 	if request.AccessTime != nil {
@@ -128,8 +132,13 @@ func evaluateItemAccess(p *policyevaluator.RangerDefaultPolicyEvaluator, r model
 func applyDecision(result *model.AccessResult, priority *int, p *policyevaluator.RangerDefaultPolicyEvaluator, out accessDecision, composite bool) {
 	if out.decision == policyevaluator.Deny || (out.decision == policyevaluator.Allow && (!result.IsAllowed || composite)) {
 		result.IsAllowed = out.decision == policyevaluator.Allow
-		result.PolicyID, result.PolicyVersion = out.policy.Origin()
-		*priority = out.policy.Priority
+		if out.policy != nil {
+			result.PolicyID, result.PolicyVersion = out.policy.Origin()
+			*priority = out.policy.Priority
+		} else {
+			result.PolicyID, result.PolicyVersion = -1, nil
+			*priority = 0
+		}
 	}
 	if out.decision == policyevaluator.Deny || (result.IsAllowed && !p.HasDeny) {
 		result.IsAccessDetermined = true
