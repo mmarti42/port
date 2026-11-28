@@ -26,7 +26,7 @@ var rhinoOnlyMembers = map[string][]string{
 	"Date.prototype":        {"toSource", "getYear", "setYear"},
 	"Error":                 {"captureStackTrace", "isError", "stackTraceLimit", "prepareStackTrace"},
 	"Error.prototype":       {"fileName", "lineNumber", "toSource"},
-	"Math":                  {"toSource", "f16round"},
+	"Math":                  {"toSource"},
 	"JSON":                  {"toSource"},
 	"Symbol":                {"isRegExp"},
 	"ArrayBuffer.prototype": {"transfer", "transferToFixedLength", "detached"},
@@ -40,7 +40,7 @@ var gojaOnlyDataViewMethods = []string{"getBigInt64", "getBigUint64", "setBigInt
 
 var extensionNames = sync.OnceValue(func() []string {
 	names := map[string]bool{"arity": true, "arguments": true, "hasOwnProperty": true, "propertyIsEnumerable": true}
-	for _, key := range strings.Fields("Set Map union intersection difference symmetricDifference isSubsetOf isSupersetOf isDisjointFrom groupBy equals") {
+	for _, key := range strings.Fields("Set Map union intersection difference symmetricDifference isSubsetOf isSupersetOf isDisjointFrom groupBy equals f16round") {
 		names[key] = true
 	}
 	for _, key := range gojaOnlyDataViewMethods {

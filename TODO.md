@@ -4,6 +4,8 @@
 
 ## Где остановились
 
+- [x] Условия с `Math.f16round` работают после загрузки и восстановления кеша. Сверены 64 полных HTTP-ответа Ranger и 266 256 числовых результатов Rhino. [Политики и команды](testdata/greenplum/requestscripts/math-f16round/README.md)
+
 - [x] Исправлено сравнение имён ресурсов по регистру Java. Проверено на 106 ответах `authorize` и `permissions` и на 20 184 сравнениях строк с Apache Commons Lang. [Данные и запуск](testdata/greenplum/resource-paths/README.md)
 
 - [x] Проверены обход имён групп через `UGNAMES`, подсчёт и проверка членства. Для этих 36 запросов совпали полные ответы. Отдельно закреплены 42 запроса, где перебор свойств Java-объекта в Go возвращает HTTP 500. [Сравнение](testdata/greenplum/requestscripts/foreach-controls.md)

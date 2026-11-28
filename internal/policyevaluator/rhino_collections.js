@@ -1,6 +1,6 @@
 // Methods exposed by NativeString, NativeSet and NativeMap in Rhino 1.9.1.
 // The closures retain the built-ins used by Rhino's internal collection slots.
-(function (install, keyMode, unsupported, equalFold) {
+(function (install, keyMode, unsupported, equalFold, roundFloat16) {
     "use strict";
     install(String.prototype, "equals", 1, function (value) {
         return `${this}` === `${value}`;
@@ -12,6 +12,57 @@
         return equalFold(`${arguments.length ? receiver : this}`, `${value}`);
     });
     const apply = Reflect.apply, SetCtor = Set, MapCtor = Map, iterator = Symbol.iterator;
+    const toPrimitive = Symbol.toPrimitive, intrinsicString = String, InputTypeError = TypeError;
+    const trimNumber = String.prototype.trim, sliceNumber = String.prototype.slice;
+    const execNumber = RegExp.prototype.exec, parseRadix = parseInt;
+    const numericString = /^(?:0([xX])[a-fA-F0-9]+|0([oO])[0-7]+|0([bB])[01]+|[+-]?(?:Infinity|(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?))$/;
+    function stringNumber(v) {
+        const s = apply(trimNumber, v, []);
+        if (s === "") return 0;
+        // Goja's unary plus accepts additional whitespace, loses the sign
+        // of "-00", and rejects long radix literals that Rhino can round.
+        const format = apply(execNumber, numericString, [s]);
+        if (!format) return NaN;
+        if (format[1] || format[2] || format[3]) {
+            const base = format[1] ? 16 : format[2] ? 8 : 2;
+            return parseRadix(apply(sliceNumber, s, [2]), base);
+        }
+        const n = +s;
+        return n === 0 && s[0] === "-" ? -0 : n;
+    }
+    function primitive(v) {
+        return v === null || (typeof v !== "object" && typeof v !== "function");
+    }
+    // Preserve user-thrown exceptions and Rhino's catchable conversion errors.
+    function numberInput(v) {
+        if (primitive(v)) return v;
+        const hook = v[toPrimitive];
+        if (hook !== null && hook !== undefined) {
+            if (typeof hook !== "function") {
+                throw new InputTypeError(intrinsicString(hook) + " is not a function, it is " + typeof hook + ".");
+            }
+            const result = apply(hook, v, ["number"]);
+            if (primitive(result)) return result;
+            throw new InputTypeError("Cannot convert object to primitive value.");
+        }
+        let method = v.valueOf;
+        if (typeof method === "function") {
+            const result = apply(method, v, []);
+            if (primitive(result)) return result;
+        }
+        method = v.toString;
+        if (typeof method === "function") {
+            const result = apply(method, v, []);
+            if (primitive(result)) return result;
+        }
+        throw new InputTypeError("Cannot find default value for object.");
+    }
+    install(Math, "f16round", 1, function(value) {
+        const input = numberInput(value);
+        if (typeof input === "symbol") throw new InputTypeError("The object is not a number");
+        if (typeof input === "bigint") throw new InputTypeError("Cannot convert BigInt to a number");
+        return roundFloat16(typeof input === "string" ? stringNumber(input) : +input);
+    });
     const sp = Set.prototype, mp = Map.prototype;
     const size = Object.getOwnPropertyDescriptor(sp, "size").get;
     const origHas = sp.has, origAdd = sp.add, erase = sp.delete, entries = sp.values;

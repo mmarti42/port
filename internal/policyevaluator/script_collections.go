@@ -58,7 +58,7 @@ func (c *scriptContext) installCollectionMethods() {
 	equalFold := func(call goja.FunctionCall) goja.Value {
 		return vm.ToValue(equalFoldJavaText(scriptText(call.Argument(0)), scriptText(call.Argument(1))))
 	}
-	_, err = makeMethods(goja.Undefined(), vm.ToValue(install), vm.ToValue(c.groupKeyMode), vm.ToValue(unsupported), vm.ToValue(equalFold))
+	_, err = makeMethods(goja.Undefined(), vm.ToValue(install), vm.ToValue(c.groupKeyMode), vm.ToValue(unsupported), vm.ToValue(equalFold), vm.ToValue(roundRhinoFloat16))
 	if err != nil {
 		panic(err)
 	}

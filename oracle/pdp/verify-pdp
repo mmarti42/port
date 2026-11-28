@@ -107,6 +107,11 @@ groups=/fixtures/requestscripts/group-enumeration
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" EmbeddedHttpOracle \
     "$groups/http.json" "$groups/policies.json" /results/java-http-group-enumeration.json
 
+half=/fixtures/requestscripts/math-f16round
+java -cp "$cp" Float16Oracle "$half/numeric.sha256"
+java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" EmbeddedHttpOracle \
+    "$half/http.json" "$half/policies.json" /results/java-http-f16round.json
+
 # Compare in-memory audit strings, the original file destination, and JDK stdout.
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     org.apache.ranger.authz.embedded.AuditUTF16Oracle \
