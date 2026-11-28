@@ -144,6 +144,7 @@ public final class Oracle {
         runSuite(TagsOracle.class, "greenplumPathTags");
         runSuite(GeneratedCorpus.class, "greenplumCorpus");
         runSuite(ScheduleCalendarOracle.class, "recurringWindowsAroundClockChanges");
+        runSuite(PinnedZoneOracle.class, "validityScheduleZoneOffsets");
         runSuite(RequestScriptOracle.class, "requestScriptValues");
         runSuite(RequestScriptOracle.class, "missingGroupAttributeMapping");
         runSuite(KerberosNameOracle.class, "authToLocal");

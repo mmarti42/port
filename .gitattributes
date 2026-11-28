@@ -1,4 +1,6 @@
 * text=auto eol=lf
+internal/tzdb/zoneinfo.zip binary
+internal/tzdb/LICENSE* -text -whitespace
 testdata/apache/*.json -text -whitespace
 testdata/apache/validityscheduler/*.json -text -whitespace
 testdata/apache/admin/service-defs/*.json -text -whitespace

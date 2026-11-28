@@ -1,0 +1,175 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 202605,
+  "serviceDef": {
+    "id": 100,
+    "name": "greenplum",
+    "options": {
+      "enableImplicitConditionExpression": "true"
+    },
+    "resources": [
+      {
+        "itemId": 1,
+        "name": "database",
+        "type": "string",
+        "level": 1,
+        "mandatory": true,
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      }
+    ],
+    "policyConditions": [
+      {
+        "itemId": 1,
+        "name": "_expression",
+        "evaluator": "org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator"
+      }
+    ]
+  },
+  "policies": [
+    {
+      "id": 64000,
+      "version": 3,
+      "name": "winter scheduled",
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "resources": {
+        "database": {
+          "values": [
+            "scheduled"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "reader"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ],
+      "validitySchedules": [
+        {
+          "startTime": "2027/01/05 10:00:00",
+          "endTime": "2027/01/05 11:00:00",
+          "timeZone": "America/Vancouver"
+        }
+      ]
+    },
+    {
+      "id": 64001,
+      "version": 3,
+      "name": "winter scripted",
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "resources": {
+        "database": {
+          "values": [
+            "scripted"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "reader"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "ctx.isAccessTimeBetween('2027/01/05 10:00:00', '2027/01/05 11:00:00', 'America/Vancouver')"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 64002,
+      "version": 3,
+      "name": "winter localclock",
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "resources": {
+        "database": {
+          "values": [
+            "localclock"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "reader"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "ctx.isAccessTimeBetween('2027/01/05 10:00:00', '2027/01/05 11:00:00')"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 64003,
+      "version": 3,
+      "name": "winter taipei",
+      "isEnabled": true,
+      "isAuditEnabled": true,
+      "resources": {
+        "database": {
+          "values": [
+            "taipei"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "reader"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "ctx.isAccessTimeBetween('2027/01/05 10:00:00', '2027/01/05 11:00:00', 'ROC')"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

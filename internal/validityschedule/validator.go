@@ -10,6 +10,9 @@ import (
 	"time"
 	_ "time/tzdata"
 	"unicode"
+
+	"github.com/mmarti42/port/internal/model"
+	"github.com/mmarti42/port/internal/tzdb"
 )
 
 // Ranger's Gson accepts both quoted field expressions and JSON integers.
@@ -141,13 +144,13 @@ func Compile(raw json.RawMessage, local *time.Location, reference time.Time) (*E
 
 // Ranger excludes these legacy timezone aliases even when the JVM knows them.
 func loadZone(name string) (*time.Location, error) {
-	if strings.TrimSpace(name) == "" {
+	if model.JavaBlank(name) {
 		return time.UTC, nil
 	}
-	if strings.HasPrefix(name, "SystemV/") || slices.Contains(strings.Fields("JST IST BET ACT AET AGT VST CNT NET PLT CST SST CTT PNT BST MIT ART AST PRT PST IET NST EAT ECT CAT Local"), name) {
+	if strings.HasPrefix(name, "SystemV/") || slices.Contains(strings.Fields("JST IST BET ACT AET AGT VST CNT NET PLT CST SST CTT PNT BST MIT ART AST PRT PST IET NST EAT ECT CAT Local Factory ROC GMT+0 GMT-0"), name) {
 		return nil, fmt.Errorf("invalid timeZone %q", name)
 	}
-	return time.LoadLocation(name)
+	return tzdb.LoadLocation(name)
 }
 
 func adjust(t time.Time, target *time.Location) time.Time {

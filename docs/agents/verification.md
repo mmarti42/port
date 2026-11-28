@@ -6,6 +6,8 @@
 
 ## Команды
 
+`PinnedZoneOracle.validityScheduleZoneOffsets` проверяет версию правил и допустимые имена поясов на оригинальном валидаторе Ranger. Отдельно проверяются явный `ZONEINFO`, два локальных пояса процесса и восстановление из кеша. [Команды и эталонные данные](../../testdata/greenplum/timezones/README.md)
+
 В `verify-pdp` запускается исходный `MacroProcessorTest.testMacros` с девятью подстановками из Apache. Дополнительный набор `parity` сверяет 10 полных ответов Greenplum для штатного макроса `IS_IN_GROUP` на границах слова JDK. [Исходный JUnit](../../oracle/pdp/src/MacroProcessorTest.java) · [Политики](../../testdata/greenplum/embedded/macro-boundaries.json)
 
 Переходы между тремя валидными схемами Greenplum проверяет `docker compose run --rm dev go test ./internal/authz -run TestValidTypedResourceTrees`. В общем Java-прогоне `ValidTypedTreeOracle` проверяет работу того же экземпляра Ranger и загрузку нового экземпляра из его кеша. [Определения и наблюдения](../../testdata/greenplum/embedded/valid-typed-trees.md)

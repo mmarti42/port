@@ -4,6 +4,8 @@
 
 ## Где остановились
 
+- [x] Версия IANA 2026e воспроизведена в нативном бинарнике и в Docker-образах. Сверены 594 допустимых пояса и 48 полных ответов на границах окон. [Проверки](testdata/greenplum/timezones/README.md)
+
 - [x] Подключён исходный `MacroProcessorTest.testMacros`. На десяти запросах проверены подстановки в JS рядом с комбинируемыми знаками и обычная проверка группы Greenplum. [Политики](testdata/greenplum/embedded/macro-boundaries.json)
 
 - [x] Сравнение `ctx.getUser() === ctx.getAction()` воспроизводит 621/621 публичный HTTP-ответ Ranger, а также восемь запросов разных форм. Прямой нативный вызов без сведений о строковых ссылках сохраняет диагностику. [Проверка на настоящем REST Ranger](oracle/experiments/http-string-identity/README.md)

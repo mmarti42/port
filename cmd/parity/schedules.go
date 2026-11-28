@@ -6,6 +6,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/mmarti42/port/internal/tzdb"
 	"github.com/mmarti42/port/internal/validityschedule"
 )
 
@@ -24,7 +25,7 @@ func compareScheduleCalendar(path string, out io.Writer) error {
 	}
 	var count int
 	for _, row := range rows {
-		zone, err := time.LoadLocation(row.Zone)
+		zone, err := tzdb.LoadLocation(row.Zone)
 		if err != nil {
 			return err
 		}

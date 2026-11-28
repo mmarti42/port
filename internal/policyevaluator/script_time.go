@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/mmarti42/port/internal/model"
+	"github.com/mmarti42/port/internal/tzdb"
 )
 
 // java.time.ZoneId.SHORT_IDS supplies the regional meanings of the legacy
@@ -29,7 +30,7 @@ func scriptTimeZone(name string) *time.Location {
 		return time.FixedZone(name, -7*3600)
 	case "HST":
 		return time.FixedZone(name, -10*3600)
-	case "Local":
+	case "Local", "Factory", "ROC":
 		return time.UTC
 	}
 	if region, ok := shortTimeZones[name]; ok {
@@ -59,7 +60,7 @@ func scriptTimeZone(name string) *time.Location {
 		}
 		return time.FixedZone(name, seconds)
 	}
-	loc, err := time.LoadLocation(name)
+	loc, err := tzdb.LoadLocation(name)
 	if err != nil {
 		return time.UTC
 	}

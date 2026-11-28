@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/mmarti42/port/internal/model"
+	"github.com/mmarti42/port/internal/tzdb"
 )
 
 type scenario struct {
@@ -269,7 +270,7 @@ func compareFixture(path string, oracle map[key]observation, w io.Writer) (int, 
 		// This particular JUnit method sets the JVM default to PST while
 		// compiling and running schedules that omit their time zone.
 		previous := time.Local
-		zone, err := time.LoadLocation("America/Los_Angeles")
+		zone, err := tzdb.LoadLocation("America/Los_Angeles")
 		if err != nil {
 			return 0, 0, err
 		}
