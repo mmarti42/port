@@ -1,0 +1,192 @@
+package policystore
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"unicode"
+
+	"github.com/dop251/goja/ast"
+	"github.com/dop251/goja/parser"
+	"github.com/dop251/goja/token"
+	"github.com/mmarti42/port/internal/model"
+)
+
+// validateConditions checks every branch before publication. Testing for an
+// unimplemented JavaScript global with typeof can otherwise silently grant.
+func validateConditions(conditions []model.Condition, haveRoles bool) error {
+	for _, condition := range conditions {
+		// RangerScriptConditionEvaluator reads the first value only.
+		if len(condition.Values) == 0 || strings.TrimSpace(condition.Values[0]) == "" {
+			continue
+		}
+		check := scriptCheck{source: condition.Values[0], haveRoles: haveRoles}
+		// JavaScriptEdits rewrites [[...]] in raw source, even inside a quoted
+		// group name. Goja alone would evaluate a different condition.
+		if strings.Contains(check.source, "[[") && strings.Contains(check.source, "]]") {
+			return fmt.Errorf("condition %q: Ranger double-bracket expansion is unsupported", condition.Type)
+		}
+		program, err := parser.ParseFile(nil, "", check.source, 0, parser.WithDisableSourceMaps)
+		if err != nil {
+			return fmt.Errorf("condition %q: %w", condition.Type, err)
+		}
+		for _, statement := range program.Body {
+			if _, ok := statement.(*ast.EmptyStatement); ok {
+				continue
+			}
+			expr, ok := statement.(*ast.ExpressionStatement)
+			if !ok {
+				return fmt.Errorf("condition %q: unsupported statement %T", condition.Type, statement)
+			}
+			kind, err := check.expression(expr.Expression)
+			if err != nil {
+				return fmt.Errorf("condition %q: %w", condition.Type, err)
+			}
+			if kind != boolean && kind != void {
+				return fmt.Errorf("condition %q: expected a boolean expression or ctx.setResult", condition.Type)
+			}
+		}
+	}
+	return nil
+}
+
+type scriptCheck struct {
+	source    string
+	haveRoles bool
+}
+
+type valueKind int
+
+const (
+	void valueKind = iota
+	boolean
+	text
+)
+
+func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
+	switch node := expr.(type) {
+	case *ast.BooleanLiteral:
+		return boolean, nil
+	case *ast.StringLiteral:
+		// Ranger's MacroProcessor also substitutes names inside quoted text.
+		for _, word := range strings.FieldsFunc(node.Literal, func(r rune) bool {
+			return r != '_' && !unicode.IsLetter(r) && !unicode.IsDigit(r)
+		}) {
+			if slices.Contains(rangerMacros, word) {
+				return void, fmt.Errorf("Ranger macro %s inside a string literal is unsupported", word)
+			}
+		}
+		return text, nil
+	case *ast.CallExpression:
+		return c.call(node)
+	case *ast.UnaryExpression:
+		if node.Operator != token.NOT {
+			return void, fmt.Errorf("unsupported unary operator %s", node.Operator)
+		}
+		return boolean, c.expect(node.Operand, boolean)
+	case *ast.BinaryExpression:
+		switch node.Operator {
+		case token.LOGICAL_AND, token.LOGICAL_OR:
+			if err := c.expect(node.Left, boolean); err != nil {
+				return void, err
+			}
+			return boolean, c.expect(node.Right, boolean)
+		case token.EQUAL, token.NOT_EQUAL, token.STRICT_EQUAL, token.STRICT_NOT_EQUAL:
+			left, err := c.expression(node.Left)
+			if err != nil {
+				return void, err
+			}
+			if left == void {
+				return void, errors.New("cannot compare a void result")
+			}
+			// Rhino wraps Java strings, so ctx.getUser() === 'name' differs
+			// from a Go string passed to goja. Loose string equality agrees.
+			if left == text && (node.Operator == token.STRICT_EQUAL || node.Operator == token.STRICT_NOT_EQUAL) {
+				return void, errors.New("strict string comparison is unsupported")
+			}
+			return boolean, c.expect(node.Right, left)
+		default:
+			return void, fmt.Errorf("unsupported binary operator %s", node.Operator)
+		}
+	default:
+		return void, fmt.Errorf("unsupported expression %T", expr)
+	}
+}
+
+func (c scriptCheck) expect(expr ast.Expression, want valueKind) error {
+	got, err := c.expression(expr)
+	if err != nil {
+		return err
+	}
+	if got != want {
+		return errors.New("unsupported operand or argument type")
+	}
+	return nil
+}
+
+func (c scriptCheck) call(call *ast.CallExpression) (valueKind, error) {
+	var method string
+	switch callee := call.Callee.(type) {
+	case *ast.Identifier:
+		// Ranger expands macros by their literal spelling before JavaScript
+		// parsing; an escaped JS identifier is not the same macro.
+		name := callee.Name.String()
+		start := int(callee.Idx0()) - 1
+		if !strings.HasPrefix(c.source[start:], name) {
+			return void, errors.New("escaped macro name is unsupported")
+		}
+		switch name {
+		case "IS_IN_ROLE":
+			method = "isInRole"
+		case "IS_IN_GROUP":
+			method = "isInGroup"
+		default:
+			return void, fmt.Errorf("unsupported function %q", name)
+		}
+	case *ast.DotExpression:
+		root, ok := callee.Left.(*ast.Identifier)
+		if !ok || root.Name.String() != "ctx" {
+			return void, errors.New("expected a method on ctx")
+		}
+		method = callee.Identifier.Name.String()
+	default:
+		return void, errors.New("indirect function calls are unsupported")
+	}
+	args := call.ArgumentList
+	switch method {
+	case "getUser", "getResult":
+		if len(args) == 0 {
+			if method == "getUser" {
+				return text, nil
+			}
+			return boolean, nil
+		}
+	case "isInRole", "isInGroup":
+		if method == "isInRole" && !c.haveRoles {
+			return void, errors.New("a role snapshot is required for role membership")
+		}
+		if len(args) == 1 {
+			return boolean, c.expect(args[0], text)
+		}
+	case "setResult":
+		if len(args) == 1 {
+			return void, c.expect(args[0], boolean)
+		}
+	default:
+		return void, fmt.Errorf("unsupported ctx method %q", method)
+	}
+	return void, fmt.Errorf("unsupported number of arguments to ctx.%s", method)
+}
+
+// RangerRequestScriptEvaluator.getMacrosMap in Apache Ranger 2.9.0.
+var rangerMacros = strings.Fields(`
+	GET_TAG_NAMES GET_TAG_NAMES_Q GET_TAG_ATTR_NAMES GET_TAG_ATTR_NAMES_Q GET_TAG_ATTR GET_TAG_ATTR_Q
+	GET_UG_NAMES GET_UG_NAMES_Q GET_UG_ATTR_NAMES GET_UG_ATTR_NAMES_Q GET_UG_ATTR GET_UG_ATTR_Q
+	GET_UR_NAMES GET_UR_NAMES_Q GET_USER_ATTR_NAMES GET_USER_ATTR_NAMES_Q GET_USER_ATTR GET_USER_ATTR_Q
+	GET_TAG_ATTR_CSV GET_TAG_ATTR_Q_CSV GET_UG_ATTR_CSV GET_UG_ATTR_Q_CSV
+	TAG_ATTR_NAMES_CSV TAG_ATTR_NAMES_Q_CSV TAG_NAMES_CSV TAG_NAMES_Q_CSV UG_ATTR_NAMES_CSV UG_ATTR_NAMES_Q_CSV
+	UG_NAMES_CSV UG_NAMES_Q_CSV UR_NAMES_CSV UR_NAMES_Q_CSV USER_ATTR_NAMES_CSV USER_ATTR_NAMES_Q_CSV
+	HAS_TAG HAS_ANY_TAG HAS_NO_TAG HAS_USER_ATTR HAS_UG_ATTR HAS_TAG_ATTR
+	IS_IN_GROUP IS_IN_ROLE IS_IN_ANY_GROUP IS_IN_ANY_ROLE IS_NOT_IN_ANY_GROUP IS_NOT_IN_ANY_ROLE
+	IS_ACCESS_TIME_AFTER IS_ACCESS_TIME_BEFORE IS_ACCESS_TIME_BETWEEN`)

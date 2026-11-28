@@ -5,11 +5,12 @@ RUN go mod download
 COPY internal/ internal/
 COPY cmd/ cmd/
 COPY testdata/ testdata/
-RUN go test ./... && CGO_ENABLED=0 go build -trimpath -o /parity ./cmd/parity
+RUN go test ./... && CGO_ENABLED=0 go build -trimpath -o /parity ./cmd/parity \
+    && CGO_ENABLED=0 go build -trimpath -o /check-access ./cmd/check-access
 
 FROM scratch AS native
-COPY --from=build /parity /parity
-ENTRYPOINT ["/parity"]
+COPY --from=build /check-access /check-access
+ENTRYPOINT ["/check-access"]
 
 FROM oracle-image AS parity
 COPY --from=build /parity /usr/local/bin/compare-ranger
