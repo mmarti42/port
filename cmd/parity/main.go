@@ -365,8 +365,10 @@ func main() {
 	authzOracle := flag.String("authz-oracle", "/results/java-authz.json", "embedded authorization responses from Ranger")
 	evalFixture := flag.String("eval-fixture", "", "public requests for the Go eval restriction")
 	evalOracle := flag.String("eval-oracle", "/results/java-eval-profile.json", "original Ranger responses for the eval restriction")
+	typedFixture := flag.String("typed-fixture", "", "manifest of public typed-policy refresh and cache scenarios")
+	typedOracle := flag.String("typed-oracle", "/results/java-typed-obligations.json", "original typed and embedded decisions")
 	flag.Parse()
-	if flag.NArg() != 0 || (*tagFixture == "" && *aclFixture == "" && *authzFixture == "" && *evalFixture == "" && *scheduleOracle == "") {
+	if flag.NArg() != 0 || (*tagFixture == "" && *aclFixture == "" && *authzFixture == "" && *evalFixture == "" && *scheduleOracle == "" && *typedFixture == "") {
 		if err := run(*oraclePath, flag.Args(), os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
@@ -374,6 +376,12 @@ func main() {
 	}
 	if *scheduleOracle != "" {
 		if err := compareScheduleCalendar(*scheduleOracle, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	}
+	if *typedFixture != "" {
+		if err := compareTypedLifecycle(*typedFixture, *typedOracle, os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}

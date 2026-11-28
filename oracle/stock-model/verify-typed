@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+cp='/oracle/stock-model/classes:/fixtures/stock-model:/oracle/pdp/classes:/oracle/pdp/lib/*:/oracle/classes:/oracle/resources:/oracle/extra:/oracle/lib/*:/oracle/jupiter.jar'
+tests=org.apache.ranger.plugin.policyengine.TestPolicyEngine
+java -Duser.timezone=UTC -cp "$cp" org.junit.platform.console.ConsoleLauncher execute \
+    --disable-banner --disable-ansi-colors --include-engine junit-vintage --details=tree --fail-if-no-tests \
+    --select-method "$tests#testPolicyEngine_hiveMasking" \
+    --select-method "$tests#testPolicyEngine_hiveMaskingWithReqExpressions" \
+    --select-method "$tests#testPolicyEngine_hiveTagMasking" \
+    --select-method org.apache.ranger.plugin.policyengine.TestPolicyACLs#testResourceACLs_dataMask \
+    --select-method org.apache.ranger.plugin.util.ServiceDefUtilTest#testPolicyItemRowFilterExprUserGroupRef

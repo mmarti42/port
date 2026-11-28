@@ -1,0 +1,7 @@
+{
+  "policies": "typed-results.json",
+  "delta": "typed-delta.json",
+  "rrn": "table:lab/public/orders",
+  "resource": {"database":"lab","schema":"public","table":"orders"},
+  "users": ["missing","null","empty","mask-type-null","mask-type-blank","mask-none","plain","first-item","filter-missing","filter-null-expr","filter-blank","both"]
+}

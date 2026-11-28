@@ -428,6 +428,12 @@ func (s *Store) installLocked(input Documents, install installation) error {
 				return err
 			}
 		}
+		if input.Policies != nil {
+			input.Policies, err = snapshot.CacheMaskDefaults(input.Policies)
+			if err != nil {
+				return err
+			}
+		}
 		next.cached.merge(input)
 		next.cached.TagFiles, next.cached.TagsFromAdmin = next.fileTags, next.tagsFromAdmin
 		if err := next.cacheUserStores(previous, install.restoring); err != nil {

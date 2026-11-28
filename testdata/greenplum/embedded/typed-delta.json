@@ -1,0 +1,14 @@
+{
+  "serviceName": "gp_typed_results", "serviceId": 300, "policyVersion": 13,
+  "serviceDef": {
+    "id": 300, "name": "greenplum", "updateTime": "2026-03-01T00:00:00Z",
+    "resources": [{"itemId":1,"name":"database","type":"string","level":10,"isValidLeaf":false},{"itemId":2,"name":"schema","type":"string","level":20,"parent":"database","isValidLeaf":false},{"itemId":3,"name":"table","type":"string","level":30,"parent":"schema","isValidLeaf":true},{"itemId":4,"name":"column","type":"string","level":40,"parent":"table","isValidLeaf":true}],
+    "accessTypes": [{"itemId":1,"name":"select"},{"itemId":2,"name":"write"}],
+    "dataMaskDef": {"resources":[{"itemId":1,"name":"database","type":"string","level":10,"isValidLeaf":false},{"itemId":2,"name":"schema","type":"string","level":20,"parent":"database","isValidLeaf":false},{"itemId":3,"name":"table","type":"string","level":30,"parent":"schema","isValidLeaf":true},{"itemId":4,"name":"column","type":"string","level":40,"parent":"table","isValidLeaf":true}],"accessTypes":[{"name":"select"}],"maskTypes":[{"name":"CUSTOM","itemId":1},{"name":"LAST4","itemId":2},{"name":"MASK_NONE","itemId":3}]},
+    "rowFilterDef": {"resources":[{"itemId":1,"name":"database","type":"string","level":10,"isValidLeaf":false},{"itemId":2,"name":"schema","type":"string","level":20,"parent":"database","isValidLeaf":false},{"itemId":3,"name":"table","type":"string","level":30,"parent":"schema","isValidLeaf":true}],"accessTypes":[{"name":"select"}]}
+  },
+  "policyDeltas": [
+    {"id":1,"changeType":1,"policy":{"id":8111,"version":211,"name":"Other mask","policyType":1,"policyPriority":0,"isEnabled":true,"isAuditEnabled":true,"resources":{"database":{"values":["lab"]},"schema":{"values":["public"]},"table":{"values":["orders"]}},"dataMaskPolicyItems":[{"users":["missing","null","empty","mask-type-null","mask-type-blank","mask-none","plain","first-item","filter-missing","filter-null-expr","filter-blank","both","typed-control"],"accesses":[{"type":"select"}],"dataMaskInfo":{"dataMaskType":"LAST4","conditionExpr":"dept IS NOT NULL","valueExpr":"updated mask"}}],"additionalResources":[{"database":{"values":["lab"]},"schema":{"values":["public"]},"table":{"values":["orders"]},"column":{"values":["shared"]}}],"service":"gp_typed_results","serviceType":"greenplum"}},
+    {"id":2,"changeType":1,"policy":{"id":8121,"version":221,"name":"Other filter","policyType":2,"policyPriority":0,"isEnabled":true,"isAuditEnabled":true,"resources":{"database":{"values":["lab"]},"schema":{"values":["public"]},"table":{"values":["orders"]}},"rowFilterPolicyItems":[{"users":["missing","null","empty","mask-type-null","mask-type-blank","mask-none","plain","first-item","filter-missing","filter-null-expr","filter-blank","both","typed-control"],"accesses":[{"type":"select"}],"rowFilterInfo":{"filterExpr":"department = 12"}}],"service":"gp_typed_results","serviceType":"greenplum"}}
+  ]
+}

@@ -1,4 +1,26 @@
 [
+  {"snapshot":"embedded/typed-results.json","cases":[
+    {"requestId":"missing","user":{"name":"missing"},"access":{"resource":{"name":"table:lab/public/orders"},"permissions":["select"]}},
+    {"requestId":"null","user":{"name":"null"},"access":{"resource":{"name":"table:lab/public/orders"},"permissions":["select"]}},
+    {"requestId":"empty","user":{"name":"empty"},"access":{"resource":{"name":"table:lab/public/orders"},"permissions":["select"]}},
+    {"requestId":"mask-type-null","user":{"name":"mask-type-null"},"access":{"resource":{"name":"table:lab/public/orders"},"permissions":["select"]}},
+    {"requestId":"mask-type-blank","user":{"name":"mask-type-blank"},"access":{"resource":{"name":"table:lab/public/orders"},"permissions":["select"]}},
+    {"requestId":"mask-none","user":{"name":"mask-none"},"access":{"resource":{"name":"table:lab/public/orders"},"permissions":["select"]}},
+    {"requestId":"plain","user":{"name":"plain"},"access":{"resource":{"name":"table:lab/public/orders"},"permissions":["select"]}},
+    {"requestId":"first-item","user":{"name":"first-item"},"access":{"resource":{"name":"table:lab/public/orders"},"permissions":["select"]}},
+    {"requestId":"filter-missing","user":{"name":"filter-missing"},"access":{"resource":{"name":"table:lab/public/orders"},"permissions":["select"]}},
+    {"requestId":"filter-null-expr","user":{"name":"filter-null-expr"},"access":{"resource":{"name":"table:lab/public/orders"},"permissions":["select"]}},
+    {"requestId":"filter-blank","user":{"name":"filter-blank"},"access":{"resource":{"name":"table:lab/public/orders"},"permissions":["select"]}},
+    {"requestId":"both","user":{"name":"both"},"access":{"resource":{"name":"table:lab/public/orders"},"permissions":["select"]}},
+    {"requestId":"typed-control","user":{"name":"typed-control"},"access":{"resource":{"name":"table:lab/public/orders"},"permissions":["select"]}},
+    {"requestId":"parts","user":{"name":"missing"},"access":{"resource":{"name":"table:lab/public/orders","subResources":["column:shared","column:unlisted"]},"permissions":["select","write"]}},
+    {"requestId":"multi","user":{"name":"null"},"accesses":[{"resource":{"name":"table:lab/public/orders"},"permissions":["select","write"]},{"resource":{"name":"column:lab/public/orders/shared"},"permissions":["select"]}]},
+    {"requestId":"granted part","user":{"name":"plain"},"access":{"resource":{"name":"table:lab/public/orders","subResources":["column:shared"]},"permissions":["select"]}},
+    {"requestId":"denied part","user":{"name":"plain"},"access":{"resource":{"name":"table:lab/public/orders","subResources":["column:unlisted"]},"permissions":["select"]}},
+    {"requestId":"mixed parts","user":{"name":"missing"},"access":{"resource":{"name":"table:lab/public/orders","subResources":["column:unlisted","column:shared"]},"permissions":["select"]}},
+    {"requestId":"shared mask","user":{"name":"plain"},"access":{"resource":{"name":"column:lab/public/orders/shared"},"permissions":["select"]}},
+    {"requestId":"marker/write","user":{"name":"both"},"access":{"resource":{"name":"table:lab/public/orders"},"permissions":["write","select"]}}
+  ]},
   {"snapshot":"embedded/script-time-zones.json","expectedDenials":["winter/PST/-1","winter/PST/300000","winter/CST/-1","winter/CST/300000","winter/IST/-1","winter/IST/300000","winter/gmt+05:30/-1","winter/gmt+05:30/300000","winter/GMT+00001/-1","winter/GMT+00001/300000","winter/GMT+:30/-1","winter/GMT+:30/300000","summer/PST/-1","summer/PST/300000","summer/AET/-1","summer/AET/300000","after/CST/-1","after/CST/0","before/IST/0","before/IST/1"],"cases":[
     {"requestId":"winter/PST/-1","user":{"name":"reader"},"access":{"action":"PST","permissions":["select"],"resource":{"name":"database:winter"}},"context":{"serviceName":"gpdb_dev","accessTime":1799171999999}},
     {"requestId":"winter/PST/0","user":{"name":"reader"},"access":{"action":"PST","permissions":["select"],"resource":{"name":"database:winter"}},"context":{"serviceName":"gpdb_dev","accessTime":1799172000000}},

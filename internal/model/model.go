@@ -82,7 +82,7 @@ type ConditionDef struct {
 
 // Policy corresponds to RangerPolicy. Pointer fields preserve missing values.
 type Policy struct {
-	DataMaskPolicyItems  []TransformItem             `json:"dataMaskPolicyItems"`
+	DataMaskPolicyItems  DataMaskItems               `json:"dataMaskPolicyItems"`
 	RowFilterPolicyItems []TransformItem             `json:"rowFilterPolicyItems"`
 	ID                   int64                       `json:"id"`
 	Version              *int64                      `json:"version"`

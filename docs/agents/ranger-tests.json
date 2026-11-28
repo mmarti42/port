@@ -3267,6 +3267,7 @@
     "nativeHTTPResponsesInstallAndRestore": 132
   },
   "commands": {
+    "stock-typed-java": "docker compose --profile verification run --rm --build --entrypoint sh parity /oracle/stock-model/verify-typed",
     "request-scripts-java": "docker compose --profile verification run --rm --build --entrypoint sh parity /oracle/request-scripts/verify",
     "resource-paths-java": "docker compose --profile verification run --rm --build --entrypoint sh parity /oracle/resource-paths/verify",
     "resource-paths-go": "docker compose run --rm dev go test -count=1 ./internal/policyevaluator ./internal/pdprest -run 'TestFilenamePatternsAgainstCommonsIO|TestGreenplumResourcePaths'",
@@ -3275,6 +3276,18 @@
     "full-parity": "docker compose --profile verification run --rm --build parity",
     "registered-pdp": "docker compose --profile verification run --rm --build --entrypoint sh parity -ec 'verify-pdp'",
     "go-race": "docker compose run --rm dev sh -ec 'apk add --no-cache gcc musl-dev >/dev/null && CGO_ENABLED=1 go test -race ./cmd/... ./internal/...'"
+  },
+  "typedObligationComparison": {
+    "originalMethods": 5,
+    "originalMethodsAlreadyIncludedInFullRunner": true,
+    "originalMethodsRunner": "oracle/stock-model/verify-typed",
+    "publicAuthorizationCases": 20,
+    "lifecycleUsers": 12,
+    "lifecyclePhases": ["initial", "fullCache", "delta", "deltaCache"],
+    "heldGoViewRechecks": 12,
+    "lifecycleManifest": "testdata/greenplum/embedded/typed-lifecycle.json",
+    "reference": "oracle/deltas/TypedObligationsOracle.java",
+    "commandRefs": ["stock-typed-java", "full-parity"]
   },
   "plainIdentifierComparison": {
     "originalAclFixture": "testdata/apache/policyengine/test_aclprovider_mask_filter.json",
