@@ -1,0 +1,18 @@
+{
+  "groupAttrMapping": {},
+  "groupCloudIdMapping": {},
+  "userAttrMapping": {
+    "nonmember": {
+      "clearance": "internal"
+    },
+    "user-1": {
+      "clearance": "internal"
+    },
+    "user-2": {
+      "clearance": "external"
+    }
+  },
+  "userCloudIdMapping": {},
+  "userGroupMapping": {},
+  "userStoreVersion": 1
+}

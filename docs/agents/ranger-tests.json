@@ -2138,17 +2138,30 @@
         "/plugin/test_base_plugin_hive.json"
       ],
       "greenplumApplicability": "plugin-lifecycle",
-      "applicabilityBasis": "Исходный plugin lifecycle на Hive fixture не запускается. Значимы принятие политик/обогащения/решения, Java plugin API сам не передаётся через HTTP.",
+      "applicabilityBasis": "Неизменённый Hive-тест загружает ServicePolicies, ServiceTags, RangerRoles и RangerUserStore в RangerBasePlugin. В проекции Greenplum таблицы лежат в одноимённых схемах БД warehouse. Проверяются публичные authorize и permissions.",
       "goNavigation": [
         "internal/policystore",
         "internal/refresher"
       ],
-      "nextCandidatePriority": "review-by-method",
-      "additionalFreeze": null,
+      "nextCandidatePriority": "registered-base-plugin",
+      "additionalFreeze": {
+        "status": "original-methods-passed-in-Docker",
+        "methods": ["testBasePluginHive"],
+        "sourcePath": "oracle/pdp/src/TestRangerBasePlugin.java",
+        "sourceSha256": "21cd2af025b0c4fb82b5f95d38c2d1ccdfbb5101a9ee2f8a64fa1642d845491d",
+        "sourceChanged": false,
+        "evidence": [
+          "oracle/pdp/verify-pdp",
+          "oracle/pdp/sources.sha256",
+          "oracle/upstream-fixtures.sha256",
+          "testdata/greenplum/base-plugin/README.md",
+          "internal/pdprest/base_plugin_test.go"
+        ],
+        "commandRefs": ["full-parity"],
+        "comparedInGo": "15 ACCESS results and 5 ACLs from the stock fixture plus 24 complete Greenplum HTTP responses each after installation and after restoring the Go cache. Java alone asserts isAuditedDetermined."
+      },
       "baselineCommandRefs": [],
-      "uncoveredDeclaredMethods": [
-        "testBasePluginHive"
-      ]
+      "uncoveredDeclaredMethods": []
     },
     {
       "class": "org.apache.ranger.plugin.service.TestRangerBasePluginRaceCondition",
@@ -2208,9 +2221,7 @@
         "sourceChanged": false
       },
       "baselineCommandRefs": [],
-      "uncoveredDeclaredMethods": [
-        "testMacros"
-      ]
+      "uncoveredDeclaredMethods": []
     },
     {
       "class": "org.apache.ranger.plugin.util.PasswordUtilsTest",

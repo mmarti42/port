@@ -4,6 +4,8 @@
 
 ## Где остановились
 
+- [x] Проверена совместная загрузка политик, тегов, ролей и UserStore из исходного `TestRangerBasePlugin`, в том числе права на Greenplum после перезапуска. [Тесты](testdata/greenplum/base-plugin/README.md)
+
 - [x] Версия IANA 2026e воспроизведена в нативном бинарнике и в Docker-образах. Сверены 594 допустимых пояса и 48 полных ответов на границах окон. [Проверки](testdata/greenplum/timezones/README.md)
 
 - [x] Подключён исходный `MacroProcessorTest.testMacros`. На десяти запросах проверены подстановки в JS рядом с комбинируемыми знаками и обычная проверка группы Greenplum. [Политики](testdata/greenplum/embedded/macro-boundaries.json)

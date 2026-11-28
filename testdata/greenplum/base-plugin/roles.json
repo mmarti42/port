@@ -1,0 +1,12 @@
+{
+  "rangerRoles": [
+    {
+      "groups": [],
+      "name": "role-1",
+      "roles": [],
+      "users": [{"isAdmin":false,"name":"user-1"},{"name":"user-2","usAdmin":false}]
+    }
+  ],
+  "roleVersion": 1,
+  "serviceName": "gpdb_dev"
+}

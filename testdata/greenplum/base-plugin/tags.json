@@ -1,0 +1,105 @@
+{
+  "op": "add_or_update",
+  "resourceToTagIds": {
+    "1": [
+      1
+    ],
+    "2": [
+      1
+    ],
+    "3": [
+      2
+    ],
+    "4": [
+      2
+    ],
+    "5": [
+      3
+    ],
+    "6": [
+      4
+    ],
+    "7": [
+      5
+    ]
+  },
+  "serviceName": "gpdb_dev",
+  "serviceResources": [
+    {
+      "id": 1,
+      "resourceElements": {"database":{"values":["warehouse"]},"schema":{"values":["sales"]},"table":{"values":["prospects"]}},
+      "serviceName": "gpdb_dev"
+    },
+    {
+      "id": 2,
+      "resourceElements": {"database":{"values":["warehouse"]},"schema":{"values":["sales"]},"table":{"values":["orders"]}},
+      "serviceName": "gpdb_dev"
+    },
+    {
+      "id": 3,
+      "resourceElements": {"database":{"values":["warehouse"]},"schema":{"values":["finance"]},"table":{"values":["invoices"]}},
+      "serviceName": "gpdb_dev"
+    },
+    {
+      "id": 4,
+      "resourceElements": {"database":{"values":["warehouse"]},"schema":{"values":["finance"]},"table":{"values":["payments"]}},
+      "serviceName": "gpdb_dev"
+    },
+    {
+      "id": 5,
+      "resourceElements": {"database":{"values":["warehouse"]},"schema":{"values":["shipping"]},"table":{"values":["shipments"]}},
+      "serviceName": "gpdb_dev"
+    },
+    {
+      "id": 6,
+      "resourceElements": {"database":{"values":["warehouse"]},"schema":{"values":["customers"]},"table":{"values":["contact_info"]}},
+      "serviceName": "gpdb_dev"
+    },
+    {
+      "id": 7,
+      "resourceElements": {"database":{"values":["warehouse"]},"schema":{"values":["operations"]},"table":{"values":["facilities"]}},
+      "serviceName": "gpdb_dev"
+    }
+  ],
+  "tagDefinitions": {
+    "1": {
+      "name": "SALES"
+    },
+    "2": {
+      "name": "FINANCE"
+    },
+    "3": {
+      "name": "SHIPPING"
+    },
+    "4": {
+      "name": "CUSTOMER"
+    },
+    "5": {
+      "name": "OPERATIONS"
+    }
+  },
+  "tagModel": "resource_private",
+  "tagVersion": 1,
+  "tags": {
+    "1": {
+      "id": 1,
+      "type": "SALES"
+    },
+    "2": {
+      "id": 2,
+      "type": "FINANCE"
+    },
+    "3": {
+      "id": 3,
+      "type": "SHIPPING"
+    },
+    "4": {
+      "id": 4,
+      "type": "CUSTOMER"
+    },
+    "5": {
+      "id": 5,
+      "type": "OPERATIONS"
+    }
+  }
+}

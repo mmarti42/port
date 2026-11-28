@@ -1,0 +1,176 @@
+{
+  "cases": [
+    {
+      "body": "{\"access\":{\"permissions\":[\"select\"],\"resource\":{\"name\":\"table:warehouse/sales/prospects\"}},\"context\":{\"serviceName\":\"gpdb_dev\"},\"requestId\":\"table: sales.prospects, user: res-user, access: select\",\"user\":{\"name\":\"res-user\"}}",
+      "caller": "delegate",
+      "expected": {"contentType":"application/json","json":{"decision":"ALLOW","permissions":{"select":{"access":{"decision":"ALLOW","policy":{"id":100}},"permission":"select"}},"requestId":"table: sales.prospects, user: res-user, access: select"},"status":200},
+      "name": "table: sales.prospects, user: res-user, access: select",
+      "path": "/authz/v1/authorize"
+    },
+    {
+      "body": "{\"access\":{\"permissions\":[\"select\"],\"resource\":{\"name\":\"table:warehouse/sales/prospects\"}},\"context\":{\"serviceName\":\"gpdb_dev\"},\"requestId\":\"table: sales.prospects, user: tag-user, access: select\",\"user\":{\"name\":\"tag-user\"}}",
+      "caller": "delegate",
+      "expected": {"contentType":"application/json","json":{"decision":"ALLOW","permissions":{"select":{"access":{"decision":"ALLOW","policy":{"id":200}},"permission":"select"}},"requestId":"table: sales.prospects, user: tag-user, access: select"},"status":200},
+      "name": "table: sales.prospects, user: tag-user, access: select",
+      "path": "/authz/v1/authorize"
+    },
+    {
+      "body": "{\"access\":{\"permissions\":[\"select\"],\"resource\":{\"name\":\"table:warehouse/sales/prospects\"}},\"context\":{\"serviceName\":\"gpdb_dev\"},\"requestId\":\"table: sales.prospects, user: no-user, access: select\",\"user\":{\"name\":\"no-user\"}}",
+      "caller": "delegate",
+      "expected": {"contentType":"application/json","json":{"decision":"DENY","permissions":{"select":{"access":{"decision":"DENY","policy":{"id":-1}},"permission":"select"}},"requestId":"table: sales.prospects, user: no-user, access: select"},"status":200},
+      "name": "table: sales.prospects, user: no-user, access: select",
+      "path": "/authz/v1/authorize"
+    },
+    {
+      "body": "{\"access\":{\"permissions\":[\"select\"],\"resource\":{\"name\":\"table:warehouse/finance/invoices\"}},\"context\":{\"serviceName\":\"gpdb_dev\"},\"requestId\":\"table: finance.invoices, user: res-user, access: select\",\"user\":{\"name\":\"res-user\"}}",
+      "caller": "delegate",
+      "expected": {"contentType":"application/json","json":{"decision":"ALLOW","permissions":{"select":{"access":{"decision":"ALLOW","policy":{"id":110}},"permission":"select"}},"requestId":"table: finance.invoices, user: res-user, access: select"},"status":200},
+      "name": "table: finance.invoices, user: res-user, access: select",
+      "path": "/authz/v1/authorize"
+    },
+    {
+      "body": "{\"access\":{\"permissions\":[\"select\"],\"resource\":{\"name\":\"table:warehouse/finance/invoices\"}},\"context\":{\"serviceName\":\"gpdb_dev\"},\"requestId\":\"table: finance.invoices, user: tag-user, access: select\",\"user\":{\"name\":\"tag-user\"}}",
+      "caller": "delegate",
+      "expected": {"contentType":"application/json","json":{"decision":"ALLOW","permissions":{"select":{"access":{"decision":"ALLOW","policy":{"id":201}},"permission":"select"}},"requestId":"table: finance.invoices, user: tag-user, access: select"},"status":200},
+      "name": "table: finance.invoices, user: tag-user, access: select",
+      "path": "/authz/v1/authorize"
+    },
+    {
+      "body": "{\"access\":{\"permissions\":[\"select\"],\"resource\":{\"name\":\"table:warehouse/finance/invoices\"}},\"context\":{\"serviceName\":\"gpdb_dev\"},\"requestId\":\"table: finance.invoices, user: no-user, access: select\",\"user\":{\"name\":\"no-user\"}}",
+      "caller": "delegate",
+      "expected": {"contentType":"application/json","json":{"decision":"DENY","permissions":{"select":{"access":{"decision":"DENY","policy":{"id":-1}},"permission":"select"}},"requestId":"table: finance.invoices, user: no-user, access: select"},"status":200},
+      "name": "table: finance.invoices, user: no-user, access: select",
+      "path": "/authz/v1/authorize"
+    },
+    {
+      "body": "{\"access\":{\"permissions\":[\"select\"],\"resource\":{\"name\":\"table:warehouse/shipping/shipments\"}},\"context\":{\"serviceName\":\"gpdb_dev\"},\"requestId\":\"table: shipping.shipments, user: res-user, access: select\",\"user\":{\"name\":\"res-user\"}}",
+      "caller": "delegate",
+      "expected": {"contentType":"application/json","json":{"decision":"ALLOW","permissions":{"select":{"access":{"decision":"ALLOW","policy":{"id":121}},"permission":"select"}},"requestId":"table: shipping.shipments, user: res-user, access: select"},"status":200},
+      "name": "table: shipping.shipments, user: res-user, access: select",
+      "path": "/authz/v1/authorize"
+    },
+    {
+      "body": "{\"access\":{\"permissions\":[\"select\"],\"resource\":{\"name\":\"table:warehouse/shipping/shipments\"}},\"context\":{\"serviceName\":\"gpdb_dev\"},\"requestId\":\"table: shipping.shipments, user: tag-user, access: select\",\"user\":{\"name\":\"tag-user\"}}",
+      "caller": "delegate",
+      "expected": {"contentType":"application/json","json":{"decision":"ALLOW","permissions":{"select":{"access":{"decision":"ALLOW","policy":{"id":202}},"permission":"select"}},"requestId":"table: shipping.shipments, user: tag-user, access: select"},"status":200},
+      "name": "table: shipping.shipments, user: tag-user, access: select",
+      "path": "/authz/v1/authorize"
+    },
+    {
+      "body": "{\"access\":{\"permissions\":[\"select\"],\"resource\":{\"name\":\"table:warehouse/shipping/shipments\"}},\"context\":{\"serviceName\":\"gpdb_dev\"},\"requestId\":\"table: shipping.shipments, user: no-user, access: select\",\"user\":{\"name\":\"no-user\"}}",
+      "caller": "delegate",
+      "expected": {"contentType":"application/json","json":{"decision":"DENY","permissions":{"select":{"access":{"decision":"DENY","policy":{"id":-1}},"permission":"select"}},"requestId":"table: shipping.shipments, user: no-user, access: select"},"status":200},
+      "name": "table: shipping.shipments, user: no-user, access: select",
+      "path": "/authz/v1/authorize"
+    },
+    {
+      "body": "{\"access\":{\"permissions\":[\"select\"],\"resource\":{\"name\":\"table:warehouse/customers/contact_info\"}},\"context\":{\"serviceName\":\"gpdb_dev\"},\"requestId\":\"table: customers.contact_info, user: res-user, access: select\",\"user\":{\"name\":\"res-user\"}}",
+      "caller": "delegate",
+      "expected": {"contentType":"application/json","json":{"decision":"ALLOW","permissions":{"select":{"access":{"decision":"ALLOW","policy":{"id":131}},"permission":"select"}},"requestId":"table: customers.contact_info, user: res-user, access: select"},"status":200},
+      "name": "table: customers.contact_info, user: res-user, access: select",
+      "path": "/authz/v1/authorize"
+    },
+    {
+      "body": "{\"access\":{\"permissions\":[\"select\"],\"resource\":{\"name\":\"table:warehouse/customers/contact_info\"}},\"context\":{\"serviceName\":\"gpdb_dev\"},\"requestId\":\"table: customers.contact_info, user: tag-user, access: select\",\"user\":{\"name\":\"tag-user\"}}",
+      "caller": "delegate",
+      "expected": {"contentType":"application/json","json":{"decision":"ALLOW","permissions":{"select":{"access":{"decision":"ALLOW","policy":{"id":203}},"permission":"select"}},"requestId":"table: customers.contact_info, user: tag-user, access: select"},"status":200},
+      "name": "table: customers.contact_info, user: tag-user, access: select",
+      "path": "/authz/v1/authorize"
+    },
+    {
+      "body": "{\"access\":{\"permissions\":[\"select\"],\"resource\":{\"name\":\"table:warehouse/customers/contact_info\"}},\"context\":{\"serviceName\":\"gpdb_dev\"},\"requestId\":\"table: customers.contact_info, user: no-user, access: select\",\"user\":{\"name\":\"no-user\"}}",
+      "caller": "delegate",
+      "expected": {"contentType":"application/json","json":{"decision":"DENY","permissions":{"select":{"access":{"decision":"DENY","policy":{"id":-1}},"permission":"select"}},"requestId":"table: customers.contact_info, user: no-user, access: select"},"status":200},
+      "name": "table: customers.contact_info, user: no-user, access: select",
+      "path": "/authz/v1/authorize"
+    },
+    {
+      "body": "{\"access\":{\"permissions\":[\"select\"],\"resource\":{\"name\":\"table:warehouse/operations/facilities\"}},\"context\":{\"serviceName\":\"gpdb_dev\"},\"requestId\":\"table: operations.facilities, user: res-user, access: select\",\"user\":{\"name\":\"res-user\"}}",
+      "caller": "delegate",
+      "expected": {"contentType":"application/json","json":{"decision":"ALLOW","permissions":{"select":{"access":{"decision":"ALLOW","policy":{"id":141}},"permission":"select"}},"requestId":"table: operations.facilities, user: res-user, access: select"},"status":200},
+      "name": "table: operations.facilities, user: res-user, access: select",
+      "path": "/authz/v1/authorize"
+    },
+    {
+      "body": "{\"access\":{\"permissions\":[\"select\"],\"resource\":{\"name\":\"table:warehouse/operations/facilities\"}},\"context\":{\"serviceName\":\"gpdb_dev\"},\"requestId\":\"table: operations.facilities, user: tag-user, access: select\",\"user\":{\"name\":\"tag-user\"}}",
+      "caller": "delegate",
+      "expected": {"contentType":"application/json","json":{"decision":"ALLOW","permissions":{"select":{"access":{"decision":"ALLOW","policy":{"id":204}},"permission":"select"}},"requestId":"table: operations.facilities, user: tag-user, access: select"},"status":200},
+      "name": "table: operations.facilities, user: tag-user, access: select",
+      "path": "/authz/v1/authorize"
+    },
+    {
+      "body": "{\"access\":{\"permissions\":[\"select\"],\"resource\":{\"name\":\"table:warehouse/operations/facilities\"}},\"context\":{\"serviceName\":\"gpdb_dev\"},\"requestId\":\"table: operations.facilities, user: no-user, access: select\",\"user\":{\"name\":\"no-user\"}}",
+      "caller": "delegate",
+      "expected": {"contentType":"application/json","json":{"decision":"DENY","permissions":{"select":{"access":{"decision":"DENY","policy":{"id":-1}},"permission":"select"}},"requestId":"table: operations.facilities, user: no-user, access: select"},"status":200},
+      "name": "table: operations.facilities, user: no-user, access: select",
+      "path": "/authz/v1/authorize"
+    },
+    {
+      "body": "{\"context\":{\"serviceName\":\"gpdb_dev\"},\"requestId\":\"ACLs: table: sales.prospects\",\"resource\":{\"name\":\"table:warehouse/sales/prospects\"}}",
+      "caller": "delegate",
+      "expected": {"contentType":"application/json","json":{"resource":{"name":"table:warehouse/sales/prospects"},"users":{"res-user":{"select":{"access":{"decision":"ALLOW","policy":{"id":100}},"permission":"select"}},"tag-user":{"select":{"access":{"decision":"ALLOW","policy":{"id":200}},"permission":"select"}}}},"status":200},
+      "name": "ACLs: table: sales.prospects",
+      "path": "/authz/v1/permissions"
+    },
+    {
+      "body": "{\"context\":{\"serviceName\":\"gpdb_dev\"},\"requestId\":\"ACLs: table: finance.invoices\",\"resource\":{\"name\":\"table:warehouse/finance/invoices\"}}",
+      "caller": "delegate",
+      "expected": {"contentType":"application/json","json":{"resource":{"name":"table:warehouse/finance/invoices"},"users":{"res-user":{"select":{"access":{"decision":"ALLOW","policy":{"id":110}},"permission":"select"}},"tag-user":{"select":{"access":{"decision":"ALLOW","policy":{"id":201}},"permission":"select"}}}},"status":200},
+      "name": "ACLs: table: finance.invoices",
+      "path": "/authz/v1/permissions"
+    },
+    {
+      "body": "{\"context\":{\"serviceName\":\"gpdb_dev\"},\"requestId\":\"ACLs: table: shipping.shipments\",\"resource\":{\"name\":\"table:warehouse/shipping/shipments\"}}",
+      "caller": "delegate",
+      "expected": {"contentType":"application/json","json":{"resource":{"name":"table:warehouse/shipping/shipments"},"users":{"res-user":{"select":{"access":{"decision":"ALLOW","policy":{"id":121}},"permission":"select"}},"tag-user":{"select":{"access":{"decision":"ALLOW","policy":{"id":202}},"permission":"select"}}}},"status":200},
+      "name": "ACLs: table: shipping.shipments",
+      "path": "/authz/v1/permissions"
+    },
+    {
+      "body": "{\"context\":{\"serviceName\":\"gpdb_dev\"},\"requestId\":\"ACLs: table: customers.contact_info\",\"resource\":{\"name\":\"table:warehouse/customers/contact_info\"}}",
+      "caller": "delegate",
+      "expected": {"contentType":"application/json","json":{"resource":{"name":"table:warehouse/customers/contact_info"},"users":{"res-user":{"select":{"access":{"decision":"ALLOW","policy":{"id":131}},"permission":"select"}},"tag-user":{"select":{"access":{"decision":"ALLOW","policy":{"id":203}},"permission":"select"}}}},"status":200},
+      "name": "ACLs: table: customers.contact_info",
+      "path": "/authz/v1/permissions"
+    },
+    {
+      "body": "{\"context\":{\"serviceName\":\"gpdb_dev\"},\"requestId\":\"ACLs: table: operations.facilities\",\"resource\":{\"name\":\"table:warehouse/operations/facilities\"}}",
+      "caller": "delegate",
+      "expected": {"contentType":"application/json","json":{"resource":{"name":"table:warehouse/operations/facilities"},"users":{"res-user":{"select":{"access":{"decision":"ALLOW","policy":{"id":141}},"permission":"select"}},"tag-user":{"select":{"access":{"decision":"ALLOW","policy":{"id":204}},"permission":"select"}}}},"status":200},
+      "name": "ACLs: table: operations.facilities",
+      "path": "/authz/v1/permissions"
+    },
+    {
+      "body": "{\"access\":{\"permissions\":[\"select\"],\"resource\":{\"name\":\"table:warehouse/checks/clearance\"}},\"context\":{\"serviceName\":\"gpdb_dev\"},\"requestId\":\"role and attribute: user-1\",\"user\":{\"name\":\"user-1\"}}",
+      "caller": "delegate",
+      "expected": {"contentType":"application/json","json":{"decision":"ALLOW","permissions":{"select":{"access":{"decision":"ALLOW","policy":{"id":301,"version":2}},"permission":"select"}},"requestId":"role and attribute: user-1"},"status":200},
+      "name": "role and attribute: user-1",
+      "path": "/authz/v1/authorize"
+    },
+    {
+      "body": "{\"access\":{\"permissions\":[\"select\"],\"resource\":{\"name\":\"table:warehouse/checks/clearance\"}},\"context\":{\"serviceName\":\"gpdb_dev\"},\"requestId\":\"role and attribute: user-2\",\"user\":{\"name\":\"user-2\"}}",
+      "caller": "delegate",
+      "expected": {"contentType":"application/json","json":{"decision":"DENY","permissions":{"select":{"access":{"decision":"DENY","policy":{"id":-1}},"permission":"select"}},"requestId":"role and attribute: user-2"},"status":200},
+      "name": "role and attribute: user-2",
+      "path": "/authz/v1/authorize"
+    },
+    {
+      "body": "{\"access\":{\"permissions\":[\"select\"],\"resource\":{\"name\":\"table:warehouse/checks/clearance\"}},\"context\":{\"serviceName\":\"gpdb_dev\"},\"requestId\":\"role and attribute: nonmember\",\"user\":{\"name\":\"nonmember\"}}",
+      "caller": "delegate",
+      "expected": {"contentType":"application/json","json":{"decision":"DENY","permissions":{"select":{"access":{"decision":"DENY","policy":{"id":-1}},"permission":"select"}},"requestId":"role and attribute: nonmember"},"status":200},
+      "name": "role and attribute: nonmember",
+      "path": "/authz/v1/authorize"
+    },
+    {
+      "body": "{\"context\":{\"serviceName\":\"gpdb_dev\"},\"requestId\":\"role and attribute: \",\"resource\":{\"name\":\"table:warehouse/checks/clearance\"}}",
+      "caller": "delegate",
+      "expected": {"contentType":"application/json","json":{"resource":{"name":"table:warehouse/checks/clearance"},"roles":{"role-1":{"select":{"access":{"decision":"DENY","policy":{"id":301,"version":2}},"permission":"select"}}}},"status":200},
+      "name": "role and attribute: ",
+      "path": "/authz/v1/permissions"
+    }
+  ],
+  "rolesFile": "roles.json",
+  "snapshot": "policies.json",
+  "tagsFile": "tags.json",
+  "userStoreFile": "users.json"
+}

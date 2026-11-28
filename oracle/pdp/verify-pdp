@@ -53,6 +53,7 @@ java -cp "$cp" org.junit.runner.JUnitCore \
 
 # Unmodified agents-common release suites for ACL, zones, conditions and matchers.
 java -cp "/fixtures:/oracle/extra:$cp" org.junit.runner.JUnitCore \
+    org.apache.ranger.plugin.service.TestRangerBasePlugin \
     org.apache.ranger.plugin.policyengine.TestPolicyACLs \
     org.apache.ranger.plugin.policyengine.TestRangerSecurityZoneMatcher \
     org.apache.ranger.plugin.conditionevaluator.RangerCustomConditionMatcherTest \
@@ -71,6 +72,8 @@ java -cp "$cp" org.apache.ranger.plugin.util.RequestExprResolverOracle \
     /fixtures/requestscripts/resolver.json /fixtures/requestscripts/outer-completion.json
 
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" ServletOracle /fixtures/pdp/servlets.json
+java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+    EmbeddedHttpOracle /fixtures/base-plugin/http.json /fixtures/base-plugin/policies.json /results/java-http-base-plugin.json
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     org.apache.ranger.pdp.wire.HttpProtocolOracle /fixtures/pdp/http-protocol.json /results/java-http-protocol.json
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \

@@ -1,0 +1,91 @@
+{
+  "policies": [
+    {
+      "id": 131,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "table: customers.contact_info",
+      "policyItems": [{"accesses":[{"isAllowed":true,"type":"select"}],"delegateAdmin":false,"users":["res-user"]}],
+      "resources": {"database":{"values":["warehouse"]},"schema":{"values":["customers"]},"table":{"values":["contact_info"]}}
+    },
+    {
+      "id": 141,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "table: operations.facilities",
+      "policyItems": [{"accesses":[{"isAllowed":true,"type":"select"}],"delegateAdmin":false,"users":["res-user"]}],
+      "resources": {"database":{"values":["warehouse"]},"schema":{"values":["operations"]},"table":{"values":["facilities"]}}
+    },
+    {
+      "id": 301,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "role member with internal clearance",
+      "policyItems": [{"accesses":[{"isAllowed":true,"type":"select"}],"conditions":[{"type":"script","values":["USER.clearance == 'internal'"]}],"roles":["role-1"]}],
+      "resources": {"database":{"values":["warehouse"]},"schema":{"values":["checks"]},"table":{"values":["clearance"]}},
+      "version": 2
+    }
+  ],
+  "policyVersion": 1,
+  "securityZones": {
+    "finance": {
+      "policies": [{"id":110,"isAuditEnabled":true,"isEnabled":true,"name":"table: finance.invoices","policyItems":[{"accesses":[{"isAllowed":true,"type":"select"}],"delegateAdmin":false,"users":["res-user"]}],"resources":{"database":{"values":["warehouse"]},"schema":{"values":["finance"]},"table":{"values":["invoices"]}}},{"id":111,"isAuditEnabled":true,"isEnabled":true,"name":"table: finance.payments","policyItems":[{"accesses":[{"isAllowed":true,"type":"select"}],"delegateAdmin":false,"users":["res-user"]}],"resources":{"database":{"values":["warehouse"]},"schema":{"values":["finance"]},"table":{"values":["payments"]}}}],
+      "resources": [{"database":["warehouse"],"schema":["finance"]}],
+      "zoneName": "finance"
+    },
+    "sales": {
+      "policies": [{"id":100,"isAuditEnabled":true,"isEnabled":true,"name":"table: sales.prospects","policyItems":[{"accesses":[{"isAllowed":true,"type":"select"}],"delegateAdmin":false,"users":["res-user"]}],"resources":{"database":{"values":["warehouse"]},"schema":{"values":["sales"]},"table":{"values":["prospects"]}}},{"id":101,"isAuditEnabled":true,"isEnabled":true,"name":"table: sales.orders","policyItems":[{"accesses":[{"isAllowed":true,"type":"select"}],"delegateAdmin":false,"users":["res-user"]}],"resources":{"database":{"values":["warehouse"]},"schema":{"values":["sales"]},"table":{"values":["orders"]}}}],
+      "resources": [{"database":["warehouse"],"schema":["sales"]}],
+      "zoneName": "sales"
+    },
+    "shipping": {
+      "policies": [{"id":121,"isAuditEnabled":true,"isEnabled":true,"name":"table: shipping.shipments","policyItems":[{"accesses":[{"isAllowed":true,"type":"select"}],"delegateAdmin":false,"users":["res-user"]}],"resources":{"database":{"values":["warehouse"]},"schema":{"values":["shipping"]},"table":{"values":["shipments"]}}}],
+      "resources": [{"database":["warehouse"],"schema":["shipping"]}],
+      "zoneName": "shipping"
+    }
+  },
+  "serviceDef": {
+    "accessTypes": [
+      {"itemId":1,"name":"select"},
+      {"itemId":2,"name":"insert"}
+    ],
+    "contextEnrichers": [
+      {"enricher":"org.apache.ranger.plugin.contextenricher.RangerUserStoreEnricher","enricherOptions":{"userStoreRetrieverClassName":"org.apache.ranger.plugin.contextenricher.RangerAdminUserStoreRetriever"},"itemId":1,"name":"userStore"}
+    ],
+    "id": 100,
+    "name": "greenplum",
+    "options": {
+      "enableDenyAndExceptionsInPolicies": "true"
+    },
+    "policyConditions": [
+      {"evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator","itemId":1,"name":"script"}
+    ],
+    "resources": [
+      {"isValidLeaf":false,"itemId":1,"level":10,"mandatory":true,"name":"database","type":"string"},
+      {"isValidLeaf":false,"itemId":2,"level":20,"mandatory":true,"name":"schema","parent":"database","type":"string"},
+      {"isValidLeaf":true,"itemId":3,"level":30,"mandatory":true,"name":"table","parent":"schema","type":"string"}
+    ]
+  },
+  "serviceId": 100,
+  "serviceName": "gpdb_dev",
+  "tagPolicies": {
+    "policies": [
+      {"id":200,"isAuditEnabled":true,"isEnabled":true,"name":"tag: SALES","policyItems":[{"accesses":[{"isAllowed":true,"type":"select"}],"delegateAdmin":false,"users":["tag-user"]}],"resources":{"tag":{"values":["SALES"]}}},
+      {"id":201,"isAuditEnabled":true,"isEnabled":true,"name":"tag: FINANCE","policyItems":[{"accesses":[{"isAllowed":true,"type":"select"}],"delegateAdmin":false,"users":["tag-user"]}],"resources":{"tag":{"values":["FINANCE"]}}},
+      {"id":202,"isAuditEnabled":true,"isEnabled":true,"name":"tag: SHIPPING","policyItems":[{"accesses":[{"isAllowed":true,"type":"select"}],"delegateAdmin":false,"users":["tag-user"]}],"resources":{"tag":{"values":["SHIPPING"]}}},
+      {"id":203,"isAuditEnabled":true,"isEnabled":true,"name":"tag: CUSTOMER","policyItems":[{"accesses":[{"isAllowed":true,"type":"select"}],"delegateAdmin":false,"users":["tag-user"]}],"resources":{"tag":{"values":["CUSTOMER"]}}},
+      {"id":204,"isAuditEnabled":true,"isEnabled":true,"name":"tag: OPERATIONS","policyItems":[{"accesses":[{"isAllowed":true,"type":"select"}],"delegateAdmin":false,"users":["tag-user"]}],"resources":{"tag":{"values":["OPERATIONS"]}}}
+    ],
+    "policyVersion": 1,
+    "serviceDef": {
+      "accessTypes": [{"itemId":1,"name":"greenplum:select"},{"itemId":2,"name":"greenplum:insert"}],
+      "contextEnrichers": [{"enricher":"org.apache.ranger.plugin.contextenricher.RangerTagEnricher","enricherOptions":{"tagRetrieverClassName":"org.apache.ranger.plugin.contextenricher.RangerAdminTagRetriever"},"itemId":1,"name":"tag"}],
+      "id": 200,
+      "name": "tag",
+      "options": {"enableDenyAndExceptionsInPolicies":"true"},
+      "resources": [{"isValidLeaf":true,"itemId":1,"level":1,"mandatory":true,"name":"tag","type":"string"}]
+    },
+    "serviceId": 200,
+    "serviceName": "gpdb_tag"
+  }
+}

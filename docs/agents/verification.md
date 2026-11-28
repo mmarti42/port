@@ -6,6 +6,8 @@
 
 ## Команды
 
+`TestRangerBasePlugin.testBasePluginHive` запускается в общем Docker-прогоне с неизменёнными файлами Apache. В проекции Greenplum используются все четыре документа и настоящие `authorize` и `permissions`. [Команды и соответствие исходным ожиданиям](../../testdata/greenplum/base-plugin/README.md)
+
 `PinnedZoneOracle.validityScheduleZoneOffsets` проверяет версию правил и допустимые имена поясов на оригинальном валидаторе Ranger. Отдельно проверяются явный `ZONEINFO`, два локальных пояса процесса и восстановление из кеша. [Команды и эталонные данные](../../testdata/greenplum/timezones/README.md)
 
 В `verify-pdp` запускается исходный `MacroProcessorTest.testMacros` с девятью подстановками из Apache. Дополнительный набор `parity` сверяет 10 полных ответов Greenplum для штатного макроса `IS_IN_GROUP` на границах слова JDK. [Исходный JUnit](../../oracle/pdp/src/MacroProcessorTest.java) · [Политики](../../testdata/greenplum/embedded/macro-boundaries.json)
