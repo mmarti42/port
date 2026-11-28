@@ -1,0 +1,4 @@
+* text=auto eol=lf
+testdata/apache/*.json -text -whitespace
+LICENSE.txt -text -whitespace
+NOTICE.txt -text -whitespace
