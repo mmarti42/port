@@ -1,0 +1,106 @@
+package org.apache.ranger.plugin.policyengine;
+
+import static org.junit.Assert.assertEquals;
+
+import com.google.gson.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.regex.*;
+import org.apache.ranger.ugsyncutil.transform.RegEx;
+import org.junit.Test;
+
+/** Hash each pattern's UTF-16 spans, first/all substitutions and Ranger name transform. */
+public final class CompoundUTF16Oracle {
+    private static final String FILE = "/fixtures/requestprocessor/compound_utf16.json";
+    private static final Gson JSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+    private static final HexFormat HEX = HexFormat.of();
+
+    static String units(String s) {
+        var out = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) out.append(HEX.toHexDigits(s.charAt(i)));
+        return out.toString();
+    }
+
+    static String input(String hex) {
+        var s = new StringBuilder();
+        for (int i = 0; i < hex.length(); i += 4)
+            s.append((char)Integer.parseInt(hex.substring(i, i + 4), 16));
+        return s.toString();
+    }
+
+    private static JsonObject observe(Path fixture, Writer trace) throws Exception {
+        JsonObject data = JSON.fromJson(Files.readString(fixture), JsonObject.class);
+        var prior = (ch.qos.logback.classic.Logger)org.slf4j.LoggerFactory.getLogger("org.apache.ranger.ugsyncutil.transform");
+        var level = prior.getLevel();
+        prior.setLevel(ch.qos.logback.classic.Level.OFF);
+        try {
+            for (var item : data.getAsJsonArray("patterns")) {
+                var row = item.getAsJsonObject();
+                String source = row.get("source").getAsString();
+                Pattern p = Pattern.compile(source);
+                String replacement = p.matcher("").groupCount() == 0 ? "<$0>" : "<$0/$1>";
+                var mapper = new RegEx();
+                mapper.init("user", List.of("s~" + source + "~" + replacement + "~"), "~");
+                var digest = MessageDigest.getInstance("SHA-256");
+                for (var value : data.getAsJsonArray("inputs")) {
+                    String s = input(value.getAsString());
+                    String observation = observeInput(p, s, replacement, mapper);
+                    digest.update((observation + "\n").getBytes(StandardCharsets.US_ASCII));
+                    if (trace != null) trace.write(source + "\t" + value.getAsString() + "\t" + observation + "\n");
+                }
+                row.addProperty("sha256", HEX.formatHex(digest.digest()));
+            }
+            for (var item : data.getAsJsonArray("scalarControls")) {
+                var row = item.getAsJsonObject();
+                var matcher = Pattern.compile(row.get("source").getAsString())
+                        .matcher(input(row.get("input").getAsString()));
+                boolean found = matcher.find();
+                row.addProperty("found", found);
+                row.addProperty("match", found ? units(matcher.group()) : "");
+                row.addProperty("output", units(matcher.replaceAll("<$0>")));
+            }
+        } finally {
+            prior.setLevel(level);
+        }
+        return data;
+    }
+
+    static String observeInput(Pattern pattern, String input, String replacement, RegEx mapper) {
+        Matcher m = pattern.matcher(input);
+        var spans = new StringBuilder();
+        try {
+            while (m.find()) {
+                for (int g = 0; g <= m.groupCount(); g++)
+                    spans.append(m.start(g)).append(':').append(m.end(g)).append(',');
+                spans.append(';');
+            }
+        } catch (StringIndexOutOfBoundsException e) { spans.append('!'); }
+        String whole;
+        try { whole = String.valueOf(m.reset().matches()); }
+        catch (StringIndexOutOfBoundsException e) { whole = "!"; }
+        String first, all;
+        try { first = units(m.reset().replaceFirst(replacement)); }
+        catch (StringIndexOutOfBoundsException e) { first = "!"; }
+        try { all = units(m.reset().replaceAll(replacement)); }
+        catch (StringIndexOutOfBoundsException e) { all = "!"; }
+        return spans + "|" + whole + "|" + first + "|" + all + "|" + units(mapper.transform(input));
+    }
+
+    @Test public void compoundUnpairedInput() throws Exception {
+        var file = Path.of(FILE);
+        var want = JSON.fromJson(Files.readString(file), JsonObject.class);
+        assertEquals(want, observe(file, null));
+        System.out.println("COMPOUND_UTF16 " + want.getAsJsonArray("patterns").size() + " x " +
+                            want.getAsJsonArray("inputs").size() + " JDK Pattern/Ranger RegEx observations");
+    }
+
+    public static void main(String[] args) throws Exception {
+        try (var trace = Files.newBufferedWriter(Path.of(args[2]))) {
+            Files.writeString(Path.of(args[1]), JSON.toJson(observe(Path.of(args[0]), trace)) + "\n");
+        }
+    }
+}

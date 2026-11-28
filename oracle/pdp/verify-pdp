@@ -60,6 +60,9 @@ java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     EmbeddedHttpOracle /fixtures/pdp/http-corners.json /fixtures/greenplum_access.json /results/java-http-corners.json
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     EmbeddedHttpOracle /fixtures/requestprocessor/surrogate_http.json /fixtures/requestprocessor/surrogate_access.json /results/java-http-surrogate-names.json
+compound=/fixtures/requestprocessor/compound_utf16
+java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+    EmbeddedHttpOracle "$compound/http.json" "$compound/policies.json" /results/java-http-compound-utf16.json
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     EmbeddedHttpOracle /fixtures/pdp/http-request-ids.json /fixtures/greenplum_access.json /results/java-http-request-ids.json
 

@@ -54,6 +54,45 @@ func equalRefCharacter(a, b rune, unicodeCase bool) bool {
 	return x[0] == y[0] || x[1] == y[1]
 }
 
+// The unit program encodes a Java char as one runner rune. CIBackRef
+// bounds and the returned position count chars; its comparisons instead
+// read code points, including past the captured range on JDK 17.
+func compareJavaUnitBackreference(group string, text []rune, start, length, pos int) (int, bool, error) {
+	if length > len(text)-pos {
+		return pos, false, nil
+	}
+	unicodeCase := strings.HasPrefix(group, unicodeBackrefPrefix)
+	left, right := start, pos
+	for i := 0; i < length; i++ {
+		if left >= len(text) || right >= len(text) {
+			return pos, false, errJavaRefBounds
+		}
+		a, an := unitCodePointAt(text, left)
+		b, bn := unitCodePointAt(text, right)
+		if !equalRefCharacter(a, b, unicodeCase) {
+			return pos, false, nil
+		}
+		left += an
+		right += bn
+	}
+	return pos + length, true, nil
+}
+
+func unitCodePointAt(text []rune, i int) (rune, int) {
+	cp := text[i]
+	if cp < surrogateBase {
+		return cp, 1
+	}
+	cp = 0xd800 + cp - surrogateBase
+	if cp <= 0xdbff && i+1 < len(text) {
+		low := text[i+1] - surrogateBase + 0xd800
+		if low >= 0xdc00 && low <= 0xdfff {
+			return utf16.DecodeRune(cp, low), 2
+		}
+	}
+	return cp, 1
+}
+
 // OpenJDK 17 CIBackRef counts comparison iterations in UTF-16 units of the
 // saved group, but advances both cursors by one code point per iteration.
 // For supplementary captures it can compare PAST the capture, then advance

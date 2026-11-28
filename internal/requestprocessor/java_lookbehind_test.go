@@ -192,8 +192,8 @@ func TestLookbehindUTF16SearchAndSubstitution(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err = p.Find("😀x"); !errors.Is(err, ErrUnsupportedRegex) {
-		t.Fatal("unchecked UTF-16 capture and reference", err)
+	if _, matched, err := p.Find("😀x"); err != nil || matched {
+		t.Fatal("backreference has no remaining input", matched, err)
 	}
 }
 

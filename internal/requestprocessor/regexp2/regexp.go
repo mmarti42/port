@@ -40,6 +40,10 @@ type Regexp struct {
 	// this base, followed by the remaining surrogates in code unit order.
 	UTF16SurrogateBase rune
 
+	// JavaPreviousMatchEnd keeps the previous match's end as the location
+	// of \G when the next scan advances past an empty match.
+	JavaPreviousMatchEnd bool
+
 	// CaseInsensitiveBackref, if set before first use, implements a forward
 	// case-insensitive Ref opcode. group is the internal capture name; start
 	// and length describe the saved capture, position is the current input
@@ -271,6 +275,9 @@ func (re *Regexp) FindNextMatch(m *Match) (*Match, error) {
 		} else {
 			startAt++
 		}
+	}
+	if re.JavaPreviousMatchEnd && m.Length == 0 {
+		return re.runFrom(false, startAt, m.textpos, m.text)
 	}
 	return re.run(false, startAt, m.text)
 }

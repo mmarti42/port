@@ -10,6 +10,8 @@ Name mapping also uses the optional `SetLookbehindEnds` registration. A generate
 
 For the UTF-16 name-mapping interpreter, a nonzero UTF16SurrogateBase enables the JDK StartS rule. After a failed search candidate the scanner skips a complete surrogate pair. After an empty match the next search starts one unit later. UTF-16 units use a private one-to-one encoding so the upstream syntax tables can distinguish high and low surrogate ranges.
 
+When `JavaPreviousMatchEnd` is enabled, a search after an empty match has two positions. Scanning resumes one position later and the Java `\G` anchor stays at the end of the previous match. The default keeps the original regexp2 behavior.
+
 The parser, bytecode, prefix search and character classes come from the original pinned `github.com/dlclark/regexp2/syntax` package. The Go implementation of the Java comparison and the JDK tables live in the parent directory. Other dependencies, including Goja, continue to import the upstream regexp2 package.
 
 `UPSTREAM.sha256` records the hashes of the original five source files and the two notices. Verify these against the downloaded upstream module with the project's Go container:

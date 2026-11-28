@@ -4,6 +4,8 @@
 
 ## Где остановились
 
+- [x] Расширена поддержка Java Pattern для имён, в которых предыдущее преобразование оставило непарную единицу UTF-16. Сверены 19 152 комбинации и 24 HTTP-запроса при установке и восстановлении снимка. [Тестовые входы](testdata/apache/requestprocessor/compound_utf16.json)
+
 - [x] Для JS-методов `isAccessTimeBefore/After/Between` добавлены короткие имена поясов JDK и исправлен разбор смещений `GMT`. Сверены 38 полных ответов Ranger. [Политики](testdata/greenplum/embedded/script-time-zones.json)
 
 - [x] Исправлена загрузка расписаний с датой вида `2027/2/3 4:5:6`. Для трёх форматов даты с Ranger сверены решения и метаданные на обеих границах и рядом с ними. [Политики](testdata/greenplum/embedded/schedule-dates.json) · [Проверки](docs/agents/verification.md)

@@ -26,6 +26,7 @@ type patternParser struct {
 	lookbehindEnds                       map[string][]string
 	utf16Lookbehind, utf16Mode           bool
 	isolatedSurrogates, codePointSearch  bool
+	previousMatchEnd                     bool
 	unitUnsupported                      bool
 }
 type patternAtom struct {
@@ -463,7 +464,9 @@ func (p *patternParser) quantifier() (string, bool, error) {
 }
 func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 	cp := p.raw()
-	if cp != 'u' && cp != 'x' && cp != 'N' {
+	// Word and grapheme boundaries still use scalar lookaround tables.
+	// Literal and character-class escapes use renderSet on the unit runner.
+	if !inClass && (cp == 'b' || cp == 'B' || cp == 'X') {
 		p.unitUnsupported = true
 	}
 	if cp < 0 {
@@ -526,6 +529,9 @@ func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 		if cp != lower {
 			set = complement(set)
 		}
+		if cp != lower || p.flags.unicodeClass && (lower == 'd' || lower == 's' || lower == 'w') {
+			p.codePointSearch = true
+		}
 		return setAtom(set), nil
 	}
 	if cp == 'p' || cp == 'P' {
@@ -544,7 +550,10 @@ func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 			}
 			name.WriteRune(p.take())
 		}
-		set, err := propertySet(name.String(), p.flags)
+		set, bmp, err := propertySet(name.String(), p.flags)
+		if cp == 'P' || !bmp {
+			p.codePointSearch = true
+		}
 		if cp == 'P' {
 			p.negativeProperty = true
 			set = complement(set)
@@ -586,6 +595,7 @@ func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 	if !inClass {
 		switch cp {
 		case 'A', 'G', 'z':
+			p.previousMatchEnd = p.previousMatchEnd || cp == 'G'
 			return patternAtom{regex: `\` + string(cp)}, nil
 		case 'Z':
 			return patternAtom{regex: p.endAnchor(false)}, nil

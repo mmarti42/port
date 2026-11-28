@@ -217,19 +217,23 @@ func foldRange(lo, hi rune, flags javaFlags) runeSet {
 	}
 	return union(result)
 }
-func propertySet(name string, flags javaFlags) (runeSet, error) {
+
+// bmp reports the JDK predicate's node type. Even a Unicode block whose
+// entire range fits in the BMP selects StartS, which skips a surrogate pair
+// after a failed candidate.
+func propertySet(name string, flags javaFlags) (set runeSet, bmp bool, err error) {
 	tables := unicode17()
 	kind := "p"
 	if flags.insensitive {
 		kind = "pi"
 	}
-	lookup := func(prefix, value string) (runeSet, error) {
+	lookup := func(prefix, value string) (runeSet, bool, error) {
 		if set, ok := tableSet(prefix + value); ok {
-			return set, nil
+			return set, (prefix == "p:" || prefix == "pi:") && javaBMPProperty(value), nil
 		}
-		return nil, fmt.Errorf("invalid Java character property %q", name)
+		return nil, false, fmt.Errorf("invalid Java character property %q", name)
 	}
-	scriptBlock := func(prefix, value string) (runeSet, error) {
+	scriptBlock := func(prefix, value string) (runeSet, bool, error) {
 		key := prefix + strings.ToUpper(value)
 		if alias, ok := tables.Aliases[key]; ok {
 			key = alias
@@ -245,7 +249,7 @@ func propertySet(name string, flags javaFlags) (runeSet, error) {
 		case "gc", "general_category":
 			return lookup(kind+":", value)
 		default:
-			return nil, fmt.Errorf("invalid Java property %q", name)
+			return nil, false, fmt.Errorf("invalid Java property %q", name)
 		}
 	}
 	if strings.HasPrefix(name, "In") {
@@ -258,10 +262,10 @@ func propertySet(name string, flags javaFlags) (runeSet, error) {
 	if strings.HasPrefix(name, "Is") {
 		short := name[2:]
 		if set, ok := tableSet(unicodeKind + ":" + strings.ToUpper(strings.ReplaceAll(short, "_", ""))); ok {
-			return set, nil
+			return set, false, nil
 		}
 		if set, ok := tableSet(kind + ":" + short); ok {
-			return set, nil
+			return set, javaBMPProperty(short), nil
 		}
 		return scriptBlock("sc:", short)
 	}
@@ -269,9 +273,17 @@ func propertySet(name string, flags javaFlags) (runeSet, error) {
 		if set, ok := tableSet(unicodeKind + ":" + strings.ToUpper(name)); ok {
 			switch strings.ToUpper(name) {
 			case "ALNUM", "ALPHA", "BLANK", "CNTRL", "DIGIT", "GRAPH", "LOWER", "PRINT", "PUNCT", "SPACE", "UPPER", "XDIGIT":
-				return set, nil
+				return set, false, nil
 			}
 		}
 	}
 	return lookup(kind+":", name)
+}
+
+func javaBMPProperty(name string) bool {
+	switch name {
+	case "L1", "ASCII", "Alnum", "Alpha", "Blank", "Cntrl", "Digit", "Graph", "Lower", "Print", "Punct", "Space", "Upper", "XDigit":
+		return true
+	}
+	return false
 }

@@ -39,11 +39,14 @@ func compileRuleWithUnitInput(pattern string, whole, wantUnits bool) (replacemen
 	}
 	re.MatchTimeout = time.Second
 	re.CaseInsensitiveBackref = compareJavaBackreference
+	re.JavaPreviousMatchEnd = true
 	re.SetLookbehindEnds(parser.lookbehindEnds)
 	var utf16Regex *regexp2.Regexp
 	needUnits := parser.utf16Lookbehind || parser.isolatedSurrogates
-	if (needUnits || wantUnits) && !standaloneBoundary && !parser.unitUnsupported && canRenderLookbehindUTF16(pattern) {
-		unitsParser := &patternParser{input: parser.input, names: make(map[string]int), unicodeBackrefs: make(map[int]bool), utf16Mode: true}
+	canUseUnits := !standaloneBoundary && !parser.unitUnsupported && canRenderLookbehindUTF16(pattern)
+	needUnits = needUnits || parser.previousMatchEnd && canUseUnits
+	if (needUnits || wantUnits) && canUseUnits {
+		unitsParser := &patternParser{input: parser.input, names: make(map[string]int), unicodeBackrefs: parser.unicodeBackrefs, utf16Mode: true}
 		unitExpr, parseErr := unitsParser.expression(false)
 		if parseErr != nil {
 			return replacementRule{}, parseErr
@@ -59,6 +62,8 @@ func compileRuleWithUnitInput(pattern string, whole, wantUnits bool) (replacemen
 			utf16Regex.UTF16SurrogateBase = surrogateBase
 		}
 		utf16Regex.MatchTimeout = time.Second
+		utf16Regex.CaseInsensitiveBackref = compareJavaUnitBackreference
+		utf16Regex.JavaPreviousMatchEnd = true
 		utf16Regex.SetLookbehindEnds(unitsParser.lookbehindEnds)
 	}
 	var zeroWidth *javaZeroWidth

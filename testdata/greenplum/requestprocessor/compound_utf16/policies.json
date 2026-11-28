@@ -1,0 +1,187 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 1,
+  "serviceDef": {
+    "name": "greenplum",
+    "resources": [
+      {
+        "itemId": 1,
+        "name": "database",
+        "type": "string",
+        "level": 1,
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      }
+    ]
+  },
+  "serviceConfig": {
+    "ranger.plugins.conf.mapping.regex.separator": "~",
+    "ranger.plugins.conf.mapping.username.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+    "ranger.plugins.conf.mapping.username.regex": "s~(?<=(.))x~$1~",
+    "ranger.plugins.conf.mapping.username.regex.1": "s~\\A(.)\\uDE00(\\d+)\\z~reader-$2~",
+    "ranger.plugins.conf.mapping.username.regex.2": "s~\\A(.)\\uDE42(\\d+)\\z~team-$2~",
+    "ranger.plugins.conf.mapping.username.regex.3": "s~(?iu:^([a-z]+)\\1\\p{Cs}$)~alias~",
+    "ranger.plugins.conf.mapping.groupname.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+    "ranger.plugins.conf.mapping.groupname.regex": "s~(?<=(.))x~$1~",
+    "ranger.plugins.conf.mapping.groupname.regex.1": "s~\\A(.)\\uDE00(\\d+)\\z~reader-$2~",
+    "ranger.plugins.conf.mapping.groupname.regex.2": "s~\\A(.)\\uDE42(\\d+)\\z~team-$2~",
+    "ranger.plugins.conf.mapping.groupname.regex.3": "s~(?iu:^([a-z]+)\\1\\p{Cs}$)~alias~"
+  },
+  "policies": [
+    {
+      "id": 58201,
+      "version": 1,
+      "name": "direct",
+      "resources": {
+        "database": {
+          "values": [
+            "direct"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "reader-12"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58202,
+      "version": 1,
+      "name": "teamdb",
+      "resources": {
+        "database": {
+          "values": [
+            "teamdb"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "groups": [
+            "team-13"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58203,
+      "version": 1,
+      "name": "roledb",
+      "resources": {
+        "database": {
+          "values": [
+            "roledb"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "roles": [
+            "analyst"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58204,
+      "version": 1,
+      "name": "aliasdb",
+      "resources": {
+        "database": {
+          "values": [
+            "aliasdb"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "alias"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58205,
+      "version": 1,
+      "name": "replacement",
+      "resources": {
+        "database": {
+          "values": [
+            "replacement"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "aA�"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58206,
+      "version": 1,
+      "name": "orphan",
+      "resources": {
+        "database": {
+          "values": [
+            "orphan"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "raw\ud800"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "serviceName": "gpdb_dev",
+  "roleVersion": 1,
+  "rangerRoles": [
+    {
+      "name": "analyst",
+      "users": [
+        {
+          "name": "reader-12"
+        }
+      ],
+      "groups": [
+        {
+          "name": "team-13"
+        }
+      ]
+    }
+  ]
+}

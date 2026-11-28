@@ -75,11 +75,6 @@ type runner struct {
 // textstart is -1 to start at the "beginning" (depending on Right-To-Left), otherwise an index in input
 // input is the string to search for our regex pattern
 func (re *Regexp) run(quick bool, textstart int, input []rune) (*Match, error) {
-
-	// get a cached runner
-	runner := re.getRunner()
-	defer re.putRunner(runner)
-
 	if textstart < 0 {
 		if re.RightToLeft() {
 			textstart = len(input)
@@ -88,7 +83,13 @@ func (re *Regexp) run(quick bool, textstart int, input []rune) (*Match, error) {
 		}
 	}
 
-	return runner.scan(input, textstart, quick, re.MatchTimeout)
+	return re.runFrom(quick, textstart, textstart, input)
+}
+
+func (re *Regexp) runFrom(quick bool, textstart, anchorStart int, input []rune) (*Match, error) {
+	runner := re.getRunner()
+	defer re.putRunner(runner)
+	return runner.scan(input, textstart, anchorStart, quick, re.MatchTimeout)
 }
 
 // Scans the string to find the first match. Uses the Match object
@@ -101,7 +102,7 @@ func (re *Regexp) run(quick bool, textstart int, input []rune) (*Match, error) {
 // The optimizer can compute a set of candidate starting characters,
 // and we could use a separate method Skip() that will quickly scan past
 // any characters that we know can't match.
-func (r *runner) scan(rt []rune, textstart int, quick bool, timeout time.Duration) (*Match, error) {
+func (r *runner) scan(rt []rune, textstart, anchorStart int, quick bool, timeout time.Duration) (*Match, error) {
 	if len(r.re.lookbehindEnds) > 0 {
 		if r.lookbehindCaptures == nil {
 			r.lookbehindCaptures = make(map[int][2]int)
@@ -113,7 +114,7 @@ func (r *runner) scan(rt []rune, textstart int, quick bool, timeout time.Duratio
 	}
 	r.timeout = timeout
 	r.ignoreTimeout = (time.Duration(math.MaxInt64) == timeout)
-	r.runtextstart = textstart
+	r.runtextstart = anchorStart
 	r.runtext = rt
 	r.runtextend = len(rt)
 
