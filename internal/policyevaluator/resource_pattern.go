@@ -1,13 +1,14 @@
 package policyevaluator
 
 import (
-	"github.com/mmarti42/port/internal/jtext"
 	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/mmarti42/port/internal/jtext"
 	"github.com/mmarti42/port/internal/model"
+	"github.com/mmarti42/port/internal/requestprocessor"
 )
 
 type patternKind int
@@ -124,27 +125,60 @@ func (p resourcePattern) matches(value string, r model.AccessRequest) (bool, err
 		}
 		return match(value), nil
 	}
-	if !utf8.ValidString(value) || !utf8.ValidString(expected) {
-		value, expected, err = matchableJavaStrings(value, expected)
-		if err != nil {
-			return false, err
-		}
-	}
-	if ignoreCase {
-		value, expected = strings.ToLower(value), strings.ToLower(expected)
-	}
 	switch p.kind {
 	case prefixPattern:
-		return strings.HasPrefix(value, expected), nil
+		return matchesResourceAffix(value, expected, ignoreCase, prefixPattern), nil
 	case suffixPattern:
-		return strings.HasSuffix(value, expected), nil
+		return matchesResourceAffix(value, expected, ignoreCase, suffixPattern), nil
 	case recursivePathPattern:
 		sep := string(p.pathSeparator)
 		dir := strings.TrimSuffix(expected, sep)
-		return value == dir || strings.HasPrefix(value, dir+sep), nil
+		return matchesResourceText(value, dir, ignoreCase) || matchesResourceAffix(value, dir+sep, ignoreCase, prefixPattern), nil
 	default:
-		return value == expected, nil
+		return matchesResourceText(value, expected, ignoreCase), nil
 	}
+}
+
+func matchesResourceText(value, expected string, ignoreCase bool) bool {
+	return value == expected || ignoreCase && requestprocessor.EqualFoldJava(value, expected)
+}
+
+// Commons Lang compares a region measured in UTF-16 units. Its byte length
+// can change with case, and a region can end in the middle of a surrogate pair.
+func matchesResourceAffix(value, affix string, ignoreCase bool, kind patternKind) bool {
+	if len(affix) <= len(value) {
+		region := value[:len(affix)]
+		if kind == suffixPattern {
+			region = value[len(value)-len(affix):]
+		}
+		if region == affix {
+			return true
+		}
+		if isASCII(region) && isASCII(affix) {
+			return ignoreCase && strings.EqualFold(region, affix)
+		}
+	}
+	if !ignoreCase && utf8.ValidString(affix) {
+		return false
+	}
+	resource := jtext.Units(value)
+	token := filenameToken{literal: affix, units: jtext.Units(affix)}
+	if len(token.units) > len(resource) {
+		return false
+	}
+	if kind == suffixPattern {
+		resource = resource[len(resource)-len(token.units):]
+	}
+	return token.matchesLiteral(resource, ignoreCase)
+}
+
+func isASCII(text string) bool {
+	for i := 0; i < len(text); i++ {
+		if text[i] >= utf8.RuneSelf {
+			return false
+		}
+	}
+	return true
 }
 
 // RangerURLResourceMatcher keeps the scheme while testing each complete
@@ -196,7 +230,7 @@ func recursiveWildcardMatch(value, pattern string, match func(string) bool, igno
 		prefix.WriteString(part)
 		if literal {
 			literal = i < len(expected) && !strings.ContainsAny(expected[i], "*?")
-			if literal && part != expected[i] && !(ignoreCase && strings.EqualFold(part, expected[i])) {
+			if literal && !matchesResourceText(part, expected[i], ignoreCase) {
 				return false
 			}
 		}

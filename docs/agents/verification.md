@@ -6,6 +6,8 @@
 
 ## Команды
 
+Для изменения сравнения имён ресурсов выполняйте `TestResourceTextAgainstCommonsLang` и `TestGreenplumResourceCaseMatching` в Docker. `ResourceTextOracle` вызывает Apache Commons Lang из закреплённого дистрибутива. Общий `parity` также запускает Jersey с этими 106 публичными запросами. [Формат входных данных и команды](../../testdata/greenplum/resource-paths/README.md)
+
 `TestRangerBasePlugin.testBasePluginHive` запускается в общем Docker-прогоне с неизменёнными файлами Apache. В проекции Greenplum используются все четыре документа и настоящие `authorize` и `permissions`. [Команды и соответствие исходным ожиданиям](../../testdata/greenplum/base-plugin/README.md)
 
 `PinnedZoneOracle.validityScheduleZoneOffsets` проверяет версию правил и допустимые имена поясов на оригинальном валидаторе Ranger. Отдельно проверяются явный `ZONEINFO`, два локальных пояса процесса и восстановление из кеша. [Команды и эталонные данные](../../testdata/greenplum/timezones/README.md)

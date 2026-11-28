@@ -10,5 +10,8 @@ java -cp "$cp" org.junit.runner.JUnitCore \
     org.apache.ranger.plugin.policyengine.TestRangerAuthContext \
     org.apache.ranger.plugin.policyengine.TestCacheMap
 java -cp "$cp" FilenamePatternOracle /fixtures/resource-paths/filename-patterns.json
+java -cp "$cp" ResourceTextOracle /fixtures/resource-folding/text.json
+java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" EmbeddedHttpOracle \
+    /fixtures/resource-folding/http.json /fixtures/resource-folding/policies.json /results/java-resource-folding.json
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" EmbeddedHttpOracle \
     /fixtures/resource-paths/http.json /fixtures/resource-paths/policies.json /results/java-resource-paths.json

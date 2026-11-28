@@ -1,0 +1,393 @@
+{
+  "serviceName": "gpdb_dev",
+  "serviceId": 640,
+  "policyVersion": 1,
+  "serviceDef": {
+    "id": 640,
+    "name": "greenplum",
+    "resources": [
+      {
+        "itemId": 1,
+        "type": "string",
+        "level": 1,
+        "isValidLeaf": true,
+        "name": "database"
+      },
+      {
+        "itemId": 2,
+        "type": "string",
+        "level": 1,
+        "isValidLeaf": true,
+        "name": "location",
+        "matcher": "org.apache.ranger.plugin.resourcematcher.RangerPathResourceMatcher",
+        "recursiveSupported": true
+      },
+      {
+        "itemId": 3,
+        "type": "string",
+        "level": 1,
+        "isValidLeaf": true,
+        "name": "archive",
+        "matcher": "org.apache.ranger.plugin.resourcematcher.RangerURLResourceMatcher",
+        "recursiveSupported": true
+      },
+      {
+        "itemId": 4,
+        "type": "string",
+        "level": 1,
+        "isValidLeaf": true,
+        "name": "quoted",
+        "matcherOptions": {
+          "quotedCaseSensitive": "true",
+          "quoteChars": "\""
+        }
+      },
+      {
+        "itemId": 5,
+        "type": "string",
+        "level": 1,
+        "isValidLeaf": true,
+        "name": "sensitive",
+        "matcherOptions": {
+          "ignoreCase": "false"
+        }
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      }
+    ]
+  },
+  "policies": [
+    {
+      "id": 66100,
+      "version": 3,
+      "name": "exact",
+      "resources": {
+        "database": {
+          "values": [
+            "report-Σ"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "reader"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66101,
+      "version": 3,
+      "name": "prefix",
+      "resources": {
+        "database": {
+          "values": [
+            "ledger-Σ*"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "reader"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66102,
+      "version": 3,
+      "name": "suffix",
+      "resources": {
+        "database": {
+          "values": [
+            "*Σ-archive"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "reader"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66103,
+      "version": 3,
+      "name": "suffix-i",
+      "resources": {
+        "database": {
+          "values": [
+            "*I-copy"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "reader"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66104,
+      "version": 3,
+      "name": "wildcard",
+      "resources": {
+        "database": {
+          "values": [
+            "zone?Σ?"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "reader"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66105,
+      "version": 3,
+      "name": "dynamic",
+      "resources": {
+        "database": {
+          "values": [
+            "{USER}-Σ"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "reader"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66106,
+      "version": 3,
+      "name": "path",
+      "resources": {
+        "location": {
+          "values": [
+            "/warehouse/Σ"
+          ],
+          "isRecursive": true
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "reader"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66107,
+      "version": 3,
+      "name": "path-wild",
+      "resources": {
+        "location": {
+          "values": [
+            "/stage/I/part*"
+          ],
+          "isRecursive": true
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "reader"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66108,
+      "version": 3,
+      "name": "url",
+      "resources": {
+        "archive": {
+          "values": [
+            "hdfs://store/Σ"
+          ],
+          "isRecursive": true
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "reader"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66109,
+      "version": 3,
+      "name": "quoted",
+      "resources": {
+        "quoted": {
+          "values": [
+            "\"Σ\""
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "reader"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66110,
+      "version": 3,
+      "name": "sensitive",
+      "resources": {
+        "sensitive": {
+          "values": [
+            "summary-Σ"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "reader"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66111,
+      "version": 3,
+      "name": "deseret",
+      "resources": {
+        "database": {
+          "values": [
+            "*𐐀-count"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "reader"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66112,
+      "version": 3,
+      "name": "ligature",
+      "resources": {
+        "database": {
+          "values": [
+            "*ß-books"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "reader"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

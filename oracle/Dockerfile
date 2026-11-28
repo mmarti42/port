@@ -66,7 +66,7 @@ RUN cd /oracle/stock-model && sha256sum -c sources.sha256 && mkdir -p classes \
 COPY resource-paths/ /oracle/resource-paths/
 RUN cd /oracle/resource-paths && sha256sum -c sources.sha256 && mkdir -p classes \
     && javac -proc:none -encoding UTF-8 -cp '/oracle/classes:/oracle/pdp/lib/*:/oracle/lib/*:/oracle/jupiter.jar' \
-        -d classes src/*.java FilenamePatternOracle.java
+        -d classes src/*.java FilenamePatternOracle.java ResourceTextOracle.java
 
 COPY request-scripts/ /oracle/request-scripts/
 RUN cd /oracle/request-scripts && sha256sum -c sources.sha256 && mkdir classes \

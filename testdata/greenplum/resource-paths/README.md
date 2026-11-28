@@ -1,5 +1,9 @@
 # Имена ресурсов и пути в Greenplum
 
+При `ignoreCase=true` Ranger считает греческие `Σ`, `σ` и `ς` равными при сравнении имён. Поэтому политика `report-Σ` даёт пользователю `reader` право SELECT на `database:report-ς` по политике 66100 версии 3. Обычный перевод обеих строк в нижний регистр терял это разрешение. При `ignoreCase=false` варианты остаются разными. [Определение сервиса и политики](../resource-folding/policies.json)
+
+Для точного имени, префикса, суффикса, подстановки `{USER}`, путей и URL проверены 53 вызова `authorize` и 53 вызова `permissions`. В базовом коммите `dbab061` с Ranger расходились 20 полных ответов. После исправления совпали все 106, в том числе после восстановления кеша Go. В отдельном наборе 58 строк образуют 20 184 сравнения Apache Commons Lang. Он включает строки, у которых регистр меняет длину в UTF-8, а граница префикса или суффикса делит пару UTF-16. На каждый результат Java приходится один бит в общем поле для шести способов сравнения. [Запросы и ответы](../resource-folding/http.json) · [Сравнения строк](../resource-folding/text.json) · [Java-эталон](../../../oracle/resource-paths/ResourceTextOracle.java)
+
 В политике с именем базы `g?x` шаблонный знак `?` занимает одну кодовую единицу Java UTF-16. Поэтому SELECT разрешён для `gzx`. Для `g😀x` тот же шаблон возвращает DENY, а двухпозиционный шаблон `h??x` разрешает SELECT для `h😀x`. Сочетание `*?` имеет семантику Apache Commons IO 2.17.0. Например, `p*?q` подходит к `pQq`, а для `pQQq` возвращается DENY. [Снимок Greenplum](policies.json) · [Полные HTTP-ответы](http.json)
 
 Общий корпус вызывает настоящий Jersey, RangerEmbeddedAuthorizer и release-движок. В нём 32 запроса authorize, 32 запроса permissions и два authorizeMulti. Проверяются права по каждому ресурсу, общий результат группы, идентификаторы и версии политик, маска колонок, фильтр строк и ошибка для слишком короткого имени. В RRN `table:db\/east/shared\/archive/orders/2026` значения базы и схемы содержат экранированные слеши, а последний компонент содержит обычный слеш. Для двух дополнительных ресурсов в определении сервиса настроен RangerPathResourceMatcher с разделителями `/` и `.`. Для второго ресурса опция `wildCard=false` делает звёздочку в имени литералом. Go проверяет полное тело, HTTP-статус и тип ответа после установки снимка и после восстановления кеша. [Сравнение в Go](../../../internal/pdprest/resource_paths_test.go)
@@ -13,4 +17,5 @@
 ```sh
 docker compose --profile verification run --rm --build --entrypoint sh parity /oracle/resource-paths/verify
 docker compose run --rm dev go test -count=1 ./internal/policyevaluator ./internal/pdprest -run 'TestFilenamePatternsAgainstCommonsIO|TestGreenplumResourcePaths'
+docker compose run --rm dev go test -count=1 ./internal/policyevaluator ./internal/pdprest -run 'TestResourceTextAgainstCommonsLang|TestGreenplumResourceCaseMatching'
 ```
