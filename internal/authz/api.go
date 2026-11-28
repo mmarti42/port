@@ -212,6 +212,7 @@ type PolicyInfo struct {
 type AccessResult struct {
 	Decision string     `json:"decision"`
 	Policy   PolicyInfo `json:"policy"`
+	Reason   string     `json:"reason,omitempty"`
 }
 type DataMask struct {
 	MaskType    string     `json:"maskType"`
@@ -235,11 +236,13 @@ type PermissionResult struct {
 type Result struct {
 	RequestID   string                      `json:"requestId,omitempty"`
 	Decision    string                      `json:"decision"`
+	Reason      string                      `json:"reason,omitempty"`
 	Permissions map[string]PermissionResult `json:"permissions"`
 }
 type MultiResult struct {
 	RequestID string   `json:"requestId,omitempty"`
 	Decision  string   `json:"decision"`
+	Reason    string   `json:"reason,omitempty"`
 	Accesses  []Result `json:"accesses"`
 }
 
@@ -364,11 +367,17 @@ func AuthorizeMulti(v policystore.View, service string, input MultiRequest) (Mul
 			return MultiResult{}, err
 		}
 		out.Accesses = append(out.Accesses, child)
+		if out.Reason == "" {
+			out.Reason = child.Reason
+		}
 		if out.Decision == "" {
 			out.Decision = child.Decision
 		} else if out.Decision != child.Decision {
 			out.Decision = "PARTIAL"
 		}
+	}
+	if out.Decision != "DENY" {
+		out.Reason = ""
 	}
 	return out, nil
 }
@@ -425,13 +434,17 @@ func authorize(v policystore.View, id string, user *User, access Access, ctx *Co
 					return Result{}, err
 				}
 				p.SubResources[name] = child
-				if p.Access.Decision == "" || rank(child.Access.Decision) > rank(p.Access.Decision) {
+				if p.Access.Decision == "" || rank(child.Access.Decision) > rank(p.Access.Decision) ||
+					(child.Access.Reason != "" && p.Access.Reason == "") {
 					p.Access = child.Access
 				}
 			}
 		}
 		if p.Access.Decision == "DENY" {
 			p.DataMask, p.RowFilter = nil, nil
+			if res.Reason == "" {
+				res.Reason = p.Access.Reason
+			}
 		}
 		res.Permissions[permission] = p
 		if rank(p.Access.Decision) > rank(res.Decision) {
@@ -470,11 +483,7 @@ func rank(s string) int {
 	return 0
 }
 
-func evaluate(v policystore.View, prepared policystore.PreparedAccess, resource model.AccessResource) (ResultInfo, error) {
-	a, err := prepared.Evaluate()
-	if err != nil {
-		return ResultInfo{}, err
-	}
+func accessResult(a model.AccessResult) AccessResult {
 	d := "NOT_DETERMINED"
 	if a.IsAccessDetermined {
 		d = "DENY"
@@ -482,11 +491,25 @@ func evaluate(v policystore.View, prepared policystore.PreparedAccess, resource 
 			d = "ALLOW"
 		}
 	}
-	out := ResultInfo{Access: AccessResult{Decision: d, Policy: PolicyInfo{a.PolicyID, a.PolicyVersion}}}
+	return AccessResult{Decision: d, Policy: PolicyInfo{a.PolicyID, a.PolicyVersion}, Reason: a.Reason}
+}
+
+func evaluate(v policystore.View, prepared policystore.PreparedAccess, resource model.AccessResource) (ResultInfo, error) {
+	a, err := prepared.Evaluate()
+	if err != nil {
+		return ResultInfo{}, err
+	}
+	out := ResultInfo{Access: accessResult(a)}
+	if a.Reason != "" {
+		return out, nil
+	}
 	if v.SupportsTransform(resource, model.RowFilter) {
 		t, err := prepared.EvaluateTransform(model.RowFilter)
 		if err != nil {
 			return ResultInfo{}, err
+		}
+		if t.Reason != "" {
+			return ResultInfo{Access: accessResult(t.AccessResult)}, nil
 		}
 		if t.IsAccessDetermined && t.FilterExpr != nil && !model.JavaBlank(*t.FilterExpr) {
 			out.RowFilter = &RowFilter{*t.FilterExpr, PolicyInfo{t.PolicyID, t.PolicyVersion}}
@@ -496,6 +519,9 @@ func evaluate(v policystore.View, prepared policystore.PreparedAccess, resource 
 		t, err := prepared.EvaluateTransform(model.DataMask)
 		if err != nil {
 			return ResultInfo{}, err
+		}
+		if t.Reason != "" {
+			return ResultInfo{Access: accessResult(t.AccessResult)}, nil
 		}
 		if t.IsAccessDetermined && t.MaskType != nil && !model.JavaBlank(*t.MaskType) {
 			masked := t.MaskValue

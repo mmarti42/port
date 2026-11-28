@@ -25,6 +25,7 @@ type AccessResult struct {
 	IsFinal       bool     `json:"isFinal"`
 	PolicyID      int64    `json:"policyId"`
 	PolicyVersion *int64   `json:"policyVersion"`
+	Reason        string   `json:"reason,omitempty"`
 }
 
 type PrincipalACLs map[string]map[string]AccessResult
@@ -71,6 +72,9 @@ func (a ACLs) prunePublic() {
 				if principals.groups && name == "public" {
 					continue
 				}
+				if right, exists := rights[permission]; exists && public.Reason != "" && right.Reason == "" {
+					rights[permission] = public
+				}
 				if !rights[permission].IsFinal {
 					delete(rights, permission)
 				}
@@ -101,6 +105,14 @@ func mergeACLs(target, source PrincipalACLs, p model.Policy, conditional bool) {
 		}
 		dest := target.permissions(name)
 		for key, entry := range rights {
+			if dest[key].Reason != "" {
+				continue
+			}
+			if entry.Reason != "" {
+				entry.PolicyVersion = cloneValue(entry.PolicyVersion)
+				dest[key] = entry
+				continue
+			}
 			decision := entry.Result
 			if conditional {
 				decision = Conditional
@@ -120,6 +132,50 @@ func mergeACLs(target, source PrincipalACLs, p model.Policy, conditional bool) {
 			dest[key] = prev
 		}
 	}
+}
+
+// A blocked policy describes a denial for each base item's principal and right.
+// The REST permissions endpoint enumerates principals without a requesting user.
+func disabledEvalSummary(p model.Policy, def model.ServiceDef, reason string) ACLs {
+	out := emptyACLs()
+	add := func(item model.PolicyItem) {
+		item.Conditions = nil
+		item.Accesses = slices.DeleteFunc(slices.Clone(item.Accesses), func(a model.PolicyItemAccess) bool {
+			return a.IsAllowed != nil && !*a.IsAllowed
+		})
+		out.process([]model.PolicyItem{item}, deny, false, def)
+	}
+	switch p.PolicyType {
+	case model.DataMask:
+		for _, item := range p.DataMaskPolicyItems {
+			add(item.PolicyItem)
+		}
+	case model.RowFilter:
+		for _, item := range p.RowFilterPolicyItems {
+			add(item.PolicyItem)
+		}
+	default:
+		for _, item := range p.PolicyItems {
+			add(item)
+		}
+		if setting := def.Options["enableDenyAndExceptionsInPolicies"]; setting == "" || strings.EqualFold(setting, "true") {
+			for _, item := range p.DenyPolicyItems {
+				add(item)
+			}
+		}
+	}
+	if p.IsDenyAllElse {
+		out.denyAllElse(def)
+	}
+	for _, principals := range []PrincipalACLs{out.Users, out.Groups, out.Roles} {
+		for _, rights := range principals {
+			for permission := range rights {
+				rights[permission] = AccessResult{Result: Denied, IsFinal: true, PolicyID: p.ID,
+					PolicyVersion: p.Version, Reason: reason}
+			}
+		}
+	}
+	return out
 }
 
 func cloneValue[T any](v *T) *T {

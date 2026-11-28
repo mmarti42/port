@@ -46,6 +46,12 @@ func TestStaticConditionAcrossDeltas(t *testing.T) {
 				Resource: &authz.Resource{Name: "database:" + resource}, Permissions: []string{"select"},
 			}, Context: &authz.Context{ServiceName: "gpdb_dev"}}
 			r, err := authz.Authorize(v, "gpdb_dev", req)
+			if resource == "changing" && v.Versions().Policies == 2 {
+				// The second version calls eval with a spread argument. Its
+				// original Apache observation remains in the shared fixture.
+				expectProductEvalDenial(t, r, err, 7101, 2)
+				continue
+			}
 			if err != nil {
 				t.Fatal(err)
 			}

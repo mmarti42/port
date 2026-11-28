@@ -75,7 +75,7 @@ func Create(service string, serviceType *int64, fields []model.ResourceDef, r mo
 		Time:   at.In(time.Local).Format("2006-01-02 15:04:05.000"),
 		Access: optional(r.Action), Action: optional(r.AccessType),
 		Resource: optional(strings.Join(parts, "/")), ResourceType: optional(leaf),
-		Policy: result.PolicyID, Agent: app, AgentHost: agentHostname,
+		Policy: result.PolicyID, Reason: optional(result.Reason), Agent: app, AgentHost: agentHostname,
 		Enforcer: "ranger-acl", LogType: "RangerAudit", Count: 1, Zone: optional(zone),
 		Session: optional(r.SessionID), ClientIP: optional(r.ClientIPAddress),
 		RequestData: optional(r.RequestData), ClientType: optional(r.ClientType), Cluster: optional(r.ClusterName),

@@ -2,11 +2,9 @@ package policyevaluator
 
 import (
 	"reflect"
-	"strings"
 
 	"github.com/dop251/goja"
 	"github.com/dop251/goja/ast"
-	"github.com/dop251/goja/parser"
 	"github.com/dop251/goja/token"
 	"github.com/dop251/goja/unistring"
 	"github.com/mmarti42/port/internal/scriptcheck"
@@ -21,20 +19,6 @@ const localReceiverBinding = "\x00RangerLocalReceiver"
 // reference for ===. Ordinary ECMAScript compares two boxed strings by
 // reference in both cases. Adapt only loose comparison AST nodes, preserving
 // evaluation order and avoiding edits inside strings, comments and regexps.
-func compileHostComparisons(name, source string) (*goja.Program, error) {
-	program, err := parser.ParseFile(nil, name, source, 0, parser.WithDisableSourceMaps)
-	if err != nil {
-		return nil, err
-	}
-	if !strings.Contains(source, "==") && !strings.Contains(source, "!=") && !strings.Contains(source, "this") {
-		program.GlobalBindings = true
-		program.PreserveStatementResult = true
-		return goja.CompileAST(program, false)
-	}
-	return compileRangerAST(program)
-}
-
-// This traversal also reaches the checked AST attached to a literal eval.
 func compileRangerAST(program *ast.Program) (*goja.Program, error) {
 	program.GlobalBindings = true
 	prepareRangerAST(program)

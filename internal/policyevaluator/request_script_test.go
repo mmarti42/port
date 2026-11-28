@@ -2,6 +2,7 @@ package policyevaluator
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -122,6 +123,12 @@ func TestApacheRequestScriptValues(t *testing.T) {
 	for _, row := range completions {
 		t.Run("outer-completion/"+row.Name, func(t *testing.T) {
 			template, err := compileTemplate(row.Template)
+			if err == nil && template.evalDisabled {
+				if value, err := template.resolve(requestForProfile("attributes")); value != "" || !errors.Is(err, ErrEvalDisabled) {
+					t.Fatalf("eval template: %q, %v", value, err)
+				}
+				return
+			}
 			if row.GoDiagnostic != "" {
 				if err == nil || !strings.Contains(err.Error(), row.GoDiagnostic) {
 					t.Fatalf("wanted %q, got %v", row.GoDiagnostic, err)
@@ -151,6 +158,12 @@ func TestApacheRequestScriptValues(t *testing.T) {
 			}
 			for range 2 {
 				got, err := template.resolve(requestForProfile(row.Profile))
+				if template.evalDisabled {
+					if got != "" || !errors.Is(err, ErrEvalDisabled) {
+						t.Fatalf("eval template: %q, %v", got, err)
+					}
+					continue
+				}
 				if err != nil || got != row.Expected {
 					t.Fatalf("got %q, %v; want %q", got, err, row.Expected)
 				}

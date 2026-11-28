@@ -28,11 +28,11 @@ func (p *compiledPolicy) forRoles(roles *model.RoleIndex) (*model.Policy, ACLs) 
 			summary.policy.DenyPolicyItems = resolveItems(roles, p.policy.DenyPolicyItems)
 			summary.policy.AllowExceptions = resolveItems(roles, p.policy.AllowExceptions)
 			summary.policy.DenyExceptions = resolveItems(roles, p.policy.DenyExceptions)
-			summary.access = summarize(*summary.policy, *p.definition)
 		} else {
 			summary.policy.DataMaskPolicyItems = resolveTransformItems(roles, p.policy.DataMaskPolicyItems)
 			summary.policy.RowFilterPolicyItems = resolveTransformItems(roles, p.policy.RowFilterPolicyItems)
 		}
+		summary.access = p.summary(*summary.policy)
 	})
 	return summary.policy, summary.access
 }

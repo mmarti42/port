@@ -1,0 +1,23 @@
+[
+  {
+    "snapshot":"embedded/eval-policy.json",
+    "expectedDenials":["false eval","ordinary denial"],
+    "evalDenials":{
+      "true eval":{"apacheDecision":"ALLOW","apachePolicy":{"id":4100,"version":7},"goPolicy":{"id":4100,"version":7}},
+      "false eval":{"apacheDecision":"DENY","apachePolicy":{"id":-1},"goPolicy":{"id":4101,"version":7}},
+      "unreached eval call":{"apacheDecision":"ALLOW","apachePolicy":{"id":4102,"version":7},"goPolicy":{"id":4102,"version":7}},
+      "overlapping grant":{"apacheDecision":"ALLOW","apachePolicy":{"id":4104,"version":7},"goPolicy":{"id":4103,"version":7}}
+    },
+    "cases":[
+      {"requestId":"true eval","user":{"name":"reader"},"access":{"resource":{"name":"database:eval_true"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}},
+      {"requestId":"false eval","user":{"name":"reader"},"access":{"resource":{"name":"database:eval_false"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}},
+      {"requestId":"unreached eval call","user":{"name":"reader"},"access":{"resource":{"name":"database:dead_branch"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}},
+      {"requestId":"overlapping grant","user":{"name":"reader"},"access":{"resource":{"name":"database:overlap"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}},
+      {"requestId":"ordinary allow","user":{"name":"reader"},"access":{"resource":{"name":"database:safe"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}},
+      {"requestId":"ordinary denial","user":{"name":"reader"},"access":{"resource":{"name":"database:absent"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}},
+      {"requestId":"quoted eval text","user":{"name":"reader"},"access":{"resource":{"name":"database:quoted"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}},
+      {"requestId":"different principal","user":{"name":"colleague"},"access":{"resource":{"name":"database:eval_true"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}},
+      {"requestId":"different right","user":{"name":"reader"},"access":{"resource":{"name":"database:overlap"},"permissions":["insert"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}}
+    ]
+  }
+]

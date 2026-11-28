@@ -89,7 +89,7 @@ func TestRejectUnimplementedScriptBeforePublication(t *testing.T) {
 		"ctx['isInGroup']('lab_group')",
 		"ctx.getUser.constructor('return true')()",
 		"(0,IS_IN_GROUP)('lab_group')",
-		"eval(String(ctx.unavailable()))",
+		"String(ctx.unavailable())",
 		`IS_IN_GR\u004fUP('lab_group')`,
 		"ctx.getUser() === ctx.getResourceZone()",
 		"ctx.setResult('yes')",
@@ -104,5 +104,17 @@ func TestRejectUnimplementedScriptBeforePublication(t *testing.T) {
 			}
 			expectDecision(t, store, functionRequest(), false)
 		})
+	}
+}
+
+func TestEvalDenialPrecedesCheckingItsArgument(t *testing.T) {
+	store, _ := New("gpdb_dev")
+	if err := store.Install(scriptPolicy("eval(String(ctx.unavailable()))"), nil); err != nil {
+		t.Fatal(err)
+	}
+	result, err := store.Evaluate(functionRequest())
+	if err != nil || result.IsAllowed || !result.IsAccessDetermined || result.Reason != "JavaScript eval is disabled" ||
+		result.PolicyID != 11 || result.PolicyVersion == nil || *result.PolicyVersion != 1 {
+		t.Fatalf("expected the matching policy's explicit eval denial; got %+v, %v", result, err)
 	}
 }

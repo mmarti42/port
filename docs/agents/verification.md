@@ -75,11 +75,13 @@ Go [cmd/parity](../../cmd/parity/main.go) читает наблюдения и �
 
 ## Проверки прямого eval, загрузчиков и канонических классов
 
+Для текущего Go PDP обращение к встроенному JavaScript `eval` требует явного отказа с ID политики и причиной. Стандартный Docker parity отдельно сверяет [профиль этого ограничения](../../testdata/greenplum/embedded/eval-profile.json) со свежими результатами Apache и с контрактом Go. Обычные разрешения и запреты из того же снимка сравниваются с Apache полностью. Числа прежних проверок исполнения `eval` ниже относятся к историческим версиям.
+
 Следующие команды проверяют реальный путь принятия политики с direct `eval`, защиту исполнения и переключатели источников.
 
 ```sh
 docker compose run --rm dev go test ./internal/policystore -run 'TestGreenplumLiteralEval|TestTagRetrieverSwitch' -count=1
-docker compose run --rm dev go test ./internal/policyevaluator -run 'TestLiteralEvalRuntimeGuard|TestConcurrentCheckedEval' -count=1
+docker compose run --rm dev go test ./internal/policyevaluator -run 'TestPolicyEvalBan|TestComputedEvalDenialIsLocalToRequest' -count=1
 docker compose run --rm dev go test ./internal/refresher -run TestUserRetrieverSwitch -count=1
 docker compose run --rm dev go test ./internal/requestprocessor -run 'TestCanonicalOracle|TestGeneratedJavaPatternCorpus' -count=1
 ```
@@ -139,7 +141,7 @@ docker compose run --rm dev go test ./internal/authz -run 'TestGreenplumPrincipa
 docker compose run --rm dev go test ./internal/pdprest -run TestNullGroupDoesNotRemoveDelegationCheck -count=1
 docker compose run --rm dev go test ./internal/requestprocessor -run 'TestJDK17PrincipalCase|TestJDK17SigmaWordContexts' -count=1
 docker compose run --rm dev go test ./internal/policystore -run 'TestGreenplumCasedPrincipals|TestGreenplumEvalArguments' -count=1
-docker compose run --rm dev go test ./internal/policyevaluator -run TestRuntimeEvalUsesScriptDeadline -count=1
+docker compose run --rm dev go test ./internal/policyevaluator -run TestPolicyScriptDeadlineAndFunctionGuard -count=1
 docker compose run --rm dev go test ./internal/policystore -run 'TestGreenplumStaticConditionSyntax|TestStaticConditionAcrossDeltas' -count=1
 docker compose run --rm dev go test ./internal/policyevaluator -run 'TestApacheRequestScriptValues|TestApacheValidityCondition|TestMalformedConditionStillInitializesRequestContext' -count=1
 ```
@@ -192,4 +194,4 @@ docker compose --profile verification run --build --rm parity
 
 В `EmbeddedHttpOracle` запросы идут через настоящий Jersey и RangerEmbeddedAuthorizer. У 265 запросов с именами субъектов и 156 запросов со скриптами сравниваются HTTP-статус, тип и полное содержимое JSON. Go повторяет каждый запрос после установки и ещё раз после восстановления кеша. У 42 подстановок Java-эталон проверяет кодовые единицы результата до UTF-8-сериализации. Для JSR-223 сохранены 170 значений в 134 последовательностях. В публичном корпусе 49 решений из 50 совпали. При неизвестной идентичности двух Java-строк отдельный тест требует ошибку Go. [HTTP-эталон](../../oracle/pdp/wire/EmbeddedHttpOracle.java) · [Эталон подстановок](../../oracle/pdp/wire/PrincipalTemplateOracle.java) · [Эталон Bindings](../../oracle/condition/ScriptBindingsOracle.java)
 
-Отдельного исследования требует получение UserStore при неявно выбранном источнике. Для него нужны независимые наблюдения за Java при холодном старте, обновлении и чтении кеша. Опубликованные проверки UserStore относятся к конкретным источникам и конфигурациям в соответствующих fixtures. Дальнейшие формы `eval` перенесены в следующую итерацию. Покрытие аудита проверяется отдельно. [Текущие границы](../users/policies.md#прямой-eval-со-строкой-из-запроса)
+Отдельного исследования требует получение UserStore при неявно выбранном источнике. Для него нужны независимые наблюдения за Java при холодном старте, обновлении и чтении кеша. Опубликованные проверки UserStore относятся к конкретным источникам и конфигурациям в соответствующих fixtures. Для обращения к встроенному `eval` в применимой политике Go должен вернуть мотивированный DENY. Результаты Rhino сохраняются как независимая точка сравнения. Покрытие аудита проверяется отдельно. [Текущие границы](../users/policies.md#запрет-javascript-eval)

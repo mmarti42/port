@@ -3,7 +3,6 @@ package policystore_test
 import (
 	"encoding/json"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/mmarti42/port/internal/authz"
@@ -58,11 +57,7 @@ func checkEvalGeneration(t *testing.T, name string, expected int) {
 	check := func(v policystore.View, s stage) int {
 		for _, row := range s.Rows {
 			var source string
-			var allow bool
 			if err := json.Unmarshal(row[0], &source); err != nil {
-				t.Fatal(err)
-			}
-			if err := json.Unmarshal(row[1], &allow); err != nil {
 				t.Fatal(err)
 			}
 			q := authz.Request{User: &authz.User{Name: "alice"}, Access: &authz.Access{Resource: &authz.Resource{Name: "database:dynamic"}, Permissions: []string{"select"}}, Context: &authz.Context{ServiceName: "gpdb_dev", AdditionalInfo: map[string]any{"code": source}}}
@@ -77,27 +72,9 @@ func checkEvalGeneration(t *testing.T, name string, expected int) {
 				q.User = &authz.User{Name: caller.User, Groups: caller.Groups}
 			}
 			res, err := authz.Authorize(v, "gpdb_dev", q)
-			if len(row) > 2 && row[2][0] == '"' {
-				var reason string
-				if err := json.Unmarshal(row[2], &reason); err != nil {
-					t.Fatal(err)
-				}
-				if err == nil || !strings.Contains(err.Error(), reason) || res.Decision == "ALLOW" {
-					t.Fatalf("v%d %s wanted diagnostic, got %+v %v", s.Version, source, res, err)
-				}
-				continue
-			}
-			want, id := "DENY", int64(-1)
-			if allow {
-				want, id = "ALLOW", 3100+s.Version
-			}
-			if err != nil {
-				t.Fatalf("v%d %s: %v", s.Version, source, err)
-			}
-			info := res.Permissions["select"].Access.Policy
-			if res.Decision != want || info.ID != id || allow && (info.Version == nil || *info.Version != s.Version) || !allow && info.Version != nil {
-				t.Fatalf("v%d %s wanted %s/%d, got %+v %v", s.Version, source, want, id, res, err)
-			}
+			// Both Apache lifecycle fixtures invoke eval in every policy generation.
+			// Check the matched generation for each caller and each distinct input.
+			expectProductEvalDenial(t, res, err, 3100+s.Version, s.Version)
 		}
 		return len(s.Rows)
 	}
@@ -120,8 +97,8 @@ func checkEvalGeneration(t *testing.T, name string, expected int) {
 	if count != expected {
 		t.Fatal(count)
 	}
-	// A bad static binding still aborts publication. A bad dynamic binding in
-	// one request is a request error and does not invalidate the current snapshot.
+	// An unrelated invalid policy still aborts publication and preserves the
+	// previous generation's product-specific denials.
 	invalid := stage{Version: 4, Script: "unknownPolicyBinding()"}
 	if err := s.Install(policy(invalid), nil); err == nil {
 		t.Fatal("invalid outer policy published")

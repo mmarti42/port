@@ -22,6 +22,7 @@ type ServiceSchema struct {
 	resources           map[string]resourceDef
 	grants              map[string][]string
 	conditions          map[string]model.ConditionDef
+	evalConditions      map[string]model.ConditionDef
 	enableDeny          bool
 	accessOrder         []string
 	implyingAccessOrder []string
@@ -42,7 +43,7 @@ type resourceDef struct {
 }
 
 func NewServiceSchema(def model.ServiceDef) (*ServiceSchema, error) {
-	s := &ServiceSchema{resources: map[string]resourceDef{}, grants: map[string][]string{}, conditions: map[string]model.ConditionDef{}, enableDeny: true}
+	s := &ServiceSchema{resources: map[string]resourceDef{}, grants: map[string][]string{}, conditions: map[string]model.ConditionDef{}, evalConditions: map[string]model.ConditionDef{}, enableDeny: true}
 	s.disableCustomConditions = def.DisableCustomConditions
 	if len(def.ContextEnrichers) != 0 {
 		return nil, fmt.Errorf("context enrichers are unsupported")
@@ -135,6 +136,7 @@ func NewServiceSchema(def model.ServiceDef) (*ServiceSchema, error) {
 	}
 	sortAccessTypes(s.implyingAccessOrder)
 	for _, condition := range def.PolicyConditions {
+		s.evalConditions[condition.Name] = condition
 		if s.disableCustomConditions {
 			continue
 		}

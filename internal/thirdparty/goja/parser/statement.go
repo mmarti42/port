@@ -1046,6 +1046,14 @@ illegal:
 
 // Find the next statement after an error (recover)
 func (self *_parser) nextStatement() {
+	var discarded []RecoveryToken
+	if visit := self.opts.recoveryTokens; visit != nil {
+		defer func() {
+			if len(discarded) != 0 {
+				visit(discarded, self.idx)
+			}
+		}()
+	}
 	for {
 		switch self.token {
 		case token.BREAK, token.CONTINUE,
@@ -1072,6 +1080,9 @@ func (self *_parser) nextStatement() {
 			// over a non-terminating parse.
 		case token.EOF:
 			return
+		}
+		if self.opts.recoveryTokens != nil {
+			discarded = append(discarded, RecoveryToken{Kind: self.token, Value: self.parsedLiteral.String(), Offset: self.idx})
 		}
 		self.next()
 	}

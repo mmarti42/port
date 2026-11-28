@@ -2,6 +2,7 @@ package policyevaluator
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"testing"
 
@@ -34,6 +35,12 @@ func TestRangerScriptBindings(t *testing.T) {
 					t.Fatalf("compile #%d: %v", i+1, err)
 				}
 				value, _, err := state.run(p)
+				if p.evalDisabled {
+					if value != nil || !errors.Is(err, ErrEvalDisabled) {
+						t.Fatalf("eval fragment #%d: %v, %v", i+1, value, err)
+					}
+					return
+				}
 				if err != nil {
 					t.Fatalf("run #%d: %v", i+1, err)
 				}

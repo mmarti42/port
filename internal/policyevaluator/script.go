@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/dop251/goja"
-	"github.com/dop251/goja/ast"
 	"github.com/dop251/goja/parser"
 	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/scriptcheck"
@@ -85,18 +84,10 @@ type compiledScript struct {
 	code              *goja.Program
 	inspectIntrinsics bool
 	collectionSites   collectionSites
-	runtimeSites      map[*ast.Program]scriptcheck.RuntimeSite
+	evalDisabled      bool
 }
 
 func compileScript(name, source string) (*compiledScript, error) {
-	return compileScriptWith(name, source, nil)
-}
-
-func mayCallEval(source string) bool {
-	return strings.Contains(source, "eval") || strings.Contains(source, "\\u")
-}
-
-func compileScriptWith(name, source string, checker *scriptcheck.Checker) (*compiledScript, error) {
 	source = PrepareScript(source)
 	if strings.Contains(source, ".intersects(") {
 		source = `if (!Array.prototype.intersects) Object.defineProperty(Array.prototype, 'intersects', {
@@ -108,41 +99,25 @@ func compileScriptWith(name, source string, checker *scriptcheck.Checker) (*comp
 	// Ranger's outer script preamble ends with an assignment of null. Rhino
 	// returns that value when the user's program contains only declarations.
 	source = "null;\n" + source
-	var code *goja.Program
-	var err error
-	if checker != nil || mayCallEval(source) || strings.Contains(source, "...") {
-		p, parseErr := checker.ParseStatic(name, source)
-		if parseErr != nil {
-			return nil, parseErr
+	p, disabled, err := parsePolicyScript(name, source)
+	if disabled {
+		return &compiledScript{evalDisabled: true}, nil
+	}
+	if err != nil || strings.Contains(source, "...") {
+		var syntax *scriptcheck.Checker
+		p, err = syntax.ParseStatic(name, source)
+		if err != nil {
+			return nil, err
 		}
 		if p == nil {
 			return &compiledScript{}, nil
 		}
-		if checker == nil && hasDirectEval(p) {
-			checker = scriptcheck.New(true)
-		}
-		if checker != nil {
-			if err := checker.Validate(p, true); err != nil {
-				return nil, err
-			}
-		}
-		code, err = compileRangerAST(p)
-	} else {
-		code, err = compileHostComparisons(name, source)
-		if err != nil {
-			if p, parseErr := checker.ParseStatic(name, source); p == nil && parseErr == nil {
-				return &compiledScript{}, nil
-			}
-		}
 	}
+	code, err := compileRangerAST(p)
 	if err != nil {
 		return nil, err
 	}
-	res := &compiledScript{code: code, inspectIntrinsics: mayInspectIntrinsics(source), collectionSites: collectionCallSites(name, source)}
-	if checker != nil {
-		res.runtimeSites = checker.RuntimeSites()
-	}
-	return res, nil
+	return &compiledScript{code: code, inspectIntrinsics: mayInspectIntrinsics(source), collectionSites: collectionCallSites(name, source)}, nil
 }
 
 func (c conditions) match(r model.AccessRequest) (bool, error) {
@@ -167,7 +142,6 @@ type scriptContext struct {
 	vm                  *goja.Runtime
 	err                 error
 	result              bool
-	runtimeSites        map[*ast.Program]scriptcheck.RuntimeSite
 }
 
 func (c *scriptContext) Get(key string) goja.Value {
@@ -238,9 +212,13 @@ type scriptRuntime struct {
 	needsJSON           bool
 	objectPrototype     *goja.Object
 	intrinsicsInstalled bool
+	evalDisabled        bool
 }
 
 func runProgram(program *compiledScript, request model.AccessRequest, needsJSON bool) (goja.Value, bool, error) {
+	if program.evalDisabled {
+		return nil, false, ErrEvalDisabled
+	}
 	state, err := newScriptRuntime(request, needsJSON)
 	if err != nil {
 		return nil, false, err
@@ -290,8 +268,7 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 		}
 		return val
 	})
-	// The Function constructor carries no Ranger-validated direct eval site.
-	// The native direct eval instruction uses the host guard and resolver below.
+	// Policy scripts cannot compile new code using the Function constructor.
 	blockDynamic := vm.ToValue(func(call goja.FunctionCall) goja.Value {
 		ctx.err = fmt.Errorf("dynamically compiled policy code is unsupported")
 		panic(vm.NewTypeError(ctx.err.Error()))
@@ -303,14 +280,9 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 	_ = blockDynamic.ToObject(vm).DefineDataProperty("prototype", proto, goja.FLAG_FALSE, goja.FLAG_FALSE, goja.FLAG_FALSE)
 	vm.SetParserOptions(parser.WithDisableSourceMaps)
 	state := &scriptRuntime{vm: vm, ctx: ctx, needsJSON: needsJSON}
-	state.installEvalResolver()
-	vm.SetEvalGuard(func(source goja.String, direct bool, body *ast.Program) error {
-		if !direct || body == nil || body.File == nil || !source.StrictEquals(vm.ToValue(body.File.Source())) {
-			ctx.err = fmt.Errorf("dynamically compiled policy code is unsupported")
-			return ctx.err
-		}
-		return nil
-	})
+	if err := state.disableEval(); err != nil {
+		return nil, err
+	}
 	_ = vm.Set("Function", blockDynamic)
 	users := request.UserStore
 	mixedNullGroup := request.NullUserGroup && len(request.UserGroups) > 0
@@ -391,15 +363,12 @@ func (state *scriptRuntime) ensureIntrinsics() {
 
 func (state *scriptRuntime) run(program *compiledScript) (goja.Value, bool, error) {
 	vm, ctx := state.vm, state.ctx
+	if program.evalDisabled || state.evalDisabled {
+		return nil, false, ErrEvalDisabled
+	}
 	if program.code == nil {
 		// Rhino caught a parse error before any statements or setters ran.
 		return goja.Null(), ctx.result, nil
-	}
-	if len(program.runtimeSites) > 0 {
-		if ctx.runtimeSites == nil {
-			ctx.runtimeSites = make(map[*ast.Program]scriptcheck.RuntimeSite)
-		}
-		maps.Copy(ctx.runtimeSites, program.runtimeSites)
 	}
 	if ctx.activeProgram != nil && ctx.activeProgram != program {
 		ctx.multiplePrograms = true
@@ -411,6 +380,9 @@ func (state *scriptRuntime) run(program *compiledScript) (goja.Value, bool, erro
 	timer := time.AfterFunc(time.Second, func() { vm.Interrupt("policy script exceeded execution time") })
 	defer timer.Stop()
 	value, err := vm.RunProgram(program.code)
+	if state.evalDisabled {
+		return nil, false, ErrEvalDisabled
+	}
 	if ctx.err != nil {
 		return nil, false, ctx.err
 	}

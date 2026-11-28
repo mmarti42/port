@@ -54,11 +54,26 @@ const (
 type options struct {
 	disableSourceMaps bool
 	sourceMapLoader   func(path string) ([]byte, error)
+	recoveryTokens    func([]RecoveryToken, file.Idx)
 }
 
 // Option represents one of the options for the parser to use in the Parse methods. Currently supported are:
 // WithDisableSourceMaps and WithSourceMapLoader.
 type Option func(*options)
+
+// RecoveryToken is a token discarded while resynchronizing after a syntax
+// error. Value is the decoded identifier or string literal, when present.
+type RecoveryToken struct {
+	Kind   token.Token
+	Value  string
+	Offset file.Idx
+}
+
+// WithRecoveryTokens lets diagnostic tools inspect skipped source without
+// changing parsing, recovery, or execution of a valid program.
+func WithRecoveryTokens(visit func([]RecoveryToken, file.Idx)) Option {
+	return func(opts *options) { opts.recoveryTokens = visit }
+}
 
 // WithDisableSourceMaps is an option to disable source maps support. May save a bit of time when source maps
 // are not in use.

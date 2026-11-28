@@ -32,14 +32,9 @@ docker compose -f compose.yaml -f docs/examples/compose.offline.yaml run --rm --
 docker compose -f compose.yaml -f docs/examples/compose.offline.yaml --profile verification run --rm --no-deps --pull never parity
 ```
 
-## Следующая итерация — оставшиеся случаи JavaScript и eval
+## JavaScript в политиках Greenplum
 
-В Docker сравнили SpiderMonkey 128.14.0 и Rhino 1.9.1 на общих скриптах. В 22 случаях из 258 Ranger вернул DENY, а SpiderMonkey с упрощённым `ctx` дал бы ALLOW. Из 25 объявлений без зависимостей от хоста разошлись восемь. [Корпус, построчные результаты и команды](oracle/experiments/spidermonkey/README.md)
-
-В текущей итерации оставляем Goja. В Docker QuickJS 2026-06-04 через C API и Ranger/Rhino дали разные решения для одного проверенного условия. После `var x=1; eval('"use strict";var x=4')` внутри функции проверка `x===4` вернула `false` в QuickJS и `true` в Ranger. Обычный прямой `eval` с чтением локального параметра в QuickJS работает. Для смены движка потребуется проверить также значения `ctx`, конверсию Java-строк и поведение исключений на уже имеющемся корпусе.
-
-- [ ] Разобрать девять диагностик из 31 условия с объявлениями внутри прямого `eval`. Сейчас 22 решения совпадают. Приоритет — случаи из реальных политик Greenplum. [Все 31 вход и ожидания](testdata/greenplum/requestscripts/eval-declarations.json)
-- [ ] Для нового имени в строгой функции проверить доработку компилятора и области видимости в Goja. Пример — `function f(){'use strict';eval('var n=7');return n===7}`: вызов `f()` даёт `true` в эталонном Ranger. Проверить изоляцию имени между вызовами и запросами, затем повторить полный корпус. Привязку `ctx` по-прежнему предоставляет PDP. [Устройство патча Goja](internal/thirdparty/goja/PROVENANCE.md)
+Встроенный `eval` запрещён. Критерий приёмки — установка снимка и мотивированный DENY на запрос, попавший под такую политику, в том числе после обновления и восстановления кеша. Корпусы Rhino и SpiderMonkey сохраняют исходные результаты для сравнения движков. [Контракт](docs/users/policies.md#запрет-javascript-eval) · [Эксперимент с движками](oracle/experiments/spidermonkey/README.md)
 - [ ] Проверить сравнение ссылок на две независимые Java-строки. В серии JSR-223 совпали 49 из 50 решений, одно сравнение даёт диагностику. Сохранить проверенную обработку глобальных и локальных переменных.
 - [ ] Воспроизвести обычный JavaScript `ReferenceError` в условиях ACCESS, mask и row filter, включая `typeof`, `catch` и сохранение `ctx.setResult`. Вернуться к 12 ожидающим ACL-запросам. [Исходные политики Apache](testdata/apache/policyengine)
 

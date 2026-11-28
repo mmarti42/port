@@ -12,15 +12,22 @@ includes the MIT license and the Lucene and V8 notices for `ftoa`.
 `direct-eval.patch` adds an optional Goja runtime hook and a checked AST
 on direct eval call sites. Goja still owns the compiler, lexical environments
 and JavaScript execution. The default runtime parses the supplied JavaScript
-normally. In the PDP the hook requires a validated AST for that direct
-call and an exact match with the string's UTF-16 contents. The parser never
-attaches this metadata itself. A host can install an additional resolver for
+normally. The Go PDP disables the built-in eval for policy programs at
+publication and execution. It installs a request-local denial guard and a
+guarded global property. The parser never attaches checked eval metadata
+itself. A different host can install an additional resolver for
 an annotated call whose input arrives at runtime. The resolver checks that
 caller's lexical bindings, passes its AST to the same native Goja compiler,
 and can inspect the resulting value before it reaches the calling program.
 The checked instruction retains the call's argument count. Goja evaluates
 each operand in order and uses the first value as the input to direct eval.
 The resolver runs only when the runtime's eval guard is installed.
+
+The optional parser callback `WithRecoveryTokens` exposes the tokens skipped
+when recovering from a syntax error. The PDP uses their types, decoded values
+and source offsets to identify eval references in malformed policy scripts.
+The default parser and VM keep their upstream behavior when these hooks are
+unset.
 
 Ranger scripts opt in to Rhino's script completion semantics through the
 validated program AST. The compiler records the result of each executed

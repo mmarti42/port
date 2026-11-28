@@ -2,6 +2,7 @@ package policyevaluator
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 
 	"github.com/mmarti42/port/internal/model"
@@ -49,9 +50,16 @@ func (out *transformOutput) resolve(r model.AccessRequest) (*model.TransformResu
 }
 
 func CompileTransform(p model.Policy, s *ServiceSchema) (*TransformPolicy, error) {
-	common, err := compilePolicy(p, s)
+	return CompileTransformMarked(p, s, false)
+}
+
+func CompileTransformMarked(p model.Policy, s *ServiceSchema, blocked bool) (*TransformPolicy, error) {
+	common, err := compilePolicy(p, s, blocked)
 	if err != nil {
 		return nil, err
+	}
+	if common.EvalDisabled {
+		p = quarantineEvalPolicy(p)
 	}
 	var raw []model.TransformItem
 	switch p.PolicyType {
@@ -89,6 +97,7 @@ func CompileTransform(p model.Policy, s *ServiceSchema) (*TransformPolicy, error
 		return nil, err
 	}
 	common.registerItems(e.members)
+	common.evalItems = append(common.evalItems, e.members...)
 	return e, nil
 }
 
@@ -116,6 +125,13 @@ func CompareTransform(a, b *TransformPolicy) int {
 }
 
 func (e *TransformPolicy) MatchItem(r model.AccessRequest) (*model.TransformResult, error) {
+	if e.EvalDisabled {
+		matched, err := e.MatchesDisabledEval(r)
+		if matched {
+			return &model.TransformResult{AccessResult: e.EvalDenied()}, err
+		}
+		return nil, err
+	}
 	for i := range e.members {
 		ok, err := e.members[i : i+1].match(r)
 		if err != nil {
@@ -136,4 +152,29 @@ func (e *TransformPolicy) MatchItem(r model.AccessRequest) (*model.TransformResu
 		}
 	}
 	return nil, nil
+}
+
+func (e *TransformPolicy) CheckDisabledEval(r model.AccessRequest) (bool, error) {
+	if blocked, err := e.RangerDefaultPolicyEvaluator.CheckDisabledEval(r); err != nil || blocked {
+		return blocked, err
+	}
+	if !e.EvalPotential {
+		return false, nil
+	}
+	matched, err := e.evalScope(r)
+	if err != nil || !matched {
+		return false, err
+	}
+	match, err := e.ResourceMatch(r)
+	if err != nil || match == None {
+		return false, nil
+	}
+	for _, out := range e.outputs {
+		if out != nil {
+			if _, err := out.resolve(r); errors.Is(err, ErrEvalDisabled) {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
 }

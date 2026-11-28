@@ -281,4 +281,5 @@ type AccessResult struct {
 	IsAudited          bool   `json:"isAudited"`
 	PolicyID           int64  `json:"policyId"`
 	PolicyVersion      *int64 `json:"policyVersion"`
+	Reason             string `json:"reason,omitempty"`
 }

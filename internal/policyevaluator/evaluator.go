@@ -24,6 +24,9 @@ const (
 
 // RangerDefaultPolicyEvaluator compiles the resource sets, conditions and items of one policy.
 type RangerDefaultPolicyEvaluator struct {
+	// EvalDisabled quarantines the whole policy while retaining its scope.
+	EvalDisabled                                    bool
+	EvalPotential                                   bool
 	Priority                                        int
 	Audit, HasDeny                                  bool
 	id                                              int64
@@ -36,27 +39,47 @@ type RangerDefaultPolicyEvaluator struct {
 	allReady                                        atomic.Bool
 	denyAllElse                                     bool
 	resources                                       []resourceSet
+	evalResources                                   []resourceSet
 	aclWildcards                                    []resourceSet
 	schedules                                       []*validityschedule.Evaluator
 	conditions                                      conditions
 	allows, denies, allowExceptions, denyExceptions items
+	evalItems                                       items
+	evalAccess                                      []string
+	evalProbes                                      []conditions
 }
 
 func Compile(p model.Policy, schema *ServiceSchema) (*RangerDefaultPolicyEvaluator, error) {
 	if p.PolicyType != 0 {
 		return nil, fmt.Errorf("expected ACCESS policy, got type %d", p.PolicyType)
 	}
-	return compilePolicy(p, schema)
+	return compilePolicy(p, schema, false)
 }
 
-func compilePolicy(p model.Policy, schema *ServiceSchema) (*RangerDefaultPolicyEvaluator, error) {
+func compilePolicy(p model.Policy, schema *ServiceSchema, forced bool) (*RangerDefaultPolicyEvaluator, error) {
 	if p.ZoneName != "" {
 		return nil, fmt.Errorf("zoned policies are unsupported")
 	}
+	blocked := policyUsesDisabledEval(p, schema)
+	if forced {
+		blocked = true
+	}
+	potential := policyHasEval(p, schema, UsesPotentialDisabledEval)
+	if blocked {
+		p = quarantineEvalPolicy(p)
+	}
 	e := &RangerDefaultPolicyEvaluator{
+		EvalDisabled: blocked, EvalPotential: potential, evalAccess: schema.AccessTypes(),
 		id: p.ID, version: copyVersion(p.Version), name: p.Name, Priority: p.PolicyPriority,
 		Audit:   p.IsAuditEnabled == nil || *p.IsAuditEnabled,
 		HasDeny: p.IsDenyAllElse || len(p.DenyPolicyItems) != 0, denyAllElse: p.IsDenyAllElse,
+	}
+	if potential && !blocked {
+		var err error
+		e.evalProbes, err = compileEvalProbes(p, schema)
+		if err != nil {
+			return nil, err
+		}
 	}
 	e.initializeOrder(p, schema)
 	for _, raw := range p.ValiditySchedules {
@@ -88,7 +111,11 @@ resourceSets:
 		set := resourceSet{}
 		setDynamic := false
 		for name, resource := range fields {
-			set[name], err = compileResource(schema.resources[name], resource)
+			if blocked {
+				set[name], err = compileQuarantinedResource(schema.resources[name], resource)
+			} else {
+				set[name], err = compileResource(schema.resources[name], resource)
+			}
 			if err != nil {
 				return nil, fmt.Errorf("resource %s: %w", name, err)
 			}
@@ -97,6 +124,16 @@ resourceSets:
 			}
 		}
 		e.resources = append(e.resources, set)
+		if blocked || potential {
+			guard := resourceSet{}
+			for name, resource := range fields {
+				guard[name], err = compileQuarantinedResource(schema.resources[name], resource)
+				if err != nil {
+					return nil, err
+				}
+			}
+			e.evalResources = append(e.evalResources, guard)
+		}
 		var wildcard resourceSet
 		if setDynamic {
 			dynamic = true
@@ -129,6 +166,16 @@ resourceSets:
 		}
 	}
 	e.registerItems(e.allows, e.denies, e.allowExceptions, e.denyExceptions)
+	e.evalItems = append(append(items{}, e.allows...), e.denies...)
+	if (blocked || potential) && !schema.enableDeny {
+		// The explicit restriction uses both base item lists. A standard
+		// evaluator flag cannot turn its deny-item scope into an alternative grant.
+		denyScope, err := compileItems(quarantineEvalPolicy(p).DenyPolicyItems, schema)
+		if err != nil {
+			return nil, err
+		}
+		e.evalItems = append(e.evalItems, denyScope...)
+	}
 	return e, nil
 }
 
@@ -209,6 +256,13 @@ func (e *RangerDefaultPolicyEvaluator) Applies(r model.AccessRequest) (MatchType
 }
 
 func (e *RangerDefaultPolicyEvaluator) Decide(r model.AccessRequest) (Decision, error) {
+	if e.EvalDisabled {
+		matched, err := e.MatchesDisabledEval(r)
+		if matched {
+			return Deny, err
+		}
+		return NoMatch, err
+	}
 	for _, check := range []struct {
 		decision     Decision
 		base, except items

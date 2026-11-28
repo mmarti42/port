@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -18,6 +19,8 @@ import (
 
 type wireSuite struct {
 	ExpectedErrors                 map[string]string
+	ExpectedDenials                []string
+	EvalDenials                    map[string]evalExpectation
 	FallbackSupported              bool
 	DefaultServiceForType          bool
 	Snapshot, Tags, ApacheExpected string
@@ -37,6 +40,10 @@ type wireObservation struct {
 }
 
 func compareAuthorization(manifest, oracle string, out io.Writer) error {
+	return compareWireCases(manifest, oracle, out, false)
+}
+
+func compareWireCases(manifest, oracle string, out io.Writer, evalProfile bool) error {
 	var suites []wireSuite
 	if err := readJSON(manifest, &suites); err != nil {
 		return err
@@ -58,9 +65,16 @@ func compareAuthorization(manifest, oracle string, out io.Writer) error {
 		byRequest[key] = row
 	}
 	root := filepath.Dir(filepath.Dir(manifest))
-	var count int
+	var count, restricted int
 	var failures []error
 	for _, suite := range suites {
+		if !evalProfile && len(suite.EvalDenials) > 0 {
+			return errors.New("eval expectations are only valid in the separate eval profile")
+		}
+		if evalProfile && suite.ExpectedDenials == nil {
+			return errors.New("eval profile requires explicit expected Apache decisions")
+		}
+		var apacheDenials int
 		store, service, err := wireStore(root, suite)
 		if err != nil {
 			return fmt.Errorf("%s: %w", suite.Snapshot, err)
@@ -88,6 +102,35 @@ func compareAuthorization(manifest, oracle string, out io.Writer) error {
 				return fmt.Errorf("missing Java authorization for %v", key)
 			}
 			delete(byRequest, key)
+			if evalProfile {
+				observed, input, err := comparisonJSON(row.Request, raw)
+				if err != nil || !bytes.Equal(observed, input) {
+					return fmt.Errorf("%s: Java request differs from the eval fixture", test.RequestID)
+				}
+				var result struct{ Decision string }
+				if err := json.Unmarshal(row.Result, &result); err != nil {
+					return err
+				}
+				decision := "ALLOW"
+				if slices.Contains(suite.ExpectedDenials, test.RequestID) {
+					decision = "DENY"
+					apacheDenials++
+				}
+				if result.Decision != decision {
+					return fmt.Errorf("%s: Apache decision %q, expected %q", test.RequestID, result.Decision, decision)
+				}
+			}
+			want := row.Result
+			label := "Java"
+			if profile, ok := suite.EvalDenials[test.RequestID]; ok {
+				want, err = profile.checkReference(test.RequestID, row.Result)
+				if err != nil {
+					return err
+				}
+				delete(suite.EvalDenials, test.RequestID)
+				restricted++
+				label = "Go eval restriction"
+			}
 			var got any
 			if len(test.Accesses) > 0 {
 				var request authz.MultiRequest
@@ -111,14 +154,20 @@ func compareAuthorization(manifest, oracle string, out io.Writer) error {
 				failures = append(failures, fmt.Errorf("%s: %w", test.RequestID, err))
 				continue
 			}
-			actual, expected, err := comparisonJSON(got, row.Result)
+			actual, expected, err := comparisonJSON(got, want)
 			if err != nil {
 				return err
 			}
 			if !bytes.Equal(actual, expected) {
-				failures = append(failures, fmt.Errorf("%s %s\n Java %s\n Go   %s", suite.Snapshot, test.RequestID, expected, actual))
+				failures = append(failures, fmt.Errorf("%s %s\n %s %s\n Go %s", suite.Snapshot, test.RequestID, label, expected, actual))
 			}
 			count++
+		}
+		if len(suite.EvalDenials) != 0 {
+			return fmt.Errorf("%s: unused eval expectations %v", suite.Snapshot, slices.Sorted(maps.Keys(suite.EvalDenials)))
+		}
+		if evalProfile && apacheDenials != len(suite.ExpectedDenials) {
+			return fmt.Errorf("%s: unused expected Apache denials", suite.Snapshot)
 		}
 	}
 	if err := errors.Join(failures...); err != nil {
@@ -127,7 +176,14 @@ func compareAuthorization(manifest, oracle string, out io.Writer) error {
 	if count == 0 || len(byRequest) > 0 {
 		return fmt.Errorf("compared %d requests, %d unconsumed Java authorizations", count, len(byRequest))
 	}
-	fmt.Fprintf(out, "%d/%d Java and Go embedded authorization responses match\n", count, count)
+	if evalProfile {
+		if restricted == 0 || count == restricted {
+			return errors.New("eval profile requires both product-specific denials and unchanged controls")
+		}
+		fmt.Fprintf(out, "Eval restriction: %d exact Go denials with policy ID/version and reason, %d unchanged Apache controls\n", restricted, count-restricted)
+	} else {
+		fmt.Fprintf(out, "%d/%d Java and Go embedded authorization responses match\n", count, count)
+	}
 	return nil
 }
 

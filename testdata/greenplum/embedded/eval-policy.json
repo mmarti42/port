@@ -1,0 +1,22 @@
+{
+  "serviceName":"gpdb_dev",
+  "policyVersion":1,
+  "serviceDef":{
+    "name":"greenplum",
+    "id":100,
+    "resources":[{"itemId":1,"name":"database","type":"string","level":1,"mandatory":true,"isValidLeaf":true}],
+    "accessTypes":[{"itemId":1,"name":"select"},{"itemId":2,"name":"insert"}],
+    "policyConditions":[{"itemId":1,"name":"script","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator"}]
+  },
+  "policies":[
+    {"id":4100,"version":7,"name":"reader dynamic allow","resources":{"database":{"values":["eval_true"]}},"policyPriority":0,"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"script","values":["eval('true')"]}]}]},
+    {"id":4101,"version":7,"name":"reader dynamic false","resources":{"database":{"values":["eval_false"]}},"policyPriority":0,"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"script","values":["eval('false')"]}]}]},
+    {"id":4102,"version":7,"name":"static branch","resources":{"database":{"values":["dead_branch"]}},"policyPriority":0,"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"script","values":["true || eval('false')"]}]}]},
+    {"id":4103,"version":7,"name":"blocked overlapping rule","resources":{"database":{"values":["overlap"]}},"policyPriority":1,"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"script","values":["eval('false')"]}]}]},
+    {"id":4104,"version":7,"name":"other select grant","resources":{"database":{"values":["overlap"]}},"policyPriority":0,"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}]}]},
+    {"id":4105,"version":7,"name":"ordinary script","resources":{"database":{"values":["safe"]}},"policyPriority":0,"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"script","values":["ctx.getUser() == 'reader'"]}]}]},
+    {"id":4106,"version":7,"name":"literal text","resources":{"database":{"values":["quoted"]}},"policyPriority":0,"policyItems":[{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"script","values":["'eval()' === 'eval()'"]}]}]},
+    {"id":4107,"version":7,"name":"other user","resources":{"database":{"values":["eval_true"]}},"policyPriority":0,"policyItems":[{"users":["colleague"],"accesses":[{"type":"select","isAllowed":true}]}]},
+    {"id":4108,"version":7,"name":"other permission","resources":{"database":{"values":["overlap"]}},"policyPriority":0,"policyItems":[{"users":["reader"],"accesses":[{"type":"insert","isAllowed":true}]}]}
+  ]
+}

@@ -28,13 +28,22 @@ public final class AuthorizationOracle {
 
     @Test
     public void authorizationResponses() throws Exception {
+        observe("cases.json", "java-authz.json");
+    }
+
+    @Test
+    public void evalPolicyProfile() throws Exception {
+        observe("eval-profile.json", "java-eval-profile.json");
+    }
+
+    private void observe(String manifest, String output) throws Exception {
         ArrayNode rows = mapper.createArrayNode();
-        for (JsonNode suite : mapper.readTree(fixtures.resolve("embedded/cases.json").toFile())) {
+        for (JsonNode suite : mapper.readTree(fixtures.resolve("embedded").resolve(manifest).toFile())) {
             String path = suite.get("snapshot").asText();
             ObjectNode document = (ObjectNode) mapper.readTree(fixtures.resolve(path).toFile());
             String service = document.get("serviceName").asText();
             String type = document.path("serviceDef").path("name").asText();
-            String inputDirectory = "/wire-" + rows.size();
+            String inputDirectory = "/wire-" + manifest + "-" + rows.size();
             Path directory = Path.of("/oracle/resources" + inputDirectory);
             Files.createDirectories(directory);
             if (suite.has("additionalPolicies")) {
@@ -97,6 +106,6 @@ public final class AuthorizationOracle {
                 authorizer.close();
             }
         }
-        mapper.writerWithDefaultPrettyPrinter().writeValue(Path.of("/results/java-authz.json").toFile(),rows);
+        mapper.writerWithDefaultPrettyPrinter().writeValue(Path.of("/results").resolve(output).toFile(),rows);
     }
 }

@@ -496,6 +496,11 @@ func validatePolicy(p snapshot.Policy, haveRoles bool, service string, def model
 	if p.PolicyType < 0 || p.PolicyType > model.RowFilter {
 		return fmt.Errorf("unknown policy type %d", p.PolicyType)
 	}
+	// Quarantined policies retain their structural scope in the compiled
+	// evaluators. Their scripts must neither execute nor reject the snapshot.
+	if policyevaluator.PolicyUsesDisabledEval(p.Policy, def) {
+		return nil
+	}
 	resourceDef := transformpolicy.DefinitionForPolicyType(def, p.PolicyType)
 	for _, fields := range append([]map[string]model.PolicyResource{p.Resources}, p.AdditionalResources...) {
 		if err := validateResourceExpressions(fields, resourceDef, haveRoles); err != nil {

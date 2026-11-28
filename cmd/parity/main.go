@@ -362,8 +362,10 @@ func main() {
 	aclOracle := flag.String("acl-oracle", "/results/java-acls.json", "raw ACL and permission responses from Ranger")
 	authzFixture := flag.String("authz-fixture", "", "manifest of single and multi embedded authorization requests")
 	authzOracle := flag.String("authz-oracle", "/results/java-authz.json", "embedded authorization responses from Ranger")
+	evalFixture := flag.String("eval-fixture", "", "public requests for the Go eval restriction")
+	evalOracle := flag.String("eval-oracle", "/results/java-eval-profile.json", "original Ranger responses for the eval restriction")
 	flag.Parse()
-	if flag.NArg() != 0 || (*tagFixture == "" && *aclFixture == "" && *authzFixture == "") {
+	if flag.NArg() != 0 || (*tagFixture == "" && *aclFixture == "" && *authzFixture == "" && *evalFixture == "") {
 		if err := run(*oraclePath, flag.Args(), os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
@@ -383,6 +385,12 @@ func main() {
 	}
 	if *authzFixture != "" {
 		if err := compareAuthorization(*authzFixture, *authzOracle, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	}
+	if *evalFixture != "" {
+		if err := compareWireCases(*evalFixture, *evalOracle, os.Stdout, true); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}

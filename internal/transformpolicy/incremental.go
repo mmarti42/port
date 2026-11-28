@@ -16,4 +16,5 @@ func (e *Engine) InheritEvaluators(resources, tags *Engine, changedResources, ch
 			policyengine.ReuseUnchangedEvaluators(list, tags.tagPolicies[kind], changedTags)
 		}
 	}
+	e.indexEvalPolicies()
 }

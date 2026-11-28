@@ -15,11 +15,12 @@ import (
 // service definition and the appropriate subset of tag policies. The empty key
 // is the default resource repository. It is immutable after compilation.
 type zoneRepositories struct {
-	matcher      *securityzone.Matcher
-	repositories map[string]*policyengine.RangerPolicyEngine
-	transforms   map[string]*transformpolicy.Engine
-	acls         map[string]*resourceacl.Repository
-	definitions  map[string]model.ServiceDef
+	hasEvalRestrictions bool
+	matcher             *securityzone.Matcher
+	repositories        map[string]*policyengine.RangerPolicyEngine
+	transforms          map[string]*transformpolicy.Engine
+	acls                map[string]*resourceacl.Repository
+	definitions         map[string]model.ServiceDef
 }
 
 // compileZoneRepositories is the installation hook for Store. The caller
@@ -83,8 +84,9 @@ func (s *Store) compileZoneRepositories(incoming model.ServiceDef, doc *snapshot
 				if err := validatePolicy(validated, haveRoles, doc.TagPolicies.ServiceName, doc.TagPolicies.ServiceDef.ServiceDef); err != nil {
 					return nil, fmt.Errorf("zone %q tag policy %d: %w", zoneName, policy.ID, err)
 				}
-				selected.ZoneName = ""
-				tagPolicies = append(tagPolicies, selected)
+				original := policy.Policy
+				original.ZoneName = ""
+				tagPolicies = append(tagPolicies, original)
 			}
 			engine, err = policyengine.NewWithTags(def, policies, nil, nil, doc.TagPolicies.ServiceDef.ServiceDef, tagPolicies)
 			if err == nil {
@@ -96,6 +98,7 @@ func (s *Store) compileZoneRepositories(incoming model.ServiceDef, doc *snapshot
 		}
 		zones.repositories[zoneName] = engine
 		zones.transforms[zoneName] = transforms
+		zones.hasEvalRestrictions = zones.hasEvalRestrictions || engine.HasEvalRestrictions() || transforms.HasEvalRestrictions()
 	}
 	return zones, nil
 }
@@ -136,6 +139,12 @@ func (z *zoneRepositories) connectEvaluators(previous *zoneRepositories, changes
 // engine performs policy-priority ordering inside the selected resource and
 // tag repositories. Tags come from the caller's already prepared request.
 func (z *zoneRepositories) evaluateTransform(request model.AccessRequest, kind int) (model.TransformResult, string, error) {
+	if kind != model.DataMask && kind != model.RowFilter {
+		return model.TransformResult{}, "", fmt.Errorf("unsupported transform policy type %d", kind)
+	}
+	if denied, zone, blocked, err := z.disabledEvalResult(request); err != nil || blocked {
+		return model.TransformResult{AccessResult: denied}, zone, err
+	}
 	selection, err := z.matcher.Plan(request)
 	if err != nil {
 		return model.TransformResult{}, "", err
@@ -149,7 +158,7 @@ func (z *zoneRepositories) evaluateTransform(request model.AccessRequest, kind i
 			return model.TransformResult{}, "", err
 		}
 		selected = zone
-		if result.IsAllowed {
+		if result.IsAllowed || result.Reason != "" {
 			return result, zone, nil
 		}
 	}
@@ -158,7 +167,7 @@ func (z *zoneRepositories) evaluateTransform(request model.AccessRequest, kind i
 		if err != nil {
 			return model.TransformResult{}, "", err
 		}
-		if fallback.IsAllowed {
+		if fallback.IsAllowed || fallback.Reason != "" {
 			return fallback, zone, nil
 		}
 	}
@@ -169,6 +178,10 @@ func (z *zoneRepositories) evaluateTransform(request model.AccessRequest, kind i
 // result. Callers perform global audit mode/filter processing afterwards, just
 // as for a non-zoned engine. A failed evaluation never returns a permit result.
 func (z *zoneRepositories) evaluate(request model.AccessRequest, tags []model.TagForEval) (model.AccessResult, string, error) {
+	request.Tags = tags
+	if denied, zone, blocked, err := z.disabledEvalResult(request); err != nil || blocked {
+		return denied, zone, err
+	}
 	selection, err := z.matcher.Plan(request)
 	if err != nil {
 		return model.AccessResult{}, "", err
@@ -182,7 +195,7 @@ func (z *zoneRepositories) evaluate(request model.AccessRequest, tags []model.Ta
 			return model.AccessResult{}, "", err
 		}
 		selected = zone
-		if result.IsAllowed {
+		if result.IsAllowed || result.Reason != "" {
 			return result, selected, nil
 		}
 	}
@@ -191,7 +204,7 @@ func (z *zoneRepositories) evaluate(request model.AccessRequest, tags []model.Ta
 		if err != nil {
 			return model.AccessResult{}, "", err
 		}
-		if fallback.IsAllowed {
+		if fallback.IsAllowed || fallback.Reason != "" {
 			return fallback, zone, nil
 		}
 	}

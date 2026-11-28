@@ -106,26 +106,6 @@ func collectionCallSites(name, source string) collectionSites {
 	})
 }
 
-func callsEval(name, source string) bool {
-	p, err := parser.ParseFile(nil, name, source, 0, parser.WithDisableSourceMaps)
-	if err != nil {
-		return false
-	}
-	return hasDirectEval(p)
-}
-
-func hasDirectEval(p *ast.Program) bool {
-	found := false
-	scriptcheck.Walk(p, func(n ast.Node) {
-		if c, ok := n.(*ast.CallExpression); ok {
-			if id, ok := c.Callee.(*ast.Identifier); ok && id.Name.String() == "eval" {
-				found = true
-			}
-		}
-	})
-	return found
-}
-
 func (c *scriptContext) groupKeyMode(source string) map[string]any {
 	var input ast.Expression
 	if p := c.activeProgram; p != nil && p.collectionSites != nil && !c.multiplePrograms {

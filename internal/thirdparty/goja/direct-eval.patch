@@ -330,6 +330,62 @@
  }
  
  func (o *templatedObject) getSym(s *Symbol, receiver Value) Value {
+--- a/parser/parser.go
++++ b/parser/parser.go
+@@ -54,11 +54,26 @@
+ type options struct {
+ 	disableSourceMaps bool
+ 	sourceMapLoader   func(path string) ([]byte, error)
++	recoveryTokens    func([]RecoveryToken, file.Idx)
+ }
+ 
+ // Option represents one of the options for the parser to use in the Parse methods. Currently supported are:
+ // WithDisableSourceMaps and WithSourceMapLoader.
+ type Option func(*options)
++
++// RecoveryToken is a token discarded while resynchronizing after a syntax
++// error. Value is the decoded identifier or string literal, when present.
++type RecoveryToken struct {
++	Kind   token.Token
++	Value  string
++	Offset file.Idx
++}
++
++// WithRecoveryTokens lets diagnostic tools inspect skipped source without
++// changing parsing, recovery, or execution of a valid program.
++func WithRecoveryTokens(visit func([]RecoveryToken, file.Idx)) Option {
++	return func(opts *options) { opts.recoveryTokens = visit }
++}
+ 
+ // WithDisableSourceMaps is an option to disable source maps support. May save a bit of time when source maps
+ // are not in use.
+--- a/parser/statement.go
++++ b/parser/statement.go
+@@ -1046,6 +1046,14 @@
+ 
+ // Find the next statement after an error (recover)
+ func (self *_parser) nextStatement() {
++	var discarded []RecoveryToken
++	if visit := self.opts.recoveryTokens; visit != nil {
++		defer func() {
++			if len(discarded) != 0 {
++				visit(discarded, self.idx)
++			}
++		}()
++	}
+ 	for {
+ 		switch self.token {
+ 		case token.BREAK, token.CONTINUE,
+@@ -1072,6 +1080,9 @@
+ 			// over a non-terminating parse.
+ 		case token.EOF:
+ 			return
++		}
++		if self.opts.recoveryTokens != nil {
++			discarded = append(discarded, RecoveryToken{Kind: self.token, Value: self.parsedLiteral.String(), Offset: self.idx})
+ 		}
+ 		self.next()
+ 	}
 --- a/runtime.go
 +++ b/runtime.go
 @@ -178,13 +178,18 @@

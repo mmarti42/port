@@ -85,7 +85,9 @@ func permissions(acls resourceacl.PrincipalACLs) PrincipalPermissions {
 					decision = "DENY"
 				}
 			}
-			rights[name] = PermissionResult{Permission: name, ResultInfo: ResultInfo{Access: AccessResult{Decision: decision, Policy: PolicyInfo{ID: entry.PolicyID, Version: entry.PolicyVersion}}}}
+			rights[name] = PermissionResult{Permission: name, ResultInfo: ResultInfo{Access: AccessResult{
+				Decision: decision, Policy: PolicyInfo{ID: entry.PolicyID, Version: entry.PolicyVersion}, Reason: entry.Reason,
+			}}}
 		}
 		if len(rights) > 0 {
 			out[principal] = rights

@@ -3,6 +3,7 @@ package resourceacl
 import (
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/policyengine"
@@ -33,17 +34,11 @@ func New(def model.ServiceDef, policies []model.Policy, tagDef *model.ServiceDef
 		if err != nil {
 			return nil, err
 		}
-		var selected []model.Policy
-		for _, original := range tagPolicies {
-			if p, keep := policyengine.NormalizeTagPolicy(original, def.Name); keep {
-				selected = append(selected, p)
-			}
-		}
-		if err := r.add(tag, selected, true); err != nil {
+		if err := r.add(tag, tagPolicies, def.Name, tagDef); err != nil {
 			return nil, err
 		}
 	}
-	if err := r.add(def, policies, false); err != nil {
+	if err := r.add(def, policies, "", nil); err != nil {
 		return nil, err
 	}
 	for kind := range r.policies {
@@ -52,11 +47,19 @@ func New(def model.ServiceDef, policies []model.Policy, tagDef *model.ServiceDef
 	return r, nil
 }
 
-func (r *Repository) add(def model.ServiceDef, policies []model.Policy, tag bool) error {
+func (r *Repository) add(def model.ServiceDef, policies []model.Policy, component string, tagDef *model.ServiceDef) error {
 	var schemas [3]*policyevaluator.ServiceSchema
 	for _, p := range policies {
 		if p.IsEnabled != nil && !*p.IsEnabled {
 			continue
+		}
+		blocked := false
+		if tagDef != nil {
+			var keep bool
+			p, keep, blocked = policyengine.NormalizeTagPolicyWithEval(p, component, *tagDef)
+			if !keep {
+				continue
+			}
 		}
 		p.ZoneName = ""
 		kind := p.PolicyType
@@ -70,14 +73,13 @@ func (r *Repository) add(def model.ServiceDef, policies []model.Policy, tag bool
 				return err
 			}
 		}
-		compiled := &compiledPolicy{policy: p, tag: tag, definition: &def, conditionsDisabled: def.DisableCustomConditions}
+		compiled := &compiledPolicy{policy: p, tag: tagDef != nil, definition: &def, conditionsDisabled: def.DisableCustomConditions}
 		var err error
 		if kind == 0 {
-			compiled.eval, err = policyevaluator.Compile(p, schemas[kind])
-			compiled.access = summarize(p, def)
+			compiled.eval, err = policyevaluator.CompileMarked(p, schemas[kind], blocked)
 		} else {
 			var typed *policyevaluator.TransformPolicy
-			typed, err = policyevaluator.CompileTransform(p, schemas[kind])
+			typed, err = policyevaluator.CompileTransformMarked(p, schemas[kind], blocked)
 			if err == nil {
 				compiled.eval = typed.RangerDefaultPolicyEvaluator
 			}
@@ -85,9 +87,20 @@ func (r *Repository) add(def model.ServiceDef, policies []model.Policy, tag bool
 		if err != nil {
 			return fmt.Errorf("ACL policy %d: %w", p.ID, err)
 		}
+		compiled.access = compiled.summary(p)
 		r.policies[kind] = append(r.policies[kind], compiled)
 	}
 	return nil
+}
+
+func (p *compiledPolicy) summary(policy model.Policy) ACLs {
+	if p.eval.EvalDisabled {
+		return disabledEvalSummary(policy, *p.definition, policyevaluator.ErrEvalDisabled.Error())
+	}
+	if policy.PolicyType == 0 {
+		return summarize(policy, *p.definition)
+	}
+	return ACLs{}
 }
 
 func (p *compiledPolicy) match(req model.AccessRequest) (matched, conditional bool, err error) {
@@ -132,6 +145,15 @@ func (r *Repository) GetResourceACLsWithRoles(req model.AccessRequest, maskLeaf,
 		}
 		var lastPriority *int
 		for _, candidate := range policies {
+			if candidate.eval.EvalDisabled && len(candidate.policy.ValiditySchedules) != 0 {
+				at := time.Now()
+				if req.AccessTime != nil {
+					at = req.AccessTime.Time
+				}
+				if !candidate.eval.IsApplicable(at) {
+					continue
+				}
+			}
 			match, conditional, err := candidate.match(req)
 			if err != nil {
 				return ACLs{}, err
@@ -140,6 +162,12 @@ func (r *Repository) GetResourceACLsWithRoles(req model.AccessRequest, maskLeaf,
 				continue
 			}
 			p, access := candidate.forRoles(roles)
+			if candidate.eval.EvalDisabled {
+				mergeACLs(result.Users, access.Users, *p, false)
+				mergeACLs(result.Groups, access.Groups, *p, false)
+				mergeACLs(result.Roles, access.Roles, *p, false)
+				continue
+			}
 			conditional = conditional || (!candidate.conditionsDisabled && len(p.Conditions) > 0) || len(p.ValiditySchedules) > 0
 			if kind == 0 {
 				if lastPriority != nil && *lastPriority != p.PolicyPriority {
