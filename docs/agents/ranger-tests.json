@@ -339,19 +339,37 @@
         "internal/policyevaluator",
         "internal/scriptcheck"
       ],
-      "nextCandidatePriority": "high",
-      "additionalFreeze": null,
+      "nextCandidatePriority": "registered-selected-methods",
+      "additionalFreeze": {
+        "status": "selected-original-methods-passed-in-Docker",
+        "methods": [
+          "testRequestAttributes",
+          "testNonExistentValues",
+          "testIntersectsIncludes",
+          "testIsTimeMacros",
+          "testMultipleTagInstancesOfType",
+          "testGetAllTagTypes"
+        ],
+        "sourcePath": "oracle/request-scripts/src/RangerRequestScriptEvaluatorTest.java",
+        "sourceSha256": "af4cb3cfcdc2731b3c2316e45f67f5e738a46227924624a20b9c5a28602cf037",
+        "upstreamSourceSha256": "52b32498ccd7c3aee0bc68f6e533f55d3510a13cf58c85c594e8a24290a64073",
+        "sourceChanged": true,
+        "projection": "The six selected JUnit methods, scriptEngine and createRequest are byte-for-byte excerpts from the pinned release. TestStringUtil is projected to mapFromStrings. The remaining original methods are excluded from the build sources.",
+        "evidence": [
+          "oracle/request-scripts/verify",
+          "oracle/request-scripts/verify-upstream",
+          "oracle/request-scripts/sources.sha256",
+          "oracle/TagsOracle.java",
+          "testdata/greenplum/greenplum_tag_scripts.json"
+        ],
+        "commandRefs": ["request-scripts-java", "full-parity"],
+        "comparedInGo": "20 Greenplum ACCESS decisions compare the complete Java decision against the Go Store. The tests cover repeated tag types, absent attributes, null lookup arguments, duplicate values and the Java UTF-16 ordering of names and values."
+      },
       "baselineCommandRefs": [
         "full-parity"
       ],
       "uncoveredDeclaredMethods": [
-        "testRequestAttributes",
-        "testNonExistentValues",
-        "testIntersectsIncludes",
         "testBlockJavaClassReferences",
-        "testIsTimeMacros",
-        "testMultipleTagInstancesOfType",
-        "testGetAllTagTypes",
         "testBlockJavaClassReferencesWithDefaultConfig"
       ]
     },
@@ -3249,6 +3267,7 @@
     "nativeHTTPResponsesInstallAndRestore": 132
   },
   "commands": {
+    "request-scripts-java": "docker compose --profile verification run --rm --build --entrypoint sh parity /oracle/request-scripts/verify",
     "resource-paths-java": "docker compose --profile verification run --rm --build --entrypoint sh parity /oracle/resource-paths/verify",
     "resource-paths-go": "docker compose run --rm dev go test -count=1 ./internal/policyevaluator ./internal/pdprest -run 'TestFilenamePatternsAgainstCommonsIO|TestGreenplumResourcePaths'",
     "stock-model-java": "docker compose --profile verification run --rm --build --entrypoint sh parity /oracle/stock-model/verify",

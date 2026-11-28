@@ -216,7 +216,7 @@ func bindScriptObjects(c *scriptContext, r model.AccessRequest, globals map[stri
 				values = append(values, v)
 			}
 		}
-		slices.Sort(values)
+		slices.SortFunc(values, model.CompareJavaStrings)
 		return stringCollection(vm, values)
 	})
 }

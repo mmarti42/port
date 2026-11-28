@@ -1,0 +1,85 @@
+{
+  "serviceName": "gp_tag_scripts", "serviceId": 12, "policyVersion": 11,
+  "serviceDef": {
+    "id": 12, "name": "greenplum",
+    "resources": [
+      {"itemId":1,"name":"database","type":"string","level":10,"mandatory":true,"isValidLeaf":false},
+      {"itemId":2,"name":"schema","type":"string","level":20,"parent":"database","mandatory":true,"isValidLeaf":false},
+      {"itemId":3,"name":"table","type":"string","level":30,"parent":"schema","mandatory":true,"isValidLeaf":true}
+    ],
+    "accessTypes": [{"itemId":1,"name":"select"}],
+    "policyConditions": [{"itemId":1,"name":"expression","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator"}]
+  },
+  "policies": [{
+    "id": 8100, "version": 3, "name": "Select with matching tag condition", "isEnabled": true, "isAuditEnabled": true,
+    "resources": {"database":{"values":["lab"]},"schema":{"values":["public"]},"table":{"values":["*"]}},
+    "policyItems": [
+      {"users":["tag-names"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["TAG_NAMES_CSV == 'PCI,PII'"]}]},
+      {"users":["attribute-names"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["TAG_ATTR_NAMES_CSV == 'kind,type'"]}]},
+      {"users":["pii-values"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["var v = ctx.getAttributeValueForAllMatchingTags('PII', 'type'); v.size() == 2 && v.get(0).equals('email') && v.get(1).equals('phone')"]}]},
+      {"users":["pci-values"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["var v = ctx.getAttributeValueForAllMatchingTags('PCI', 'kind'); v.size() == 2 && v.get(0).equals('pan') && v.get(1).equals('sad')"]}]},
+      {"users":["pii-missing-kind"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["ctx.getAttributeValueForAllMatchingTags('PII', 'kind').isEmpty()"]}]},
+      {"users":["pci-missing-type"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["ctx.getAttributeValueForAllMatchingTags('PCI', 'type').isEmpty()"]}]},
+      {"users":["missing-tag"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["ctx.getAttributeValueForAllMatchingTags('notag', 'noattr').isEmpty()"]}]},
+      {"users":["null-attribute"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["ctx.getAttributeValueForAllMatchingTags('notag', null) === null"]}]},
+      {"users":["null-tag"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["ctx.getAttributeValueForAllMatchingTags(null, 'noattr') === null"]}]},
+      {"users":["undefined-variable"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["ctx.getAttributeValueForAllMatchingTags(null, noull) === null"]}]},
+      {"users":["no-tag-types"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["ctx.getAllTagTypes().isEmpty()"]}]},
+      {"users":["one-tag-type"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["ctx.getAllTagTypes().size() == 1 && ctx.getAllTagTypes().contains('PII')"]}]},
+      {"users":["distinct-tag-types"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["ctx.getAllTagTypes().size() == 2 && ctx.getAllTagTypes().contains('PII') && ctx.getAllTagTypes().contains('PCI')"]}]},
+      {"users":["no-assignment"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["ctx.getAttributeValueForAllMatchingTags('PII', 'type') === null"]}]},
+      {"users":["wrong-set"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["ctx.getAllTagTypes().contains('PCI')"]}]},
+      {"users":["duplicate-values"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["var v = ctx.getAttributeValueForAllMatchingTags('RANK', 'value'); v.size() == 4 && v.get(0).equals('a') && v.get(1).equals('a')"]}]},
+      {"users":["utf16-values"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["var v = ctx.getAttributeValueForAllMatchingTags('RANK', 'value'); v.get(2).equals('\\uD800\\uDC00') && v.get(3).equals('\\uE000')"]}]},
+      {"users":["utf16-values-csv"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["GET_TAG_ATTR_CSV('value') == 'a,a,\\uD800\\uDC00,\\uE000'"]}]},
+      {"users":["utf16-tag-names"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["TAG_NAMES_CSV == '\\uD800\\uDC00,\\uE000'"]}]},
+      {"users":["utf16-attribute-names"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"expression","values":["TAG_ATTR_NAMES_CSV == '\\uD800\\uDC00,\\uE000'"]}]}
+    ]
+  }],
+  "serviceTags": {
+    "serviceName": "gp_tag_scripts", "tagVersion": 9,
+    "tags": {
+      "1": {"id":1,"type":"PII","attributes":{"type":"email"}},
+      "2": {"id":2,"type":"PII","attributes":{"type":"phone"}},
+      "3": {"id":3,"type":"PII","attributes":{}},
+      "4": {"id":4,"type":"PCI","attributes":{"kind":"pan"}},
+      "5": {"id":5,"type":"PCI","attributes":{"kind":"sad"}},
+      "6": {"id":6,"type":"PCI","attributes":null},
+      "7": {"id":7,"type":"RANK","attributes":{"value":""}},
+      "8": {"id":8,"type":"RANK","attributes":{"value":"𐀀"}},
+      "9": {"id":9,"type":"RANK","attributes":{"value":"a"}},
+      "10": {"id":10,"type":"RANK","attributes":{"value":"a","extra":"second"}},
+      "11": {"id":11,"type":"𐀀","attributes":{"":"x"}},
+      "12": {"id":12,"type":"","attributes":{"𐀀":"y"}}
+    },
+    "serviceResources": [
+      {"id":1,"serviceName":"gp_tag_scripts","resourceElements":{"database":{"values":["lab"]},"schema":{"values":["public"]},"table":{"values":["multi"]}}},
+      {"id":2,"serviceName":"gp_tag_scripts","resourceElements":{"database":{"values":["lab"]},"schema":{"values":["public"]},"table":{"values":["single"]}}},
+      {"id":3,"serviceName":"gp_tag_scripts","resourceElements":{"database":{"values":["lab"]},"schema":{"values":["public"]},"table":{"values":["order"]}}},
+      {"id":4,"serviceName":"gp_tag_scripts","resourceElements":{"database":{"values":["lab"]},"schema":{"values":["public"]},"table":{"values":["names"]}}}
+    ],
+    "resourceToTagIds": {"1":[1,2,3,4,5,6],"2":[3],"3":[7,8,9,10],"4":[11,12]}
+  },
+  "tests": [
+    {"name":"tag-names","request":{"user":"tag-names","accessType":"select","resource":{"elements":{"database":"lab","schema":"public","table":"multi"}}},"expectedTags":["PII","PII","PII","PCI","PCI","PCI"],"result":{"isAllowed":true,"isAccessDetermined":true,"isAudited":true,"policyId":8100,"policyVersion":3}},
+    {"name":"attribute-names","request":{"user":"attribute-names","accessType":"select","resource":{"elements":{"database":"lab","schema":"public","table":"multi"}}},"expectedTags":["PII","PII","PII","PCI","PCI","PCI"],"result":{"isAllowed":true,"isAccessDetermined":true,"isAudited":true,"policyId":8100,"policyVersion":3}},
+    {"name":"pii-values","request":{"user":"pii-values","accessType":"select","resource":{"elements":{"database":"lab","schema":"public","table":"multi"}}},"expectedTags":["PII","PII","PII","PCI","PCI","PCI"],"result":{"isAllowed":true,"isAccessDetermined":true,"isAudited":true,"policyId":8100,"policyVersion":3}},
+    {"name":"pci-values","request":{"user":"pci-values","accessType":"select","resource":{"elements":{"database":"lab","schema":"public","table":"multi"}}},"expectedTags":["PII","PII","PII","PCI","PCI","PCI"],"result":{"isAllowed":true,"isAccessDetermined":true,"isAudited":true,"policyId":8100,"policyVersion":3}},
+    {"name":"pii-missing-kind","request":{"user":"pii-missing-kind","accessType":"select","resource":{"elements":{"database":"lab","schema":"public","table":"multi"}}},"expectedTags":["PII","PII","PII","PCI","PCI","PCI"],"result":{"isAllowed":true,"isAccessDetermined":true,"isAudited":true,"policyId":8100,"policyVersion":3}},
+    {"name":"pci-missing-type","request":{"user":"pci-missing-type","accessType":"select","resource":{"elements":{"database":"lab","schema":"public","table":"multi"}}},"expectedTags":["PII","PII","PII","PCI","PCI","PCI"],"result":{"isAllowed":true,"isAccessDetermined":true,"isAudited":true,"policyId":8100,"policyVersion":3}},
+    {"name":"missing-tag","request":{"user":"missing-tag","accessType":"select","resource":{"elements":{"database":"lab","schema":"public","table":"multi"}}},"expectedTags":["PII","PII","PII","PCI","PCI","PCI"],"result":{"isAllowed":true,"isAccessDetermined":true,"isAudited":true,"policyId":8100,"policyVersion":3}},
+    {"name":"null-attribute","request":{"user":"null-attribute","accessType":"select","resource":{"elements":{"database":"lab","schema":"public","table":"multi"}}},"expectedTags":["PII","PII","PII","PCI","PCI","PCI"],"result":{"isAllowed":true,"isAccessDetermined":true,"isAudited":true,"policyId":8100,"policyVersion":3}},
+    {"name":"null-tag","request":{"user":"null-tag","accessType":"select","resource":{"elements":{"database":"lab","schema":"public","table":"multi"}}},"expectedTags":["PII","PII","PII","PCI","PCI","PCI"],"result":{"isAllowed":true,"isAccessDetermined":true,"isAudited":true,"policyId":8100,"policyVersion":3}},
+    {"name":"undefined-variable","request":{"user":"undefined-variable","accessType":"select","resource":{"elements":{"database":"lab","schema":"public","table":"multi"}}},"expectedTags":["PII","PII","PII","PCI","PCI","PCI"],"result":{"isAllowed":false,"isAccessDetermined":true,"isAudited":true,"policyId":-1,"policyVersion":null}},
+    {"name":"no-tag-types","request":{"user":"no-tag-types","accessType":"select","resource":{"elements":{"database":"lab","schema":"public","table":"empty"}}},"expectedTags":[],"result":{"isAllowed":true,"isAccessDetermined":true,"isAudited":true,"policyId":8100,"policyVersion":3}},
+    {"name":"one-tag-type","request":{"user":"one-tag-type","accessType":"select","resource":{"elements":{"database":"lab","schema":"public","table":"single"}}},"expectedTags":["PII"],"result":{"isAllowed":true,"isAccessDetermined":true,"isAudited":true,"policyId":8100,"policyVersion":3}},
+    {"name":"distinct-tag-types","request":{"user":"distinct-tag-types","accessType":"select","resource":{"elements":{"database":"lab","schema":"public","table":"multi"}}},"expectedTags":["PII","PII","PII","PCI","PCI","PCI"],"result":{"isAllowed":true,"isAccessDetermined":true,"isAudited":true,"policyId":8100,"policyVersion":3}},
+    {"name":"no-assignment","request":{"user":"no-assignment","accessType":"select","resource":{"elements":{"database":"lab","schema":"public","table":"empty"}}},"expectedTags":[],"result":{"isAllowed":true,"isAccessDetermined":true,"isAudited":true,"policyId":8100,"policyVersion":3}},
+    {"name":"wrong-set","request":{"user":"wrong-set","accessType":"select","resource":{"elements":{"database":"lab","schema":"public","table":"single"}}},"expectedTags":["PII"],"result":{"isAllowed":false,"isAccessDetermined":true,"isAudited":true,"policyId":-1,"policyVersion":null}},
+    {"name":"duplicate-values","request":{"user":"duplicate-values","accessType":"select","resource":{"elements":{"database":"lab","schema":"public","table":"order"}}},"expectedTags":["RANK","RANK","RANK","RANK"],"result":{"isAllowed":true,"isAccessDetermined":true,"isAudited":true,"policyId":8100,"policyVersion":3}},
+    {"name":"utf16-values","request":{"user":"utf16-values","accessType":"select","resource":{"elements":{"database":"lab","schema":"public","table":"order"}}},"expectedTags":["RANK","RANK","RANK","RANK"],"result":{"isAllowed":true,"isAccessDetermined":true,"isAudited":true,"policyId":8100,"policyVersion":3}},
+    {"name":"utf16-values-csv","request":{"user":"utf16-values-csv","accessType":"select","resource":{"elements":{"database":"lab","schema":"public","table":"order"}}},"expectedTags":["RANK","RANK","RANK","RANK"],"result":{"isAllowed":true,"isAccessDetermined":true,"isAudited":true,"policyId":8100,"policyVersion":3}},
+    {"name":"utf16-tag-names","request":{"user":"utf16-tag-names","accessType":"select","resource":{"elements":{"database":"lab","schema":"public","table":"names"}}},"expectedTags":["𐀀",""],"result":{"isAllowed":true,"isAccessDetermined":true,"isAudited":true,"policyId":8100,"policyVersion":3}},
+    {"name":"utf16-attribute-names","request":{"user":"utf16-attribute-names","accessType":"select","resource":{"elements":{"database":"lab","schema":"public","table":"names"}}},"expectedTags":["𐀀",""],"result":{"isAllowed":true,"isAccessDetermined":true,"isAudited":true,"policyId":8100,"policyVersion":3}}
+  ]
+}

@@ -138,6 +138,7 @@ public final class Oracle {
         runSuite(org.apache.ranger.plugin.contextenricher.TestTagEnricher.class, "testRangerTagsForEvalSort");
         runSuite(TagsOracle.class, "observeApacheTagMatches");
         runSuite(TagsOracle.class, "greenplumTagPolicies");
+        runSuite(TagsOracle.class, "greenplumTagScripts");
         runSuite(TagsOracle.class, "greenplumTransforms");
         runSuite(TagsOracle.class, "greenplumZones");
         runSuite(TagsOracle.class, "greenplumPathTags");

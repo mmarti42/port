@@ -68,4 +68,9 @@ RUN cd /oracle/resource-paths && sha256sum -c sources.sha256 && mkdir -p classes
     && javac -proc:none -encoding UTF-8 -cp '/oracle/classes:/oracle/pdp/lib/*:/oracle/lib/*:/oracle/jupiter.jar' \
         -d classes src/*.java FilenamePatternOracle.java
 
+COPY request-scripts/ /oracle/request-scripts/
+RUN cd /oracle/request-scripts && sha256sum -c sources.sha256 && mkdir classes \
+    && javac -encoding UTF-8 -proc:none -cp '/oracle/pdp/lib/*:/oracle/classes:/oracle/lib/*:/oracle/jupiter.jar' \
+        -d classes src/*.java
+
 ENTRYPOINT ["ranger-oracle"]

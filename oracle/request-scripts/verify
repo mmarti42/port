@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+cp='/oracle/request-scripts/classes:/oracle/pdp/lib/*:/oracle/classes:/oracle/resources:/oracle/lib/*:/oracle/jupiter.jar'
+test_class=org.apache.ranger.plugin.conditionevaluator.RangerRequestScriptEvaluatorTest
+java -Duser.timezone=UTC -cp "$cp" org.junit.platform.console.ConsoleLauncher execute \
+    --disable-banner --disable-ansi-colors --details=tree --include-engine=junit-vintage --fail-if-no-tests \
+    --select-method "$test_class#testRequestAttributes" \
+    --select-method "$test_class#testNonExistentValues" \
+    --select-method "$test_class#testIntersectsIncludes" \
+    --select-method "$test_class#testIsTimeMacros" \
+    --select-method "$test_class#testMultipleTagInstancesOfType" \
+    --select-method "$test_class#testGetAllTagTypes"

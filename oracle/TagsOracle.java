@@ -61,6 +61,11 @@ public final class TagsOracle {
     }
 
     @Test
+    public void greenplumTagScripts() throws Exception {
+        runServiceSuite("greenplum_tag_scripts.json");
+    }
+
+    @Test
     public void greenplumTransforms() throws Exception {
         runServiceSuite("greenplum_transforms.json");
     }

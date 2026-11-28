@@ -65,7 +65,7 @@ func userAttributeBindings(ctx *scriptContext, r model.AccessRequest, needsJSON 
 		currentTag = tagMap(*r.CurrentTag)
 	}
 	roles := sortedNames(r.UserRoles)
-	tagList := slices.Sorted(maps.Keys(tagNames))
+	tagList := slices.SortedFunc(maps.Keys(tagNames), model.CompareJavaStrings)
 	if tagList == nil {
 		tagList = []string{}
 	}

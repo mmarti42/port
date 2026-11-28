@@ -1,0 +1,25 @@
+#!/bin/sh
+# Reconstruct both source projections from a checkout of the pinned Ranger release.
+set -eu
+here=$(CDPATH= cd "$(dirname "$0")" && pwd)
+upstream=${1:?pass the root of the Apache Ranger 2.9.0 checkout}/agents-common/src/test/java/org/apache/ranger
+tmp=$(mktemp -d)
+trap 'rm -f "$tmp/RangerRequestScriptEvaluatorTest.java" "$tmp/TestStringUtil.java"; rmdir "$tmp"' EXIT
+
+(
+    cd "$upstream"
+    sha256sum -c <<'EOF'
+52b32498ccd7c3aee0bc68f6e533f55d3510a13cf58c85c594e8a24290a64073  plugin/conditionevaluator/RangerRequestScriptEvaluatorTest.java
+62a434b2074adeb1b4439b83bc95f0027857484d3a1f3c69a07ad9fd5c739316  authorization/utils/TestStringUtil.java
+EOF
+    # Keep license, imports, scriptEngine, the six selected methods and createRequest.
+    sed -n '1,34p;36,38p;41,47p;49,431p;456,536p;594,659p' \
+        plugin/conditionevaluator/RangerRequestScriptEvaluatorTest.java > "$tmp/RangerRequestScriptEvaluatorTest.java"
+    # Only mapFromStrings() is used by createRequest.
+    sed -n '1,21p;35p;38p;40,55p;$p' authorization/utils/TestStringUtil.java > "$tmp/TestStringUtil.java"
+)
+
+cd "$here"
+sha256sum -c sources.sha256
+cmp "$tmp/RangerRequestScriptEvaluatorTest.java" src/RangerRequestScriptEvaluatorTest.java
+cmp "$tmp/TestStringUtil.java" src/TestStringUtil.java

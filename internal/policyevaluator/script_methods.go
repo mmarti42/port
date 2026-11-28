@@ -23,7 +23,7 @@ func bindRangerMacros(c *scriptContext, r model.AccessRequest, user map[string]s
 				}
 			}
 		}
-		slices.Sort(matches)
+		slices.SortFunc(matches, model.CompareJavaStrings)
 		return matches
 	}
 	tagAttrs := map[string]bool{}
@@ -44,7 +44,7 @@ func bindRangerMacros(c *scriptContext, r model.AccessRequest, user map[string]s
 		return slices.DeleteFunc(keys, func(s string) bool { return s == "_name" })
 	}
 	collections := map[string][]string{
-		"tagNames": tagNames, "tagAttrNames": slices.Sorted(maps.Keys(displayAttrs)),
+		"tagNames": tagNames, "tagAttrNames": slices.SortedFunc(maps.Keys(displayAttrs), model.CompareJavaStrings),
 		"ugNames": groups, "urNames": roles, "ugAttrNames": withoutName(slices.Sorted(maps.Keys(groupValues))),
 		"userAttrNames": withoutName(slices.Sorted(maps.Keys(user))),
 	}

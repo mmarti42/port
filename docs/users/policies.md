@@ -252,3 +252,7 @@ docker compose run --rm dev go test ./internal/authz -run TestNullableGroupScrip
 ```
 
 [Сравнение SpiderMonkey и Rhino на исходных тестах Greenplum](../../oracle/experiments/spidermonkey/README.md)
+
+### Порядок имён и значений тегов в JavaScript
+
+При нескольких назначенных тегах одного типа `ctx.getAttributeValueForAllMatchingTags` и `GET_TAG_ATTR_CSV` возвращают значения в порядке сравнения Java-строк по UTF-16. Тот же порядок используется для `TAG_NAMES_CSV` и `TAG_ATTR_NAMES_CSV`. Это важно, если условие сравнивает весь список с ожидаемой строкой. Например, U+10000 идёт перед U+E000. [Политики и 20 запросов Greenplum](../../testdata/greenplum/greenplum_tag_scripts.json)

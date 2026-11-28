@@ -227,3 +227,14 @@ docker compose --profile verification run --build --rm parity
 ### Атрибуты и неявный RangerUserStoreEnricher
 
 В Docker `ImplicitUserStoreOracle` проверяет настоящий Java authorizer на 17 профилях. Для 29 состояний в каждом сравниваются четыре решения, версия политик и наличие объявления в кешированной схеме. Отдельно проверяются 37 входов обнаружения ссылок на атрибуты. В частности, после первой ссылки в дельте прежний обработчик остаётся активным до перестроения репозитория. Для воспроизведения выполните `docker compose run --rm dev go test ./internal/policystore -run TestImplicit -count=1`, затем общий Docker parity. [Конфигурации, эталон и классы Apache](../../testdata/greenplum/plugin_options/implicit_users/README.md)
+
+## Скрипты запроса и экземпляры тегов
+
+JUnit Vintage запускает шесть методов `RangerRequestScriptEvaluatorTest` из Ranger 2.9.0. В проект включены их исходные тела и используемые ими вспомогательные методы. Проверяются атрибуты запроса, отсутствующие значения, операции с коллекциями, время, несколько экземпляров одного типа тега и множество типов. Отдельно прогоняются 279 выражений из первых четырёх наборов. [Состав выборки и сверка с выпуском Apache](../../oracle/request-scripts/README.md)
+
+Для 20 запросов `select` Java назначает теги через `RangerTagEnricher` и вычисляет право через `RangerPolicyEngine`. Go загружает тот же снимок и назначения в `policystore.Store`. Сравниваются разрешение, определённость, аудит, идентификатор и версия политики. Среди входов есть два одинаковых значения, пустые назначения, отсутствующий атрибут и две строки, для которых порядки UTF-8 и UTF-16 различаются. [Политика, назначения и запросы](../../testdata/greenplum/greenplum_tag_scripts.json)
+
+```sh
+docker compose --profile verification run --rm --build --entrypoint sh parity /oracle/request-scripts/verify
+docker compose --profile verification run --rm --build parity
+```
