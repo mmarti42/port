@@ -1426,6 +1426,9 @@ func instanceOfOperator(o Value, c *Object) bool {
 		}).ToBoolean()
 	}
 
+	if c == c.runtime.rhinoStopIteration {
+		return o == c
+	}
 	return c.self.hasInstance(o)
 }
 

@@ -114,6 +114,9 @@ func (c scriptCheck) localTarget(expr ast.Expression) (string, error) {
 }
 
 func (c scriptCheck) assignment(a *ast.AssignExpression) (valueKind, error) {
+	if id, ok := a.Left.(*ast.Identifier); ok && id.Name == "StopIteration" && c.scope.owner("StopIteration") == nil && a.Operator == token.ASSIGN {
+		return c.expression(a.Right)
+	}
 	if prop, ok := a.Left.(*ast.DotExpression); ok && prop.Identifier.Name.String() == "result" && a.Operator == token.ASSIGN {
 		if root, ok := prop.Left.(*ast.Identifier); ok && root.Name.String() == "ctx" {
 			return boolean, c.expect(a.Right, boolean)
@@ -157,23 +160,30 @@ func (c scriptCheck) assignment(a *ast.AssignExpression) (valueKind, error) {
 	return right, nil
 }
 
-func (c scriptCheck) memberAssignment(base, key, value ast.Expression) (valueKind, error) {
+func (c scriptCheck) writableMember(base, key ast.Expression) error {
 	receiver, err := c.expression(base)
 	if err != nil {
-		return void, err
+		return err
 	}
 	switch receiver {
 	case jsObject, jsValue, scalarList, textList, attributeMap, groupMap, multiValueMap, groupAggregate:
 	default:
-		return void, errors.New("expected a writable JavaScript object")
+		return errors.New("expected a writable JavaScript object")
 	}
 	if key != nil {
 		if lit, ok := key.(*ast.StringLiteral); ok && forbiddenMember(lit.Value.String()) {
-			return void, errors.New("unsupported assignment target")
+			return errors.New("unsupported assignment target")
 		}
 		if _, err := c.expression(key); err != nil {
-			return void, err
+			return err
 		}
+	}
+	return nil
+}
+
+func (c scriptCheck) memberAssignment(base, key, value ast.Expression) (valueKind, error) {
+	if err := c.writableMember(base, key); err != nil {
+		return void, err
 	}
 	k, err := c.expression(value)
 	if err != nil {
@@ -281,11 +291,15 @@ func (c scriptCheck) function(params *ast.ParameterList, body ast.ConciseBody, n
 }
 
 func (c scriptCheck) declarePattern(target ast.Expression, varScoped bool) error {
+	return c.visitPattern(target, func(id *ast.Identifier) error { return c.declare(id, jsValue, varScoped) })
+}
+
+func (c scriptCheck) visitPattern(target ast.Expression, bind func(*ast.Identifier) error) error {
 	switch n := target.(type) {
 	case nil:
 		return nil
 	case *ast.Identifier:
-		return c.declare(n, jsValue, varScoped)
+		return bind(n)
 	case *ast.AssignExpression:
 		return errors.New("binding pattern defaults differ in Ranger Rhino")
 	case *ast.ArrayPattern:
@@ -293,7 +307,7 @@ func (c scriptCheck) declarePattern(target ast.Expression, varScoped bool) error
 			return errors.New("the Ranger Rhino parser does not support rest elements in array binding patterns")
 		}
 		for _, p := range n.Elements {
-			if err := c.declarePattern(p, varScoped); err != nil {
+			if err := c.visitPattern(p, bind); err != nil {
 				return err
 			}
 		}
@@ -308,7 +322,7 @@ func (c scriptCheck) declarePattern(target ast.Expression, varScoped bool) error
 				if prop.Initializer != nil {
 					return errors.New("binding pattern defaults differ in Ranger Rhino")
 				}
-				if err := c.declare(&prop.Name, jsValue, varScoped); err != nil {
+				if err := bind(&prop.Name); err != nil {
 					return err
 				}
 			case *ast.PropertyKeyed:
@@ -320,7 +334,7 @@ func (c scriptCheck) declarePattern(target ast.Expression, varScoped bool) error
 				if key, ok := prop.Key.(*ast.StringLiteral); ok && forbiddenMember(key.Value.String()) {
 					return fmt.Errorf("unsupported destructuring key %q", key.Value)
 				}
-				if err := c.declarePattern(prop.Value, varScoped); err != nil {
+				if err := c.visitPattern(prop.Value, bind); err != nil {
 					return err
 				}
 			default:
@@ -419,13 +433,29 @@ func (c scriptCheck) loop(test ast.Expression, body ast.Statement) (valueKind, e
 	return c.statement(body)
 }
 
-func (c scriptCheck) rangeLoop(into ast.ForInto, source ast.Expression, body ast.Statement, keys bool) (valueKind, error) {
+func (c scriptCheck) rangeLoop(into ast.ForInto, source ast.Expression, body ast.Statement, keys, each bool) (valueKind, error) {
+	if each {
+		var init ast.Expression
+		switch decl := into.(type) {
+		case *ast.ForIntoVar:
+			init = decl.Binding.Initializer
+		case *ast.ForDeclaration:
+			init = decl.Initializer
+		}
+		if init != nil {
+			if _, err := c.expression(init); err != nil {
+				return void, err
+			}
+		}
+	}
 	kind, err := c.expression(source)
 	if err != nil {
 		return void, err
 	}
 	value := text
-	if keys {
+	if each {
+		value = jsValue
+	} else if keys {
 		switch kind {
 		case textList, scalarList, attributeMap, groupMap, multiValueMap, jsObject, jsValue:
 		default:
@@ -447,6 +477,29 @@ func (c scriptCheck) rangeLoop(into ast.ForInto, source ast.Expression, body ast
 	case *ast.ForDeclaration:
 		err = child.declare(i.Target, value, false)
 	case *ast.ForIntoExpression:
+		if each {
+			switch target := i.Expression.(type) {
+			case *ast.ArrayPattern, *ast.ObjectPattern:
+				err = child.visitPattern(target, func(id *ast.Identifier) error {
+					name, err := child.localTarget(id)
+					if err == nil {
+						child.scope.owner(name).vars[name] = jsValue
+					}
+					return err
+				})
+				if err != nil {
+					return void, err
+				}
+				return child.statement(body)
+			case *ast.DotExpression:
+				if forbiddenMember(target.Identifier.Name.String()) {
+					return void, errors.New("unsupported assignment target")
+				}
+				return child.eachMemberBody(target.Left, nil, body)
+			case *ast.BracketExpression:
+				return child.eachMemberBody(target.Left, target.Member, body)
+			}
+		}
 		var name string
 		name, err = child.localTarget(i.Expression)
 		if err == nil {
@@ -460,6 +513,13 @@ func (c scriptCheck) rangeLoop(into ast.ForInto, source ast.Expression, body ast
 		return void, err
 	}
 	return child.statement(body)
+}
+
+func (c scriptCheck) eachMemberBody(base, key ast.Expression, body ast.Statement) (valueKind, error) {
+	if err := c.writableMember(base, key); err != nil {
+		return void, err
+	}
+	return c.statement(body)
 }
 
 func (c scriptCheck) statement(s ast.Statement) (valueKind, error) {
@@ -516,9 +576,14 @@ func (c scriptCheck) statement(s ast.Statement) (valueKind, error) {
 		}
 		return child.loop(n.Test, n.Body)
 	case *ast.ForInStatement:
-		return c.rangeLoop(n.Into, n.Source, n.Body, true)
+		return c.rangeLoop(n.Into, n.Source, n.Body, true, n.Each)
+	case *ast.LabelledStatement:
+		if loop, ok := n.Statement.(*ast.ForInStatement); ok && loop.Each {
+			return c.statement(loop)
+		}
+		return void, fmt.Errorf("unsupported statement %T", s)
 	case *ast.ForOfStatement:
-		return c.rangeLoop(n.Into, n.Source, n.Body, false)
+		return c.rangeLoop(n.Into, n.Source, n.Body, false, false)
 	case *ast.WhileStatement:
 		return c.loop(n.Test, n.Body)
 	case *ast.DoWhileStatement:

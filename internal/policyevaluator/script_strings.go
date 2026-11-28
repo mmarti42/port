@@ -57,7 +57,7 @@ func containsJavaText(s, sub string) bool {
 
 func scriptString(vm *goja.Runtime, s string) *goja.Object {
 	raw := vmText(vm, s)
-	o := vm.NewObject()
+	o := vm.NewObject().MarkRhinoHost()
 	_ = o.SetPrototype(vm.Get("String").ToObject(vm).Get("prototype").ToObject(vm))
 	o.SetHostBindingValue(raw)
 	method := func(name string, f any) {

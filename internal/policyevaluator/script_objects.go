@@ -22,7 +22,7 @@ func scriptList(vm *goja.Runtime, values []any) *goja.Object {
 			items[i] = stringFromHost(vm, vm.ToValue(v))
 		}
 	}
-	array := vm.NewArray(items...)
+	array := vm.NewArray(items...).MarkRhinoHost()
 	method := func(name string, fn any) {
 		_ = array.DefineDataProperty(name, vm.ToValue(fn), goja.FLAG_FALSE, goja.FLAG_FALSE, goja.FLAG_FALSE)
 	}
@@ -38,7 +38,7 @@ func scriptList(vm *goja.Runtime, values []any) *goja.Object {
 		}
 		return vm.ToValue(items[i])
 	})
-	method("toArray", func() *goja.Object { return vm.NewArray(items...) })
+	method("toArray", func() *goja.Object { return vm.NewArray(items...).MarkRhinoHost() })
 	return array
 }
 
@@ -51,7 +51,7 @@ func stringCollection(vm *goja.Runtime, values []string) *goja.Object {
 }
 
 func scriptMap(vm *goja.Runtime, values map[string]string) *goja.Object {
-	object := vm.NewObject()
+	object := vm.NewObject().MarkRhinoHost()
 	for k, v := range values {
 		_ = object.Set(k, scriptString(vm, v))
 	}
@@ -72,7 +72,7 @@ func scriptMap(vm *goja.Runtime, values map[string]string) *goja.Object {
 }
 
 func scriptDate(vm *goja.Runtime, at time.Time) *goja.Object {
-	o := vm.NewObject()
+	o := vm.NewObject().MarkRhinoHost()
 	getTime := func(v goja.Value) int64 {
 		if goja.IsNull(v) || goja.IsUndefined(v) {
 			panic(vm.NewTypeError("expected a Java date"))
@@ -147,7 +147,7 @@ func bindScriptObjects(c *scriptContext, r model.AccessRequest, globals map[stri
 	var attrs map[string]string
 	if t := r.CurrentTag; t != nil {
 		attrs = t.Attributes
-		o := vm.NewObject()
+		o := vm.NewObject().MarkRhinoHost()
 		// A Rhino NativeJavaObject has no JavaScript Object.prototype methods.
 		// In particular a missing bean member is distinct from a tag attribute.
 		_ = o.SetPrototype(nil)

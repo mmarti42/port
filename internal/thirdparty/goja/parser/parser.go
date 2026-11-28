@@ -54,6 +54,7 @@ const (
 type options struct {
 	disableSourceMaps bool
 	rhinoClosures     bool
+	rhinoForEach      bool
 	sourceMapLoader   func(path string) ([]byte, error)
 	recoveryTokens    func([]RecoveryToken, file.Idx)
 }
@@ -65,6 +66,9 @@ type Option func(*options)
 // WithRhinoExpressionClosures accepts function(x) expression in policy source.
 // The standard parser and runtime keep the ordinary ECMAScript grammar.
 func WithRhinoExpressionClosures(opts *options) { opts.rhinoClosures = true }
+
+// WithRhinoForEach accepts the Ranger Rhino value-enumeration loop.
+func WithRhinoForEach(opts *options) { opts.rhinoForEach = true }
 
 // RecoveryToken is a token discarded while resynchronizing after a syntax
 // error. Value is the decoded identifier or string literal, when present.

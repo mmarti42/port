@@ -36,7 +36,7 @@ func standardGlobal(name string) bool {
 	switch name {
 	case "BigInt", "Reflect":
 		return true
-	case "Array", "Object", "Boolean", "Number", "String", "RegExp", "Date", "Error", "TypeError", "RangeError", "ReferenceError", "SyntaxError", "URIError", "EvalError", "Math", "JSON", "Map", "Set", "WeakMap", "WeakSet", "Symbol", "ArrayBuffer", "DataView", "Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array", "Float32Array", "Float64Array", "parseFloat", "parseInt", "isFinite", "isNaN", "encodeURI", "decodeURI", "encodeURIComponent", "decodeURIComponent", "NaN", "Infinity":
+	case "StopIteration", "Array", "Object", "Boolean", "Number", "String", "RegExp", "Date", "Error", "TypeError", "RangeError", "ReferenceError", "SyntaxError", "URIError", "EvalError", "Math", "JSON", "Map", "Set", "WeakMap", "WeakSet", "Symbol", "ArrayBuffer", "DataView", "Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array", "Float32Array", "Float64Array", "parseFloat", "parseInt", "isFinite", "isNaN", "encodeURI", "decodeURI", "encodeURIComponent", "decodeURIComponent", "NaN", "Infinity":
 		return true
 	}
 	return false

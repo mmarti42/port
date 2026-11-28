@@ -10,7 +10,29 @@
  	}
  
  	ConditionalExpression struct {
-@@ -630,7 +633,13 @@
+@@ -400,6 +403,7 @@
+ 
+ 	ForInStatement struct {
+ 		For    file.Idx
++		Each   bool // Rhino for-each values, when the parser option is enabled.
+ 		Into   ForInto
+ 		Source Expression
+ 		Body   Statement
+@@ -586,9 +590,10 @@
+ 	}
+ 
+ 	ForDeclaration struct {
+-		Idx     file.Idx
+-		IsConst bool
+-		Target  BindingTarget
++		Idx         file.Idx
++		IsConst     bool
++		Target      BindingTarget
++		Initializer Expression // only permitted for Rhino for-each
+ 	}
+ 
+ 	ForIntoExpression struct {
+@@ -630,7 +635,13 @@
  // ==== //
  
  type Program struct {
@@ -296,7 +318,69 @@
  		case ast.Pattern:
  			c.createLexicalBinding(target, into.IsConst)
  			c.emit(enumGet)
-@@ -804,6 +804,16 @@
+@@ -404,7 +404,7 @@
+ 	return
+ }
+ 
+-func (c *compiler) compileLabeledForInOfStatement(into ast.ForInto, source ast.Expression, body ast.Statement, iter, needResult bool, label unistring.String) {
++func (c *compiler) compileLabeledForInOfStatement(into ast.ForInto, source ast.Expression, body ast.Statement, iter, each, needResult bool, label unistring.String) {
+ 	c.block = &block{
+ 		typ:        blockLoopEnum,
+ 		outer:      c.block,
+@@ -451,6 +451,8 @@
+ 	}
+ 	if iter {
+ 		c.emit(iterateP)
++	} else if each {
++		c.emit(enumerateRhinoValues)
+ 	} else {
+ 		c.emit(enumerate)
+ 	}
+@@ -481,7 +483,33 @@
+ }
+ 
+ func (c *compiler) compileLabeledForInStatement(v *ast.ForInStatement, needResult bool, label unistring.String) {
+-	c.compileLabeledForInOfStatement(v.Into, v.Source, v.Body, false, needResult, label)
++	into := v.Into
++	if decl, ok := into.(*ast.ForDeclaration); v.Each && ok {
++		// Rhino initializes one lexical binding before evaluating the source,
++		// and every iteration (including its closures) uses that binding.
++		c.block = &block{typ: blockScope, outer: c.block, needResult: needResult}
++		c.newBlockScope()
++		enter := &enterBlock{}
++		c.emit(enter)
++		c.createLexicalBinding(decl.Target, false)
++		for _, b := range c.scope.bindings {
++			c.emit(loadUndef)
++			c.initDeclaredLexical(b)
++		}
++		if decl.Initializer != nil {
++			c.compileExpression(decl.Target).emitSetter(c.compileExpression(decl.Initializer), false)
++		}
++		into = &ast.ForIntoExpression{Expression: decl.Target}
++		c.compileLabeledForInOfStatement(into, v.Source, v.Body, false, true, needResult, label)
++		c.leaveScopeBlock(enter)
++		c.popScope()
++		return
++	}
++	if vr, ok := into.(*ast.ForIntoVar); v.Each && ok && vr.Binding.Initializer != nil {
++		c.compileExpression(vr.Binding.Target).emitSetter(c.compileExpression(vr.Binding.Initializer), false)
++		into = &ast.ForIntoVar{Binding: &ast.Binding{Target: vr.Binding.Target}}
++	}
++	c.compileLabeledForInOfStatement(into, v.Source, v.Body, false, v.Each, needResult, label)
+ }
+ 
+ func (c *compiler) compileForOfStatement(v *ast.ForOfStatement, needResult bool) {
+@@ -489,7 +517,7 @@
+ }
+ 
+ func (c *compiler) compileLabeledForOfStatement(v *ast.ForOfStatement, needResult bool, label unistring.String) {
+-	c.compileLabeledForInOfStatement(v.Into, v.Source, v.Body, true, needResult, label)
++	c.compileLabeledForInOfStatement(v.Into, v.Source, v.Body, true, false, needResult, label)
+ }
+ 
+ func (c *compiler) compileWhileStatement(v *ast.WhileStatement, needResult bool) {
+@@ -804,6 +832,16 @@
  		}
  		c.emit(loadUndef)
  	}
@@ -313,7 +397,7 @@
  	b.emitInitP()
  }
  
-@@ -984,6 +994,7 @@
+@@ -984,6 +1022,7 @@
  }
  
  func (c *compiler) compileExpressionStatement(v *ast.ExpressionStatement, needResult bool) {
@@ -321,6 +405,18 @@
  	c.emitExpr(c.compileExpression(v.Expression), needResult)
  	if needResult {
  		c.emit(saveResult)
+--- a/object.go
++++ b/object.go
+@@ -1426,6 +1426,9 @@
+ 		}).ToBoolean()
+ 	}
+ 
++	if c == c.runtime.rhinoStopIteration {
++		return o == c
++	}
+ 	return c.self.hasInstance(o)
+ }
+ 
 --- a/object_template.go
 +++ b/object_template.go
 @@ -93,7 +93,19 @@
@@ -370,11 +466,12 @@
  	self.errors = self.errors[:state.errorCount]
 --- a/parser/parser.go
 +++ b/parser/parser.go
-@@ -53,13 +53,33 @@
+@@ -53,13 +53,37 @@
  
  type options struct {
  	disableSourceMaps bool
 +	rhinoClosures     bool
++	rhinoForEach      bool
  	sourceMapLoader   func(path string) ([]byte, error)
 +	recoveryTokens    func([]RecoveryToken, file.Idx)
  }
@@ -386,6 +483,9 @@
 +// WithRhinoExpressionClosures accepts function(x) expression in policy source.
 +// The standard parser and runtime keep the ordinary ECMAScript grammar.
 +func WithRhinoExpressionClosures(opts *options) { opts.rhinoClosures = true }
++
++// WithRhinoForEach accepts the Ranger Rhino value-enumeration loop.
++func WithRhinoForEach(opts *options) { opts.rhinoForEach = true }
 +
 +// RecoveryToken is a token discarded while resynchronizing after a syntax
 +// error. Value is the decoded identifier or string literal, when present.
@@ -404,7 +504,7 @@
  // WithDisableSourceMaps is an option to disable source maps support. May save a bit of time when source maps
  // are not in use.
  func WithDisableSourceMaps(opts *options) {
-@@ -87,6 +107,7 @@
+@@ -87,6 +111,7 @@
  	offset    int  // The offset after current character (may be greater than 1)
  
  	idx           file.Idx    // The index of token
@@ -412,7 +512,7 @@
  	token         token.Token // The token
  	literal       string      // The literal of the token, if any
  	parsedLiteral unistring.String
-@@ -220,6 +241,7 @@
+@@ -220,6 +245,7 @@
  }
  
  func (self *_parser) next() {
@@ -443,7 +543,60 @@
  	node.Source = self.slice(node.Idx0(), node.Idx1())
  
  	return node
-@@ -1046,6 +1058,14 @@
+@@ -655,6 +667,10 @@
+ 
+ func (self *_parser) parseForOrForInStatement() ast.Statement {
+ 	idx := self.expect(token.FOR)
++	each := self.opts.rhinoForEach && self.token == token.IDENTIFIER && self.parsedLiteral == "each"
++	if each {
++		self.next()
++	}
+ 	self.expect(token.LEFT_PARENTHESIS)
+ 
+ 	var initializer ast.ForLoopInitializer
+@@ -693,7 +709,7 @@
+ 				}
+ 			}
+ 			if forIn || forOf {
+-				if list[0].Initializer != nil {
++				if list[0].Initializer != nil && !each {
+ 					self.error(list[0].Initializer.Idx0(), "for-in loop variable declaration may not have an initializer")
+ 				}
+ 				if tok == token.VAR {
+@@ -702,9 +718,10 @@
+ 					}
+ 				} else {
+ 					into = &ast.ForDeclaration{
+-						Idx:     idx,
+-						IsConst: tok == token.CONST,
+-						Target:  list[0].Target,
++						Idx:         idx,
++						IsConst:     tok == token.CONST,
++						Target:      list[0].Target,
++						Initializer: list[0].Initializer,
+ 					}
+ 				}
+ 			} else {
+@@ -758,9 +775,17 @@
+ 	}
+ 
+ 	if forIn {
+-		return self.parseForIn(idx, into)
++		result := self.parseForIn(idx, into)
++		result.Each = each
++		if decl, ok := into.(*ast.ForDeclaration); each && ok && decl.IsConst {
++			self.error(idx, "Invalid Rhino for each const declaration")
++		}
++		return result
+ 	}
+ 	if forOf {
++		if each {
++			self.error(idx, "Invalid Rhino for each of loop")
++		}
+ 		return self.parseForOf(idx, into)
+ 	}
+ 
+@@ -1046,6 +1071,14 @@
  
  // Find the next statement after an error (recover)
  func (self *_parser) nextStatement() {
@@ -458,7 +611,7 @@
  	for {
  		switch self.token {
  		case token.BREAK, token.CONTINUE,
-@@ -1072,6 +1092,9 @@
+@@ -1072,6 +1105,9 @@
  			// over a non-terminating parse.
  		case token.EOF:
  			return
@@ -470,7 +623,7 @@
  	}
 --- a/runtime.go
 +++ b/runtime.go
-@@ -178,13 +178,18 @@
+@@ -178,13 +178,21 @@
  type Now func() time.Time
  
  type Runtime struct {
@@ -481,22 +634,59 @@
 -	now             Now
 -	_collator       *collate.Collator
 -	parserOptions   []parser.Option
-+	global            global
-+	globalObject      *Object
-+	stringSingleton   *stringObject
-+	rand              RandSource
-+	now               Now
-+	_collator         *collate.Collator
-+	parserOptions     []parser.Option
-+	evalGuard         func(source String, direct bool, checked *js_ast.Program) error
-+	jsonStringCodec   func(String) (string, func(string) String)
-+	evalResolver      func(source String, direct bool, site *js_ast.Program) (*js_ast.Program, func(Value) error, error)
-+	bindingNames      map[unistring.String]bool
-+	hostBindingValues weakMap
++	rhinoStopIteration   *Object
++	rhinoHostValues      weakMap
++	rhinoHostEnumeration func()
++	global               global
++	globalObject         *Object
++	stringSingleton      *stringObject
++	rand                 RandSource
++	now                  Now
++	_collator            *collate.Collator
++	parserOptions        []parser.Option
++	evalGuard            func(source String, direct bool, checked *js_ast.Program) error
++	jsonStringCodec      func(String) (string, func(string) String)
++	evalResolver         func(source String, direct bool, site *js_ast.Program) (*js_ast.Program, func(Value) error, error)
++	bindingNames         map[unistring.String]bool
++	hostBindingValues    weakMap
  
  	symbolRegistry map[unistring.String]*Symbol
  
-@@ -309,8 +314,9 @@
+@@ -203,6 +211,33 @@
+ 	asyncContextTracker     AsyncContextTracker
+ }
+ 
++// EnableRhinoIteration installs the JavaScript sentinel used by Rhino's legacy
++// iterator protocol. A standard runtime neither installs nor needs it.
++func (r *Runtime) EnableRhinoIteration(onHostEnumeration func()) {
++	r.rhinoHostEnumeration = onHostEnumeration
++	if r.rhinoStopIteration == nil {
++		r.rhinoStopIteration = r.newBaseObject(r.global.ObjectPrototype, "StopIteration").val
++		r.globalObject.DefineDataProperty("StopIteration", r.rhinoStopIteration, FLAG_TRUE, FLAG_TRUE, FLAG_FALSE)
++	}
++}
++
++// MarkRhinoHost prevents a host facade's JS implementation fields being
++// mistaken for Rhino's Java reflection surface during value enumeration.
++func (o *Object) MarkRhinoHost() *Object {
++	r := o.runtime
++	if r.rhinoHostValues == 0 {
++		r.rhinoHostValues = weakMap(r.genId())
++	}
++	r.rhinoHostValues.set(o, valueTrue)
++	return o
++}
++
++func (r *Runtime) checkRhinoEnumeration(o *Object) {
++	if r.rhinoHostEnumeration != nil && r.rhinoHostValues.get(o) != nil {
++		r.rhinoHostEnumeration()
++	}
++}
++
+ type StackFrame struct {
+ 	prg      *Program
+ 	funcName unistring.String
+@@ -309,8 +344,9 @@
  }
  
  type Exception struct {
@@ -508,7 +698,7 @@
  }
  
  type baseUncatchableException struct {
-@@ -406,6 +412,17 @@
+@@ -406,6 +442,17 @@
  	return e.val
  }
  
@@ -526,7 +716,7 @@
  func (e *Exception) Unwrap() error {
  	if obj, ok := e.val.(*Object); ok {
  		if obj.runtime.getGoError().self.hasInstance(obj) {
-@@ -476,6 +493,11 @@
+@@ -476,6 +523,11 @@
  }
  
  func (r *Runtime) newReferenceError(name unistring.String) Value {
@@ -538,7 +728,7 @@
  	return r.newError(r.getReferenceError(), "%s is not defined", name)
  }
  
-@@ -915,7 +937,33 @@
+@@ -915,7 +967,33 @@
  	return nil
  }
  
@@ -573,7 +763,7 @@
  	src := escapeInvalidUtf16(srcVal)
  	vm := r.vm
  	inGlobal := true
-@@ -937,7 +985,14 @@
+@@ -937,7 +1015,14 @@
  			funcObj = vm.stack[sb-1]
  		}
  	}
@@ -589,7 +779,7 @@
  	if err != nil {
  		panic(err)
  	}
-@@ -956,6 +1011,11 @@
+@@ -956,6 +1041,11 @@
  		panic(ex)
  	}
  	vm.sp -= 2
@@ -601,7 +791,7 @@
  	return retval
  }
  
-@@ -964,7 +1024,7 @@
+@@ -964,7 +1054,7 @@
  		return _undefined
  	}
  	if str, ok := call.Arguments[0].(String); ok {
@@ -610,7 +800,7 @@
  	}
  	return call.Arguments[0]
  }
-@@ -1377,6 +1437,11 @@
+@@ -1377,6 +1467,11 @@
  
  func (r *Runtime) compile(name, src string, strict, inGlobal bool, evalVm *vm) (p *Program, err error) {
  	p, err = compile(name, src, strict, inGlobal, evalVm, r.parserOptions...)
@@ -622,7 +812,7 @@
  	if err != nil {
  		switch x1 := err.(type) {
  		case *CompilerSyntaxError:
-@@ -1389,7 +1454,7 @@
+@@ -1389,7 +1484,7 @@
  			} // TODO proper message
  		}
  	}
@@ -631,7 +821,7 @@
  }
  
  // RunString executes the given string in the global context.
-@@ -2392,6 +2457,12 @@
+@@ -2392,6 +2487,12 @@
  // Note, any existing references to the previous global object will continue to reference that object.
  func (r *Runtime) SetGlobalObject(object *Object) {
  	r.globalObject = object
@@ -678,7 +868,21 @@
  	"github.com/dop251/goja/unistring"
  )
  
-@@ -801,6 +802,9 @@
+@@ -109,9 +110,10 @@
+ }
+ 
+ type iterStackItem struct {
+-	val  Value
+-	f    iterNextFunc
+-	iter *iteratorRecord
++	val   Value
++	rhino *rhinoEnumeration
++	f     iterNextFunc
++	iter  *iteratorRecord
+ }
+ 
+ type ref interface {
+@@ -801,6 +803,9 @@
  	ex := vm.exceptionFromValue(arg)
  	for len(vm.tryStack) > 0 {
  		tf := &vm.tryStack[len(vm.tryStack)-1]
@@ -688,7 +892,7 @@
  		if tf.catchPos == -1 && tf.finallyPos == -1 || ex == nil && tf.catchPos != tryPanicMarker {
  			tf.exception = nil
  			vm.popTryFrame()
-@@ -1001,7 +1005,9 @@
+@@ -1001,7 +1006,9 @@
  var clearResult _clearResult
  
  func (_clearResult) exec(vm *vm) {
@@ -699,7 +903,7 @@
  	vm.pc++
  }
  
-@@ -3504,6 +3510,12 @@
+@@ -3504,6 +3511,12 @@
  	if val == nil {
  		val = vm.r.globalObject.self.getStr(name, nil)
  		if val == nil {
@@ -712,7 +916,7 @@
  			val = valueUnresolved{r: vm.r, ref: name}
  		}
  	}
-@@ -3526,11 +3538,25 @@
+@@ -3526,11 +3539,25 @@
  }
  
  func (vm *vm) callEval(n int, strict bool) {
@@ -739,7 +943,7 @@
  				vm.stack[vm.sp-n-2] = ret
  			} else {
  				vm.stack[vm.sp-n-2] = srcVal
-@@ -4282,13 +4308,23 @@
+@@ -4282,13 +4309,23 @@
  	vm.checkBindLexGlobal(b.lets)
  	vm.checkBindLexGlobal(b.consts)
  	vm.checkBindVarsGlobal(b.vars)
@@ -765,11 +969,10 @@
  	}
  	vm.createGlobalFuncBindings(b.funcs, b.deletable)
  	vm.createGlobalVarBindings(b.vars, b.deletable)
-@@ -4767,6 +4803,14 @@
- }
+@@ -4768,6 +4805,14 @@
  
  type _throw struct{}
-+
+ 
 +type failBindingConst struct{}
 +
 +func (failBindingConst) exec(vm *vm) {
@@ -777,6 +980,125 @@
 +	// clauses. It still executes intervening JavaScript finally clauses.
 +	vm.throw(&Exception{val: _null, skipCatch: true})
 +}
- 
++
  var throw _throw
+ 
+ func (_throw) exec(vm *vm) {
+@@ -4999,8 +5044,101 @@
+ 
+ type enumNext int32
+ 
++// Rhino takes a snapshot of enumerable own names for one prototype at a time.
++// Lookup of the value is later, after the assignment target has been evaluated.
++type rhinoEnumeration struct {
++	object, iterator *Object
++	names            []Value
++	seen             map[unistring.String]bool
++	pos              int
++	key, customValue Value
++}
++
++type _enumerateRhinoValues struct{}
++
++var enumerateRhinoValues _enumerateRhinoValues
++
++func (_enumerateRhinoValues) exec(vm *vm) {
++	source := vm.stack[vm.sp-1]
++	state := &rhinoEnumeration{}
++	if source != _undefined && source != _null {
++		state.object = source.ToObject(vm.r)
++		vm.r.checkRhinoEnumeration(state.object)
++		const property = "__iterator__"
++		if state.object.self.hasPropertyStr(property) {
++			f, ok := AssertFunction(state.object.self.getStr(property, state.object))
++			if !ok {
++				panic(vm.r.NewTypeError("Invalid iterator value"))
++			}
++			value, err := f(state.object, valueFalse)
++			if err != nil {
++				panic(err)
++			}
++			state.iterator, ok = value.(*Object)
++			if !ok {
++				panic(vm.r.NewTypeError("__iterator__ returned a primitive value"))
++			}
++			vm.r.checkRhinoEnumeration(state.iterator)
++		} else {
++			state.names = state.object.self.stringKeys(false, nil)
++		}
++	}
++	vm.iterStack = append(vm.iterStack, iterStackItem{rhino: state})
++	vm.sp--
++	vm.pc++
++}
++
++func (s *rhinoEnumeration) next(r *Runtime) bool {
++	if s.iterator != nil {
++		fn, ok := AssertFunction(s.iterator.self.getStr("next", s.iterator))
++		if !ok {
++			return false
++		}
++		value, err := fn(s.iterator)
++		if err != nil {
++			if exc, ok := err.(*Exception); ok && exc.Value() == r.rhinoStopIteration {
++				return false
++			}
++			panic(err)
++		}
++		s.customValue = value
++		return true
++	}
++	for s.object != nil {
++		for s.pos < len(s.names) {
++			key := s.names[s.pos]
++			s.pos++
++			if !s.seen[key.string()] && s.object.hasOwnProperty(key) {
++				s.key = key
++				return true
++			}
++		}
++		s.object = s.object.self.proto()
++		if s.object != nil {
++			r.checkRhinoEnumeration(s.object)
++			if s.seen == nil {
++				s.seen = make(map[unistring.String]bool)
++			}
++			for _, key := range s.names {
++				s.seen[key.string()] = true
++			}
++			s.names = s.object.self.stringKeys(false, nil)
++			s.pos = 0
++		}
++	}
++	return false
++}
++
+ func (jmp enumNext) exec(vm *vm) {
+ 	l := len(vm.iterStack) - 1
++	if r := vm.iterStack[l].rhino; r != nil {
++		if r.next(vm.r) {
++			vm.pc++
++		} else {
++			vm.pc += int(jmp)
++		}
++		return
++	}
+ 	item, n := vm.iterStack[l].f()
+ 	if n != nil {
+ 		vm.iterStack[l].val = item.name
+@@ -5017,7 +5155,14 @@
+ 
+ func (_enumGet) exec(vm *vm) {
+ 	l := len(vm.iterStack) - 1
+-	vm.push(vm.iterStack[l].val)
++	s := &vm.iterStack[l]
++	if s.rhino == nil {
++		vm.push(s.val)
++	} else if s.rhino.iterator != nil {
++		vm.push(s.rhino.customValue)
++	} else {
++		vm.push(nilSafe(s.rhino.object.get(s.rhino.key, s.rhino.object)))
++	}
+ 	vm.pc++
+ }
  

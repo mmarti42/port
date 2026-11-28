@@ -170,7 +170,7 @@ func (c *scriptContext) Get(key string) goja.Value {
 				return stable
 			}
 			return scriptString(c.vm, scriptText(v))
-		})
+		}).ToObject(c.vm).MarkRhinoHost()
 		c.wrapped[key] = fn
 		return fn
 	}
@@ -247,6 +247,10 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 		return vm.ToValue(left.Equals(right))
 	})
 	ctx := &scriptContext{vm: vm, wrapped: map[string]goja.Value{}}
+	vm.EnableRhinoIteration(func() {
+		ctx.err = fmt.Errorf("for each enumeration of a Java host object is unsupported")
+		panic(vm.NewTypeError("%s", ctx.err))
+	})
 	_ = vm.Set(hostIdentityBinding, func(call goja.FunctionCall) goja.Value {
 		left, right := call.Argument(0), call.Argument(1)
 		a, aObject := left.(*goja.Object)
@@ -344,7 +348,7 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 		// partial Java prelude left the remaining JSON variables undefined.
 		state.needsJSON = false
 	}
-	globals["ctx"] = vm.NewDynamicObject(ctx)
+	globals["ctx"] = vm.NewDynamicObject(ctx).MarkRhinoHost()
 	for name, value := range globals {
 		if err := vm.Set(name, value); err != nil {
 			return nil, err

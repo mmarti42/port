@@ -403,6 +403,7 @@ type (
 
 	ForInStatement struct {
 		For    file.Idx
+		Each   bool // Rhino for-each values, when the parser option is enabled.
 		Into   ForInto
 		Source Expression
 		Body   Statement
@@ -589,9 +590,10 @@ type (
 	}
 
 	ForDeclaration struct {
-		Idx     file.Idx
-		IsConst bool
-		Target  BindingTarget
+		Idx         file.Idx
+		IsConst     bool
+		Target      BindingTarget
+		Initializer Expression // only permitted for Rhino for-each
 	}
 
 	ForIntoExpression struct {

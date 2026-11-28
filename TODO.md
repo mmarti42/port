@@ -38,7 +38,7 @@ docker compose -f compose.yaml -f docs/examples/compose.offline.yaml --profile v
 
 Встроенный `eval` запрещён. Критерий приёмки — установка снимка и мотивированный DENY на запрос, попавший под такую политику, в том числе после обновления и восстановления кеша. Корпусы Rhino и SpiderMonkey сохраняют исходные результаты для сравнения движков. [Контракт](docs/users/policies.md#запрет-javascript-eval) · [Эксперимент с движками](oracle/experiments/spidermonkey/README.md)
 - [x] Сверены повторные чтения строковых полей и строк из контекста запроса. Для двух одинаковых текстов в независимых полях эталон различает общую Java-ссылку и два объекта. Go сохраняет явную диагностику при неоднозначности. [Контракт и результаты](testdata/greenplum/requestscripts/string-identities/README.md)
-- [ ] Для Rhino `for each` воспроизвести перечисление значений, унаследованных свойств и захват переменной цикла. Короткая форма обычной функции `function f(x) expression` уже поддержана. [Профиль синтаксиса](testdata/greenplum/requestscripts/legacy-loops.md)
+- [x] Для Rhino `for each` воспроизведены перечисление значений обычных JS-объектов, обход прототипа и захват переменной цикла. Обход Java-объекта возвращает явную диагностику при запросе. Членство в группе проверяется через `ctx.isInGroup(...)`. [Дополнительные контроли](testdata/greenplum/requestscripts/foreach-controls.md)
 - [x] Сверены обращения к отсутствующему JavaScript-имени в условиях ACCESS, маски и фильтра строк. Проверены 66 публичных ответов и 12 ресурсов исходного Apache ACL-теста. [Политики Greenplum](testdata/greenplum/embedded/absent-identifiers.json) · [Исходный тест ACL](testdata/apache/policyengine/test_aclprovider_mask_filter.json)
 
 ## Когда считать порт принятым

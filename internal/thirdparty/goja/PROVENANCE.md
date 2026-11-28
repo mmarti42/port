@@ -11,6 +11,14 @@ and return AST nodes. Source spans include all closing parentheses. The
 standard parser, Function constructor and Goja runtime grammar keep their
 ordinary defaults. No additional interpreter or runtime dependency is used.
 
+`WithRhinoForEach` marks value-enumeration in the Goja AST. Its compiler
+reuses loop control and assignment bytecode. The VM takes a fresh snapshot of
+enumerable own keys at each prototype and reads the value at assignment time.
+`EnableRhinoIteration` initializes the JS termination sentinel on the Ranger
+runtime. A standard Goja parser/runtime keeps its original grammar and globals.
+The implementation was written for this port from the pinned release's
+observable behavior. [Rhino provenance and differential tests](../../../testdata/greenplum/requestscripts/foreach-controls.md)
+
 The Go module manifest, production dependencies inside the module, and the
 upstream copyright notices in the Go sources are included. The distribution
 includes the MIT license and the Lucene and V8 notices for `ftoa`.

@@ -667,6 +667,10 @@ func (self *_parser) parseFor(idx file.Idx, initializer ast.ForLoopInitializer) 
 
 func (self *_parser) parseForOrForInStatement() ast.Statement {
 	idx := self.expect(token.FOR)
+	each := self.opts.rhinoForEach && self.token == token.IDENTIFIER && self.parsedLiteral == "each"
+	if each {
+		self.next()
+	}
 	self.expect(token.LEFT_PARENTHESIS)
 
 	var initializer ast.ForLoopInitializer
@@ -705,7 +709,7 @@ func (self *_parser) parseForOrForInStatement() ast.Statement {
 				}
 			}
 			if forIn || forOf {
-				if list[0].Initializer != nil {
+				if list[0].Initializer != nil && !each {
 					self.error(list[0].Initializer.Idx0(), "for-in loop variable declaration may not have an initializer")
 				}
 				if tok == token.VAR {
@@ -714,9 +718,10 @@ func (self *_parser) parseForOrForInStatement() ast.Statement {
 					}
 				} else {
 					into = &ast.ForDeclaration{
-						Idx:     idx,
-						IsConst: tok == token.CONST,
-						Target:  list[0].Target,
+						Idx:         idx,
+						IsConst:     tok == token.CONST,
+						Target:      list[0].Target,
+						Initializer: list[0].Initializer,
 					}
 				}
 			} else {
@@ -770,9 +775,17 @@ func (self *_parser) parseForOrForInStatement() ast.Statement {
 	}
 
 	if forIn {
-		return self.parseForIn(idx, into)
+		result := self.parseForIn(idx, into)
+		result.Each = each
+		if decl, ok := into.(*ast.ForDeclaration); each && ok && decl.IsConst {
+			self.error(idx, "Invalid Rhino for each const declaration")
+		}
+		return result
 	}
 	if forOf {
+		if each {
+			self.error(idx, "Invalid Rhino for each of loop")
+		}
 		return self.parseForOf(idx, into)
 	}
 

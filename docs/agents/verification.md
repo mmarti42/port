@@ -86,7 +86,7 @@ docker compose run --rm dev go test ./internal/refresher -run TestUserRetrieverS
 docker compose run --rm dev go test ./internal/requestprocessor -run 'TestCanonicalOracle|TestGeneratedJavaPatternCorpus' -count=1
 ```
 
-Первичный результат [DirectEvalOracle](../../oracle/condition/DirectEvalOracle.java) сохранён в [протоколе дерева 83e522a](../verification-83e522a.json). Актуальные runtime-корпусы перечислены ниже. При расширении direct `eval` сравнивать Rhino и Goja на вложенных вызовах, lexical state, типах Java/JavaScript и отказах, которые скрипт пытается перехватить через `try/catch`.
+Первичный результат DirectEvalOracle сохранён в протоколе дерева `83e522a`. Исторические корпуса используются для проверки исходного поведения Rhino. Для Go отдельно проверяется мотивированный отказ по встроенному `eval`, включая обращения внутри функций и `try/catch`. [Java-эталон](../../oracle/condition/DirectEvalOracle.java) · [Исторический протокол](../verification-83e522a.json) · [Профиль запрета](../../testdata/greenplum/embedded/eval-profile.json)
 
 Происхождение канонических классов описано в [корпусе RegEx](../../testdata/apache/requestprocessor/README.md). Новое совпадение нужно сначала получить в оригинальном Java, затем переклассифицировать конкретный вектор и обновить актуальный счётчик. Исторические протоколы сохраняют результаты своих деревьев.
 
@@ -219,6 +219,8 @@ docker compose --profile verification run --build --rm parity
 Для обращения к встроенному `eval` в применимой политике Go должен вернуть мотивированный DENY. Результаты Rhino сохраняются как независимая точка сравнения. Покрытие аудита проверяется отдельно. [Текущие границы](../users/policies.md#запрет-javascript-eval)
 
 ### Короткая форма функций Rhino и идентичность строк
+
+Для перечисления свойств запустите `docker compose run --rm dev go test -count=1 ./internal/policystore -run 'TestGreenplumLegacySyntax|TestGreenplumForEachControls'`. Сравниваются результаты по обычным JS-объектам, отдельные отказы по `eval` и диагностики при передаче Java-объекта из `ctx`. [Входы, эталон Rhino и происхождение версии](../../testdata/greenplum/requestscripts/foreach-controls.md)
 
 Команда `docker compose run --rm dev go test -count=1 ./internal/policystore -run 'TestJavaStringReferenceIdentity|TestGreenplumLegacySyntax'` проверяет оба набора. Общий parity запускает `StringsIdentityOracle` для трёх способов построения Java-запроса и настоящий HTTP для тех же 32 скриптов. `DirectEvalOracle.greenplumLegacySyntax` отдельно проверяет 57 политик с короткими функциями и циклами, включая два обращения к запрещённому в Go встроенному `eval`. [Сравнение Java-строк](../../testdata/greenplum/requestscripts/string-identities/README.md) · [Профиль синтаксиса](../../testdata/greenplum/requestscripts/legacy-loops.md)
 

@@ -13,7 +13,7 @@ import (
 // requests syntax classification only. Static binding validation at publication
 // uses a Checker shared by all fragments of one request expression.
 func (c *Checker) ParseStatic(name, source string) (*ast.Program, error) {
-	p, err := parser.ParseFile(nil, name, source, 0, parser.WithDisableSourceMaps, parser.WithRhinoExpressionClosures)
+	p, err := parser.ParseFile(nil, name, source, 0, parser.WithDisableSourceMaps, parser.WithRhinoExpressionClosures, parser.WithRhinoForEach)
 	if err != nil {
 		if p != nil && c.commonParseError(p, err) {
 			return nil, nil
@@ -45,8 +45,7 @@ func (c *Checker) ValidateStatic(name, source string, condition bool) error {
 	return c.Validate(p, condition)
 }
 
-// Rhino's for-each still has separate iterator semantics. Limit the syntax
-// fallback to a missing operand, a misplaced
+// Recognize the two Rhino-specific invalid loop forms, a missing operand, a misplaced
 // delimiter or an unterminated quoted string in otherwise parseable JS. The
 // candidate repair establishes the location and is discarded without execution.
 func (c *Checker) commonParseError(p *ast.Program, err error) bool {
@@ -54,9 +53,13 @@ func (c *Checker) commonParseError(p *ast.Program, err error) bool {
 	if !ok || len(list) == 0 {
 		return false
 	}
+	switch list[0].Message {
+	case "Invalid Rhino for each const declaration", "Invalid Rhino for each of loop":
+		return true
+	}
 	source := p.File.Source()
 	parses := func(candidate string) bool {
-		tree, err := parser.ParseFile(nil, "", candidate, 0, parser.WithDisableSourceMaps, parser.WithRhinoExpressionClosures)
+		tree, err := parser.ParseFile(nil, "", candidate, 0, parser.WithDisableSourceMaps, parser.WithRhinoExpressionClosures, parser.WithRhinoForEach)
 		if err != nil || c == nil {
 			return err == nil
 		}

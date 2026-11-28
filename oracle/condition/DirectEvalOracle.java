@@ -50,6 +50,11 @@ public class DirectEvalOracle {
     verify("legacy-loops.json");
   }
 
+  @Test
+  public void greenplumForEachControls() throws Exception {
+    verify("foreach-controls.json");
+  }
+
   private void verify(String filename) throws Exception {
     var json = new ObjectMapper();
     var cases = json.readTree(Path.of("/fixtures/requestscripts", filename).toFile());

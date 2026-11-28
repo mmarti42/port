@@ -110,9 +110,10 @@ func (vm *vm) resume(ctx *execCtx) {
 }
 
 type iterStackItem struct {
-	val  Value
-	f    iterNextFunc
-	iter *iteratorRecord
+	val   Value
+	rhino *rhinoEnumeration
+	f     iterNextFunc
+	iter  *iteratorRecord
 }
 
 type ref interface {
@@ -5043,8 +5044,101 @@ func (_enumerate) exec(vm *vm) {
 
 type enumNext int32
 
+// Rhino takes a snapshot of enumerable own names for one prototype at a time.
+// Lookup of the value is later, after the assignment target has been evaluated.
+type rhinoEnumeration struct {
+	object, iterator *Object
+	names            []Value
+	seen             map[unistring.String]bool
+	pos              int
+	key, customValue Value
+}
+
+type _enumerateRhinoValues struct{}
+
+var enumerateRhinoValues _enumerateRhinoValues
+
+func (_enumerateRhinoValues) exec(vm *vm) {
+	source := vm.stack[vm.sp-1]
+	state := &rhinoEnumeration{}
+	if source != _undefined && source != _null {
+		state.object = source.ToObject(vm.r)
+		vm.r.checkRhinoEnumeration(state.object)
+		const property = "__iterator__"
+		if state.object.self.hasPropertyStr(property) {
+			f, ok := AssertFunction(state.object.self.getStr(property, state.object))
+			if !ok {
+				panic(vm.r.NewTypeError("Invalid iterator value"))
+			}
+			value, err := f(state.object, valueFalse)
+			if err != nil {
+				panic(err)
+			}
+			state.iterator, ok = value.(*Object)
+			if !ok {
+				panic(vm.r.NewTypeError("__iterator__ returned a primitive value"))
+			}
+			vm.r.checkRhinoEnumeration(state.iterator)
+		} else {
+			state.names = state.object.self.stringKeys(false, nil)
+		}
+	}
+	vm.iterStack = append(vm.iterStack, iterStackItem{rhino: state})
+	vm.sp--
+	vm.pc++
+}
+
+func (s *rhinoEnumeration) next(r *Runtime) bool {
+	if s.iterator != nil {
+		fn, ok := AssertFunction(s.iterator.self.getStr("next", s.iterator))
+		if !ok {
+			return false
+		}
+		value, err := fn(s.iterator)
+		if err != nil {
+			if exc, ok := err.(*Exception); ok && exc.Value() == r.rhinoStopIteration {
+				return false
+			}
+			panic(err)
+		}
+		s.customValue = value
+		return true
+	}
+	for s.object != nil {
+		for s.pos < len(s.names) {
+			key := s.names[s.pos]
+			s.pos++
+			if !s.seen[key.string()] && s.object.hasOwnProperty(key) {
+				s.key = key
+				return true
+			}
+		}
+		s.object = s.object.self.proto()
+		if s.object != nil {
+			r.checkRhinoEnumeration(s.object)
+			if s.seen == nil {
+				s.seen = make(map[unistring.String]bool)
+			}
+			for _, key := range s.names {
+				s.seen[key.string()] = true
+			}
+			s.names = s.object.self.stringKeys(false, nil)
+			s.pos = 0
+		}
+	}
+	return false
+}
+
 func (jmp enumNext) exec(vm *vm) {
 	l := len(vm.iterStack) - 1
+	if r := vm.iterStack[l].rhino; r != nil {
+		if r.next(vm.r) {
+			vm.pc++
+		} else {
+			vm.pc += int(jmp)
+		}
+		return
+	}
 	item, n := vm.iterStack[l].f()
 	if n != nil {
 		vm.iterStack[l].val = item.name
@@ -5061,7 +5155,14 @@ var enumGet _enumGet
 
 func (_enumGet) exec(vm *vm) {
 	l := len(vm.iterStack) - 1
-	vm.push(vm.iterStack[l].val)
+	s := &vm.iterStack[l]
+	if s.rhino == nil {
+		vm.push(s.val)
+	} else if s.rhino.iterator != nil {
+		vm.push(s.rhino.customValue)
+	} else {
+		vm.push(nilSafe(s.rhino.object.get(s.rhino.key, s.rhino.object)))
+	}
 	vm.pc++
 }
 

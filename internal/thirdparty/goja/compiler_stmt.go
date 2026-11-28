@@ -404,7 +404,7 @@ func (c *compiler) compileForInto(into ast.ForInto, needResult bool) (enter *ent
 	return
 }
 
-func (c *compiler) compileLabeledForInOfStatement(into ast.ForInto, source ast.Expression, body ast.Statement, iter, needResult bool, label unistring.String) {
+func (c *compiler) compileLabeledForInOfStatement(into ast.ForInto, source ast.Expression, body ast.Statement, iter, each, needResult bool, label unistring.String) {
 	c.block = &block{
 		typ:        blockLoopEnum,
 		outer:      c.block,
@@ -451,6 +451,8 @@ func (c *compiler) compileLabeledForInOfStatement(into ast.ForInto, source ast.E
 	}
 	if iter {
 		c.emit(iterateP)
+	} else if each {
+		c.emit(enumerateRhinoValues)
 	} else {
 		c.emit(enumerate)
 	}
@@ -481,7 +483,33 @@ func (c *compiler) compileLabeledForInOfStatement(into ast.ForInto, source ast.E
 }
 
 func (c *compiler) compileLabeledForInStatement(v *ast.ForInStatement, needResult bool, label unistring.String) {
-	c.compileLabeledForInOfStatement(v.Into, v.Source, v.Body, false, needResult, label)
+	into := v.Into
+	if decl, ok := into.(*ast.ForDeclaration); v.Each && ok {
+		// Rhino initializes one lexical binding before evaluating the source,
+		// and every iteration (including its closures) uses that binding.
+		c.block = &block{typ: blockScope, outer: c.block, needResult: needResult}
+		c.newBlockScope()
+		enter := &enterBlock{}
+		c.emit(enter)
+		c.createLexicalBinding(decl.Target, false)
+		for _, b := range c.scope.bindings {
+			c.emit(loadUndef)
+			c.initDeclaredLexical(b)
+		}
+		if decl.Initializer != nil {
+			c.compileExpression(decl.Target).emitSetter(c.compileExpression(decl.Initializer), false)
+		}
+		into = &ast.ForIntoExpression{Expression: decl.Target}
+		c.compileLabeledForInOfStatement(into, v.Source, v.Body, false, true, needResult, label)
+		c.leaveScopeBlock(enter)
+		c.popScope()
+		return
+	}
+	if vr, ok := into.(*ast.ForIntoVar); v.Each && ok && vr.Binding.Initializer != nil {
+		c.compileExpression(vr.Binding.Target).emitSetter(c.compileExpression(vr.Binding.Initializer), false)
+		into = &ast.ForIntoVar{Binding: &ast.Binding{Target: vr.Binding.Target}}
+	}
+	c.compileLabeledForInOfStatement(into, v.Source, v.Body, false, v.Each, needResult, label)
 }
 
 func (c *compiler) compileForOfStatement(v *ast.ForOfStatement, needResult bool) {
@@ -489,7 +517,7 @@ func (c *compiler) compileForOfStatement(v *ast.ForOfStatement, needResult bool)
 }
 
 func (c *compiler) compileLabeledForOfStatement(v *ast.ForOfStatement, needResult bool, label unistring.String) {
-	c.compileLabeledForInOfStatement(v.Into, v.Source, v.Body, true, needResult, label)
+	c.compileLabeledForInOfStatement(v.Into, v.Source, v.Body, true, false, needResult, label)
 }
 
 func (c *compiler) compileWhileStatement(v *ast.WhileStatement, needResult bool) {

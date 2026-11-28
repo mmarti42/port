@@ -178,18 +178,21 @@ type RandSource func() float64
 type Now func() time.Time
 
 type Runtime struct {
-	global            global
-	globalObject      *Object
-	stringSingleton   *stringObject
-	rand              RandSource
-	now               Now
-	_collator         *collate.Collator
-	parserOptions     []parser.Option
-	evalGuard         func(source String, direct bool, checked *js_ast.Program) error
-	jsonStringCodec   func(String) (string, func(string) String)
-	evalResolver      func(source String, direct bool, site *js_ast.Program) (*js_ast.Program, func(Value) error, error)
-	bindingNames      map[unistring.String]bool
-	hostBindingValues weakMap
+	rhinoStopIteration   *Object
+	rhinoHostValues      weakMap
+	rhinoHostEnumeration func()
+	global               global
+	globalObject         *Object
+	stringSingleton      *stringObject
+	rand                 RandSource
+	now                  Now
+	_collator            *collate.Collator
+	parserOptions        []parser.Option
+	evalGuard            func(source String, direct bool, checked *js_ast.Program) error
+	jsonStringCodec      func(String) (string, func(string) String)
+	evalResolver         func(source String, direct bool, site *js_ast.Program) (*js_ast.Program, func(Value) error, error)
+	bindingNames         map[unistring.String]bool
+	hostBindingValues    weakMap
 
 	symbolRegistry map[unistring.String]*Symbol
 
@@ -206,6 +209,33 @@ type Runtime struct {
 
 	promiseRejectionTracker PromiseRejectionTracker
 	asyncContextTracker     AsyncContextTracker
+}
+
+// EnableRhinoIteration installs the JavaScript sentinel used by Rhino's legacy
+// iterator protocol. A standard runtime neither installs nor needs it.
+func (r *Runtime) EnableRhinoIteration(onHostEnumeration func()) {
+	r.rhinoHostEnumeration = onHostEnumeration
+	if r.rhinoStopIteration == nil {
+		r.rhinoStopIteration = r.newBaseObject(r.global.ObjectPrototype, "StopIteration").val
+		r.globalObject.DefineDataProperty("StopIteration", r.rhinoStopIteration, FLAG_TRUE, FLAG_TRUE, FLAG_FALSE)
+	}
+}
+
+// MarkRhinoHost prevents a host facade's JS implementation fields being
+// mistaken for Rhino's Java reflection surface during value enumeration.
+func (o *Object) MarkRhinoHost() *Object {
+	r := o.runtime
+	if r.rhinoHostValues == 0 {
+		r.rhinoHostValues = weakMap(r.genId())
+	}
+	r.rhinoHostValues.set(o, valueTrue)
+	return o
+}
+
+func (r *Runtime) checkRhinoEnumeration(o *Object) {
+	if r.rhinoHostEnumeration != nil && r.rhinoHostValues.get(o) != nil {
+		r.rhinoHostEnumeration()
+	}
 }
 
 type StackFrame struct {
