@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"time"
 )
 
 // StringOptions accepts the boolean and string option encodings used by Ranger.
@@ -113,6 +114,7 @@ type AccessResource struct {
 }
 type AccessRequest struct {
 	Resource                AccessResource `json:"resource"`
+	AccessTime              *AccessTime    `json:"accessTime,omitempty"`
 	AccessType              string         `json:"accessType"`
 	User                    string         `json:"user"`
 	UserGroups              []string       `json:"userGroups"`
@@ -120,6 +122,23 @@ type AccessRequest struct {
 	RequestData             string         `json:"requestData"`
 	ResourceMatchingScope   string         `json:"resourceMatchingScope"`
 	IsDescendantDenyIgnored *bool          `json:"isDescendantDenyIgnored"`
+}
+
+// AccessTime accepts Ranger's TestPolicyEngine Gson timestamp and RFC3339.
+type AccessTime struct{ time.Time }
+
+func (t *AccessTime) UnmarshalJSON(raw []byte) error {
+	var value string
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return err
+	}
+	for _, layout := range []string{time.RFC3339Nano, "20060102-15:04:05.000-0700"} {
+		if at, err := time.Parse(layout, value); err == nil {
+			t.Time = at
+			return nil
+		}
+	}
+	return fmt.Errorf("invalid Ranger accessTime %q", value)
 }
 
 func (r AccessRequest) IsAny() bool { return r.AccessType == "" || r.AccessType == "_any" }

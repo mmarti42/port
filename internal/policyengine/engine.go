@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/policyevaluator"
@@ -73,7 +74,14 @@ func (e *RangerPolicyEngine) Evaluate(request model.AccessRequest) (model.Access
 	if request.IsAny() {
 		anyAccess = &anyAccessState{accesses: e.schema.AccessTypes(), decisions: map[string]accessDecision{}}
 	}
+	at := time.Now()
+	if request.AccessTime != nil {
+		at = request.AccessTime.Time
+	}
 	for _, policy := range e.policies {
+		if !policy.IsApplicable(at) {
+			continue
+		}
 		if result.IsAllowed && policy.Priority < winningPriority {
 			result.IsAccessDetermined = true
 		}

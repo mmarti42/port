@@ -32,10 +32,25 @@ func TestOracleRequiresFieldsAndUniqueRows(t *testing.T) {
 	}
 }
 
-func TestPolicyIDMismatchIncludesScenarioAndValues(t *testing.T) {
+func TestRunRejectsMismatchedPolicyIDEvenWhenAccessMatches(t *testing.T) {
+	dir := t.TempDir()
+	fixture := filepath.Join(dir, "fixture.json")
+	oracle := filepath.Join(dir, "java.json")
+	data := `{
+	  "serviceDef":{"name":"greenplum","resources":[{"name":"database"}],"accessTypes":[{"name":"select"}]},
+	  "policies":[{"id":3,"resources":{"database":{"values":["db"]}},"denyPolicyItems":[{"users":["bob"],"accesses":[{"type":"select"}]}]}],
+	  "tests":[{"name":"denied request","request":{"user":"bob","accessType":"select","resource":{"elements":{"database":"db"}}},"result":{"isAllowed":false,"isAudited":true}}]
+	}`
+	if err := os.WriteFile(fixture, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	row := `[{"suite":"fixture.json","name":"denied request","determined":true,"allowed":false,"audited":true,"policyId":-1,"policyVersion":null}]`
+	if err := os.WriteFile(oracle, []byte(row), 0600); err != nil {
+		t.Fatal(err)
+	}
 	var output bytes.Buffer
-	diffs := checkField(&output, key{"fixture", "denied request"}, "policyId", int64(-1), int64(3))
-	if diffs != 1 || !strings.Contains(output.String(), "fixture / denied request: policyId: expected -1, got 3") {
-		t.Fatal(output.String())
+	err := run(oracle, []string{fixture}, &output)
+	if err == nil || !strings.Contains(output.String(), "fixture.json / denied request: policyId: expected -1, got 3") {
+		t.Fatalf("err=%v, output=%q", err, output.String())
 	}
 }

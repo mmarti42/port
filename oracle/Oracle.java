@@ -60,6 +60,10 @@ public final class Oracle {
             runSuite(ObservedPolicyEngineTest.class, method);
         }
         runSuite(ObservedPolicyEngineTest.class, "testGreenplumAccess");
+        for (String method : List.of("testValiditySchedulerInvalid", "testValiditySchedulerValid",
+                "testValiditySchedulerApplicable")) {
+            runSuite(TestPolicyEngine.class, method);
+        }
         decisions.sort(Comparator.comparing((Decision d) -> d.suite).thenComparing(d -> d.name));
         Path results = Path.of("/results");
         Files.createDirectories(results);

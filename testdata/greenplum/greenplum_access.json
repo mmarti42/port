@@ -27,6 +27,12 @@
       "id": 103, "version": 8, "name": "owners-read-private-tables", "isAuditEnabled": true,
       "resources": {"database": {"values": ["analytics"]}, "schema": {"values": ["private"]}, "table": {"values": ["*"]}},
       "policyItems": [{"users": ["{OWNER}"], "accesses": [{"type": "select", "isAllowed": true}]}]
+    },
+    {
+      "id": 104, "version": 3, "name": "maintenance-read-window", "isAuditEnabled": true,
+      "validitySchedules": [{"startTime":"2026/01/05 10:00:00","endTime":"2026/01/05 12:00:00","timeZone":"UTC"}],
+      "resources": {"database": {"values": ["analytics"]}, "schema": {"values": ["maintenance"]}, "table": {"values": ["orders"]}},
+      "policyItems": [{"users": ["alice"], "accesses": [{"type": "select", "isAllowed": true}]}]
     }
   ],
   "tests": [
@@ -37,6 +43,9 @@
     {"name": "Group reads reports across databases", "request": {"user": "bob", "userGroups": ["reporters"], "accessType": "select", "resource": {"elements": {"database": "archive", "schema": "reports", "table": "report_2026"}}}, "result": {"isAllowed": true, "isAudited": true}},
     {"name": "Group cannot write a report", "request": {"user": "bob", "userGroups": ["reporters"], "accessType": "insert", "resource": {"elements": {"database": "archive", "schema": "reports", "table": "report_2026"}}}, "result": {"isAllowed": false, "isAudited": true}},
     {"name": "Table owner can read", "request": {"user": "alice", "accessType": "select", "resource": {"ownerUser": "alice", "elements": {"database": "analytics", "schema": "private", "table": "orders"}}}, "result": {"isAllowed": true, "isAudited": true}},
-    {"name": "Another table owner cannot read", "request": {"user": "alice", "accessType": "select", "resource": {"ownerUser": "bob", "elements": {"database": "analytics", "schema": "private", "table": "orders"}}}, "result": {"isAllowed": false, "isAudited": true}}
+    {"name": "Another table owner cannot read", "request": {"user": "alice", "accessType": "select", "resource": {"ownerUser": "bob", "elements": {"database": "analytics", "schema": "private", "table": "orders"}}}, "result": {"isAllowed": false, "isAudited": true}},
+    {"name": "Read at start of maintenance window", "request": {"user": "alice", "accessType": "select", "accessTime":"20260105-10:00:00.000+0000", "resource": {"elements": {"database": "analytics", "schema": "maintenance", "table": "orders"}}}, "result": {"isAllowed": true, "isAudited": true}},
+    {"name": "Read at end of maintenance window", "request": {"user": "alice", "accessType": "select", "accessTime":"20260105-12:00:00.000+0000", "resource": {"elements": {"database": "analytics", "schema": "maintenance", "table": "orders"}}}, "result": {"isAllowed": true, "isAudited": true}},
+    {"name": "Read after maintenance window", "request": {"user": "alice", "accessType": "select", "accessTime":"20260105-12:00:01.000+0000", "resource": {"elements": {"database": "analytics", "schema": "maintenance", "table": "orders"}}}, "result": {"isAllowed": false, "isAudited": false}}
   ]
 }

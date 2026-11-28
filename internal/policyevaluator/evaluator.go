@@ -3,11 +3,14 @@ package policyevaluator
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/mmarti42/port/internal/model"
+	"github.com/mmarti42/port/internal/validityschedule"
 )
 
 type Decision int
@@ -28,19 +31,29 @@ type RangerDefaultPolicyEvaluator struct {
 	order                                           int
 	denyAllElse                                     bool
 	resources                                       []resourceSet
+	schedules                                       []*validityschedule.Evaluator
 	conditions                                      conditions
 	allows, denies, allowExceptions, denyExceptions items
 }
 
 func Compile(p model.Policy, schema *ServiceSchema) (*RangerDefaultPolicyEvaluator, error) {
-	if p.PolicyType != 0 || p.ZoneName != "" || len(p.ValiditySchedules) != 0 {
-		return nil, fmt.Errorf("only unzoned ACCESS policies without validity schedules are supported")
+	if p.PolicyType != 0 || p.ZoneName != "" {
+		return nil, fmt.Errorf("only unzoned ACCESS policies are supported")
 	}
 	e := &RangerDefaultPolicyEvaluator{
 		id: p.ID, version: copyVersion(p.Version), name: p.Name, Priority: p.PolicyPriority,
 		Audit:   p.IsAuditEnabled == nil || *p.IsAuditEnabled,
 		HasDeny: p.IsDenyAllElse || len(p.DenyPolicyItems) != 0, denyAllElse: p.IsDenyAllElse,
 		order: evaluationOrder(p, schema),
+	}
+	for _, raw := range p.ValiditySchedules {
+		// A downloaded policy may have expired since the admin validated it.
+		// Its omitted startTime remains an open lower bound at evaluation time.
+		schedule, failures := validityschedule.Compile(raw, time.Local, time.Time{})
+		if len(failures) > 0 {
+			return nil, fmt.Errorf("invalid validity schedule: %w", errors.Join(failures...))
+		}
+		e.schedules = append(e.schedules, schedule)
 	}
 	var err error
 	for _, fields := range append([]map[string]model.PolicyResource{p.Resources}, p.AdditionalResources...) {
@@ -74,6 +87,11 @@ func Compile(p model.Policy, schema *ServiceSchema) (*RangerDefaultPolicyEvaluat
 		}
 	}
 	return e, nil
+}
+
+// IsApplicable is checked before the engine resolves priority, access or audit.
+func (e *RangerDefaultPolicyEvaluator) IsApplicable(at time.Time) bool {
+	return len(e.schedules) == 0 || slices.ContainsFunc(e.schedules, func(s *validityschedule.Evaluator) bool { return s.Applicable(at) })
 }
 
 func copyVersion(v *int64) *int64 {

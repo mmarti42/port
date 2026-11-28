@@ -4,6 +4,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY internal/ internal/
 COPY cmd/ cmd/
+COPY testdata/ testdata/
 RUN go test ./... && CGO_ENABLED=0 go build -trimpath -o /parity ./cmd/parity
 
 FROM scratch AS native
