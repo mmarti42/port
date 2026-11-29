@@ -1,0 +1,50 @@
+[
+  {
+    "body": "return )",
+    "line": 1,
+    "en": "missing ; before statement",
+    "fr": "il manque ';' avant une instruction"
+  },
+  {
+    "body": "return ]",
+    "line": 1,
+    "en": "missing ; before statement",
+    "fr": "il manque ';' avant une instruction"
+  },
+  {
+    "body": "return ; )",
+    "line": 1,
+    "en": "syntax error",
+    "fr": "erreur de syntaxe"
+  },
+  {
+    "body": "return ; ]",
+    "line": 1,
+    "en": "syntax error",
+    "fr": "erreur de syntaxe"
+  },
+  {
+    "body": "return\n)",
+    "line": 2,
+    "en": "syntax error",
+    "fr": "erreur de syntaxe"
+  },
+  {
+    "body": "\n\nreturn )",
+    "line": 3,
+    "en": "missing ; before statement",
+    "fr": "il manque ';' avant une instruction"
+  },
+  {
+    "body": "/* note */return )",
+    "line": 1,
+    "en": "missing ; before statement",
+    "fr": "il manque ';' avant une instruction"
+  },
+  {
+    "body": "return 1 + ;",
+    "line": 1,
+    "en": "syntax error",
+    "fr": "erreur de syntaxe"
+  }
+]

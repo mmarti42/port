@@ -9,7 +9,7 @@ import (
 // including branches, calls and closures. The normal checker still validates
 // the entire script. This pass rules out host values and reflection on
 // function metadata outside the shared Rhino/Goja profile.
-func pureFunctionObjects(tree *ast.Program) map[ast.Expression]ClosedValue {
+func pureFunctionObjects(tree *ast.Program, sources StaticFunctionSources) map[ast.Expression]ClosedValue {
 	sites := map[ast.Expression]ClosedValue{}
 	allowed := map[*ast.Identifier]bool{}
 	pure := true
@@ -20,7 +20,7 @@ func pureFunctionObjects(tree *ast.Program) map[ast.Expression]ClosedValue {
 		switch n := node.(type) {
 		case *ast.CallExpression, *ast.NewExpression:
 			expr := node.(ast.Expression)
-			if slot, body := closedConstructor(expr); body != nil {
+			if slot, body := sources.checked(expr); body != nil {
 				// The two engines pass different implicit and explicit this
 				// values. Receiver-sensitive functions retain the direct profile.
 				Walk(body, func(inner ast.Node) {

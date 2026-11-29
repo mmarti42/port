@@ -1,0 +1,58 @@
+{
+  "unrelated-write/absent": {"decision":"ALLOW"},
+  "copied-before-write/absent": {"decision":"DENY"},
+  "close-paren/absent": {
+    "decision": "ALLOW"
+  },
+  "wrong-message-type/absent": {
+    "decision": "DENY"
+  },
+  "after-semicolon/absent": {
+    "decision": "ALLOW"
+  },
+  "after-semicolon-deny/absent": {
+    "decision": "DENY"
+  },
+  "binary-delimiter/absent": {
+    "decision": "ALLOW"
+  },
+  "nested-delimiter/absent": {
+    "decision": "ALLOW"
+  },
+  "repeat-last/absent": {
+    "decision": "ALLOW"
+  },
+  "repeat-not-first/absent": {
+    "decision": "DENY"
+  },
+  "three-repeat/absent": {
+    "decision": "ALLOW"
+  },
+  "strict-repeat/absent": {
+    "decision": "ALLOW"
+  },
+  "strict-comment/absent": {
+    "decision": "DENY"
+  },
+  "var-true/absent": {
+    "decision": "ALLOW"
+  },
+  "var-false/absent": {
+    "decision": "DENY"
+  },
+  "alias/absent": {
+    "decision": "ALLOW"
+  },
+  "concat-symbols/absent": {
+    "decision": "DENY"
+  },
+  "known-bad/absent": {
+    "decision": "ALLOW"
+  },
+  "known-name/absent": {
+    "decision": "ALLOW"
+  },
+  "known-text/absent": {
+    "decision": "ALLOW"
+  }
+}

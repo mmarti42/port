@@ -40,6 +40,11 @@ public class DirectEvalOracle {
   }
 
   @Test
+  public void greenplumUnresolvedFunctionSources() throws Exception {
+    verify("static-function-sources/unresolved.json");
+  }
+
+  @Test
   public void greenplumRuntimeEval() throws Exception {
     verify("runtime-eval.json");
   }

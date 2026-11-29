@@ -16,10 +16,11 @@ import (
 const closedConstructorBinding = "\x00RangerClosedConstructor"
 
 type compiledClosedFunction struct {
-	body        *goja.Program
-	factory     *goja.Program
-	syntaxError bool
-	resultUse   scriptcheck.ClosedResultUse
+	body            *goja.Program
+	factory         *goja.Program
+	syntaxError     bool
+	resultUse       scriptcheck.ClosedResultUse
+	sourceArguments []string
 }
 
 // Compile independently of the policy's bindings. Replace only the callee
@@ -42,10 +43,12 @@ func compileClosedFunctions(p *ast.Program, condition bool) ([]compiledClosedFun
 		var tree *ast.Program
 		var invalid bool
 		var use scriptcheck.ClosedResultUse
+		var sourceArguments []string
 		if expr, ok := node.(ast.Expression); ok {
 			if v, exists := values[expr]; exists {
 				slot, tree = v.Slot, v.Body
 				invalid = v.SyntaxError
+				sourceArguments = v.SourceArguments
 			}
 		}
 		if slot == nil {
@@ -67,14 +70,15 @@ func compileClosedFunctions(p *ast.Program, condition bool) ([]compiledClosedFun
 		if slot == nil || scopes.binding("Function", (*slot).Idx0()) != nil {
 			continue
 		}
-		compiled := compiledClosedFunction{syntaxError: invalid, resultUse: use}
+		compiled := compiledClosedFunction{syntaxError: invalid, resultUse: use, sourceArguments: sourceArguments}
 		if !invalid {
-			body, err := goja.CompileAST(tree, false)
+			factory, err := compileFunctionFacade(tree)
 			if err != nil {
 				return nil, err
 			}
-			compiled.body = body
-			compiled.factory, err = compileFunctionFacade(tree)
+			compiled.factory = factory
+			disambiguateFormals(tree)
+			compiled.body, err = goja.CompileAST(tree, false)
 			if err != nil {
 				return nil, err
 			}
@@ -89,6 +93,22 @@ func compileClosedFunctions(p *ast.Program, condition bool) ([]compiledClosedFun
 		}
 	}
 	return programs, nil
+}
+
+// Rhino binds the last instance of a repeated parameter, including for a
+// strict constructor body. The closed grammar cannot inspect arguments.
+// Preserve all slots and only rename the inaccessible earlier bindings.
+func disambiguateFormals(tree *ast.Program) {
+	fn := tree.Body[0].(*ast.ExpressionStatement).Expression.(*ast.FunctionLiteral)
+	seen := map[unistring.String]bool{}
+	for i := len(fn.ParameterList.List) - 1; i >= 0; i-- {
+		id := fn.ParameterList.List[i].Target.(*ast.Identifier)
+		if seen[id.Name] {
+			id.Name = unistring.NewFromString("\x00RangerShadowedParameter" + strconv.Itoa(i))
+		} else {
+			seen[id.Name] = true
+		}
+	}
 }
 
 // Compile an ordinary ECMAScript function with a lexical host callback.
@@ -134,7 +154,17 @@ func (state *scriptRuntime) bindClosedConstructor(intrinsic goja.Value) {
 			fail()
 		}
 		program := state.closedFunctions[i]
-		return vm.ToValue(func(goja.ConstructorCall) *goja.Object {
+		return vm.ToValue(func(constructor goja.ConstructorCall) *goja.Object {
+			if program.sourceArguments != nil {
+				if len(constructor.Arguments) != len(program.sourceArguments) {
+					fail()
+				}
+				for i, value := range constructor.Arguments {
+					if !goja.IsString(value) || !value.StrictEquals(vm.ToValue(program.sourceArguments[i])) {
+						fail()
+					}
+				}
+			}
 			if program.syntaxError {
 				exception, err := vm.New(syntaxError)
 				if err != nil {

@@ -16,6 +16,9 @@ func TestPolicyEvalBan(t *testing.T) {
 		"eval('true')", "(0, eval)('true')", "var alias=eval; alias('true')", "eval(1)", "eval()",
 		"Function(\"return eval('true')\")()", "true || (new Function(\"return eval('true')\"))()",
 		"var f=Function(\"return eval('true')\");true",
+		"var s=\"return eval('true')\";true || Function(s)()",
+		"var prefix='return ';const s=prefix+\"eval('true')\";Function(s)()",
+		"var a='return ev',b=\"al('true')\";Function(a+b)()",
 		"function make(){return new Function(\"return eval('true')\")};true",
 		"function unused(){ return eval?.('true') }; true", "if(false) globalThis.eval('1');true",
 		"function unused(){const g=globalThis; return g.eval};true",
@@ -42,6 +45,7 @@ func TestPolicyEvalBan(t *testing.T) {
 	for _, source := range []string{
 		"/* eval() */ true", "'eval' === 'eval'", "function evaluate(){return true};evaluate()",
 		"Function(\"return 'eval'\")()==='eval'",
+		"var s=\"return 'eval'\";Function(s)()==='eval'",
 		"function f(Function){return Function(\"return eval('true')\")()}; f(function(s){return function(){return true}})",
 		"var object={eval:function(){return true}};object.eval()", "({eval:true})['eval']",
 		"(function(eval){ return eval() })(function(){return true})",
@@ -149,7 +153,7 @@ func TestEvalInMalformedPolicy(t *testing.T) {
 func TestPolicyScriptDeadlineAndFunctionGuard(t *testing.T) {
 	for _, tc := range []struct{ source, err string }{
 		{"while (true) {}", "policy script exceeded execution time"},
-		{"var body='return 1';try { Function(body)() } catch(e) { ctx.setResult(true) }", "dynamically compiled policy code is unsupported"},
+		{"var body=String(ctx.getRequestContextAttribute('code'));try { Function(body)() } catch(e) { ctx.setResult(true) }", "dynamically compiled policy code is unsupported"},
 	} {
 		p, err := compileScript("guard", tc.source)
 		if err != nil {

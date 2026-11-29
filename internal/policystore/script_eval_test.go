@@ -25,6 +25,9 @@ func TestGreenplumFunctionLiterals(t *testing.T)    { checkEvalPolicies(t, "func
 func TestGreenplumFunctionValueFrontier(t *testing.T) {
 	checkEvalPolicies(t, "closed-function-values/outside-profile.json")
 }
+func TestGreenplumUnresolvedFunctionSources(t *testing.T) {
+	checkEvalPolicies(t, "static-function-sources/unresolved.json")
+}
 func TestGreenplumRuntimeEval(t *testing.T)           { checkEvalPolicies(t, "runtime-eval.json") }
 func TestGreenplumEvalArguments(t *testing.T)         { checkEvalPolicies(t, "eval-arguments.json") }
 func TestGreenplumStaticConditionSyntax(t *testing.T) { checkEvalPolicies(t, "static-syntax.json") }
@@ -47,8 +50,11 @@ type evalFixtureProfile struct {
 }
 
 var evalFixtureProfiles = map[string]evalFixtureProfile{
+	"static-function-sources/unresolved.json": {
+		"c6ab99def5983c50987d5c1463fe1418db897eca4b53660169328ce201cbd283", false, nil,
+	},
 	"closed-function-values/outside-profile.json": {
-		"964f4f9e51e8367fc06c02cdb6d2521e1336cc669118ab7be69d44a4f3fa01d2", false, nil,
+		"f800edd355ebeffad7ee425b4a80be2f024117bddaa790233e43403e05f1b211", false, nil,
 	},
 	"local-string-counts.json":     {"567ccc73a5372d6e41728ecae1f17747629638be290ea9856ca342edf8bd83b5", false, nil},
 	"string-role-enumeration.json": {"9877e12141b633be585688a5d9ba2510484dd9eb6a36409078f480afc1488c15", false, nil},

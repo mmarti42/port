@@ -24,18 +24,8 @@ func closedConstructor(expr ast.Expression) (*ast.Expression, *ast.Program) {
 }
 
 func closedConstructorWithReturn(expr ast.Expression, validReturn func(ast.Expression, map[string]bool) bool) (*ast.Expression, *ast.Program) {
-	var callee *ast.Expression
-	var args []ast.Expression
-	switch ctor := expr.(type) {
-	case *ast.CallExpression:
-		callee, args = &ctor.Callee, ctor.ArgumentList
-	case *ast.NewExpression:
-		callee, args = &ctor.Callee, ctor.ArgumentList
-	default:
-		return nil, nil
-	}
-	id, ok := (*callee).(*ast.Identifier)
-	if !ok || id.Name != "Function" {
+	callee, args := functionTarget(expr)
+	if callee == nil {
 		return nil, nil
 	}
 	tree := LiteralFunctionBody(args)
@@ -68,29 +58,10 @@ func closedConstructorWithReturn(expr ast.Expression, validReturn func(ast.Expre
 // LiteralFunctionBody parses the independently delimited source for scope
 // analysis. Parsing alone never admits the body for execution.
 func LiteralFunctionBody(args []ast.Expression) *ast.Program {
-	params := make(map[string]bool)
-	var names []string
-	var body string
-	for i, arg := range args {
-		literal, ok := arg.(*ast.StringLiteral)
-		if !ok {
-			return nil
-		}
-		s := literal.Value.String()
-		if unistring.NewFromString(s) != literal.Value {
-			return nil
-		}
-		if i == len(args)-1 {
-			body = s
-			break
-		}
-		if !simpleParameter.MatchString(s) || params[s] || s == "arguments" || s == "eval" || s == "Function" || s == "undefined" {
-			return nil
-		}
-		params[s] = true
-		names = append(names, s)
+	head, body, ok := literalFunctionParts(args)
+	if !ok {
+		return nil
 	}
-	head := "(function(" + strings.Join(names, ",") + "){"
 	source := head + "\n" + body + "\n})"
 	tree, err := parser.ParseFile(nil, "literal Function", source, 0, parser.WithDisableSourceMaps)
 	if err != nil || len(tree.Body) != 1 {
@@ -105,6 +76,31 @@ func LiteralFunctionBody(args []ast.Expression) *ast.Program {
 		return nil
 	}
 	return tree
+}
+
+func literalFunctionParts(args []ast.Expression) (string, string, bool) {
+	var names []string
+	var body string
+	for i, arg := range args {
+		literal, ok := arg.(*ast.StringLiteral)
+		if !ok {
+			return "", "", false
+		}
+		s := literal.Value.String()
+		if unistring.NewFromString(s) != literal.Value {
+			return "", "", false
+		}
+		if i == len(args)-1 {
+			body = s
+			break
+		}
+		if !simpleParameter.MatchString(s) || s == "arguments" || s == "eval" || s == "Function" || s == "undefined" {
+			return "", "", false
+		}
+		names = append(names, s)
+	}
+	head := "(function(" + strings.Join(names, ",") + "){"
+	return head, body, true
 }
 
 // This is a capability check on Goja's AST. Goja executes the accepted code.

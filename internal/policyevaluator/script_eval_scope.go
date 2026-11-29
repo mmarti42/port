@@ -28,6 +28,7 @@ func referencesEval(p *ast.Program) bool {
 		return false
 	}
 	a, nodes := evalScopes(p)
+	sources := scriptcheck.ProveFunctionSources(p)
 	for _, node := range nodes {
 		if !a.ignored[node] && a.isEvalReference(node) {
 			return true
@@ -41,6 +42,9 @@ func referencesEval(p *ast.Program) bool {
 			target, args = n.Callee, n.ArgumentList
 		}
 		if id, ok := target.(*ast.Identifier); ok && id.Name == "Function" && a.binding("Function", id.Idx) == nil {
+			if expr, ok := node.(ast.Expression); ok && sources[expr] != nil {
+				args = sources[expr]
+			}
 			if body := scriptcheck.LiteralFunctionBody(args); body != nil && referencesEval(body) {
 				return true
 			}

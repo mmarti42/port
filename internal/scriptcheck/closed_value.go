@@ -1,20 +1,19 @@
 package scriptcheck
 
 import (
-	"regexp"
 	"strings"
 
 	"github.com/dop251/goja/ast"
-	"github.com/dop251/goja/parser"
 	"github.com/dop251/goja/token"
 )
 
 // ClosedValue describes a verified constructor used as a first-class function.
 type ClosedValue struct {
-	Slot           *ast.Expression
-	Body           *ast.Program
-	SyntaxError    bool
-	OrdinaryObject bool
+	Slot            *ast.Expression
+	Body            *ast.Program
+	SyntaxError     bool
+	OrdinaryObject  bool
+	SourceArguments []string
 }
 
 // A stored function can be observed through calls, strict identity and length.
@@ -24,10 +23,24 @@ func ClosedValueSites(p *ast.Program) map[ast.Expression]ClosedValue {
 	if !strings.Contains(p.File.Source(), "Function") && !strings.Contains(p.File.Source(), "\\u") {
 		return nil
 	}
-	if sites := pureFunctionObjects(p); len(sites) != 0 {
+	sources := ProveFunctionSources(p)
+	sites := checkedValueSites(p, sources)
+	for expr, args := range sources {
+		if site, ok := sites[expr]; ok {
+			for _, arg := range args {
+				site.SourceArguments = append(site.SourceArguments, arg.(*ast.StringLiteral).Value.String())
+			}
+			sites[expr] = site
+		}
+	}
+	return sites
+}
+
+func checkedValueSites(p *ast.Program, sources StaticFunctionSources) map[ast.Expression]ClosedValue {
+	if sites := pureFunctionObjects(p, sources); len(sites) != 0 {
 		return sites
 	}
-	s := closedValueScope{names: map[string]closedUse{}, sites: map[ast.Expression]ClosedValue{}}
+	s := closedValueScope{names: map[string]closedUse{}, sites: map[ast.Expression]ClosedValue{}, sources: sources}
 	for _, stmt := range p.Body {
 		switch n := stmt.(type) {
 		case *ast.EmptyStatement:
@@ -63,53 +76,26 @@ func ClosedValueSites(p *ast.Program) map[ast.Expression]ClosedValue {
 	return s.sites
 }
 
-var invalidReturnOperand = regexp.MustCompile(`^[ \t]*return[ \t]*[)\]][ \t]*;?[ \t]*$`)
-
-// Both engines reject a closing delimiter in return's operand position. Only
-// the standard error name may be observed; their diagnostic text differs.
 func (s *closedValueScope) caughtSyntax(n *ast.TryStatement) bool {
-	if n.Catch == nil || n.Finally != nil || len(n.Catch.Body.List) != 1 || len(n.Body.List) == 0 {
+	if n.Catch == nil || n.Finally != nil || len(n.Body.List) == 0 {
 		return false
 	}
 	id, ok := n.Catch.Parameter.(*ast.Identifier)
-	if !ok {
-		return false
-	}
-	catch, ok := n.Catch.Body.List[0].(*ast.ExpressionStatement)
-	if !ok {
-		return false
-	}
-	cmp, ok := catch.Expression.(*ast.BinaryExpression)
-	if !ok || cmp.Operator != token.STRICT_EQUAL && cmp.Operator != token.STRICT_NOT_EQUAL {
-		return false
-	}
-	if !errorNameComparison(cmp.Left, cmp.Right, id) && !errorNameComparison(cmp.Right, cmp.Left, id) {
+	if !ok || !portableSyntaxCatch(n.Catch.Body, id) {
 		return false
 	}
 	first, ok := n.Body.List[0].(*ast.ExpressionStatement)
 	if !ok {
 		return false
 	}
-	var slot *ast.Expression
-	var args []ast.Expression
-	switch ctor := first.Expression.(type) {
-	case *ast.CallExpression:
-		slot, args = &ctor.Callee, ctor.ArgumentList
-	case *ast.NewExpression:
-		slot, args = &ctor.Callee, ctor.ArgumentList
-	default:
+	slot, args := functionTarget(first.Expression)
+	if slot == nil {
 		return false
 	}
-	name, ok := (*slot).(*ast.Identifier)
-	if !ok || name.Name != "Function" || len(args) != 1 {
-		return false
+	if normalized := s.sources[first.Expression]; normalized != nil {
+		args = normalized
 	}
-	body, ok := args[0].(*ast.StringLiteral)
-	if !ok || !invalidReturnOperand.MatchString(body.Value.String()) {
-		return false
-	}
-	_, err := parser.ParseFile(nil, "literal Function", "(function(){\n"+body.Value.String()+"\n})", 0, parser.WithDisableSourceMaps)
-	if err == nil {
+	if !knownFunctionSyntaxError(args) {
 		return false
 	}
 	for _, stmt := range n.Body.List[1:] {
@@ -122,16 +108,6 @@ func (s *closedValueScope) caughtSyntax(n *ast.TryStatement) bool {
 	return true
 }
 
-func errorNameComparison(left, right ast.Expression, caught *ast.Identifier) bool {
-	member, ok := left.(*ast.DotExpression)
-	if !ok || member.Identifier.Name != "name" {
-		return false
-	}
-	object, ok := member.Left.(*ast.Identifier)
-	_, literal := right.(*ast.StringLiteral)
-	return ok && object.Name == caught.Name && literal
-}
-
 type closedUse uint8
 
 const (
@@ -142,8 +118,9 @@ const (
 )
 
 type closedValueScope struct {
-	names map[string]closedUse
-	sites map[ast.Expression]ClosedValue
+	names   map[string]closedUse
+	sites   map[ast.Expression]ClosedValue
+	sources StaticFunctionSources
 }
 
 func (s *closedValueScope) define(id *ast.Identifier, k closedUse) bool {
@@ -166,7 +143,7 @@ func (s *closedValueScope) declarations(list []*ast.Binding) bool {
 }
 
 func (s *closedValueScope) use(expr ast.Expression) closedUse {
-	if slot, body := closedConstructor(expr); body != nil {
+	if slot, body := s.sources.checked(expr); body != nil {
 		s.sites[expr] = ClosedValue{Slot: slot, Body: body}
 		return closedCallableUse
 	}

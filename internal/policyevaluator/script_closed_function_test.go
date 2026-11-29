@@ -39,9 +39,26 @@ func TestClosedFunctionUsesActualCallee(t *testing.T) {
 	}
 }
 
+func TestClosedFunctionChecksProvenSourceValue(t *testing.T) {
+	p, err := compileScript("policy", "var body='return true';Function(body)()")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.closedFunctions) != 1 || len(p.closedFunctions[0].sourceArguments) != 1 {
+		t.Fatal("missing source certificate")
+	}
+	p.closedFunctions[0].sourceArguments[0] = "return false"
+	if _, _, err = runProgram(p, model.AccessRequest{}, false); err == nil || !strings.Contains(err.Error(), "unsupported closed Function invocation") {
+		t.Fatalf("mismatching source executed: %v", err)
+	}
+}
+
 func TestClosedFunctionBoundaries(t *testing.T) {
 	for _, source := range []string{
-		"var body='return true';Function(body)()",
+		"var body='return true';body='return false';Function(body)()",
+		"var body=String(ctx.getRequestContextAttribute('source'));Function(body)()",
+		"function make(source){return Function(source)()};make('return true')",
+		"var body='return true';function f(body){return Function(body)()};f('return false')",
 		"var f=Function('return true');f.caller",
 		"var f=Function('return true');Object.getPrototypeOf(f)",
 		"var f=Function('return true');f.bind(null)",
@@ -49,8 +66,10 @@ func TestClosedFunctionBoundaries(t *testing.T) {
 		"var f=Function('return typeof this');f.call(null)",
 		"var f=Function('return true');var o={ctx};o.ctx.getUser()",
 		"try {Function('return )');false} catch(e){e.message==='some text'}",
-		"try {Function('return ; )');false} catch(e){e.name==='SyntaxError'}",
-		"Function('a','a','return true')(1,2)",
+		"try {Function('if(true){');false} catch(e){e.name==='SyntaxError'}",
+		"try {Function('return )');false} catch(e){var other=e;typeof other.message==='string'}",
+		"try {Function('return )');false} catch(undefined){undefined.message==='text'}",
+		"Function('a,b','return true')(1,2)",
 		"Function('return this')()",
 		"Function('return ctx')()",
 		"Function('return Math')()",
