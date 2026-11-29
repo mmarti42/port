@@ -1,0 +1,9 @@
+{
+  "intmax/reader":{"permissions.select.access.policy.id":2147483647,"permissions.select.access.policy.version":2147483648},
+  "intnext/reader":{"permissions.select.access.policy.id":2147483648,"permissions.select.access.policy.version":2147483647},
+  "wide/reader":{"permissions.select.access.policy.id":9007199254740992,"permissions.select.access.policy.version":9007199254740993},
+  "widenext/reader":{"permissions.select.access.policy.id":9007199254740993,"permissions.select.access.policy.version":9007199254740992},
+  "wide/mixed":{"decision":"DENY","permissions.select.access.policy.id":9007199254740992,"permissions.insert.access.policy.id":-1},
+  "longprev/reader":{"permissions.select.access.policy.id":9223372036854775806,"permissions.select.access.policy.version":9223372036854775807},
+  "longmax/acl":{"users.reader.select.access.policy.id":9223372036854775807,"users.reader.select.access.policy.version":9223372036854775806}
+}

@@ -119,7 +119,7 @@ public final class GreenplumInteractionCorpus {
         JsonElement actual = responses.get(c.getKey());
         for (String key : field.getKey().split("\\."))
           actual = actual != null && actual.isJsonObject() ? actual.getAsJsonObject().get(key) : null;
-        if (!field.getValue().equals(actual))
+        if (!ExactJson.equal(field.getValue(), actual))
           throw new AssertionError(c.getKey() + " " + field.getKey() + ": " + actual + " expected " + field.getValue());
       }
     }
@@ -153,7 +153,7 @@ public final class GreenplumInteractionCorpus {
       if (rows.size() != fresh.size()) throw new AssertionError("Case count changed");
       for (int i = 0; i < rows.size(); i++)
         fresh.get(i).getAsJsonObject().add("expected", rows.get(i).getAsJsonObject().get("expected"));
-      if (!inputs.equals(reference) || !policies.equals(read(suite.resolve("policies.json"))))
+      if (!ExactJson.equal(inputs, reference) || !ExactJson.equal(policies, read(suite.resolve("policies.json"))))
         throw new AssertionError("Generated inputs differ from the frozen corpus");
     }
     Files.writeString(fixture, JSON.toJson(inputs));

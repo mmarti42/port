@@ -1,0 +1,8 @@
+[
+  {"database":"intmax","id":2147483647,"version":2147483648},
+  {"database":"intnext","id":2147483648,"version":2147483647},
+  {"database":"wide","id":9007199254740992,"version":9007199254740993},
+  {"database":"widenext","id":9007199254740993,"version":9007199254740992},
+  {"database":"longprev","id":9223372036854775806,"version":9223372036854775807},
+  {"database":"longmax","id":9223372036854775807,"version":9223372036854775806}
+]

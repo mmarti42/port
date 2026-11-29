@@ -174,7 +174,7 @@ public final class EmbeddedHttpOracle {
         }
         for (String field :
             List.of("status", "contentType", "metrics", "json", "decision", "requestIdUnits")) {
-          if (expected.has(field) && !expected.get(field).equals(row.get(field))) {
+          if (expected.has(field) && !ExactJson.equal(expected.get(field), row.get(field))) {
             throw new AssertionError(
                 test.get("name")
                     + " "

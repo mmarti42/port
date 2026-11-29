@@ -33,6 +33,40 @@ func checkEmbeddedHTTP(t *testing.T, root, suite string, want int) {
 	compareEmbeddedHTTP(t, root, suite, want, os.Getenv("GP6_STRICT_ACCEPTANCE") != "1")
 }
 
+func embeddedResponseTree(t *testing.T, raw []byte) any {
+	t.Helper()
+	safe, err := jtext.ShieldJSON(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !json.Valid(safe) {
+		t.Fatalf("invalid JSON response: %s", raw)
+	}
+	// Policy IDs and versions are Java longs. Decoding through float64
+	// would make two adjacent integers above 2^53 compare equal.
+	decoder := json.NewDecoder(bytes.NewReader(safe))
+	decoder.UseNumber()
+	var value any
+	if err := decoder.Decode(&value); err != nil {
+		t.Fatal(err)
+	}
+	return value
+}
+
+func TestEmbeddedResponseLongPolicyNumbers(t *testing.T) {
+	for _, pair := range [][2]string{
+		{"9007199254740992", "9007199254740993"},
+		{"9223372036854775806", "9223372036854775807"},
+	} {
+		first := embeddedResponseTree(t, []byte(`{"id":`+pair[0]+`,"version":`+pair[1]+`}`))
+		reordered := embeddedResponseTree(t, []byte(`{"version":`+pair[1]+`,"id":`+pair[0]+`}`))
+		other := embeddedResponseTree(t, []byte(`{"id":`+pair[1]+`,"version":`+pair[0]+`}`))
+		if !reflect.DeepEqual(first, reordered) || reflect.DeepEqual(first, other) {
+			t.Fatalf("incorrect comparison of policy numbers %v", pair)
+		}
+	}
+}
+
 func compareEmbeddedHTTP(t *testing.T, root, suite string, want int, allowGoOverrides bool) {
 	t.Helper()
 	read := func(file string) []byte {
@@ -56,19 +90,6 @@ func compareEmbeddedHTTP(t *testing.T, root, suite string, want int, allowGoOver
 			}
 		}
 		return data
-	}
-	// Compare the complete response while retaining distinct Java ACL map keys.
-	tree := func(raw []byte) any {
-		t.Helper()
-		safe, err := jtext.ShieldJSON(raw)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var value any
-		if err := json.Unmarshal(safe, &value); err != nil {
-			t.Fatal(err)
-		}
-		return value
 	}
 	type response struct {
 		Status      int
@@ -117,7 +138,7 @@ func compareEmbeddedHTTP(t *testing.T, root, suite string, want int, allowGoOver
 				overrides++
 				expected = *c.ExpectedGo
 			}
-			if res.Code != expected.Status || res.Header().Get("Content-Type") != expected.ContentType || !reflect.DeepEqual(tree(res.Body.Bytes()), tree(expected.JSON)) {
+			if res.Code != expected.Status || res.Header().Get("Content-Type") != expected.ContentType || !reflect.DeepEqual(embeddedResponseTree(t, res.Body.Bytes()), embeddedResponseTree(t, expected.JSON)) {
 				mismatches++
 				t.Errorf("%s/%s: HTTP %d %s %s, expected HTTP %d %s %s", phase, c.Name, res.Code, res.Header().Get("Content-Type"), res.Body.Bytes(), expected.Status, expected.ContentType, expected.JSON)
 			}

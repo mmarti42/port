@@ -14,3 +14,7 @@ docker compose --profile verification run --rm --build parity
 ```
 
 [Генератор запросов](../../../oracle/pdp/wire/GreenplumResourceSets.java) · [Тест Go](../../../internal/pdprest/acceptance_interactions_test.go)
+
+## Точность ID и версии политики
+
+Отдельные 30 запросов проверяют шесть соседних значений на границах 32-битного целого, точности `double` и 64-битного целого Java. В одном пакетном ответе Ranger возвращает ID `9007199254740992` и `9007199254740993` для двух баз. ID и версия меняются местами в соседней политике. Набор покрывает разрешение и отказ, запрос двух прав, два ресурса в пакете и ACL. Go проверяет целые числа с исходной точностью в обеих фазах. [Входные пары](long-policy-numbers/numbers.json) · [Эталон HTTP](long-policy-numbers/http.json.gz) · [Контрольные значения](long-policy-numbers/witnesses.json)

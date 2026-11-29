@@ -38,11 +38,43 @@ public final class GreenplumResourceSets {
     }
   }
 
+  private static void longPolicyNumbers(String mode, Path suite, Path run, JsonObject snapshot) throws Exception {
+    JsonArray pairs = JsonParser.parseString(Files.readString(suite.resolve("numbers.json"))).getAsJsonArray();
+    JsonArray cases = new JsonArray(), policies = new JsonArray();
+    JsonObject context = obj("serviceName", snapshot.get("serviceName"), "accessTime", 1738368000000L);
+    JsonObject grant = obj("users", List.of("reader"), "accesses", List.of(obj("type", "select", "isAllowed", true)));
+    for (int i = 0; i < pairs.size(); i++) {
+      JsonObject pair = pairs.get(i).getAsJsonObject();
+      String db = pair.get("database").getAsString();
+      String next = pairs.get((i + 1) % pairs.size()).getAsJsonObject().get("database").getAsString();
+      policies.add(obj("id", pair.get("id").getAsLong(), "version", pair.get("version").getAsLong(),
+          "name", db, "resources", obj("database", obj("values", List.of(db))), "isEnabled", true,
+          "isAuditEnabled", true, "policyItems", List.of(grant)));
+      JsonObject resource = obj("name", "database:" + db);
+      JsonObject access = obj("resource", resource, "permissions", List.of("select"));
+      JsonObject reader = obj("name", "reader");
+      for (String user : List.of("reader", "visitor"))
+        request(cases, "authorize", db + "/" + user, obj("user", obj("name", user), "context", context, "access", access));
+      request(cases, "authorize", db + "/mixed", obj("user", reader, "context", context,
+          "access", obj("resource", resource, "permissions", List.of("select", "insert"))));
+      request(cases, "authorizeMulti", db + "/batch", obj("user", reader, "context", context, "accesses",
+          List.of(access, obj("resource", obj("name", "database:" + next), "permissions", List.of("select")))));
+      request(cases, "permissions", db + "/acl", obj("context", context, "resource", resource));
+    }
+    snapshot.add("policies", policies);
+    GreenplumInteractionCorpus.compareOrRecord(mode, suite, run, snapshot, obj("snapshot", "policies.json", "cases", cases));
+  }
+
   public static void main(String[] args) throws Exception {
-    if (args.length != 3 || !List.of("record", "verify").contains(args[0]))
-      throw new IllegalArgumentException("record|verify <greenplum-fixtures> <output-directory>");
+    boolean longNumbers = args.length == 4 && args[3].equals("long-policy-numbers");
+    if ((args.length != 3 && !longNumbers) || !List.of("record", "verify").contains(args[0]))
+      throw new IllegalArgumentException("record|verify <greenplum-fixtures> <output-directory> [long-policy-numbers]");
     Path root = Path.of(args[1]), suite = root.resolve("resource-sets");
     JsonObject snapshot = JsonParser.parseString(Files.readString(root.resolve("object-rights-http/policies.json"))).getAsJsonObject();
+    if (longNumbers) {
+      longPolicyNumbers(args[0], suite.resolve(args[3]), Files.createDirectories(Path.of(args[2]).resolve(args[3])), snapshot);
+      return;
+    }
     JsonObject axes = JsonParser.parseString(Files.readString(suite.resolve("axes.json"))).getAsJsonObject();
     JsonObject schemas = axes.getAsJsonObject("schema"), tables = axes.getAsJsonObject("table");
     for (JsonElement element : snapshot.getAsJsonObject("serviceDef").getAsJsonArray("resources")) {

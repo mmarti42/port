@@ -56,7 +56,8 @@ COPY pdp/sources.sha256 pdp/
 RUN cd pdp/src && sha256sum -c ../sources.sha256 && mkdir ../classes \
     && javac -encoding UTF-8 -proc:none -cp '/oracle/pdp/lib/*:/oracle/classes:/oracle/lib/*:/oracle/jupiter.jar' -d ../classes *.java
 COPY pdp/ServletOracle.java pdp/wire/*.java pdp/probes/
-RUN javac -encoding UTF-8 -proc:none -cp 'pdp/classes:pdp/lib/*:classes:lib/*:jupiter.jar' -d pdp/classes pdp/probes/*.java
+RUN javac -encoding UTF-8 -proc:none -cp 'pdp/classes:pdp/lib/*:classes:lib/*:jupiter.jar' -d pdp/classes pdp/probes/*.java \
+    && java -cp 'pdp/classes:pdp/lib/*:classes:lib/*:jupiter.jar' org.junit.runner.JUnitCore ExactJsonTest
 COPY --chmod=0755 pdp/verify-pdp /usr/local/bin/verify-pdp
 COPY stock-model/ /oracle/stock-model/
 RUN cd /oracle/stock-model && sha256sum -c sources.sha256 && mkdir -p classes \
