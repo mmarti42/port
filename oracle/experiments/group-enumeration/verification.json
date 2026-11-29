@@ -1,0 +1,372 @@
+{
+  "boundary": "No Java bridge or reflection is exposed. Only getUserGroups receives lazy value-enumeration capability. Java members support tested truthiness/reference/typeof behavior. Unsupported inspection, invocation, coercion and other host values remain diagnostics and fail strict acceptance.",
+  "date": "2026-11-29",
+  "inputsSHA256": {
+    "testdata/greenplum/requestscripts/direct-eval.json": "02d10c3860c78c1db09c338d68a86d44bff565a2ad51d80edfad93745243fe1d",
+    "testdata/greenplum/requestscripts/eval-arguments.json": "1df86a827852f414471677c2305dfad4171e1f97afcd2e39b4f8c8bba5ab0f84",
+    "testdata/greenplum/requestscripts/eval-declarations.json": "fcfedf4d652b9d903f36f165666a4e721ce0c8a0265d6771591d755a55741dcc",
+    "testdata/greenplum/requestscripts/foreach-controls.json": "1f8662aa7b39a777c2f9e3de2cb4fbb5e51ff4241599ec332841adc9fd9f2e28",
+    "testdata/greenplum/requestscripts/group-array-acceptance/http.json": "fd398073d9667f73cf63487e886c7ed6f3361fb66163acea891b1d0527fa2ac0",
+    "testdata/greenplum/requestscripts/group-array-acceptance/mapped.json": "e46ac508463af45fc8ea567a3d2678ae3384eee93bc538f8843942c3a9786b60",
+    "testdata/greenplum/requestscripts/group-array-acceptance/merged.json": "f468a88468eeb35db3f90771ebf4d32a995ae59039f864d4d03ef03417947799",
+    "testdata/greenplum/requestscripts/group-array-acceptance/order-policies.json": "72b3a4b5e8f41a1014adf065cfcf3ad371d7466256f2ecdf389cffc7ea252925",
+    "testdata/greenplum/requestscripts/group-array-acceptance/order-store.json": "afb5d703868c8bd609e462a420db2fa2ab66e2d6e9f7a6f72d6a37ad62131fa7",
+    "testdata/greenplum/requestscripts/group-array-acceptance/ordered.json": "b5bcb290c2b3c420175932641fe7ead9057736885489ee0598a137c995de223c",
+    "testdata/greenplum/requestscripts/group-array-acceptance/policies.json": "9e7ecfd041db3e82744ee53df486b833383daa347c94e1c11332e3a36880db88",
+    "testdata/greenplum/requestscripts/group-array-acceptance/shape-policies.json": "1eb933e3006d62f1d85268bb9f18b8ac59381f9221ef071d576b46e191baf3e9",
+    "testdata/greenplum/requestscripts/group-array-acceptance/shape.json": "ddf33d43c707d2152a2f68708c821530e5ee65dd38df5a82c21587f057e16218",
+    "testdata/greenplum/requestscripts/group-enumeration/http.json": "42462d3ba9d2d8573d931f42724ea6245975e730062357b3cfb268ccec948a03",
+    "testdata/greenplum/requestscripts/group-enumeration/policies.json": "840b65eb066db484c5d13daa9d6113455e1bdc41b0ee972cc4409bf7300c6b44",
+    "testdata/greenplum/requestscripts/group-host-controls.json": "80a3909ad1811905238ba89390e056d97e8bbf61c7c41d34b61c347b6f8254c7",
+    "testdata/greenplum/requestscripts/jsr223-policies.json": "423275f44005c40e1fdcbe7e2c874397a67460b3b0abf8fce1cb7b2a0a618216",
+    "testdata/greenplum/requestscripts/legacy-loops.json": "b1378b315567661ea63470f01b4e3704b063746fa2d87b7dcc85d6cf5d2baa52",
+    "testdata/greenplum/requestscripts/runtime-eval.json": "babb9dd77a87e9e6c62c6f19b34c23a11043d8000837ed6fbf6f1118b9beafa4",
+    "testdata/greenplum/requestscripts/static-syntax.json": "a2e5f86c04918dc77431f61fd5cb32219abc005bf62aa213c67ef1f22301ff45"
+  },
+  "observationSHA256": {
+    "groupControls33": "3e1bd289a0e2160933443eb77a4138f073216e39b40f6cf109e857a087404d6e",
+    "groupHTTP78": "63428973842466bda53c8827ab35ca7892f8975e06f82f11414c6d76a7649623"
+  },
+  "openScriptMismatches": [
+    {
+      "fixturePolicyId": 2017,
+      "fixturePolicyVersion": 2,
+      "goDiagnostic": "use of enumerated Java group member",
+      "goDiagnosticPhase": "request",
+      "javaDecision": "DENY",
+      "name": "native list source",
+      "suite": "foreach-controls.json"
+    },
+    {
+      "fixturePolicyId": 2041,
+      "fixturePolicyVersion": 2,
+      "goDiagnostic": "for each enumeration of a Java host object is unsupported",
+      "goDiagnosticPhase": "request",
+      "javaDecision": "DENY",
+      "name": "host string in loop",
+      "suite": "foreach-controls.json"
+    },
+    {
+      "fixturePolicyId": 2042,
+      "fixturePolicyVersion": 2,
+      "goDiagnostic": "convert Java host values before storing them in a JavaScript object",
+      "goDiagnosticPhase": "install",
+      "javaDecision": "ALLOW",
+      "name": "nested plain source from Java getter as value",
+      "suite": "foreach-controls.json"
+    },
+    {
+      "fixturePolicyId": 2055,
+      "fixturePolicyVersion": 2,
+      "goDiagnostic": "unknown Ranger script binding",
+      "goDiagnosticPhase": "install",
+      "javaDecision": "ALLOW",
+      "name": "host methods as source",
+      "suite": "foreach-controls.json"
+    },
+    {
+      "fixturePolicyId": 2056,
+      "fixturePolicyVersion": 2,
+      "goDiagnostic": "convert Java host values before passing them to a JavaScript function",
+      "goDiagnosticPhase": "install",
+      "javaDecision": "DENY",
+      "name": "host wrapper via plain prototype",
+      "suite": "foreach-controls.json"
+    },
+    {
+      "fixturePolicyId": 2055,
+      "fixturePolicyVersion": 2,
+      "goDiagnostic": "Unexpected token if",
+      "goDiagnosticPhase": "install",
+      "javaDecision": "DENY",
+      "name": "body has invalid if",
+      "suite": "legacy-loops.json"
+    },
+    {
+      "fixturePolicyId": 2026,
+      "fixturePolicyVersion": 2,
+      "goDiagnostic": "unknown Ranger script binding",
+      "goDiagnosticPhase": "install",
+      "javaDecision": "ALLOW",
+      "name": "Function constructor",
+      "suite": "direct-eval.json"
+    },
+    {
+      "fixturePolicyId": 2027,
+      "fixturePolicyVersion": 2,
+      "goDiagnostic": "unknown Ranger script binding",
+      "goDiagnosticPhase": "install",
+      "javaDecision": "ALLOW",
+      "name": "Function does not capture locals",
+      "suite": "direct-eval.json"
+    },
+    {
+      "fixturePolicyId": 2012,
+      "fixturePolicyVersion": 2,
+      "goDiagnostic": "unsupported ctx method",
+      "goDiagnosticPhase": "install",
+      "javaDecision": "DENY",
+      "name": "real ctx compatibility error",
+      "suite": "static-syntax.json"
+    },
+    {
+      "fixturePolicyId": 2017,
+      "fixturePolicyVersion": 2,
+      "goDiagnostic": "unsupported ctx method",
+      "goDiagnosticPhase": "install",
+      "javaDecision": "ALLOW",
+      "name": "together valid syntax and unknown host are not a parse error",
+      "suite": "static-syntax.json"
+    },
+    {
+      "fixturePolicyId": 2018,
+      "fixturePolicyVersion": 2,
+      "goDiagnostic": "Unexpected token ;",
+      "goDiagnosticPhase": "install",
+      "javaDecision": "DENY",
+      "name": "syntax failure beside an unsupported binding stays explicit",
+      "suite": "static-syntax.json"
+    },
+    {
+      "fixturePolicyId": 2049,
+      "fixturePolicyVersion": 2,
+      "goDiagnostic": "independent Java strings",
+      "goDiagnosticPhase": "request",
+      "javaDecision": "DENY",
+      "name": "compared strings from different Java fields have unknown reference identity",
+      "suite": "jsr223-policies.json"
+    },
+    {
+      "fixturePolicyId": 2025,
+      "fixturePolicyVersion": 2,
+      "goDiagnostic": "expected an enumerable object",
+      "goDiagnosticPhase": "install",
+      "javaDecision": "ALLOW",
+      "name": "ordinary group keys need explicit boundary",
+      "suite": "group-host-controls.json"
+    },
+    {
+      "fixturePolicyId": 2026,
+      "fixturePolicyVersion": 2,
+      "goDiagnostic": "expected an iterable scalar collection",
+      "goDiagnosticPhase": "install",
+      "javaDecision": "ALLOW",
+      "name": "ordinary group of is not value enumeration",
+      "suite": "group-host-controls.json"
+    },
+    {
+      "fixturePolicyId": 2027,
+      "fixturePolicyVersion": 2,
+      "goDiagnostic": "use of enumerated Java group member",
+      "goDiagnosticPhase": "request",
+      "javaDecision": "ALLOW",
+      "name": "unsafe member invocation stays diagnostic",
+      "suite": "group-host-controls.json"
+    },
+    {
+      "fixturePolicyId": 2028,
+      "fixturePolicyVersion": 2,
+      "goDiagnostic": "use of enumerated Java group member",
+      "goDiagnosticPhase": "request",
+      "javaDecision": "ALLOW",
+      "name": "method property stays diagnostic",
+      "suite": "group-host-controls.json"
+    },
+    {
+      "fixturePolicyId": 2029,
+      "fixturePolicyVersion": 2,
+      "goDiagnostic": "use of enumerated Java group member",
+      "goDiagnosticPhase": "request",
+      "javaDecision": "ALLOW",
+      "name": "method coercion stays diagnostic",
+      "suite": "group-host-controls.json"
+    },
+    {
+      "fixturePolicyId": 2030,
+      "fixturePolicyVersion": 2,
+      "goDiagnostic": "use of enumerated Java group member",
+      "goDiagnosticPhase": "request",
+      "javaDecision": "ALLOW",
+      "name": "class property cannot enable permit",
+      "suite": "group-host-controls.json"
+    },
+    {
+      "fixturePolicyId": 2031,
+      "fixturePolicyVersion": 2,
+      "goDiagnostic": "for each enumeration of a Java host object is unsupported",
+      "goDiagnosticPhase": "request",
+      "javaDecision": "ALLOW",
+      "name": "other Java sets retain guard",
+      "suite": "group-host-controls.json"
+    },
+    {
+      "fixturePolicyId": 2032,
+      "fixturePolicyVersion": 2,
+      "goDiagnostic": "for each enumeration of a Java host object is unsupported",
+      "goDiagnosticPhase": "request",
+      "javaDecision": "ALLOW",
+      "name": "other Java strings retain guard",
+      "suite": "group-host-controls.json"
+    }
+  ],
+  "reference": {
+    "javaVersion": "17.0.21",
+    "ranger": "2.9.0",
+    "rangerCommit": "0aad6958efb0bd40b1fcac28a7cab2837e80e20e",
+    "rhino": "1.9.1",
+    "rhinoEngineJarSHA256": "362d461cd689e73e99734f3915e5a2dc67dd50f60f10098b821d8376733d9305",
+    "rhinoJarSHA256": "12dbb224cea124a5d32968722e8eb161c967bf15f3c9a795d1b05592b1147975",
+    "rhinoSourceJarSHA256": "026dfb1162c0f066624fe1c89c8670d0bddb4680d1e88aab9d290b96856d3c37"
+  },
+  "rhinoSourceFilesSHA256": {
+    "JavaMembers.java": "31e68c5ff2742ffc862234d5f53afafaa609c3084bc03cb7de40e5fbf4a53d8b",
+    "MemberBox.java": "dbdea59d9d530460422e1d8f3dc96185106f258f3d5ad6413d3d951f832391d7",
+    "NativeJavaObject.java": "5697f927527ef7e4e32490c2ee7ad474c3f0e9c17c9356aa1544fb454d4af8ac",
+    "ScriptRuntime.java": "b032b8ca9c8c4e00f9825cbfe02d23c321dd2498d7280fe8eabd8ab7a0af80c7"
+  },
+  "runs": [
+    {
+      "command": "docker compose --profile verification run --rm --build --entrypoint sh parity /fixtures/requestscripts/group-array-acceptance/verify-java.sh",
+      "exit": 0,
+      "fullHTTPMatchesPerPhase": 129,
+      "javaHTTPResponses": 129,
+      "nativePhases": [
+        "install",
+        "restore"
+      ]
+    },
+    {
+      "command": "docker compose --profile verification run --rm --build -v .:/work --entrypoint sh oracle-image /work/oracle/experiments/group-enumeration/verify.sh",
+      "conditionCases": 33,
+      "exit": 0,
+      "fullHTTPMatchesPerPhase": 78,
+      "independentJVMs": 3,
+      "javaHTTPResponses": 78,
+      "nativePhases": [
+        "install",
+        "restore"
+      ]
+    },
+    {
+      "command": "docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/pdprest -run 'Test(GroupArray|GreenplumGroupEnumeration)'",
+      "exit": 0,
+      "fullHTTPMatchesPerPhase": 207
+    },
+    {
+      "command": "docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/policystore -run '^TestGreenplum(ForEachControls|LegacySyntax|LiteralEval|RuntimeEval|EvalArguments|StaticConditionSyntax|EvalDeclarations|GlobalScriptBindings|GroupHostControls)$'",
+      "exit": 1,
+      "newGroupHostControls": 8,
+      "priorSuites": 12,
+      "strictMismatches": 20
+    },
+    {
+      "command": "docker compose run --rm dev go test ./cmd/... ./internal/...",
+      "exit": 0
+    },
+    {
+      "command": "docker compose run --rm dev go vet ./cmd/... ./internal/...",
+      "exit": 0
+    },
+    {
+      "command": "docker compose -p ranger-docs-i -f compose.yaml -f out/race.yaml run --rm --no-deps dev sh -ec 'go test -race ./cmd/... ./internal/...'",
+      "environment": "The local out/race.yaml overrides only dev.image with port-verify-tools-race:latest, Go1.25.4 and GCC14.2. Portable reproduction is documented in docs/agents/verification.md.",
+      "exit": 0,
+      "reproduceCommand": "docker compose run --rm dev sh -ec 'apk add --no-cache gcc musl-dev \u003e/dev/null \u0026\u0026 go test -race ./cmd/... ./internal/...'"
+    },
+    {
+      "acls": "41/41",
+      "calendar": "69360/69360",
+      "command": "docker compose --profile verification run --rm --build parity",
+      "decisions": "1954/1954",
+      "embedded": "321/321",
+      "exit": 0,
+      "heldTyped": 12,
+      "productEvalDenials": 4,
+      "tags": "10/10",
+      "typed": 48,
+      "unchangedEvalControls": 5
+    },
+    {
+      "command": "docker compose run --rm dev sh -ec 'go mod download github.com/dop251/goja@v0.0.0-20250630131328-58d95d85e994; sh scripts/verify-goja.sh /go/pkg/mod/github.com/dop251/goja@v0.0.0-20250630131328-58d95d85e994'",
+      "exit": 0
+    }
+  ],
+  "scope": "Base plus group-array and direct-group-enumeration changes. Other documented discrepancies remain open.",
+  "scriptSuites": [
+    {
+      "cases": 61,
+      "fixture": "testdata/greenplum/requestscripts/foreach-controls.json",
+      "installDiagnostics": 3,
+      "javaMatches": 52,
+      "productEvalDenials": 4,
+      "requestDiagnostics": 2
+    },
+    {
+      "cases": 57,
+      "fixture": "testdata/greenplum/requestscripts/legacy-loops.json",
+      "installDiagnostics": 1,
+      "javaMatches": 54,
+      "productEvalDenials": 2,
+      "requestDiagnostics": 0
+    },
+    {
+      "cases": 62,
+      "fixture": "testdata/greenplum/requestscripts/direct-eval.json",
+      "installDiagnostics": 2,
+      "javaMatches": 1,
+      "productEvalDenials": 59,
+      "requestDiagnostics": 0
+    },
+    {
+      "cases": 55,
+      "fixture": "testdata/greenplum/requestscripts/runtime-eval.json",
+      "installDiagnostics": 0,
+      "javaMatches": 0,
+      "productEvalDenials": 55,
+      "requestDiagnostics": 0
+    },
+    {
+      "cases": 41,
+      "fixture": "testdata/greenplum/requestscripts/eval-arguments.json",
+      "installDiagnostics": 0,
+      "javaMatches": 0,
+      "productEvalDenials": 41,
+      "requestDiagnostics": 0
+    },
+    {
+      "cases": 31,
+      "fixture": "testdata/greenplum/requestscripts/eval-declarations.json",
+      "installDiagnostics": 0,
+      "javaMatches": 0,
+      "productEvalDenials": 31,
+      "requestDiagnostics": 0
+    },
+    {
+      "cases": 19,
+      "fixture": "testdata/greenplum/requestscripts/static-syntax.json",
+      "installDiagnostics": 3,
+      "javaMatches": 15,
+      "productEvalDenials": 1,
+      "requestDiagnostics": 0
+    },
+    {
+      "cases": 50,
+      "fixture": "testdata/greenplum/requestscripts/jsr223-policies.json",
+      "installDiagnostics": 0,
+      "javaMatches": 47,
+      "productEvalDenials": 2,
+      "requestDiagnostics": 1
+    },
+    {
+      "cases": 33,
+      "fixture": "testdata/greenplum/requestscripts/group-host-controls.json",
+      "installDiagnostics": 2,
+      "javaMatches": 25,
+      "productEvalDenials": 0,
+      "requestDiagnostics": 6
+    }
+  ],
+  "sourceBaseCommit": "ece846f97c31ee5548ab7a11cdc5a9e249093d0b",
+  "sourceBaseTree": "75096409d2697f2ed73897461e9bce8df98719b5",
+  "title": "Массив и перечисление членов множества групп"
+}

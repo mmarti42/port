@@ -519,6 +519,9 @@ func (f *baseFuncObject) init(name unistring.String, length Value) {
 
 func hasInstance(val *Object, v Value) bool {
 	if v, ok := v.(*Object); ok {
+		if a, ok := v.self.(*rhinoGroupArray); ok && a.unwrapped {
+			return false
+		}
 		o := val.self.getStr("prototype", nil)
 		if o1, ok := o.(*Object); ok {
 			for {

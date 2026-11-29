@@ -165,6 +165,7 @@ type AccessRequest struct {
 	UserGroups              []string           `json:"userGroups"`
 	NullUserGroup           bool               `json:"-"`
 	NullGroupAt             int                `json:"-"`
+	UserGroupsInSetOrder    bool               `json:"-"`
 	UserRoles               []string           `json:"userRoles"`
 	RequestData             string             `json:"requestData"`
 	RequestDataSpecified    bool               `json:"-"`

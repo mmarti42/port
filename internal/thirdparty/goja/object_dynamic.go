@@ -792,3 +792,115 @@ func (a *dynamicArray) stringKeys(all bool, accum []Value) []Value {
 func (a *dynamicArray) keys(all bool, accum []Value) []Value {
 	return a.stringKeys(all, accum)
 }
+
+type rhinoValueEnumerator struct {
+	names []Value
+	get   func(string) Value
+}
+
+// NewRhinoInternalError uses the Error prototype, not TypeError's. Rhino's
+// raw Java values report InternalError, including when the script catches it.
+func (r *Runtime) NewRhinoInternalError(message string) *Object {
+	err := r.newError(r.getError(), message).(*Object)
+	_ = err.Set("name", "InternalError")
+	return err
+}
+
+// SetRhinoValueEnumerator grants only legacy value enumeration to this exact
+// facade. Names are snapshotted, while values are read after the loop's target
+// expression. It does not expose implementation properties or other hosts.
+func (o *Object) SetRhinoValueEnumerator(names []string, get func(string) Value) {
+	keys := make([]Value, len(names))
+	for i, name := range names {
+		keys[i] = newStringValue(name)
+	}
+	o.rhinoValueEnumerator = &rhinoValueEnumerator{names: keys, get: get}
+}
+
+// NewRhinoOpaqueHost represents a host member without a Java bridge. Boolean
+// conversion and reference comparison use normal object semantics. typeof is
+// supplied by the facade. Any inspection, coercion, mutation or invocation is
+// rejected through onUse, which must panic. No host property can be obtained.
+func (r *Runtime) NewRhinoOpaqueHost(onTypeOf func() String, onUse func()) *Object {
+	v := &Object{runtime: r}
+	o := &rhinoOpaqueHost{onTypeOf: onTypeOf, onUse: onUse}
+	o.val = v
+	o.init()
+	v.self = o
+	return v.MarkRhinoHost()
+}
+
+type rhinoOpaqueHost struct {
+	baseObject
+	onTypeOf func() String
+	onUse    func()
+}
+
+func (o *rhinoOpaqueHost) reject() {
+	o.onUse()
+	panic(o.val.runtime.NewTypeError("unsupported opaque host operation"))
+}
+func (o *rhinoOpaqueHost) typeOf() String                               { return o.onTypeOf() }
+func (o *rhinoOpaqueHost) className() string                            { o.reject(); return "" }
+func (o *rhinoOpaqueHost) getStr(unistring.String, Value) Value         { o.reject(); return nil }
+func (o *rhinoOpaqueHost) getIdx(valueInt, Value) Value                 { o.reject(); return nil }
+func (o *rhinoOpaqueHost) getSym(*Symbol, Value) Value                  { o.reject(); return nil }
+func (o *rhinoOpaqueHost) getOwnPropStr(unistring.String) Value         { o.reject(); return nil }
+func (o *rhinoOpaqueHost) getOwnPropIdx(valueInt) Value                 { o.reject(); return nil }
+func (o *rhinoOpaqueHost) getOwnPropSym(*Symbol) Value                  { o.reject(); return nil }
+func (o *rhinoOpaqueHost) setOwnStr(unistring.String, Value, bool) bool { o.reject(); return false }
+func (o *rhinoOpaqueHost) setOwnIdx(valueInt, Value, bool) bool         { o.reject(); return false }
+func (o *rhinoOpaqueHost) setOwnSym(*Symbol, Value, bool) bool          { o.reject(); return false }
+func (o *rhinoOpaqueHost) setForeignStr(unistring.String, Value, Value, bool) (bool, bool) {
+	o.reject()
+	return false, false
+}
+func (o *rhinoOpaqueHost) setForeignIdx(valueInt, Value, Value, bool) (bool, bool) {
+	o.reject()
+	return false, false
+}
+func (o *rhinoOpaqueHost) setForeignSym(*Symbol, Value, Value, bool) (bool, bool) {
+	o.reject()
+	return false, false
+}
+func (o *rhinoOpaqueHost) hasPropertyStr(unistring.String) bool    { o.reject(); return false }
+func (o *rhinoOpaqueHost) hasPropertyIdx(valueInt) bool            { o.reject(); return false }
+func (o *rhinoOpaqueHost) hasPropertySym(*Symbol) bool             { o.reject(); return false }
+func (o *rhinoOpaqueHost) hasOwnPropertyStr(unistring.String) bool { o.reject(); return false }
+func (o *rhinoOpaqueHost) hasOwnPropertyIdx(valueInt) bool         { o.reject(); return false }
+func (o *rhinoOpaqueHost) hasOwnPropertySym(*Symbol) bool          { o.reject(); return false }
+func (o *rhinoOpaqueHost) defineOwnPropertyStr(unistring.String, PropertyDescriptor, bool) bool {
+	o.reject()
+	return false
+}
+func (o *rhinoOpaqueHost) defineOwnPropertyIdx(valueInt, PropertyDescriptor, bool) bool {
+	o.reject()
+	return false
+}
+func (o *rhinoOpaqueHost) defineOwnPropertySym(*Symbol, PropertyDescriptor, bool) bool {
+	o.reject()
+	return false
+}
+func (o *rhinoOpaqueHost) deleteStr(unistring.String, bool) bool { o.reject(); return false }
+func (o *rhinoOpaqueHost) deleteIdx(valueInt, bool) bool         { o.reject(); return false }
+func (o *rhinoOpaqueHost) deleteSym(*Symbol, bool) bool          { o.reject(); return false }
+func (o *rhinoOpaqueHost) assertCallable() (func(FunctionCall) Value, bool) {
+	return func(FunctionCall) Value { o.reject(); return nil }, true
+}
+func (o *rhinoOpaqueHost) vmCall(*vm, int) { o.reject() }
+func (o *rhinoOpaqueHost) assertConstructor() func([]Value, *Object) *Object {
+	return func([]Value, *Object) *Object { o.reject(); return nil }
+}
+func (o *rhinoOpaqueHost) proto() *Object                      { o.reject(); return nil }
+func (o *rhinoOpaqueHost) setProto(*Object, bool) bool         { o.reject(); return false }
+func (o *rhinoOpaqueHost) hasInstance(Value) bool              { o.reject(); return false }
+func (o *rhinoOpaqueHost) isExtensible() bool                  { o.reject(); return false }
+func (o *rhinoOpaqueHost) preventExtensions(bool) bool         { o.reject(); return false }
+func (o *rhinoOpaqueHost) export(*objectExportCtx) interface{} { o.reject(); return nil }
+func (o *rhinoOpaqueHost) exportType() reflect.Type            { return reflect.TypeFor[rhinoOpaqueHost]() }
+func (o *rhinoOpaqueHost) iterateStringKeys() iterNextFunc     { o.reject(); return nil }
+func (o *rhinoOpaqueHost) iterateSymbols() iterNextFunc        { o.reject(); return nil }
+func (o *rhinoOpaqueHost) iterateKeys() iterNextFunc           { o.reject(); return nil }
+func (o *rhinoOpaqueHost) stringKeys(bool, []Value) []Value    { o.reject(); return nil }
+func (o *rhinoOpaqueHost) symbols(bool, []Value) []Value       { o.reject(); return nil }
+func (o *rhinoOpaqueHost) keys(bool, []Value) []Value          { o.reject(); return nil }

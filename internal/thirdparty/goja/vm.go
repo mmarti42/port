@@ -4729,6 +4729,9 @@ var op_in _op_in
 func (_op_in) exec(vm *vm) {
 	left := vm.stack[vm.sp-2]
 	right := vm.r.toObject(vm.stack[vm.sp-1])
+	if a, ok := right.self.(*rhinoGroupArray); ok && a.unwrapped {
+		panic(vm.r.NewTypeError("Can't use 'in' on a non-object."))
+	}
 
 	if right.hasProperty(left) {
 		vm.stack[vm.sp-2] = valueTrue
@@ -5036,7 +5039,11 @@ func (_enumerate) exec(vm *vm) {
 	if v == _undefined || v == _null {
 		vm.iterStack = append(vm.iterStack, iterStackItem{f: emptyIter})
 	} else {
-		vm.iterStack = append(vm.iterStack, iterStackItem{f: enumerateRecursive(v.ToObject(vm.r))})
+		object := v.ToObject(vm.r)
+		if object.rhinoValueEnumerator != nil {
+			vm.r.checkRhinoEnumeration(object)
+		}
+		vm.iterStack = append(vm.iterStack, iterStackItem{f: enumerateRecursive(object)})
 	}
 	vm.sp--
 	vm.pc++
@@ -5048,6 +5055,7 @@ type enumNext int32
 // Lookup of the value is later, after the assignment target has been evaluated.
 type rhinoEnumeration struct {
 	object, iterator *Object
+	host             *rhinoValueEnumerator
 	names            []Value
 	seen             map[unistring.String]bool
 	pos              int
@@ -5063,6 +5071,14 @@ func (_enumerateRhinoValues) exec(vm *vm) {
 	state := &rhinoEnumeration{}
 	if source != _undefined && source != _null {
 		state.object = source.ToObject(vm.r)
+		state.host = state.object.rhinoValueEnumerator
+		if state.host != nil {
+			state.names = state.host.names
+			vm.iterStack = append(vm.iterStack, iterStackItem{rhino: state})
+			vm.sp--
+			vm.pc++
+			return
+		}
 		vm.r.checkRhinoEnumeration(state.object)
 		const property = "__iterator__"
 		if state.object.self.hasPropertyStr(property) {
@@ -5089,6 +5105,14 @@ func (_enumerateRhinoValues) exec(vm *vm) {
 }
 
 func (s *rhinoEnumeration) next(r *Runtime) bool {
+	if s.host != nil {
+		if s.pos < len(s.names) {
+			s.key = s.names[s.pos]
+			s.pos++
+			return true
+		}
+		return false
+	}
 	if s.iterator != nil {
 		fn, ok := AssertFunction(s.iterator.self.getStr("next", s.iterator))
 		if !ok {
@@ -5160,6 +5184,8 @@ func (_enumGet) exec(vm *vm) {
 		vm.push(s.val)
 	} else if s.rhino.iterator != nil {
 		vm.push(s.rhino.customValue)
+	} else if s.rhino.host != nil {
+		vm.push(nilSafe(s.rhino.host.get(s.rhino.key.String())))
 	} else {
 		vm.push(nilSafe(s.rhino.object.get(s.rhino.key, s.rhino.object)))
 	}

@@ -47,6 +47,18 @@
  
  	DeclarationList []*VariableDeclaration
  
+--- a/builtin_array.go
++++ b/builtin_array.go
+@@ -272,6 +272,9 @@
+ }
+ 
+ func isConcatSpreadable(obj *Object) bool {
++	if a, ok := obj.self.(*rhinoGroupArray); ok && a.unwrapped {
++		return false
++	}
+ 	spreadable := obj.self.getSym(SymIsConcatSpreadable, nil)
+ 	if spreadable != nil && spreadable != _undefined {
+ 		return spreadable.ToBoolean()
 --- a/builtin_error.go
 +++ b/builtin_error.go
 @@ -6,8 +6,9 @@
@@ -179,6 +191,46 @@
  	var arrayValue []Value
  	for {
  		tok, err := d.Token()
+--- a/builtin_object.go
++++ b/builtin_object.go
+@@ -75,12 +75,18 @@
+ 
+ func (r *Runtime) object_getOwnPropertyDescriptor(call FunctionCall) Value {
+ 	o := call.Argument(0).ToObject(r)
++	if array, ok := o.self.(*rhinoGroupArray); ok {
++		array.rejectDescriptor()
++	}
+ 	propName := toPropertyKey(call.Argument(1))
+ 	return r.valuePropToDescriptorObject(o.getOwnProp(propName))
+ }
+ 
+ func (r *Runtime) object_getOwnPropertyDescriptors(call FunctionCall) Value {
+ 	o := call.Argument(0).ToObject(r)
++	if array, ok := o.self.(*rhinoGroupArray); ok {
++		array.rejectDescriptor()
++	}
+ 	result := r.newBaseObject(r.global.ObjectPrototype, classObject).val
+ 	for item, next := o.self.iterateKeys()(); next != nil; item, next = next() {
+ 		var prop Value
+@@ -102,12 +108,18 @@
+ 
+ func (r *Runtime) object_getOwnPropertyNames(call FunctionCall) Value {
+ 	obj := call.Argument(0).ToObject(r)
++	if array, ok := obj.self.(*rhinoGroupArray); ok {
++		array.rejectDescriptor()
++	}
+ 
+ 	return r.newArrayValues(obj.self.stringKeys(true, nil))
+ }
+ 
+ func (r *Runtime) object_getOwnPropertySymbols(call FunctionCall) Value {
+ 	obj := call.Argument(0).ToObject(r)
++	if array, ok := obj.self.(*rhinoGroupArray); ok {
++		array.rejectDescriptor()
++	}
+ 	return r.newArrayValues(obj.self.symbols(true, nil))
+ }
+ 
 --- a/compiler.go
 +++ b/compiler.go
 @@ -67,7 +67,9 @@
@@ -405,9 +457,120 @@
  	c.emitExpr(c.compileExpression(v.Expression), needResult)
  	if needResult {
  		c.emit(saveResult)
+--- a/func.go
++++ b/func.go
+@@ -519,6 +519,9 @@
+ 
+ func hasInstance(val *Object, v Value) bool {
+ 	if v, ok := v.(*Object); ok {
++		if a, ok := v.self.(*rhinoGroupArray); ok && a.unwrapped {
++			return false
++		}
+ 		o := val.self.getStr("prototype", nil)
+ 		if o1, ok := o.(*Object); ok {
+ 			for {
 --- a/object.go
 +++ b/object.go
-@@ -1426,6 +1426,9 @@
+@@ -50,9 +50,97 @@
+ 	runtime *Runtime
+ 	self    objectImpl
+ 
+-	weakRefs map[weakMap]Value
++	weakRefs             map[weakMap]Value
++	rhinoValueEnumerator *rhinoValueEnumerator
+ }
+ 
++// rhinoGroupArray is the value returned by the Ranger group's no-argument
++// toArray(). Only its supplied JS strings/null and standard array traversal
++// are exposed. No Go or Java object is reflected through this adapter.
++type rhinoGroupArray struct {
++	*baseObject
++	unsupported func(string)
++	toStringFn  Value
++	bound       *Object
++	unwrapped   bool
++}
++
++// JSR-223 stores the Java array itself in a script-scope binding. Ordinary
++// indexing and iteration re-wrap its elements, but operators such as in and
++// instanceof distinguish it from the NativeJavaArray passed to a function.
++func (a *rhinoGroupArray) scriptBinding() *Object {
++	if a.unwrapped {
++		return a.val
++	}
++	if a.bound == nil {
++		copy := *a.baseObject
++		a.bound = &Object{runtime: a.val.runtime}
++		copy.val = a.bound
++		a.bound.self = &rhinoGroupArray{baseObject: &copy, unsupported: a.unsupported, toStringFn: a.toStringFn, unwrapped: true}
++	}
++	return a.bound
++}
++
++func (r *Runtime) NewRhinoGroupArray(items []Value, unsupported func(string)) *Object {
++	base := r.newBaseObject(r.getArrayPrototype(), "JavaArray")
++	array := &rhinoGroupArray{baseObject: base, unsupported: unsupported}
++	array.toStringFn = r.ToValue(func() string {
++		unsupported("Java array identity string")
++		return ""
++	})
++	base.val.self = array
++	for i, item := range items {
++		base._putProp(valueInt(i).string(), item, false, true, false)
++	}
++	base._putProp("length", intToValue(int64(len(items))), false, false, false)
++	base._putSym(SymIsConcatSpreadable, valueProp(valueTrue, false, false, false))
++	base.extensible = false
++	return base.val
++}
++
++func (a *rhinoGroupArray) getStr(name unistring.String, receiver Value) Value {
++	// Java's Object[] inherits these host members. Their implementation and
++	// object-identity string are deliberately outside this read-only adapter.
++	switch name {
++	case "equals", "hashCode", "getClass", "class", "notify", "notifyAll", "wait":
++		a.unsupported(name.String())
++	case "toString":
++		return a.toStringFn
++	}
++	if v := a.baseObject.getStr(name, receiver); v != nil {
++		return v
++	}
++	if strToArrayIdx(name) <= math.MaxInt32 {
++		return _undefined
++	}
++	a.internalError(fmt.Sprintf("Java class \"[Ljava.lang.Object;\" has no public instance field or method named \"%s\".", name))
++	return nil
++}
++
++func (a *rhinoGroupArray) typeOf() String {
++	if a.unwrapped {
++		a.internalError("Invalid JavaScript value of type [Ljava.lang.Object;")
++	}
++	return stringObjectC
++}
++
++func (a *rhinoGroupArray) internalError(message string) {
++	err := a.val.runtime.newError(a.val.runtime.getError(), message).(*Object)
++	_ = err.Set("name", "InternalError")
++	panic(err)
++}
++
++func (a *rhinoGroupArray) setOwnStr(name unistring.String, _ Value, _ bool) bool {
++	if name != "length" {
++		a.unsupported("write " + name.String())
++	}
++	return true
++}
++
++func (a *rhinoGroupArray) rejectDescriptor() {
++	panic(a.val.runtime.NewTypeError("Expected argument of type object, but instead had type object"))
++}
++
+ type iterNextFunc func() (propIterItem, iterNextFunc)
+ 
+ type PropertyDescriptor struct {
+@@ -1426,6 +1514,9 @@
  		}).ToBoolean()
  	}
  
@@ -417,9 +580,127 @@
  	return c.self.hasInstance(o)
  }
  
+--- a/object_dynamic.go
++++ b/object_dynamic.go
+@@ -792,3 +792,115 @@
+ func (a *dynamicArray) keys(all bool, accum []Value) []Value {
+ 	return a.stringKeys(all, accum)
+ }
++
++type rhinoValueEnumerator struct {
++	names []Value
++	get   func(string) Value
++}
++
++// NewRhinoInternalError uses the Error prototype, not TypeError's. Rhino's
++// raw Java values report InternalError, including when the script catches it.
++func (r *Runtime) NewRhinoInternalError(message string) *Object {
++	err := r.newError(r.getError(), message).(*Object)
++	_ = err.Set("name", "InternalError")
++	return err
++}
++
++// SetRhinoValueEnumerator grants only legacy value enumeration to this exact
++// facade. Names are snapshotted, while values are read after the loop's target
++// expression. It does not expose implementation properties or other hosts.
++func (o *Object) SetRhinoValueEnumerator(names []string, get func(string) Value) {
++	keys := make([]Value, len(names))
++	for i, name := range names {
++		keys[i] = newStringValue(name)
++	}
++	o.rhinoValueEnumerator = &rhinoValueEnumerator{names: keys, get: get}
++}
++
++// NewRhinoOpaqueHost represents a host member without a Java bridge. Boolean
++// conversion and reference comparison use normal object semantics. typeof is
++// supplied by the facade. Any inspection, coercion, mutation or invocation is
++// rejected through onUse, which must panic. No host property can be obtained.
++func (r *Runtime) NewRhinoOpaqueHost(onTypeOf func() String, onUse func()) *Object {
++	v := &Object{runtime: r}
++	o := &rhinoOpaqueHost{onTypeOf: onTypeOf, onUse: onUse}
++	o.val = v
++	o.init()
++	v.self = o
++	return v.MarkRhinoHost()
++}
++
++type rhinoOpaqueHost struct {
++	baseObject
++	onTypeOf func() String
++	onUse    func()
++}
++
++func (o *rhinoOpaqueHost) reject() {
++	o.onUse()
++	panic(o.val.runtime.NewTypeError("unsupported opaque host operation"))
++}
++func (o *rhinoOpaqueHost) typeOf() String                               { return o.onTypeOf() }
++func (o *rhinoOpaqueHost) className() string                            { o.reject(); return "" }
++func (o *rhinoOpaqueHost) getStr(unistring.String, Value) Value         { o.reject(); return nil }
++func (o *rhinoOpaqueHost) getIdx(valueInt, Value) Value                 { o.reject(); return nil }
++func (o *rhinoOpaqueHost) getSym(*Symbol, Value) Value                  { o.reject(); return nil }
++func (o *rhinoOpaqueHost) getOwnPropStr(unistring.String) Value         { o.reject(); return nil }
++func (o *rhinoOpaqueHost) getOwnPropIdx(valueInt) Value                 { o.reject(); return nil }
++func (o *rhinoOpaqueHost) getOwnPropSym(*Symbol) Value                  { o.reject(); return nil }
++func (o *rhinoOpaqueHost) setOwnStr(unistring.String, Value, bool) bool { o.reject(); return false }
++func (o *rhinoOpaqueHost) setOwnIdx(valueInt, Value, bool) bool         { o.reject(); return false }
++func (o *rhinoOpaqueHost) setOwnSym(*Symbol, Value, bool) bool          { o.reject(); return false }
++func (o *rhinoOpaqueHost) setForeignStr(unistring.String, Value, Value, bool) (bool, bool) {
++	o.reject()
++	return false, false
++}
++func (o *rhinoOpaqueHost) setForeignIdx(valueInt, Value, Value, bool) (bool, bool) {
++	o.reject()
++	return false, false
++}
++func (o *rhinoOpaqueHost) setForeignSym(*Symbol, Value, Value, bool) (bool, bool) {
++	o.reject()
++	return false, false
++}
++func (o *rhinoOpaqueHost) hasPropertyStr(unistring.String) bool    { o.reject(); return false }
++func (o *rhinoOpaqueHost) hasPropertyIdx(valueInt) bool            { o.reject(); return false }
++func (o *rhinoOpaqueHost) hasPropertySym(*Symbol) bool             { o.reject(); return false }
++func (o *rhinoOpaqueHost) hasOwnPropertyStr(unistring.String) bool { o.reject(); return false }
++func (o *rhinoOpaqueHost) hasOwnPropertyIdx(valueInt) bool         { o.reject(); return false }
++func (o *rhinoOpaqueHost) hasOwnPropertySym(*Symbol) bool          { o.reject(); return false }
++func (o *rhinoOpaqueHost) defineOwnPropertyStr(unistring.String, PropertyDescriptor, bool) bool {
++	o.reject()
++	return false
++}
++func (o *rhinoOpaqueHost) defineOwnPropertyIdx(valueInt, PropertyDescriptor, bool) bool {
++	o.reject()
++	return false
++}
++func (o *rhinoOpaqueHost) defineOwnPropertySym(*Symbol, PropertyDescriptor, bool) bool {
++	o.reject()
++	return false
++}
++func (o *rhinoOpaqueHost) deleteStr(unistring.String, bool) bool { o.reject(); return false }
++func (o *rhinoOpaqueHost) deleteIdx(valueInt, bool) bool         { o.reject(); return false }
++func (o *rhinoOpaqueHost) deleteSym(*Symbol, bool) bool          { o.reject(); return false }
++func (o *rhinoOpaqueHost) assertCallable() (func(FunctionCall) Value, bool) {
++	return func(FunctionCall) Value { o.reject(); return nil }, true
++}
++func (o *rhinoOpaqueHost) vmCall(*vm, int) { o.reject() }
++func (o *rhinoOpaqueHost) assertConstructor() func([]Value, *Object) *Object {
++	return func([]Value, *Object) *Object { o.reject(); return nil }
++}
++func (o *rhinoOpaqueHost) proto() *Object                      { o.reject(); return nil }
++func (o *rhinoOpaqueHost) setProto(*Object, bool) bool         { o.reject(); return false }
++func (o *rhinoOpaqueHost) hasInstance(Value) bool              { o.reject(); return false }
++func (o *rhinoOpaqueHost) isExtensible() bool                  { o.reject(); return false }
++func (o *rhinoOpaqueHost) preventExtensions(bool) bool         { o.reject(); return false }
++func (o *rhinoOpaqueHost) export(*objectExportCtx) interface{} { o.reject(); return nil }
++func (o *rhinoOpaqueHost) exportType() reflect.Type            { return reflect.TypeFor[rhinoOpaqueHost]() }
++func (o *rhinoOpaqueHost) iterateStringKeys() iterNextFunc     { o.reject(); return nil }
++func (o *rhinoOpaqueHost) iterateSymbols() iterNextFunc        { o.reject(); return nil }
++func (o *rhinoOpaqueHost) iterateKeys() iterNextFunc           { o.reject(); return nil }
++func (o *rhinoOpaqueHost) stringKeys(bool, []Value) []Value    { o.reject(); return nil }
++func (o *rhinoOpaqueHost) symbols(bool, []Value) []Value       { o.reject(); return nil }
++func (o *rhinoOpaqueHost) keys(bool, []Value) []Value          { o.reject(); return nil }
 --- a/object_template.go
 +++ b/object_template.go
-@@ -93,7 +93,19 @@
+@@ -93,7 +93,22 @@
  	if ownProp == nil {
  		o.materialiseProto()
  	}
@@ -431,6 +712,9 @@
 +			return asciiString("undefined")
 +		}
 +		if obj, ok := value.(*Object); ok {
++			if array, ok := obj.self.(*rhinoGroupArray); ok {
++				return array.scriptBinding()
++			}
 +			if inner := obj.HostBindingValue(); inner != nil {
 +				return inner
 +			}
@@ -969,7 +1253,17 @@
  	}
  	vm.createGlobalFuncBindings(b.funcs, b.deletable)
  	vm.createGlobalVarBindings(b.vars, b.deletable)
-@@ -4768,6 +4805,14 @@
+@@ -4692,6 +4729,9 @@
+ func (_op_in) exec(vm *vm) {
+ 	left := vm.stack[vm.sp-2]
+ 	right := vm.r.toObject(vm.stack[vm.sp-1])
++	if a, ok := right.self.(*rhinoGroupArray); ok && a.unwrapped {
++		panic(vm.r.NewTypeError("Can't use 'in' on a non-object."))
++	}
+ 
+ 	if right.hasProperty(left) {
+ 		vm.stack[vm.sp-2] = valueTrue
+@@ -4768,6 +4808,14 @@
  
  type _throw struct{}
  
@@ -984,7 +1278,20 @@
  var throw _throw
  
  func (_throw) exec(vm *vm) {
-@@ -4999,8 +5044,101 @@
+@@ -4991,7 +5039,11 @@
+ 	if v == _undefined || v == _null {
+ 		vm.iterStack = append(vm.iterStack, iterStackItem{f: emptyIter})
+ 	} else {
+-		vm.iterStack = append(vm.iterStack, iterStackItem{f: enumerateRecursive(v.ToObject(vm.r))})
++		object := v.ToObject(vm.r)
++		if object.rhinoValueEnumerator != nil {
++			vm.r.checkRhinoEnumeration(object)
++		}
++		vm.iterStack = append(vm.iterStack, iterStackItem{f: enumerateRecursive(object)})
+ 	}
+ 	vm.sp--
+ 	vm.pc++
+@@ -4999,8 +5051,118 @@
  
  type enumNext int32
  
@@ -992,6 +1299,7 @@
 +// Lookup of the value is later, after the assignment target has been evaluated.
 +type rhinoEnumeration struct {
 +	object, iterator *Object
++	host             *rhinoValueEnumerator
 +	names            []Value
 +	seen             map[unistring.String]bool
 +	pos              int
@@ -1007,6 +1315,14 @@
 +	state := &rhinoEnumeration{}
 +	if source != _undefined && source != _null {
 +		state.object = source.ToObject(vm.r)
++		state.host = state.object.rhinoValueEnumerator
++		if state.host != nil {
++			state.names = state.host.names
++			vm.iterStack = append(vm.iterStack, iterStackItem{rhino: state})
++			vm.sp--
++			vm.pc++
++			return
++		}
 +		vm.r.checkRhinoEnumeration(state.object)
 +		const property = "__iterator__"
 +		if state.object.self.hasPropertyStr(property) {
@@ -1033,6 +1349,14 @@
 +}
 +
 +func (s *rhinoEnumeration) next(r *Runtime) bool {
++	if s.host != nil {
++		if s.pos < len(s.names) {
++			s.key = s.names[s.pos]
++			s.pos++
++			return true
++		}
++		return false
++	}
 +	if s.iterator != nil {
 +		fn, ok := AssertFunction(s.iterator.self.getStr("next", s.iterator))
 +		if !ok {
@@ -1086,7 +1410,7 @@
  	item, n := vm.iterStack[l].f()
  	if n != nil {
  		vm.iterStack[l].val = item.name
-@@ -5017,7 +5155,14 @@
+@@ -5017,7 +5179,16 @@
  
  func (_enumGet) exec(vm *vm) {
  	l := len(vm.iterStack) - 1
@@ -1096,6 +1420,8 @@
 +		vm.push(s.val)
 +	} else if s.rhino.iterator != nil {
 +		vm.push(s.rhino.customValue)
++	} else if s.rhino.host != nil {
++		vm.push(nilSafe(s.rhino.host.get(s.rhino.key.String())))
 +	} else {
 +		vm.push(nilSafe(s.rhino.object.get(s.rhino.key, s.rhino.object)))
 +	}

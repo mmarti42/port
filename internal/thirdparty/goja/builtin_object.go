@@ -75,12 +75,18 @@ func (r *Runtime) valuePropToDescriptorObject(desc Value) Value {
 
 func (r *Runtime) object_getOwnPropertyDescriptor(call FunctionCall) Value {
 	o := call.Argument(0).ToObject(r)
+	if array, ok := o.self.(*rhinoGroupArray); ok {
+		array.rejectDescriptor()
+	}
 	propName := toPropertyKey(call.Argument(1))
 	return r.valuePropToDescriptorObject(o.getOwnProp(propName))
 }
 
 func (r *Runtime) object_getOwnPropertyDescriptors(call FunctionCall) Value {
 	o := call.Argument(0).ToObject(r)
+	if array, ok := o.self.(*rhinoGroupArray); ok {
+		array.rejectDescriptor()
+	}
 	result := r.newBaseObject(r.global.ObjectPrototype, classObject).val
 	for item, next := o.self.iterateKeys()(); next != nil; item, next = next() {
 		var prop Value
@@ -102,12 +108,18 @@ func (r *Runtime) object_getOwnPropertyDescriptors(call FunctionCall) Value {
 
 func (r *Runtime) object_getOwnPropertyNames(call FunctionCall) Value {
 	obj := call.Argument(0).ToObject(r)
+	if array, ok := obj.self.(*rhinoGroupArray); ok {
+		array.rejectDescriptor()
+	}
 
 	return r.newArrayValues(obj.self.stringKeys(true, nil))
 }
 
 func (r *Runtime) object_getOwnPropertySymbols(call FunctionCall) Value {
 	obj := call.Argument(0).ToObject(r)
+	if array, ok := obj.self.(*rhinoGroupArray); ok {
+		array.rejectDescriptor()
+	}
 	return r.newArrayValues(obj.self.symbols(true, nil))
 }
 

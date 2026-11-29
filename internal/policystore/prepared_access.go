@@ -27,6 +27,7 @@ func (p PreparedAccess) Next(req model.AccessRequest) (PreparedAccess, error) {
 	req.User = p.request.User
 	req.UserStringIdentity = p.request.UserStringIdentity
 	req.UserGroups = p.request.UserGroups
+	req.UserGroupsInSetOrder = p.request.UserGroupsInSetOrder
 	req.NullUserGroup = p.request.NullUserGroup
 	req.NullGroupAt = p.request.NullGroupAt
 	return p.view.WithDelegatedRoles(p.request.UserRoles).PrepareAccess(req)

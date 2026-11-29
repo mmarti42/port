@@ -33,8 +33,9 @@ type evalFixtureProfile struct {
 }
 
 var evalFixtureProfiles = map[string]evalFixtureProfile{
-	"foreach-controls.json": {"f44a4a540591dc0f6321075ca218b63d4df627808529a77b68e97f5211c9cef8", false, []string{"eval loop source", "eval opt-in stays independent", "eval in variable initializer", "eval in let initializer"}},
-	"legacy-loops.json":     {"b1378b315567661ea63470f01b4e3704b063746fa2d87b7dcc85d6cf5d2baa52", false, []string{"eval inside closure banned by Go", "eval inside for each banned by Go"}},
+	"foreach-controls.json":    {"1f8662aa7b39a777c2f9e3de2cb4fbb5e51ff4241599ec332841adc9fd9f2e28", false, []string{"eval loop source", "eval opt-in stays independent", "eval in variable initializer", "eval in let initializer"}},
+	"group-host-controls.json": {"80a3909ad1811905238ba89390e056d97e8bbf61c7c41d34b61c347b6f8254c7", false, nil},
+	"legacy-loops.json":        {"b1378b315567661ea63470f01b4e3704b063746fa2d87b7dcc85d6cf5d2baa52", false, []string{"eval inside closure banned by Go", "eval inside for each banned by Go"}},
 	"direct-eval.json": {"02d10c3860c78c1db09c338d68a86d44bff565a2ad51d80edfad93745243fe1d", true,
 		[]string{"Function constructor", "Function does not capture locals", "local shadow eval function"}},
 	"eval-arguments.json":    {"1df86a827852f414471677c2305dfad4171e1f97afcd2e39b4f8c8bba5ab0f84", true, nil},
@@ -121,6 +122,7 @@ func checkEvalPolicies(t *testing.T, suiteName string) {
 				if err == nil || !strings.Contains(err.Error(), row.Diagnostic) {
 					t.Fatalf("want %q, got %v", row.Diagnostic, err)
 				}
+				strictScriptMismatch(t, suiteName, row.Name, id, row.Allow, "install", row.Diagnostic)
 				return
 			}
 			if err != nil {
@@ -140,6 +142,7 @@ func checkEvalPolicies(t *testing.T, suiteName string) {
 				if err == nil || !strings.Contains(err.Error(), row.RuntimeDiagnostic) || got.Decision == "ALLOW" {
 					t.Fatalf("expected %q, got %v %v", row.RuntimeDiagnostic, got, err)
 				}
+				strictScriptMismatch(t, suiteName, row.Name, id, row.Allow, "request", row.RuntimeDiagnostic)
 				return
 			}
 			if err != nil {
@@ -155,4 +158,19 @@ func checkEvalPolicies(t *testing.T, suiteName string) {
 			}
 		})
 	}
+}
+
+// Diagnostics preserve the ordinary regression contract, but never count as
+// a matched Apache decision in strict acceptance. The caller has already
+// excluded the product's explicit eval-denial profile and obsolete metadata.
+func strictScriptMismatch(t *testing.T, suite, name string, id int64, allow bool, phase, diagnostic string) {
+	t.Helper()
+	if os.Getenv("GP6_STRICT_ACCEPTANCE") != "1" {
+		return
+	}
+	decision := "DENY"
+	if allow {
+		decision = "ALLOW"
+	}
+	t.Errorf("STRICT_MISMATCH suite=%s policy=%d/2 name=%q Java=%s Go=%s diagnostic %q", suite, id, name, decision, phase, diagnostic)
 }

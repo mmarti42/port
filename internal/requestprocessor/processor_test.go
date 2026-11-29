@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"reflect"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -95,7 +96,11 @@ func TestJavaPreprocessFixtures(t *testing.T) {
 			if got.ClusterTypeSpecified || got.ClusterType != "" {
 				kind = got.ClusterType
 			}
-			actual := map[string]any{"user": got.User, "userGroups": got.UserGroups, "clientIPAddress": client, "clusterName": cluster, "clusterType": kind,
+			// RequestProcessorOracle sorts this field before serializing its
+			// observations. Actual Set order is compared by the public HTTP tests.
+			groups := slices.Clone(got.UserGroups)
+			slices.SortFunc(groups, model.CompareJavaStrings)
+			actual := map[string]any{"user": got.User, "userGroups": groups, "clientIPAddress": client, "clusterName": cluster, "clusterType": kind,
 				"tokenUser": got.Context["token:USER"], "tokenOwner": got.Context["token:OWNER"], "preprocessed": got.Context[Preprocessed]}
 			// Compare JSON values to normalize []string versus []any.
 			raw, _ := json.Marshal(actual)

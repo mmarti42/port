@@ -50,7 +50,95 @@ type Object struct {
 	runtime *Runtime
 	self    objectImpl
 
-	weakRefs map[weakMap]Value
+	weakRefs             map[weakMap]Value
+	rhinoValueEnumerator *rhinoValueEnumerator
+}
+
+// rhinoGroupArray is the value returned by the Ranger group's no-argument
+// toArray(). Only its supplied JS strings/null and standard array traversal
+// are exposed. No Go or Java object is reflected through this adapter.
+type rhinoGroupArray struct {
+	*baseObject
+	unsupported func(string)
+	toStringFn  Value
+	bound       *Object
+	unwrapped   bool
+}
+
+// JSR-223 stores the Java array itself in a script-scope binding. Ordinary
+// indexing and iteration re-wrap its elements, but operators such as in and
+// instanceof distinguish it from the NativeJavaArray passed to a function.
+func (a *rhinoGroupArray) scriptBinding() *Object {
+	if a.unwrapped {
+		return a.val
+	}
+	if a.bound == nil {
+		copy := *a.baseObject
+		a.bound = &Object{runtime: a.val.runtime}
+		copy.val = a.bound
+		a.bound.self = &rhinoGroupArray{baseObject: &copy, unsupported: a.unsupported, toStringFn: a.toStringFn, unwrapped: true}
+	}
+	return a.bound
+}
+
+func (r *Runtime) NewRhinoGroupArray(items []Value, unsupported func(string)) *Object {
+	base := r.newBaseObject(r.getArrayPrototype(), "JavaArray")
+	array := &rhinoGroupArray{baseObject: base, unsupported: unsupported}
+	array.toStringFn = r.ToValue(func() string {
+		unsupported("Java array identity string")
+		return ""
+	})
+	base.val.self = array
+	for i, item := range items {
+		base._putProp(valueInt(i).string(), item, false, true, false)
+	}
+	base._putProp("length", intToValue(int64(len(items))), false, false, false)
+	base._putSym(SymIsConcatSpreadable, valueProp(valueTrue, false, false, false))
+	base.extensible = false
+	return base.val
+}
+
+func (a *rhinoGroupArray) getStr(name unistring.String, receiver Value) Value {
+	// Java's Object[] inherits these host members. Their implementation and
+	// object-identity string are deliberately outside this read-only adapter.
+	switch name {
+	case "equals", "hashCode", "getClass", "class", "notify", "notifyAll", "wait":
+		a.unsupported(name.String())
+	case "toString":
+		return a.toStringFn
+	}
+	if v := a.baseObject.getStr(name, receiver); v != nil {
+		return v
+	}
+	if strToArrayIdx(name) <= math.MaxInt32 {
+		return _undefined
+	}
+	a.internalError(fmt.Sprintf("Java class \"[Ljava.lang.Object;\" has no public instance field or method named \"%s\".", name))
+	return nil
+}
+
+func (a *rhinoGroupArray) typeOf() String {
+	if a.unwrapped {
+		a.internalError("Invalid JavaScript value of type [Ljava.lang.Object;")
+	}
+	return stringObjectC
+}
+
+func (a *rhinoGroupArray) internalError(message string) {
+	err := a.val.runtime.newError(a.val.runtime.getError(), message).(*Object)
+	_ = err.Set("name", "InternalError")
+	panic(err)
+}
+
+func (a *rhinoGroupArray) setOwnStr(name unistring.String, _ Value, _ bool) bool {
+	if name != "length" {
+		a.unsupported("write " + name.String())
+	}
+	return true
+}
+
+func (a *rhinoGroupArray) rejectDescriptor() {
+	panic(a.val.runtime.NewTypeError("Expected argument of type object, but instead had type object"))
 }
 
 type iterNextFunc func() (propIterItem, iterNextFunc)

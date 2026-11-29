@@ -14,6 +14,10 @@ import (
 // Java collection methods used by Ranger scripts. Every object belongs to a
 // single request VM, including the arrays returned by toArray or map.keySet.
 func scriptList(vm *goja.Runtime, values []any) *goja.Object {
+	return scriptListWithArray(vm, values, func(items []any, _ goja.FunctionCall) *goja.Object { return vm.NewArray(items...).MarkRhinoHost() })
+}
+
+func scriptListWithArray(vm *goja.Runtime, values []any, toArray func([]any, goja.FunctionCall) *goja.Object) *goja.Object {
 	items := make([]any, len(values))
 	for i, v := range values {
 		if text, ok := v.(string); ok {
@@ -38,7 +42,7 @@ func scriptList(vm *goja.Runtime, values []any) *goja.Object {
 		}
 		return vm.ToValue(items[i])
 	})
-	method("toArray", func() *goja.Object { return vm.NewArray(items...).MarkRhinoHost() })
+	method("toArray", func(call goja.FunctionCall) goja.Value { return toArray(items, call) })
 	return array
 }
 
@@ -112,20 +116,12 @@ func bindScriptObjects(c *scriptContext, r model.AccessRequest, globals map[stri
 		return ""
 	})
 	bind("getResourceZones", func() *goja.Object { return stringCollection(vm, r.ResourceZones) })
+	var groupSet *goja.Object
 	bind("getUserGroups", func() *goja.Object {
-		if !r.NullUserGroup {
-			return stringCollection(vm, groups)
+		if groupSet == nil {
+			groupSet = markScriptGroupEnumeration(c, scriptGroupSet(c, r), len(r.UserGroups) == 0 && !r.NullUserGroup)
 		}
-		items := make([]any, 0, len(r.UserGroups)+1)
-		for i := 0; i <= len(r.UserGroups); i++ {
-			if i == r.NullGroupAt {
-				items = append(items, nil)
-			}
-			if i < len(r.UserGroups) {
-				items = append(items, r.UserGroups[i])
-			}
-		}
-		return scriptList(vm, items)
+		return groupSet
 	})
 	bind("getUserRoles", func() *goja.Object { return stringCollection(vm, roles) })
 	bind("getAllTagTypes", func() *goja.Object { init(); return stringCollection(vm, tagNames) })

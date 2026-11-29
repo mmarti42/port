@@ -139,6 +139,7 @@ type scriptContext struct {
 	functionConstructor          *goja.Object
 	methods                      map[string]goja.Value
 	wrapped                      map[string]goja.Value
+	groupHostMembers             map[string]goja.Value
 	vm                           *goja.Runtime
 	err                          error
 	result                       bool

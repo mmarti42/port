@@ -272,6 +272,9 @@ func (r *Runtime) arrayproto_toLocaleString(call FunctionCall) Value {
 }
 
 func isConcatSpreadable(obj *Object) bool {
+	if a, ok := obj.self.(*rhinoGroupArray); ok && a.unwrapped {
+		return false
+	}
 	spreadable := obj.self.getSym(SymIsConcatSpreadable, nil)
 	if spreadable != nil && spreadable != _undefined {
 		return spreadable.ToBoolean()

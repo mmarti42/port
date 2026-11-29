@@ -21,7 +21,36 @@ docker compose -f oracle/experiments/http-string-identity/product-email/compose.
 
 ## Измеренный результат
 
-Зафиксировано 1050 новых публичных HTTP-входов. Из них на базе `a8d4e33` совпали 999, разошёлся 51. Повтор после восстановления кеша дал те же результаты по тем же ID. В отдельном ранее созданном наборе из 78 входов для коллекций групп совпали 36, разошлись 42. Семь совпадений среди новых запросов представляют собой одинаковые ответы с HTTP 500 в обоих движках. [Состояние работ](status.md) · [Открытые ошибки поимённо](../testdata/greenplum/requestscripts/group-array-acceptance/known-differences.tsv)
+Зафиксировано 1050 новых публичных HTTP-входов. Из них на базе `a8d4e33` совпали 999, разошёлся 51. Повтор после восстановления кеша дал те же результаты по тем же ID. В отдельном ранее созданном наборе из 78 входов для коллекций групп совпали 36, разошлись 42. Семь совпадений среди новых запросов представляют собой одинаковые ответы с HTTP 500 в обоих движках. [Состояние работ](status.md) · [Реестр расхождений по массиву групп](../testdata/greenplum/requestscripts/group-array-acceptance/known-differences.tsv)
+
+На базе `ece846f` для `ctx.getUserGroups().toArray()` совпали все 70 ранее зафиксированных ответов и 59 дополнительных. Новые запросы проверяют форму массива в Rhino и порядок групп после преобразования имён и обновления групп из UserStore. Для прямого `for each` по `ctx.getUserGroups()` совпали все 78 ответов. Каждый запрос повторён после восстановления кеша. Все 93 исходных расхождения этих двух наборов закрыты. [Массив и строгий запуск](../testdata/greenplum/requestscripts/group-array-acceptance/README.md) · [Прямой обход и реальные команды Java](../oracle/experiments/group-enumeration/README.md)
+
+Отдельные 33 условия для членов Java-множества дают 25 совпадений и восемь явных диагностик Go. Это две неподдерживаемые формы обычной итерации и шесть случаев использования непрозрачного метода, `Class` либо другого Java-объекта. Эти входы не объявлены совпадающими. Данные результаты не снимают остальные открытые расхождения корпуса.
+
+```sh
+docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/pdprest -run 'Test(GroupArray|GreenplumGroupEnumeration)'
+docker compose run --rm dev go test -count=1 ./internal/policystore -run '^TestGreenplumGroupHostControls$'
+```
+
+Для всех восьми прежних наборов скриптов и нового набора из 33 условий строгий режим теперь проверяет обе ветви диагностики. Он не принимает ошибку установки или выполнения за совпавшее решение. Продуктовый отказ по `eval` сохраняется отдельно. Счётчики этих 409 входов не складываются с независимыми HTTP-корпусами.
+
+| Набор | Входы | Совпали с Java | DENY по запрету eval | Диагностика установки | Диагностика запроса |
+|---|---:|---:|---:|---:|---:|
+| `foreach-controls.json` | 61 | 52 | 4 | 3 | 2 |
+| `legacy-loops.json` | 57 | 54 | 2 | 1 | 0 |
+| `direct-eval.json` | 62 | 1 | 59 | 2 | 0 |
+| `runtime-eval.json` | 55 | 0 | 55 | 0 | 0 |
+| `eval-arguments.json` | 41 | 0 | 41 | 0 | 0 |
+| `eval-declarations.json` | 31 | 0 | 31 | 0 | 0 |
+| `static-syntax.json` | 19 | 15 | 1 | 3 | 0 |
+| `jsr223-policies.json` | 50 | 47 | 2 | 0 | 1 |
+| `group-host-controls.json` | 33 | 25 | 0 | 2 | 6 |
+
+Этот запуск завершается кодом 1. Он печатает 20 именованных `STRICT_MISMATCH` с ID и версией исходной политики. Из них 12 относятся к прежним наборам, восемь к новым контролям. Полный список и первичные команды находятся в [протоколе](../oracle/experiments/group-enumeration/verification.json). Обычный режим тех же тестов остаётся зелёным при точном сохранении зарегистрированной диагностики.
+
+```sh
+docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/policystore -run '^TestGreenplum(ForEachControls|LegacySyntax|LiteralEval|RuntimeEval|EvalArguments|StaticConditionSyntax|EvalDeclarations|GlobalScriptBindings|GroupHostControls)$'
+```
 
 ## Что покрывает корпус
 
@@ -34,7 +63,7 @@ docker compose -f oracle/experiments/http-string-identity/product-email/compose.
 | Виды объектов и права | 180 публичных запросов охватывают 27 пар в 12 семействах тестового определения Greenplum. Для каждой пары проверяются два субъекта и два ресурса. В пакетном запросе сверяется результат каждого элемента. [Входы и исходный генератор](../testdata/greenplum/object-rights-http/README.md) |
 | Приоритеты и исключения | 32 комбинации приоритета разрешения и запрета, исключений для обеих политик и `isDenyAllElse`. 512 запросов авторизации и 32 запроса ACL проверяют итог и выбор политики, в том числе при одновременном запросе SELECT и INSERT. [Примеры, группы и результаты](../testdata/greenplum/priority-exceptions/README.md) |
 | Взаимодействие политик | Зоны, теги, ресурсные разрешения, запреты и исключения, членство в роли, атрибут пользователя, границы расписания, итог по нескольким правам, выбранные маски столбцов и фильтры строк. 800 публичных запросов. [Оси и контрольные примеры](../testdata/greenplum/acceptance-interactions/README.md) |
-| JavaScript | Для одинаковых исходных групп проверяются обход коллекции, обход имён, преобразование в массив, порядок, дубли и пустые значения. Исходные ожидания сформированы исполнением в Rhino на стороне Ranger. [78 запросов](../testdata/greenplum/requestscripts/group-enumeration/http.json) · [70 запросов](../testdata/greenplum/requestscripts/group-array-acceptance/README.md) |
+| JavaScript | Для одинаковых исходных групп проверяются обход коллекции, обход имён, преобразование в массив, порядок, дубли и пустые значения. Исходные ожидания сформированы исполнением в Rhino на стороне Ranger. [78 запросов](../testdata/greenplum/requestscripts/group-enumeration/http.json) · [129 запросов](../testdata/greenplum/requestscripts/group-array-acceptance/README.md) |
 | Изменение состояния | Одинаковые документы после первоначальной установки и после восстановления кеша. Отдельные последовательности включают полную замену, дельту, удержанное представление политик и изменения схемы. Такой сценарий сравнивает исходы на каждом шаге. [Маски и фильтры](../testdata/greenplum/embedded/typed-results.md) · [Схема сервиса](../testdata/greenplum/embedded/valid-typed-trees.md) |
 | Остальные ранее принятые наборы | Исходные тесты Apache, сопоставители ресурсов, часовые пояса, преобразование имён, HTTP, ACL и отдельные проверки загрузки и аудита продолжают выполняться по существующей карте. [Перечень проверок](agents/verification.md) |
 

@@ -19,6 +19,24 @@ runtime. A standard Goja parser/runtime keeps its original grammar and globals.
 The implementation was written for this port from the pinned release's
 observable behavior. [Rhino provenance and differential tests](../../../testdata/greenplum/requestscripts/foreach-controls.md)
 
+`Object.SetRhinoValueEnumerator` grants lazy legacy value enumeration to one
+explicit host facade. Its private slot is collected with the object and is not
+a JavaScript property. The Ranger host registers only `ctx.getUserGroups()`.
+`NewRhinoOpaqueHost` represents observed Java members without invoking Java.
+Reference comparison, truthiness and the supplied `typeof` behavior are
+available. Property inspection, coercion and invocation use the host's rejection
+callback. Other Java facades retain their existing guard. A standard runtime
+does not opt in. [Pinned Java controls](../../../oracle/experiments/group-enumeration/README.md)
+
+`NewRhinoGroupArray` supplies a fixed-length read-only array of boxed strings
+and nulls to the Ranger group binding. Its wrapper and script-scope binding
+use separate views for the observable Rhino JSR-223 operator behavior. It
+uses the existing JS enumeration and array methods. The implementation was
+written for this port and checked against Rhino 1.9.1 NativeJavaArray and
+the Ranger HTTP server. The SHA-256 of NativeJavaArray.java from the Rhino
+source JAR is `3878a1e1b8a64881c2f48a6bb598ea7c7df18ff433899f0cec7664c9cb929174`.
+[Public examples and reproduction](../../../testdata/greenplum/requestscripts/group-array-acceptance/README.md)
+
 The Go module manifest, production dependencies inside the module, and the
 upstream copyright notices in the Go sources are included. The distribution
 includes the MIT license and the Lucene and V8 notices for `ftoa`.

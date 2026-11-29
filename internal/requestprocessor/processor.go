@@ -149,6 +149,7 @@ func (p *Processor) PreProcess(request model.AccessRequest) (model.AccessRequest
 		}
 		transformGroups := caseEnabled(p.groupCase) || p.groupMapper != nil
 		if transformGroups {
+			request.UserGroups = request.GroupArrayNames()
 			request.NullUserGroup = false
 		}
 		if transformGroups && len(request.UserGroups) != 0 {
@@ -164,8 +165,8 @@ func (p *Processor) PreProcess(request model.AccessRequest) (model.AccessRequest
 				}
 				request.UserGroups[index] = mapped
 			}
-			slices.Sort(request.UserGroups)
-			request.UserGroups = slices.Compact(request.UserGroups)
+			request.UserGroups = model.JavaStringSet(request.UserGroups, 16)
+			request.UserGroupsInSetOrder = true
 		}
 	}
 	if p.options.ConvertEmailToUsername {
@@ -186,6 +187,7 @@ func (p *Processor) PreProcess(request model.AccessRequest) (model.AccessRequest
 		groups := p.userGroups[request.User]
 		if p.options.UseOnlyRangerGroups {
 			request.NullUserGroup = false
+			request.UserGroupsInSetOrder = true
 			request.UserGroups = slices.Clone(groups)
 			if request.UserGroups == nil {
 				request.UserGroups = []string{}
@@ -193,9 +195,11 @@ func (p *Processor) PreProcess(request model.AccessRequest) (model.AccessRequest
 		} else if len(groups) != 0 && request.NullUserGroup {
 			request.MergeNullableGroups(groups)
 		} else if len(groups) != 0 {
-			request.UserGroups = append(request.UserGroups, groups...)
-			slices.Sort(request.UserGroups)
-			request.UserGroups = slices.Compact(request.UserGroups)
+			requested := request.GroupArrayNames()
+			// Ranger copies the effective request Set before adding the
+			// already prepared UserStore Set, including its collision order.
+			request.UserGroups = model.JavaStringSet(append(requested, groups...), max(16, len(requested)*4/3+1))
+			request.UserGroupsInSetOrder = true
 		}
 	}
 	request.Context["token:USER"] = request.User

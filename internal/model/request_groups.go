@@ -1,5 +1,28 @@
 package model
 
+// GroupArrayNames returns the non-null portion of the request's Java Set in
+// iteration order. Public JSON starts with Jackson's default HashSet. Some
+// preprocessors install a different set with its own capacity and order.
+func (r *AccessRequest) GroupArrayNames() []string {
+	if r.NullUserGroup || r.UserGroupsInSetOrder {
+		return r.UserGroups
+	}
+	return JavaStringSet(r.UserGroups, 16)
+}
+
+func JavaStringSet(names []string, initialCapacity int) []string {
+	result := make([]string, 0, len(names))
+	seen := make(map[string]bool, len(names))
+	for _, name := range names {
+		if !seen[name] {
+			result = append(result, name)
+			seen[name] = true
+		}
+	}
+	JavaHashMapOrderWithCapacity(result, initialCapacity)
+	return result
+}
+
 // DecodeGroupNames keeps the Java Set's null member distinct from a real
 // empty group name. Neither a policy nor a role named "" should match null.
 func DecodeGroupNames[T ~string](raw []*T) (names []string, nullAt int) {

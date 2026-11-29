@@ -1,0 +1,10 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 1,
+  "serviceDef": {"name":"greenplum","id":100,"options":{"enableImplicitConditionExpression":"true"},"resources":[{"itemId":1,"name":"database","type":"string","level":1,"mandatory":true,"isValidLeaf":true}],"accessTypes":[{"itemId":1,"name":"select"}],"policyConditions":[{"itemId":1,"name":"_expression","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator"}]},
+  "serviceConfig": {"ranger.plugins.conf.mapping.groupname.handler":"org.apache.ranger.ugsyncutil.transform.RegEx","ranger.plugins.conf.mapping.groupname.regex":"s~^x~~","ranger.plugins.conf.mapping.regex.separator":"~"},
+  "policies": [
+    {"id":67001,"version":1,"name":"order","resources":{"database":{"values":["order"]}},"policyItems":[{"groups":["public"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"_expression","values":["var items=[];for each(var g in ctx.getUserGroups().toArray())items.push(g===null?'<null>':String(g));items.join('|')===String(ctx.getUser())"]}]}]}
+  ]
+}
+

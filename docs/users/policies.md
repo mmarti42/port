@@ -133,7 +133,7 @@ Ranger раскрывает макрос `IS_IN_GROUP` по границам с�
 | Условие | Ranger 2.9.0 с Rhino 1.9.1 | Go PDP |
 |---|---|---|
 | Внутри функции `ctx.getUser() === ctx.getAction()`, оба поля получены из HTTP JSON и содержат строку `alice` | DENY | DENY. Сохраняется происхождение двух объектов декодера |
-| `var c=0; for each(var x in ctx.getUserGroups()) c++; c>0` для пользователя с группой `staff` | ALLOW | Ошибка при оценке запроса. Обход свойств возвращённого Java-объекта недоступен |
+| `var c=0; for each(var x in ctx.getUserGroups()) c++; c>0` для пользователя с группой `staff` | ALLOW | ALLOW. Цикл получает 26 членов Java-множества, включая методы и признак пустоты |
 | `Function('return true')()` | ALLOW | Ошибка при установке снимка. Конструктор функций из текста недоступен |
 
 Повторное чтение того же строкового поля, например `ctx.getUser() === ctx.getUser()`, сохраняет идентичность. У двух разных полей с одинаковым текстом результат в Java зависит от того, передал ли вызывающий один объект `String` или два. Для проверки содержимого используйте `ctx.getUser().equals(ctx.getAction())` или `String(ctx.getUser()) === String(ctx.getAction())`. [Нативные и HTTP-примеры Apache](../../testdata/greenplum/requestscripts/string-identities/README.md)
@@ -184,7 +184,7 @@ for each (var name in UGNAMES) {
 found
 ```
 
-При обходе `ctx.getUserGroups()` Rhino перечисляет свойства Java-объекта. На проверенной JVM цикл посетил 26 значений даже при пустом списке групп. В Go PDP такой запрос получает HTTP 500. Для цикла по `UGNAMES`, проверки членства и подсчёта групп полные ответы обоих PDP совпали на запросах с пропущенным списком, пустым списком, разными группами и дубликатами. [Политики, запросы и результаты](../../testdata/greenplum/requestscripts/foreach-controls.md)
+При обходе `ctx.getUserGroups()` оба PDP перечисляют 26 членов Java-множества даже при пустом списке групп. Это методы, булево свойство `empty` и значение `class`. Вызов `typeof` для последнего вызывает ошибку Rhino `InternalError`, которую Go воспроизводит. Для обхода самих имён подходит `ctx.getUserGroups().toArray()`. Этот новый массив сохраняет порядок множества Ranger. `UGNAMES` сортирует имена. Все 78 исходных ответов для коллекции и 129 ответов для массива совпали после установки и восстановления кеша. Вызовы и исследование непрозрачных Java-членов остаются диагностикой. [Политики и границы for each](../../oracle/experiments/group-enumeration/README.md) · [Массив групп](../../testdata/greenplum/requestscripts/group-array-acceptance/README.md)
 
 Обычное отсутствующее имя теперь даёт `ReferenceError` и допускает проверку через `typeof`. Для неизвестного метода `ctx` и недоступного API хоста снимок отклоняется при установке. [Общие условия и границы](../../testdata/greenplum/requestscripts/static-syntax.json) · [Условия с отсутствующими именами](../../testdata/greenplum/embedded/absent-identifiers.json)
 

@@ -100,6 +100,9 @@ func (o *templatedObject) getStr(name unistring.String, receiver Value) Value {
 			return asciiString("undefined")
 		}
 		if obj, ok := value.(*Object); ok {
+			if array, ok := obj.self.(*rhinoGroupArray); ok {
+				return array.scriptBinding()
+			}
 			if inner := obj.HostBindingValue(); inner != nil {
 				return inner
 			}

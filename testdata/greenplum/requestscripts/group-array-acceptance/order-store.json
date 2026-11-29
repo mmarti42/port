@@ -1,0 +1,37 @@
+{
+  "serviceName": "gpdb_dev",
+  "userStoreVersion": 1,
+  "userAttrMapping": {
+    "fixture-user": {
+      "department": "test"
+    }
+  },
+  "groupAttrMapping": {
+    "fixture-group": {
+      "department": "test"
+    }
+  },
+  "userGroupMapping": {
+    "BB|Aa": [
+      "BB",
+      "Aa"
+    ],
+    "Aa|BB": [
+      "BB"
+    ],
+    "BB|Aa|staff": [
+      "BB",
+      "Aa",
+      "staff"
+    ],
+    "<null>|staff|BB": [
+      "BB"
+    ],
+    "BBAaAaAa|AaAaAaAa|AaBBAaAa|BBBBAaAa|BBAaBBBB|AaAaBBAa|AaAaBBBB|BBAaBBAa|AaBBBBAa|AaBBBBBB|BBBBBBAa|BBBBBBBB|BBBBAaBB|AaAaAaBB|BBAaAaBB|AaBBAaBB": [
+      "BB"
+    ],
+    "BB|BBAaAaAa|AaAaAaAa|AaAaAaBB|AaBBAaAa|BBBBAaAa|BBBBAaBB|BBBBBBAa|BBBBBBBB|BBAaBBBB|AaAaBBAa|AaAaBBBB|BBAaBBAa|BBAaAaBB|AaBBBBAa|AaBBAaBB|AaBBBBBB": [
+      "BB"
+    ]
+  }
+}
