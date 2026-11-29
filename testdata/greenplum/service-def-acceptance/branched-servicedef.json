@@ -1,0 +1,17 @@
+{
+  "name": "greenplum",
+  "options": {"enableDenyAndExceptionsInPolicies": "true"},
+  "resources": [
+    {"itemId": 1, "name": "catalog", "level": 10, "type": "string", "mandatory": true, "isValidLeaf": false},
+    {"itemId": 2, "name": "namespace", "parent": "catalog", "level": 20, "type": "string", "mandatory": true, "isValidLeaf": false},
+    {"itemId": 3, "name": "relation", "parent": "namespace", "level": 30, "type": "string", "mandatory": true, "isValidLeaf": true, "accessTypeRestrictions": ["read_row", "append_row"]},
+    {"itemId": 4, "name": "routine", "parent": "namespace", "level": 30, "type": "string", "mandatory": true, "isValidLeaf": true, "accessTypeRestrictions": ["run"]},
+    {"itemId": 5, "name": "storage", "level": 10, "type": "string", "mandatory": true, "isValidLeaf": true, "accessTypeRestrictions": ["allocate"]}
+  ],
+  "accessTypes": [
+    {"itemId": 1, "name": "read_row"},
+    {"itemId": 2, "name": "append_row"},
+    {"itemId": 3, "name": "run"},
+    {"itemId": 4, "name": "allocate"}
+  ]
+}

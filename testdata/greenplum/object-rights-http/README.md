@@ -1,5 +1,7 @@
 # Права на объекты Greenplum через HTTP
 
+Для своего скачанного определения используйте [локальный serviceDef-корпус](../../../docs/users/service-definition.md). Он переиспользует этот projector и настоящий HTTP Ranger, создавая отдельные политики из переданных имён, иерархий и явной матрицы прав.
+
 Источник ресурсов, прав, владельца, пользователей и времени запроса — набор `object_rights` в [GeneratedCorpus.java](../../../oracle/GeneratedCorpus.java). Из его снимка и 108 входов [ObjectRightsHttpCorpus](../../../oracle/condition/ObjectRightsHttpCorpus.java) строит 180 запросов с идентификаторами `ORH-001` … `ORH-180`. Каждый идентификатор включает операцию, тип ресурса и параметры случая. Например, `ORH-001-authorize-database-connect-reader-sample` проверяет право `connect` пользователя `reader` на `database:sample`.
 
 | Вход | Случаев | Что зафиксировал Ranger |

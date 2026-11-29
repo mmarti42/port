@@ -1,0 +1,34 @@
+{
+  "date": "2026-11-29",
+  "baseCommit": "3062871280d9106467b9a5f3a7543575d6a61749",
+  "baseTree": "134949c9b87ce465b4588cf591fd0933f5c7499a",
+  "scope": "publication and complete standalone verification of synthetic local serviceDef acceptance",
+  "confirmedBaselineDefects": [
+    "invalid repeat retained a passing old flat SHA256SUMS and Go report",
+    "two positive USR-001/013 rows passed without DENY, batch or ACL",
+    "different versions 9007199254740992 and 9007199254740993 compared equal",
+    "actual Ranger ALLOW 8101/8104 counted as the original disabled 8100 grant"
+  ],
+  "baselineReproducedInDocker": true,
+  "currentContract": {
+    "currentMarker": "ACCEPTED.json points to a unique runs/run-* and manifest SHA256",
+    "failedAttempt": "no current marker; STATUS.json identifies failed attempt; previous generations retained",
+    "concurrentAttempt": "explicit busy error; no second generation or modification of active run",
+    "legacy": "only named generated flat artifacts archived; unrelated files untouched",
+    "standalone": "manifest, receipt, regenerated full source/plan/policies/roles, unchanged Java projector, full Java/raw HTTP nodes, fresh real Java HTTP, fresh Go install/restore, unchanged report",
+    "jsonNumbers": "UseNumber, no float64 conversion",
+    "grantControl": "permission.access ALLOW plus exact policy ID and version",
+    "wrapper": "only exact serviceDef projection saved; original full-file hash retained as loading provenance"
+  },
+  "targetedGo": {"topLevelTests": 15, "invalidInputSubtests": 8, "vet": "PASS"},
+  "genuineHttpProfiles": {"seedRows": 32, "branchedRows": 48, "goPhases": ["install", "restore"]},
+  "commands": [
+    "docker compose run --rm dev go test -count=1 -v ./cmd/servicedef-corpus",
+    "docker compose run --rm dev go vet ./cmd/servicedef-corpus",
+    "docker compose -f oracle/experiments/service-def-acceptance/compose.yaml run --rm --build verifier",
+    "docker compose -f oracle/experiments/service-def-acceptance/compose.yaml run --rm --entrypoint servicedef-regression verifier",
+    "docker compose -f oracle/experiments/service-def-acceptance/compose.yaml run --rm --entrypoint servicedef-corpus verifier -verify /results/seed"
+  ],
+  "counting": "Rechecks, failed attacks and lifecycle phases are not additional independent access scenarios.",
+  "notClaimed": ["production engine changes", "SQL enforcement", "external Ranger Admin", "full repository parity rerun", "cryptographic proof of the unavailable original wrapper bytes"]
+}

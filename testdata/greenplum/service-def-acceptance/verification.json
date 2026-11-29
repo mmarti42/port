@@ -1,0 +1,64 @@
+{
+  "date": "2026-11-29",
+  "baseCommit": "77750b49189fdf3aa100cdf10e366b92e7e81b46",
+  "baseTree": "1f7bae4f8409aff85b17f0ab7b8e2aac027c8927",
+  "reference": "Apache Ranger 2.9.0, pinned oracle/Dockerfile and EmbeddedHttpOracle",
+  "scope": "synthetic single-right policies from local serviceDef; genuine Java and Go loopback HTTP; install and restore",
+  "commands": [
+    "docker compose -f oracle/experiments/service-def-acceptance/compose.yaml run --rm --build verifier",
+    "docker compose -f oracle/experiments/service-def-acceptance/compose.yaml run --rm verifier /input/branched-servicedef.json - /results/branched",
+    "docker compose run --rm dev go test -count=1 -v ./cmd/servicedef-corpus",
+    "docker compose run --rm dev go vet ./cmd/servicedef-corpus"
+  ],
+  "profiles": [
+    {
+      "name": "seed",
+      "definition": "seed-servicedef.json",
+      "definitionSHA256": "6121a7ce3bbcbba1f5320d1ae7a6751122e58c238d58cc8bf1f019e5c0826ff0",
+      "rightsMatrix": "seed-rights.json",
+      "rightsSHA256": "fd4bee53fc67cd37b1afa22d6a03a828ff1b96bd3dbe10a67172b7d96f71eaf6",
+      "objectTypes": 1,
+      "policies": 2,
+      "singleAccessRows": 16,
+      "javaHTTPRows": 32,
+      "goHTTPRowsPerPhase": 32,
+      "phases": ["install", "restore"],
+      "positiveGrantsPerPhase": 2,
+      "responseCountsPerPhase": {"ALLOW": 4, "DENY": 24, "permissions": 4},
+      "sourceSHA256": "52f82e0f69d2ec9af13b6d584f4b513c32100a037008cadd45e999dfc2d1ec6d",
+      "policiesSHA256": "f0779a29bd4e370769b6418e4cb8861a0e01a0b54b3775b0d51f87a55c4e5e96",
+      "frozenHTTPSHA256": "e164e9fbef44c5f422db52d21bbee27c1c09c7d029693aeb62c02b9d2252b74c",
+      "javaObservationsSHA256": "a65d03de1e8e7c038722aa043d8005467f2475edd14d72fe8b57dfd97b3bc444",
+      "goReplaySHA256": "a3592ed1cf69a10d4e5df3a0f5e9e3a1a35f8049140c7b031f588f3465372ec0",
+      "exit": 0
+    },
+    {
+      "name": "branched",
+      "definition": "branched-servicedef.json",
+      "definitionSHA256": "bda2ba1bb0ffcba017dd8fa7c0550ce1b2f89d81dd794519d3a5858341b338a9",
+      "rightsOrigin": "accessTypeRestrictions",
+      "objectTypes": 3,
+      "policies": 4,
+      "singleAccessRows": 24,
+      "javaHTTPRows": 48,
+      "goHTTPRowsPerPhase": 48,
+      "phases": ["install", "restore"],
+      "positiveGrantsPerPhase": 4,
+      "responseCountsPerPhase": {"ALLOW": 6, "DENY": 32, "PARTIAL": 2, "permissions": 8},
+      "sourceSHA256": "b6c469d56a9856aceadcfdb1e6cd9af9800e4745a4ca9cb6672ab0a9524414d5",
+      "policiesSHA256": "77637620b830d0b650c3fa8006b6e1ee671c9b34ed136e790da140c36ba17871",
+      "frozenHTTPSHA256": "767ba23ae359a62a51ab8929e548945bcbe1efae269af8b308bdc4fd216a28ad",
+      "javaObservationsSHA256": "33d214a524d42f09f28bbf16f313f497e526aab711eccb99a8b85a47aa4aa3d4",
+      "goReplaySHA256": "8a417d828b0439e15c021a656a8a1682cd095e98befc077f1419f2c379929037",
+      "exit": 0
+    }
+  ],
+  "negativeRuns": [
+    {"definition": "seed-servicedef.json", "rights": "-", "exit": 1, "reason": "provide its explicit rights matrix", "sourcePublished": false},
+    {"definition": "branched-servicedef.json", "rights": "invalid-rights.json", "exit": 1, "reason": "outside relation.accessTypeRestrictions", "sourcePublished": false}
+  ],
+  "generatorTests": {"topLevel": 5, "unsafeInputSubtests": 8, "exit": 0, "vetExit": 0},
+  "linkCheck": {"files": 15, "links": 540, "failures": 0},
+  "counting": "Rows retain their distinct request IDs. Cross-policy cases may repeat the same user/resource/right. Restore is a repeated phase, not a new independent case.",
+  "notClaimed": ["full existing policy parity", "SQL enforcement", "external Ranger Admin integration", "context enrichers or custom classes", "full repository parity rerun"]
+}

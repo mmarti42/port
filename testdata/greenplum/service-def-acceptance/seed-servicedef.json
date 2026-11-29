@@ -1,0 +1,15 @@
+{
+  "name": "greenplum",
+  "label": "Greenplum",
+  "displayName": "Greenplum",
+  "options": {"enableDenyAndExceptionsInPolicies": "true"},
+  "resources": [
+    {"itemId": 1, "name": "database", "label": "Database", "level": 10, "type": "string", "mandatory": true, "isValidLeaf": false},
+    {"itemId": 2, "name": "schema", "label": "Schema", "parent": "database", "level": 20, "type": "string", "mandatory": true, "isValidLeaf": false},
+    {"itemId": 3, "name": "table", "label": "Table", "parent": "schema", "level": 30, "type": "string", "mandatory": true, "isValidLeaf": true}
+  ],
+  "accessTypes": [
+    {"itemId": 1, "name": "select", "label": "SELECT"},
+    {"itemId": 2, "name": "insert", "label": "INSERT"}
+  ]
+}
