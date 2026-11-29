@@ -82,7 +82,7 @@ var stringHostSignatures = map[string]string{
 func enableStringEnumeration(c *scriptContext) {
 	var members map[string]goja.Value
 	vm := c.vm
-	vm.SetRhinoStringEnumeration(func(object *goja.Object, text goja.String) {
+	enumerate := func(object *goja.Object, text goja.String) {
 		if members == nil {
 			members = newJavaMembers(c, "String", stringHostSignatures)
 			installMemberAccess(c, members, stringHostSignatures, "java.lang.String", nil, nil)
@@ -105,5 +105,29 @@ func enableStringEnumeration(c *scriptContext) {
 			return members[name]
 		})
 		object.EnableRhinoKeyEnumeration()
+	}
+	vm.SetRhinoStringEnumeration(enumerate)
+	original := vm.Get("Object").ToObject(vm).Get("create")
+	create, _ := goja.AssertFunction(original)
+	_ = vm.Set(countedStringPrototypeBinding, func(call goja.FunctionCall) goja.Value {
+		proto := call.Argument(1)
+		var text goja.String
+		if obj, ok := proto.(*goja.Object); ok {
+			text, _ = obj.HostBindingValue().(goja.String)
+		}
+		if call.Argument(0) != original || text == nil && !goja.IsNull(proto) {
+			c.err = fmt.Errorf("local string enumeration requires Object.create and a request string or null")
+			panic(vm.NewTypeError("%s", c.err))
+		}
+		result, err := create(goja.Undefined(), proto)
+		if err != nil {
+			panic(err)
+		}
+		if text != nil {
+			// The proof admits only an otherwise untouched, locally counted
+			// child. Its inherited enumerable members are the string's table.
+			enumerate(result.(*goja.Object), text)
+		}
+		return result
 	})
 }

@@ -104,6 +104,11 @@ public class DirectEvalOracle {
     verify("string-role-enumeration.json");
   }
 
+  @Test
+  public void greenplumLocalStringCounts() throws Exception {
+    verify("local-string-counts.json");
+  }
+
   private void verify(String filename) throws Exception {
     var json = new ObjectMapper();
     var cases = json.readTree(Path.of("/fixtures/requestscripts", filename).toFile());

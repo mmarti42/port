@@ -40,7 +40,7 @@ func compileTemplate(text string) (expressionTemplate, error) {
 	t.needsJSON = jsonVariables.MatchString(text)
 	for _, pos := range expressionPattern.FindAllStringSubmatchIndex(text, -1) {
 		source := text[pos[2]:pos[3]]
-		p, err := compileScript("request-expression", source)
+		p, err := compileScopedScript("request-expression", source, false)
 		if err != nil {
 			return t, fmt.Errorf("invalid Ranger request expression %q: %w", source, err)
 		}

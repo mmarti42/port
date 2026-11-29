@@ -33,6 +33,10 @@ func (c *Checker) Parse(name, source string, condition bool) (*ast.Program, erro
 func (c *Checker) Validate(p *ast.Program, condition bool) error {
 	outer := c.scriptCheck
 	outer.retainedStrings = RetainedStringSites(p)
+	if condition {
+		// Separate request-template expressions may share their globals.
+		outer.countedStrings = CountedStringSites(p)
+	}
 	outer.hasStringMethod = AnnotateStringMethods(p)
 	outer.strict = outer.strict || strictDirective(p.Body)
 	kind, err := outer.statements(p.Body)
@@ -62,6 +66,7 @@ type scriptCheck struct {
 	runtimeSource    bool
 	caughtValueUse   *bool
 	retainedStrings  map[ast.Expression]bool
+	countedStrings   map[ast.Expression]bool
 	groupMemberName  string
 	groupMemberScope *scriptScope
 	groupMemberCalls map[*ast.CallExpression]bool
@@ -524,6 +529,9 @@ func (c scriptCheck) coercibleOperand(expr ast.Expression) error {
 
 func (c scriptCheck) call(call *ast.CallExpression) (valueKind, error) {
 	args := call.ArgumentList
+	if c.countedStrings[call] && c.scope.owner("Object") == nil && c.scope.owner("ctx") == nil {
+		return jsObject, c.expect(args[0], hostText)
+	}
 	if hasSpreadArgument(args) {
 		return void, ErrCallSpread
 	}

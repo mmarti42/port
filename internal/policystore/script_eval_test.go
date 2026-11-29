@@ -30,6 +30,9 @@ func TestGreenplumGlobalScriptBindings(t *testing.T)  { checkEvalPolicies(t, "js
 func TestGreenplumStringRoleEnumeration(t *testing.T) {
 	checkEvalPolicies(t, "string-role-enumeration.json")
 }
+func TestGreenplumLocalStringCounts(t *testing.T) {
+	checkEvalPolicies(t, "local-string-counts.json")
+}
 
 // These fixture files also drive unmodified Ranger behavior in DirectEvalOracle
 // and the standalone Rhino/SpiderMonkey comparison. Record the native profile
@@ -41,6 +44,7 @@ type evalFixtureProfile struct {
 }
 
 var evalFixtureProfiles = map[string]evalFixtureProfile{
+	"local-string-counts.json":     {"567ccc73a5372d6e41728ecae1f17747629638be290ea9856ca342edf8bd83b5", false, nil},
 	"string-role-enumeration.json": {"9877e12141b633be585688a5d9ba2510484dd9eb6a36409078f480afc1488c15", false, nil},
 	"function-literals.json":       {"f0734ef15b108bd4143cd4ed6a491a9d064d1e84bcff2fc07cb9004af349b0aa", false, nil},
 	"foreach-controls.json":        {"1f8662aa7b39a777c2f9e3de2cb4fbb5e51ff4241599ec332841adc9fd9f2e28", false, []string{"eval loop source", "eval opt-in stays independent", "eval in variable initializer", "eval in let initializer"}},
@@ -158,7 +162,7 @@ func checkScriptPolicies(t *testing.T, suiteName string, authorize func(policyst
 				suiteName == "legacy-loops.json" && (row.Diagnostic == "Unexpected identifier" || row.Name == "body has invalid if") {
 				row.Diagnostic = ""
 			}
-			if suiteName == "foreach-controls.json" && row.Name == "host methods as source" {
+			if suiteName == "foreach-controls.json" && (row.Name == "host methods as source" || row.Name == "nested plain source from Java getter as value" || row.Name == "host wrapper via plain prototype") {
 				row.Diagnostic = ""
 			}
 			if !blocked && row.Diagnostic != "" {

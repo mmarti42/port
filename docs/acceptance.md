@@ -60,7 +60,7 @@ docker compose run --rm dev go test -count=1 ./internal/policystore -run '^TestG
 
 | Набор | Входы | Совпали с Java | DENY по запрету eval | Диагностика установки | Диагностика запроса |
 |---|---:|---:|---:|---:|---:|
-| `foreach-controls.json` | 61 | 55 | 4 | 2 | 0 |
+| `foreach-controls.json` | 61 | 57 | 4 | 0 | 0 |
 | `legacy-loops.json` | 57 | 55 | 2 | 0 | 0 |
 | `direct-eval.json` | 62 | 1 | 59 | 2 | 0 |
 | `runtime-eval.json` | 55 | 0 | 55 | 0 | 0 |
@@ -70,7 +70,7 @@ docker compose run --rm dev go test -count=1 ./internal/policystore -run '^TestG
 | `jsr223-policies.json` | 50 | 48 | 2 | 0 | 0 |
 | `group-host-controls.json` | 33 | 33 | 0 | 0 | 0 |
 
-В девяти наборах остаются четыре именованных `STRICT_MISMATCH`. В двух политиках `foreach-controls.json` локальный объект получает строку Java как значение свойства или как прототип, в двух политиках `direct-eval.json` встречается конструктор `Function`. На этапе установки Go выдаёт диагностику по всем четырём. Отдельно проверены 154 политики для перечисления строк, ролей и ссылок на методы `ctx`, а также 88 групповых политик. Совпали решения, ID и версии. Для `ctx.getUser() === ctx.getAction()` эталон и Go возвращают DENY при двух независимых строках из JSON и ALLOW при общей ссылке. [Перечисление строк и ролей](../testdata/greenplum/requestscripts/string-role-enumeration.json) · [Происхождение строк](../testdata/greenplum/requestscripts/string-identities/README.md) · [Значения групп](../testdata/greenplum/requestscripts/group-host-values.json)
+В девяти наборах остаются два именованных `STRICT_MISMATCH`. В обеих политиках `direct-eval.json` встречается конструктор `Function`, и Go выдаёт диагностику установки. Для 44 дополнительных политик подсчёта в локальных объектах, 154 политик перечисления строк и ролей и 88 групповых политик совпали решения, ID и версии. Сравнение `ctx.getUser() === ctx.getAction()` даёт DENY при двух независимых строках из JSON и ALLOW при общей ссылке. [Локальные объекты](../testdata/greenplum/requestscripts/local-string-counts.json) · [Строки и роли](../testdata/greenplum/requestscripts/string-role-enumeration.json) · [Происхождение строк](../testdata/greenplum/requestscripts/string-identities/README.md) · [Значения групп](../testdata/greenplum/requestscripts/group-host-values.json)
 
 ```sh
 docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/policystore -run '^TestGreenplum(ForEachControls|LegacySyntax|LiteralEval|RuntimeEval|EvalArguments|StaticConditionSyntax|EvalDeclarations|GlobalScriptBindings|GroupHostControls)$'

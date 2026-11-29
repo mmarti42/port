@@ -87,6 +87,10 @@ type compiledScript struct {
 }
 
 func compileScript(name, source string) (*compiledScript, error) {
+	return compileScopedScript(name, source, true)
+}
+
+func compileScopedScript(name, source string, condition bool) (*compiledScript, error) {
 	source = PrepareScript(source)
 	if strings.Contains(source, ".intersects(") {
 		source = `if (!Array.prototype.intersects) Object.defineProperty(Array.prototype, 'intersects', {
@@ -112,7 +116,7 @@ func compileScript(name, source string) (*compiledScript, error) {
 			return &compiledScript{}, nil
 		}
 	}
-	code, err := compileRangerAST(p)
+	code, err := compileRangerAST(p, condition)
 	if errors.Is(err, scriptcheck.ErrGroupConstLoop) {
 		return &compiledScript{}, nil
 	}

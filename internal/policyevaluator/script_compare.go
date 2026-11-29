@@ -15,12 +15,13 @@ const hostEqualityBinding = "\x00RangerHostEquality"
 const hostIdentityBinding = "\x00RangerHostIdentity"
 const localReceiverBinding = "\x00RangerLocalReceiver"
 const groupMemberBinding = "\x00RangerGroupMethod"
+const countedStringPrototypeBinding = "\x00RangerCountedStringPrototype"
 
 // Rhino's Java wrappers compare Java strings by contents for == and by
 // reference for ===. Ordinary ECMAScript compares two boxed strings by
 // reference in both cases. Adapt only loose comparison AST nodes, preserving
 // evaluation order and avoiding edits inside strings, comments and regexps.
-func compileRangerAST(program *ast.Program) (*goja.Program, error) {
+func compileRangerAST(program *ast.Program, condition bool) (*goja.Program, error) {
 	scriptcheck.AnnotateStringMethods(program)
 	groupCalls, err := scriptcheck.AnnotateGroupLoops(program)
 	if err != nil {
@@ -29,11 +30,15 @@ func compileRangerAST(program *ast.Program) (*goja.Program, error) {
 	program.GlobalBindings = true
 	program.RhinoGroupKeys = true
 	scriptcheck.AnnotateLocalNumbers(program)
-	prepareRangerAST(program, groupCalls)
+	var countedStrings map[ast.Expression]bool
+	if condition {
+		countedStrings = scriptcheck.CountedStringSites(program)
+	}
+	prepareRangerAST(program, groupCalls, countedStrings)
 	return goja.CompileAST(program, false)
 }
 
-func prepareRangerAST(program *ast.Program, groupCalls map[*ast.CallExpression]bool) {
+func prepareRangerAST(program *ast.Program, groupCalls map[*ast.CallExpression]bool, countedStrings map[ast.Expression]bool) {
 	program.PreserveStatementResult = true
 	retainedStrings := scriptcheck.RetainedStringSites(program)
 	seen := map[ast.Node]bool{}
@@ -80,6 +85,12 @@ func prepareRangerAST(program *ast.Program, groupCalls map[*ast.CallExpression]b
 				}
 			}
 			if !v.CanAddr() {
+				return
+			}
+			if call, ok := v.Addr().Interface().(*ast.CallExpression); ok && countedStrings[call] {
+				callee := call.Callee
+				call.Callee = &ast.Identifier{Name: unistring.NewFromString(countedStringPrototypeBinding), Idx: callee.Idx0()}
+				call.ArgumentList = append([]ast.Expression{callee}, call.ArgumentList...)
 				return
 			}
 			if call, ok := v.Addr().Interface().(*ast.CallExpression); ok && groupCalls[call] {
