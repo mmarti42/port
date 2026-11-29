@@ -34,7 +34,12 @@ observable behavior. [Rhino provenance and differential tests](../../../testdata
 
 `Object.SetRhinoValueEnumerator` grants lazy legacy value enumeration to one
 explicit host facade. Its private slot is collected with the object and is not
-a JavaScript property. The Ranger host registers only `ctx.getUserGroups()`.
+a JavaScript property. The Ranger host registers group and role sets and three
+getter method references. Their JSR-223 method wrappers enumerate zero values.
+`SetRhinoStringEnumeration` installs the host's lazy member table when a tagged
+Java String first becomes a loop source. It models 58 observable names for the
+pinned JDK and Rhino. The byte-array bean getter yields a fresh opaque value,
+and method and class identities are shared per Java class within one context.
 `NewRhinoOpaqueHost` represents observed Java members without invoking Java.
 Reference comparison, truthiness and the supplied `typeof` behavior are
 available. `SetRhinoOpaqueAccess` supplies constant coercion text, a host
@@ -43,8 +48,8 @@ operations use the rejection callback. The group Set receiver is checked
 against the observed method identity before a native call can receive it.
 The standard runtime has no such facades. [Pinned Java controls](../../../oracle/experiments/group-enumeration/README.md)
 
-`EnableRhinoKeyEnumeration` separately grants for-in names to that same facade
-without reading member values. Ranger's checker identifies only its user-group
+`EnableRhinoKeyEnumeration` separately grants for-in names to a registered
+facade without reading member values. Ranger's checker identifies its user-group
 container and annotates its for-in/for-of AST nodes with `RhinoSharedScope`.
 The compiler reuses the legacy for-each lexical scope for this checked source.
 Other loops and standard Goja keep their original scopes. A private for-of frame

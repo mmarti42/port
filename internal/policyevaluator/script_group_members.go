@@ -38,11 +38,11 @@ var groupMemberSignatures = map[string]string{
 
 const groupSetClass = "java.util.Collections$UnmodifiableSet"
 
-func installGroupMemberAccess(c *scriptContext, set *goja.Object, values []goja.Value) {
+func installMemberAccess(c *scriptContext, members map[string]goja.Value, signatures map[string]string, javaClass string, set *goja.Object, values []goja.Value) {
 	vm := c.vm
 	texts := make(map[goja.Value]goja.String)
-	class := c.groupHostMembers["class"]
-	className := scriptString(vm, groupSetClass)
+	class := members["class"]
+	className := scriptString(vm, javaClass)
 	formatMethod := vm.ToValue(func(call goja.FunctionCall) goja.Value {
 		if obj, ok := call.This.(*goja.Object); ok && obj != class {
 			if text := texts[obj]; text != nil {
@@ -56,12 +56,12 @@ func installGroupMemberAccess(c *scriptContext, set *goja.Object, values []goja.
 		if call.This != class {
 			c.rejectGroupMember("class toString receiver")
 		}
-		return scriptString(vm, "class "+groupSetClass)
+		return scriptString(vm, "class "+javaClass)
 	})
-	for name, member := range c.groupHostMembers {
-		text := "function " + name + "() {/*\n" + groupMemberSignatures[name] + "\n*/}\n"
+	for name, member := range members {
+		text := "function " + name + "() {/*\n" + signatures[name] + "\n*/}\n"
 		if name == "class" {
-			text = "class " + groupSetClass
+			text = "class " + javaClass
 		}
 		texts[member] = vmText(vm, text)
 		read := func(key string) goja.Value {
@@ -84,6 +84,9 @@ func installGroupMemberAccess(c *scriptContext, set *goja.Object, values []goja.
 			case "valueOf":
 				return c.groupValueOf
 			case "call", "apply":
+				if set == nil {
+					return nil
+				}
 				switch name {
 				case "size", "isEmpty", "contains", "toString":
 					fn := c.groupFunctionCall
@@ -101,8 +104,10 @@ func installGroupMemberAccess(c *scriptContext, set *goja.Object, values []goja.
 		var invoke func(goja.FunctionCall) goja.Value
 		switch name {
 		case "getClass", "size", "isEmpty", "contains", "toString":
-			invoke = func(call goja.FunctionCall) goja.Value {
-				return c.callGroupMethod(name, set, values, call)
+			if set != nil {
+				invoke = func(call goja.FunctionCall) goja.Value {
+					return c.callGroupMethod(name, set, values, call)
+				}
 			}
 		}
 		member.(*goja.Object).SetRhinoOpaqueAccess(texts[member], read, invoke)

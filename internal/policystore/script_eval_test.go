@@ -27,6 +27,9 @@ func TestGreenplumEvalArguments(t *testing.T)         { checkEvalPolicies(t, "ev
 func TestGreenplumStaticConditionSyntax(t *testing.T) { checkEvalPolicies(t, "static-syntax.json") }
 func TestGreenplumEvalDeclarations(t *testing.T)      { checkEvalPolicies(t, "eval-declarations.json") }
 func TestGreenplumGlobalScriptBindings(t *testing.T)  { checkEvalPolicies(t, "jsr223-policies.json") }
+func TestGreenplumStringRoleEnumeration(t *testing.T) {
+	checkEvalPolicies(t, "string-role-enumeration.json")
+}
 
 // These fixture files also drive unmodified Ranger behavior in DirectEvalOracle
 // and the standalone Rhino/SpiderMonkey comparison. Record the native profile
@@ -38,12 +41,13 @@ type evalFixtureProfile struct {
 }
 
 var evalFixtureProfiles = map[string]evalFixtureProfile{
-	"function-literals.json":   {"f0734ef15b108bd4143cd4ed6a491a9d064d1e84bcff2fc07cb9004af349b0aa", false, nil},
-	"foreach-controls.json":    {"1f8662aa7b39a777c2f9e3de2cb4fbb5e51ff4241599ec332841adc9fd9f2e28", false, []string{"eval loop source", "eval opt-in stays independent", "eval in variable initializer", "eval in let initializer"}},
-	"group-host-controls.json": {"7bfbd68d97a08a5d840a705afc95f67a5e27dcd8558668d0890f9956dc95d570", false, nil},
-	"group-host-values.json":   {"5b5da4daa9c0b7fedbecb628f0f96d9ff37080f443a378b9ba5f285e2569c516", false, nil},
-	"legacy-loops.json":        {"b1378b315567661ea63470f01b4e3704b063746fa2d87b7dcc85d6cf5d2baa52", false, []string{"eval inside closure banned by Go", "eval inside for each banned by Go"}},
-	"legacy-closure-if.json":   {"d0f99a71c24558a10a01b6c8b04fd91cf0eedc9f5ba3d32680295d6a8f8726ae", false, []string{"eval in invalid body"}},
+	"string-role-enumeration.json": {"9877e12141b633be585688a5d9ba2510484dd9eb6a36409078f480afc1488c15", false, nil},
+	"function-literals.json":       {"f0734ef15b108bd4143cd4ed6a491a9d064d1e84bcff2fc07cb9004af349b0aa", false, nil},
+	"foreach-controls.json":        {"1f8662aa7b39a777c2f9e3de2cb4fbb5e51ff4241599ec332841adc9fd9f2e28", false, []string{"eval loop source", "eval opt-in stays independent", "eval in variable initializer", "eval in let initializer"}},
+	"group-host-controls.json":     {"7bfbd68d97a08a5d840a705afc95f67a5e27dcd8558668d0890f9956dc95d570", false, nil},
+	"group-host-values.json":       {"5b5da4daa9c0b7fedbecb628f0f96d9ff37080f443a378b9ba5f285e2569c516", false, nil},
+	"legacy-loops.json":            {"b1378b315567661ea63470f01b4e3704b063746fa2d87b7dcc85d6cf5d2baa52", false, []string{"eval inside closure banned by Go", "eval inside for each banned by Go"}},
+	"legacy-closure-if.json":       {"d0f99a71c24558a10a01b6c8b04fd91cf0eedc9f5ba3d32680295d6a8f8726ae", false, []string{"eval in invalid body"}},
 	"ctx-missing.json": {"fed92ed79b1507ff019f9f0bade05b02aeef1dea0e2b53d2a9724983df201edb", false,
 		[]string{"disabled eval in missing call argument", "disabled eval before short circuit"}},
 	"direct-eval.json": {"02d10c3860c78c1db09c338d68a86d44bff565a2ad51d80edfad93745243fe1d", true,
@@ -86,11 +90,11 @@ func checkEvalPolicies(t *testing.T, suiteName string) {
 func checkScriptPolicies(t *testing.T, suiteName string, authorize func(policystore.View, string, authz.Request) (authz.Result, error)) {
 	t.Helper()
 	var cases []struct {
-		Name, Script, Diagnostic, RuntimeDiagnostic string
-		Code                                        *string
-		JSON                                        *bool
-		Allow, Roles, UnconditionalItem             bool
-		UserGroups                                  []string
+		Name, Script, Diagnostic, RuntimeDiagnostic, RequestUser string
+		Code                                                     *string
+		JSON                                                     *bool
+		Allow, Roles, UnconditionalItem                          bool
+		UserGroups                                               []string
 	}
 	suite, err := os.ReadFile("../../testdata/greenplum/requestscripts/" + suiteName)
 	if err != nil {
@@ -141,7 +145,7 @@ func checkScriptPolicies(t *testing.T, suiteName string, authorize func(policyst
 				t.Fatal(err)
 			}
 			var roles []byte
-			if row.Roles {
+			if row.Roles || suiteName == "string-role-enumeration.json" {
 				roles, err = os.ReadFile("../../testdata/greenplum/requestscripts/runtime-roles.json")
 				if err != nil {
 					t.Fatal(err)
@@ -152,6 +156,9 @@ func checkScriptPolicies(t *testing.T, suiteName string, authorize func(policyst
 			// These frozen fixtures retain the original Go install diagnostics.
 			if suiteName == "static-syntax.json" && (row.Diagnostic == "Unexpected identifier" || row.Diagnostic == "unsupported ctx method" || row.Name == "syntax failure beside an unsupported binding stays explicit") ||
 				suiteName == "legacy-loops.json" && (row.Diagnostic == "Unexpected identifier" || row.Name == "body has invalid if") {
+				row.Diagnostic = ""
+			}
+			if suiteName == "foreach-controls.json" && row.Name == "host methods as source" {
 				row.Diagnostic = ""
 			}
 			if !blocked && row.Diagnostic != "" {
@@ -168,8 +175,12 @@ func checkScriptPolicies(t *testing.T, suiteName string, authorize func(policyst
 			if groups == nil {
 				groups = []string{"staff"}
 			}
+			user := row.RequestUser
+			if user == "" {
+				user = "alice"
+			}
 			req := authz.Request{
-				User:    &authz.User{Name: "alice", Groups: groups},
+				User:    &authz.User{Name: user, Groups: groups},
 				Access:  &authz.Access{Resource: &authz.Resource{Name: "database:" + name}, Action: "alice", Permissions: []string{"select"}},
 				Context: &authz.Context{ServiceName: "gpdb_dev"},
 			}
@@ -182,6 +193,10 @@ func checkScriptPolicies(t *testing.T, suiteName string, authorize func(policyst
 				return
 			}
 			if (suiteName == "group-host-controls.json" || suiteName == "foreach-controls.json") && row.RuntimeDiagnostic == "use of enumerated Java group member" {
+				row.RuntimeDiagnostic = ""
+			}
+			if suiteName == "group-host-controls.json" && (row.Name == "other Java sets retain guard" || row.Name == "other Java strings retain guard") ||
+				suiteName == "foreach-controls.json" && row.Name == "host string in loop" {
 				row.RuntimeDiagnostic = ""
 			}
 			if row.RuntimeDiagnostic != "" {

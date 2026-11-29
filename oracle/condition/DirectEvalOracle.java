@@ -99,6 +99,11 @@ public class DirectEvalOracle {
     verify("group-host-values.json");
   }
 
+  @Test
+  public void greenplumStringRoleEnumeration() throws Exception {
+    verify("string-role-enumeration.json");
+  }
+
   private void verify(String filename) throws Exception {
     var json = new ObjectMapper();
     var cases = json.readTree(Path.of("/fixtures/requestscripts", filename).toFile());
@@ -137,7 +142,7 @@ public class DirectEvalOracle {
     json.writeValue(dir.resolve(service + ".json").toFile(), snapshot);
     for (String suffix : new String[] {"_roles", "_tag", "_userstore"})
       Files.writeString(dir.resolve(service + suffix + ".json"), "{}");
-    if (filename.equals("runtime-eval.json")) {
+    if (filename.equals("runtime-eval.json") || filename.equals("string-role-enumeration.json")) {
       Files.copy(
           Path.of("/fixtures/requestscripts/runtime-roles.json"),
           dir.resolve(service + "_roles.json"),
@@ -159,7 +164,7 @@ public class DirectEvalOracle {
       for (int i = 0; i < cases.size(); i++) {
         var row = cases.get(i);
         var req = json.createObjectNode();
-        var groups = req.putObject("user").put("name", "alice").putArray("groups");
+        var groups = req.putObject("user").put("name", row.path("requestUser").asText("alice")).putArray("groups");
         if (row.has("userGroups")) groups.addAll((ArrayNode)row.path("userGroups"));
         else groups.add("staff");
         var access = req.putObject("access").put("action", "alice");

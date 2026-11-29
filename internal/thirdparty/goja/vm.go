@@ -5090,7 +5090,7 @@ func (_enumerate) exec(vm *vm) {
 		vm.iterStack = append(vm.iterStack, iterStackItem{f: emptyIter})
 	} else {
 		object := v.ToObject(vm.r)
-		if provider := object.rhinoValueEnumerator; provider != nil && provider.keys {
+		if provider := vm.r.rhinoEnumerator(object); provider != nil && provider.keys {
 			vm.iterStack = append(vm.iterStack, iterStackItem{f: provider.keyIterator()})
 		} else {
 			if object.rhinoValueEnumerator != nil {
@@ -5125,7 +5125,7 @@ func (_enumerateRhinoValues) exec(vm *vm) {
 	state := &rhinoEnumeration{}
 	if source != _undefined && source != _null {
 		state.object = source.ToObject(vm.r)
-		state.host = state.object.rhinoValueEnumerator
+		state.host = vm.r.rhinoEnumerator(state.object)
 		if state.host != nil {
 			state.names = state.host.names
 			vm.iterStack = append(vm.iterStack, iterStackItem{rhino: state})

@@ -198,6 +198,9 @@ func (c *scriptContext) Get(key string) goja.Value {
 			}
 			return scriptString(c.vm, scriptText(v))
 		}).ToObject(c.vm).MarkRhinoHost()
+		if scriptcheck.EnumeratedCtxMethod(key) {
+			fn.SetRhinoValueEnumerator(nil, nil)
+		}
 		c.wrapped[key] = fn
 		return fn
 	}
@@ -292,6 +295,7 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 		panic(vm.NewTypeError("%s", ctx.err))
 	})
 	vm.EnableRhinoGroupKeys()
+	enableStringEnumeration(ctx)
 	vm.EnableRhinoIteration(func() {
 		ctx.err = fmt.Errorf("for each enumeration of a Java host object is unsupported")
 		panic(vm.NewTypeError("%s", ctx.err))

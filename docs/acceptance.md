@@ -60,7 +60,7 @@ docker compose run --rm dev go test -count=1 ./internal/policystore -run '^TestG
 
 | Набор | Входы | Совпали с Java | DENY по запрету eval | Диагностика установки | Диагностика запроса |
 |---|---:|---:|---:|---:|---:|
-| `foreach-controls.json` | 61 | 53 | 4 | 3 | 1 |
+| `foreach-controls.json` | 61 | 55 | 4 | 2 | 0 |
 | `legacy-loops.json` | 57 | 55 | 2 | 0 | 0 |
 | `direct-eval.json` | 62 | 1 | 59 | 2 | 0 |
 | `runtime-eval.json` | 55 | 0 | 55 | 0 | 0 |
@@ -68,9 +68,9 @@ docker compose run --rm dev go test -count=1 ./internal/policystore -run '^TestG
 | `eval-declarations.json` | 31 | 0 | 31 | 0 | 0 |
 | `static-syntax.json` | 19 | 18 | 1 | 0 | 0 |
 | `jsr223-policies.json` | 50 | 48 | 2 | 0 | 0 |
-| `group-host-controls.json` | 33 | 31 | 0 | 0 | 2 |
+| `group-host-controls.json` | 33 | 33 | 0 | 0 | 0 |
 
-В историческом наборе остаются восемь именованных `STRICT_MISMATCH`. Четыре относятся к `foreach-controls.json`, два к конструктору `Function`, ещё два к перечислению ролей и строки имени пользователя в `group-host-controls.json`. Для сравнения `ctx.getUser() === ctx.getAction()` запрос с двумя независимыми строками из JSON теперь даёт DENY, как в исходном тесте Ranger. При передаче общей ссылки результат меняется на ALLOW. В дополнительном наборе из 88 групповых политик совпали все решения, ID и версии. [Происхождение строк](../testdata/greenplum/requestscripts/string-identities/README.md) · [Корпус значений групп](../testdata/greenplum/requestscripts/group-host-values.json)
+В девяти наборах остаются четыре именованных `STRICT_MISMATCH`. В двух политиках `foreach-controls.json` локальный объект получает строку Java как значение свойства или как прототип, в двух политиках `direct-eval.json` встречается конструктор `Function`. На этапе установки Go выдаёт диагностику по всем четырём. Отдельно проверены 154 политики для перечисления строк, ролей и ссылок на методы `ctx`, а также 88 групповых политик. Совпали решения, ID и версии. Для `ctx.getUser() === ctx.getAction()` эталон и Go возвращают DENY при двух независимых строках из JSON и ALLOW при общей ссылке. [Перечисление строк и ролей](../testdata/greenplum/requestscripts/string-role-enumeration.json) · [Происхождение строк](../testdata/greenplum/requestscripts/string-identities/README.md) · [Значения групп](../testdata/greenplum/requestscripts/group-host-values.json)
 
 ```sh
 docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/policystore -run '^TestGreenplum(ForEachControls|LegacySyntax|LiteralEval|RuntimeEval|EvalArguments|StaticConditionSyntax|EvalDeclarations|GlobalScriptBindings|GroupHostControls)$'

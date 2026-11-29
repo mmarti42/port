@@ -17,27 +17,33 @@ var groupHostMemberNames = []string{
 	"removeIf", "contains", "size", "addAll", "equals", "toString", "retainAll",
 }
 
+func newJavaMembers(c *scriptContext, kind string, signatures map[string]string) map[string]goja.Value {
+	members := make(map[string]goja.Value, len(signatures)+1)
+	add := func(name string) {
+		unsupported := func() {
+			c.err = fmt.Errorf("use of enumerated Java %s member %q is unsupported", kind, name)
+			panic(c.vm.NewTypeError("%s", c.err))
+		}
+		typeOf := func() goja.String { return c.vm.ToValue("function").(goja.String) }
+		if name == "class" {
+			typeOf = func() goja.String {
+				// JavaMembers' bean getter returns a raw Class. ScriptRuntime
+				// typeof rejects it with this catchable InternalError.
+				panic(c.vm.NewRhinoInternalError("Invalid JavaScript value of type java.lang.Class"))
+			}
+		}
+		members[name] = c.vm.NewRhinoOpaqueHost(typeOf, unsupported)
+	}
+	for name := range signatures {
+		add(name)
+	}
+	add("class")
+	return members
+}
+
 func markScriptGroupEnumeration(c *scriptContext, object *goja.Object, empty bool) *goja.Object {
 	if c.groupHostMembers == nil {
-		c.groupHostMembers = make(map[string]goja.Value, len(groupHostMemberNames)-1)
-		for _, name := range groupHostMemberNames {
-			if name == "empty" {
-				continue
-			}
-			unsupported := func() {
-				c.err = fmt.Errorf("use of enumerated Java group member %q is unsupported", name)
-				panic(c.vm.NewTypeError("%s", c.err))
-			}
-			typeOf := func() goja.String { return c.vm.ToValue("function").(goja.String) }
-			if name == "class" {
-				typeOf = func() goja.String {
-					// JavaMembers' bean getter returns a raw Class. ScriptRuntime
-					// typeof rejects it with this catchable InternalError.
-					panic(c.vm.NewRhinoInternalError("Invalid JavaScript value of type java.lang.Class"))
-				}
-			}
-			c.groupHostMembers[name] = c.vm.NewRhinoOpaqueHost(typeOf, unsupported)
-		}
+		c.groupHostMembers = newJavaMembers(c, "group", groupMemberSignatures)
 	}
 	object.SetRhinoValueEnumerator(groupHostMemberNames, func(name string) goja.Value {
 		if name == "empty" {
@@ -53,6 +59,6 @@ func markScriptGroupEnumeration(c *scriptContext, object *goja.Object, empty boo
 		values[i] = object.Get(strconv.Itoa(i))
 	}
 	object.SetRhinoOrderedValues(values)
-	installGroupMemberAccess(c, object, values)
+	installMemberAccess(c, c.groupHostMembers, groupMemberSignatures, groupSetClass, object, values)
 	return object
 }

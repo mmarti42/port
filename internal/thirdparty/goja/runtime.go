@@ -178,23 +178,24 @@ type RandSource func() float64
 type Now func() time.Time
 
 type Runtime struct {
-	rhinoGroupKeys       bool
-	rhinoContextObject   *Object
-	rhinoStopIteration   *Object
-	rhinoHostValues      weakMap
-	rhinoHostEnumeration func()
-	global               global
-	globalObject         *Object
-	stringSingleton      *stringObject
-	rand                 RandSource
-	now                  Now
-	_collator            *collate.Collator
-	parserOptions        []parser.Option
-	evalGuard            func(source String, direct bool, checked *js_ast.Program) error
-	jsonStringCodec      func(String) (string, func(string) String)
-	evalResolver         func(source String, direct bool, site *js_ast.Program) (*js_ast.Program, func(Value) error, error)
-	bindingNames         map[unistring.String]bool
-	hostBindingValues    weakMap
+	rhinoGroupKeys         bool
+	rhinoContextObject     *Object
+	rhinoStopIteration     *Object
+	rhinoHostValues        weakMap
+	rhinoHostEnumeration   func()
+	rhinoStringEnumeration func(*Object, String)
+	global                 global
+	globalObject           *Object
+	stringSingleton        *stringObject
+	rand                   RandSource
+	now                    Now
+	_collator              *collate.Collator
+	parserOptions          []parser.Option
+	evalGuard              func(source String, direct bool, checked *js_ast.Program) error
+	jsonStringCodec        func(String) (string, func(string) String)
+	evalResolver           func(source String, direct bool, site *js_ast.Program) (*js_ast.Program, func(Value) error, error)
+	bindingNames           map[unistring.String]bool
+	hostBindingValues      weakMap
 
 	symbolRegistry map[unistring.String]*Symbol
 
@@ -259,6 +260,22 @@ func (r *Runtime) checkRhinoEnumeration(o *Object) {
 	if r.rhinoHostEnumeration != nil && r.rhinoHostValues.get(o) != nil {
 		r.rhinoHostEnumeration()
 	}
+}
+
+// SetRhinoStringEnumeration lazily configures iteration of tagged Java String
+// wrappers. Native JS strings and a runtime with no callback keep their VM
+// behavior. The host never receives ordinary untagged JavaScript objects.
+func (r *Runtime) SetRhinoStringEnumeration(init func(*Object, String)) {
+	r.rhinoStringEnumeration = init
+}
+
+func (r *Runtime) rhinoEnumerator(o *Object) *rhinoValueEnumerator {
+	if o.rhinoValueEnumerator == nil && r.rhinoStringEnumeration != nil {
+		if s, ok := o.HostBindingValue().(String); ok {
+			r.rhinoStringEnumeration(o, s)
+		}
+	}
+	return o.rhinoValueEnumerator
 }
 
 // SetRhinoContextObject selects the Java context wrapper whose missing method

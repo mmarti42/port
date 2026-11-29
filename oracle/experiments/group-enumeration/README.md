@@ -35,10 +35,10 @@ docker compose run --rm dev go test -count=1 ./internal/policyevaluator -run '^T
 
 Исходные 78 ответов сравниваются целиком без исключений Go. Каждый запрос повторяется после восстановления кеша. После переноса обычных циклов набор из 33 условий содержит 27 совпадений и шесть диагностик выполнения для неподдерживаемого host-поведения. Java-ожидания этих шести случаев также проверены. [Политики и 78 запросов](../../../testdata/greenplum/requestscripts/group-enumeration/http.json) · [33 условия](../../../testdata/greenplum/requestscripts/group-host-controls.json) · [Новый протокол](verification-ordinary.json) · [Исторический протокол](verification.json)
 
-Строгий запуск этих 33 условий завершается кодом 1 и печатает шесть строк `STRICT_MISMATCH`. В каждой есть имя и ID исходной политики от `2027/2` до `2032/2`. Обычный режим проверяет точную диагностику, строгий учитывает её как несовпадение с решением Apache.
+В текущем строгом запуске совпадают все 33 решения. Четыре прежние диагностики относились к значениям групповых методов, ещё две — к прямому перечислению ролей и имени пользователя. При перечислении `ctx.getUser()` Ranger возвращает 54 метода, свойства `empty` и `blank`, сырой `class` и новый массив `bytes` при каждом чтении. У `ctx.getUserRoles()` 26 членов. Пустое множество имеет класс `Collections$EmptySet`, непустое разделяет объекты методов и класса с `ctx.getUserGroups()`. Ссылки на методы `ctx.getUser`, `ctx.getUserRoles` и `ctx.getUserGroups` сами перечисляют ноль значений. Для проверки `DirectEvalOracle` загружает снимок ролей и вызывает авторизацию по 77 парам разрешающих и запрещающих политик в настоящем Ranger. [154 политики](../../../testdata/greenplum/requestscripts/string-role-enumeration.json) · [Снимок ролей](../../../testdata/greenplum/requestscripts/runtime-roles.json)
 
 ```sh
-docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/policystore -run '^TestGreenplumGroupHostControls$'
+docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/policystore -run '^TestGreenplum(GroupHostControls|StringRoleEnumeration)$'
 ```
 
 ## Первичные источники

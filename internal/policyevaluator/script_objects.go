@@ -117,13 +117,34 @@ func bindScriptObjects(c *scriptContext, r model.AccessRequest, globals map[stri
 	})
 	bind("getResourceZones", func() *goja.Object { return stringCollection(vm, r.ResourceZones) })
 	var groupSet *goja.Object
-	bind("getUserGroups", func() *goja.Object {
+	getGroups := func() *goja.Object {
 		if groupSet == nil {
 			groupSet = markScriptGroupEnumeration(c, scriptGroupSet(c, r), len(r.UserGroups) == 0 && !r.NullUserGroup)
 		}
 		return groupSet
+	}
+	bind("getUserGroups", getGroups)
+	var emptyRoleMembers map[string]goja.Value
+	bind("getUserRoles", func() *goja.Object {
+		roleSet := stringCollection(vm, roles)
+		roleSet.SetRhinoValueEnumerator(groupHostMemberNames, func(name string) goja.Value {
+			if name == "empty" {
+				return vm.ToValue(len(roles) == 0)
+			}
+			if len(roles) != 0 {
+				// Both wrappers use JavaMembers for Collections.UnmodifiableSet.
+				getGroups()
+				return c.groupHostMembers[name]
+			}
+			if emptyRoleMembers == nil {
+				emptyRoleMembers = newJavaMembers(c, "role", groupMemberSignatures)
+				installMemberAccess(c, emptyRoleMembers, groupMemberSignatures, "java.util.Collections$EmptySet", nil, nil)
+			}
+			return emptyRoleMembers[name]
+		})
+		roleSet.EnableRhinoKeyEnumeration()
+		return roleSet
 	})
-	bind("getUserRoles", func() *goja.Object { return stringCollection(vm, roles) })
 	bind("getAllTagTypes", func() *goja.Object { init(); return stringCollection(vm, tagNames) })
 	bind("getAccessTime", func() *goja.Object {
 		at := time.Now()

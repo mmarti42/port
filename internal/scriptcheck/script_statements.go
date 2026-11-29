@@ -463,7 +463,7 @@ func (c scriptCheck) rangeLoop(into ast.ForInto, source ast.Expression, body ast
 			}
 		}
 	}
-	kind, err := c.expression(source)
+	kind, err := c.rangeSource(source, each)
 	if err != nil {
 		return void, err
 	}
@@ -544,6 +544,21 @@ func (c scriptCheck) rangeLoop(into ast.ForInto, source ast.Expression, body ast
 		child.groupMemberScope = child.scope.owner(child.groupMemberName)
 	}
 	return child.statement(body)
+}
+
+// EnumeratedCtxMethod names the verified NativeJavaMethod wrappers with
+// no enumerable properties. This capability is only used as a loop source.
+func EnumeratedCtxMethod(name string) bool {
+	return name == "getUser" || name == "getUserGroups" || name == "getUserRoles"
+}
+
+func (c scriptCheck) rangeSource(source ast.Expression, each bool) (valueKind, error) {
+	if dot, ok := source.(*ast.DotExpression); each && ok && EnumeratedCtxMethod(dot.Identifier.Name.String()) {
+		if id, ok := dot.Left.(*ast.Identifier); ok && id.Name == "ctx" && c.scope.owner("ctx") == nil {
+			return jsValue, nil
+		}
+	}
+	return c.expression(source)
 }
 
 func (c scriptCheck) eachMemberBody(base, key ast.Expression, body ast.Statement) (valueKind, error) {
