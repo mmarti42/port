@@ -36,7 +36,11 @@ func toString(arg Value) String {
 
 func (r *Runtime) builtin_String(call FunctionCall) Value {
 	if len(call.Arguments) > 0 {
-		return toString(call.Arguments[0])
+		s := toString(call.Arguments[0])
+		if r.rhinoGroupKeys {
+			return rhinoText(s, rhinoPlainText)
+		}
+		return s
 	} else {
 		return stringEmpty
 	}
@@ -90,6 +94,23 @@ func (r *Runtime) stringproto_toStringValueOf(this Value, funcName string) Value
 	}
 	r.typeErrorResult(true, "String.prototype.%s is called on incompatible receiver", funcName)
 	return nil
+}
+
+// A Rhino NativeString method produces a java.lang.String even when its
+// receiver was a ConsString. Leave delegated user callbacks in replace/split
+// alone: their result may legitimately retain a ConsString identity.
+func (r *Runtime) groupPlainString(v Value) Value {
+	if s, ok := v.(String); ok && r.rhinoGroupKeys {
+		return rhinoText(s, rhinoPlainText)
+	}
+	return v
+}
+
+func (r *Runtime) groupStringMethod(fn func(FunctionCall) Value) func(FunctionCall) Value {
+	if !r.rhinoGroupKeys {
+		return fn
+	}
+	return func(call FunctionCall) Value { return r.groupPlainString(fn(call)) }
 }
 
 func (r *Runtime) stringproto_toString(call FunctionCall) Value {
@@ -161,7 +182,11 @@ func (r *Runtime) string_raw(call FunctionCall) Value {
 		nextSeg := nilSafe(raw.self.getIdx(valueInt(nextIndex), nil)).toString()
 		stringElements.WriteString(nextSeg)
 		if nextIndex+1 == literalSegments {
-			return stringElements.String()
+			value := stringElements.String()
+			if r.rhinoGroupKeys {
+				return rhinoText(value, rhinoRawText)
+			}
+			return value
 		}
 		if nextIndex < numberOfSubstitutions {
 			stringElements.WriteString(nilSafe(call.Arguments[nextIndex+1]).toString())
@@ -682,7 +707,7 @@ func (r *Runtime) stringproto_replace(call FunctionCall) Value {
 	}
 
 	str, rcall := getReplaceValue(replaceValue)
-	return stringReplace(s, found, str, rcall)
+	return r.groupPlainString(stringReplace(s, found, str, rcall))
 }
 
 func (r *Runtime) stringproto_replaceAll(call FunctionCall) Value {
@@ -720,7 +745,7 @@ func (r *Runtime) stringproto_replaceAll(call FunctionCall) Value {
 	}
 
 	str, rcall := getReplaceValue(replaceValue)
-	return stringReplace(s, found, str, rcall)
+	return r.groupPlainString(stringReplace(s, found, str, rcall))
 }
 
 func (r *Runtime) stringproto_search(call FunctionCall) Value {
@@ -807,7 +832,7 @@ func (r *Runtime) stringproto_split(call FunctionCall) Value {
 			})
 		}
 	}
-	s := call.This.toString()
+	s := r.groupPlainString(call.This.toString()).(String)
 
 	limit := -1
 	if limitValue != _undefined {
@@ -1003,11 +1028,11 @@ func createStringProtoTemplate() *objectTemplate {
 
 	t.putStr("constructor", func(r *Runtime) Value { return valueProp(r.getString(), true, false, true) })
 
-	t.putStr("at", func(r *Runtime) Value { return r.methodProp(r.stringproto_at, "at", 1) })
-	t.putStr("charAt", func(r *Runtime) Value { return r.methodProp(r.stringproto_charAt, "charAt", 1) })
+	t.putStr("at", func(r *Runtime) Value { return r.methodProp(r.groupStringMethod(r.stringproto_at), "at", 1) })
+	t.putStr("charAt", func(r *Runtime) Value { return r.methodProp(r.groupStringMethod(r.stringproto_charAt), "charAt", 1) })
 	t.putStr("charCodeAt", func(r *Runtime) Value { return r.methodProp(r.stringproto_charCodeAt, "charCodeAt", 1) })
 	t.putStr("codePointAt", func(r *Runtime) Value { return r.methodProp(r.stringproto_codePointAt, "codePointAt", 1) })
-	t.putStr("concat", func(r *Runtime) Value { return r.methodProp(r.stringproto_concat, "concat", 1) })
+	t.putStr("concat", func(r *Runtime) Value { return r.methodProp(r.groupStringMethod(r.stringproto_concat), "concat", 1) })
 	t.putStr("endsWith", func(r *Runtime) Value { return r.methodProp(r.stringproto_endsWith, "endsWith", 1) })
 	t.putStr("includes", func(r *Runtime) Value { return r.methodProp(r.stringproto_includes, "includes", 1) })
 	t.putStr("indexOf", func(r *Runtime) Value { return r.methodProp(r.stringproto_indexOf, "indexOf", 1) })
@@ -1015,31 +1040,47 @@ func createStringProtoTemplate() *objectTemplate {
 	t.putStr("localeCompare", func(r *Runtime) Value { return r.methodProp(r.stringproto_localeCompare, "localeCompare", 1) })
 	t.putStr("match", func(r *Runtime) Value { return r.methodProp(r.stringproto_match, "match", 1) })
 	t.putStr("matchAll", func(r *Runtime) Value { return r.methodProp(r.stringproto_matchAll, "matchAll", 1) })
-	t.putStr("normalize", func(r *Runtime) Value { return r.methodProp(r.stringproto_normalize, "normalize", 0) })
-	t.putStr("padEnd", func(r *Runtime) Value { return r.methodProp(r.stringproto_padEnd, "padEnd", 1) })
-	t.putStr("padStart", func(r *Runtime) Value { return r.methodProp(r.stringproto_padStart, "padStart", 1) })
-	t.putStr("repeat", func(r *Runtime) Value { return r.methodProp(r.stringproto_repeat, "repeat", 1) })
+	t.putStr("normalize", func(r *Runtime) Value {
+		return r.methodProp(r.groupStringMethod(r.stringproto_normalize), "normalize", 0)
+	})
+	t.putStr("padEnd", func(r *Runtime) Value { return r.methodProp(r.groupStringMethod(r.stringproto_padEnd), "padEnd", 1) })
+	t.putStr("padStart", func(r *Runtime) Value {
+		return r.methodProp(r.groupStringMethod(r.stringproto_padStart), "padStart", 1)
+	})
+	t.putStr("repeat", func(r *Runtime) Value { return r.methodProp(r.groupStringMethod(r.stringproto_repeat), "repeat", 1) })
 	t.putStr("replace", func(r *Runtime) Value { return r.methodProp(r.stringproto_replace, "replace", 2) })
 	t.putStr("replaceAll", func(r *Runtime) Value { return r.methodProp(r.stringproto_replaceAll, "replaceAll", 2) })
 	t.putStr("search", func(r *Runtime) Value { return r.methodProp(r.stringproto_search, "search", 1) })
-	t.putStr("slice", func(r *Runtime) Value { return r.methodProp(r.stringproto_slice, "slice", 2) })
+	t.putStr("slice", func(r *Runtime) Value { return r.methodProp(r.groupStringMethod(r.stringproto_slice), "slice", 2) })
 	t.putStr("split", func(r *Runtime) Value { return r.methodProp(r.stringproto_split, "split", 2) })
 	t.putStr("startsWith", func(r *Runtime) Value { return r.methodProp(r.stringproto_startsWith, "startsWith", 1) })
-	t.putStr("substring", func(r *Runtime) Value { return r.methodProp(r.stringproto_substring, "substring", 2) })
-	t.putStr("toLocaleLowerCase", func(r *Runtime) Value { return r.methodProp(r.stringproto_toLowerCase, "toLocaleLowerCase", 0) })
-	t.putStr("toLocaleUpperCase", func(r *Runtime) Value { return r.methodProp(r.stringproto_toUpperCase, "toLocaleUpperCase", 0) })
-	t.putStr("toLowerCase", func(r *Runtime) Value { return r.methodProp(r.stringproto_toLowerCase, "toLowerCase", 0) })
-	t.putStr("toString", func(r *Runtime) Value { return r.methodProp(r.stringproto_toString, "toString", 0) })
-	t.putStr("toUpperCase", func(r *Runtime) Value { return r.methodProp(r.stringproto_toUpperCase, "toUpperCase", 0) })
-	t.putStr("trim", func(r *Runtime) Value { return r.methodProp(r.stringproto_trim, "trim", 0) })
+	t.putStr("substring", func(r *Runtime) Value {
+		return r.methodProp(r.groupStringMethod(r.stringproto_substring), "substring", 2)
+	})
+	t.putStr("toLocaleLowerCase", func(r *Runtime) Value {
+		return r.methodProp(r.groupStringMethod(r.stringproto_toLowerCase), "toLocaleLowerCase", 0)
+	})
+	t.putStr("toLocaleUpperCase", func(r *Runtime) Value {
+		return r.methodProp(r.groupStringMethod(r.stringproto_toUpperCase), "toLocaleUpperCase", 0)
+	})
+	t.putStr("toLowerCase", func(r *Runtime) Value {
+		return r.methodProp(r.groupStringMethod(r.stringproto_toLowerCase), "toLowerCase", 0)
+	})
+	t.putStr("toString", func(r *Runtime) Value {
+		return r.methodProp(r.groupStringMethod(r.stringproto_toString), "toString", 0)
+	})
+	t.putStr("toUpperCase", func(r *Runtime) Value {
+		return r.methodProp(r.groupStringMethod(r.stringproto_toUpperCase), "toUpperCase", 0)
+	})
+	t.putStr("trim", func(r *Runtime) Value { return r.methodProp(r.groupStringMethod(r.stringproto_trim), "trim", 0) })
 	t.putStr("trimEnd", func(r *Runtime) Value { return valueProp(r.getStringproto_trimEnd(), true, false, true) })
 	t.putStr("trimStart", func(r *Runtime) Value { return valueProp(r.getStringproto_trimStart(), true, false, true) })
 	t.putStr("trimRight", func(r *Runtime) Value { return valueProp(r.getStringproto_trimEnd(), true, false, true) })
 	t.putStr("trimLeft", func(r *Runtime) Value { return valueProp(r.getStringproto_trimStart(), true, false, true) })
-	t.putStr("valueOf", func(r *Runtime) Value { return r.methodProp(r.stringproto_valueOf, "valueOf", 0) })
+	t.putStr("valueOf", func(r *Runtime) Value { return r.methodProp(r.groupStringMethod(r.stringproto_valueOf), "valueOf", 0) })
 
 	// Annex B
-	t.putStr("substr", func(r *Runtime) Value { return r.methodProp(r.stringproto_substr, "substr", 2) })
+	t.putStr("substr", func(r *Runtime) Value { return r.methodProp(r.groupStringMethod(r.stringproto_substr), "substr", 2) })
 
 	t.putSym(SymIterator, func(r *Runtime) Value {
 		return valueProp(r.newNativeFunc(r.stringproto_iterator, "[Symbol.iterator]", 0), true, false, true)
@@ -1051,7 +1092,7 @@ func createStringProtoTemplate() *objectTemplate {
 func (r *Runtime) getStringproto_trimEnd() *Object {
 	ret := r.global.stringproto_trimEnd
 	if ret == nil {
-		ret = r.newNativeFunc(r.stringproto_trimEnd, "trimEnd", 0)
+		ret = r.newNativeFunc(r.groupStringMethod(r.stringproto_trimEnd), "trimEnd", 0)
 		r.global.stringproto_trimEnd = ret
 	}
 	return ret
@@ -1060,7 +1101,7 @@ func (r *Runtime) getStringproto_trimEnd() *Object {
 func (r *Runtime) getStringproto_trimStart() *Object {
 	ret := r.global.stringproto_trimStart
 	if ret == nil {
-		ret = r.newNativeFunc(r.stringproto_trimStart, "trimStart", 0)
+		ret = r.newNativeFunc(r.groupStringMethod(r.stringproto_trimStart), "trimStart", 0)
 		r.global.stringproto_trimStart = ret
 	}
 	return ret

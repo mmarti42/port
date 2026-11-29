@@ -208,6 +208,7 @@ type compiledBinaryExpr struct {
 	baseCompiledExpr
 	left, right compiledExpr
 	operator    token.Token
+	rhinoConcat bool
 }
 
 type compiledEnumGetExpr struct {
@@ -1192,6 +1193,16 @@ func (e *deleteGlobalExpr) emitGetter(putOnStack bool) {
 	}
 }
 
+func (c *compiler) emitGroupOperation(op instruction) {
+	c.emit(op)
+	if c.rhinoGroupKeys {
+		if op == add {
+			c.emit(markRhinoConcat{})
+		}
+		c.emit(markRhinoDouble{})
+	}
+}
+
 func (e *compiledAssignExpr) emitGetter(putOnStack bool) {
 	switch e.operator {
 	case token.ASSIGN:
@@ -1199,62 +1210,62 @@ func (e *compiledAssignExpr) emitGetter(putOnStack bool) {
 	case token.PLUS:
 		e.left.emitUnary(nil, func() {
 			e.right.emitGetter(true)
-			e.c.emit(add)
+			e.c.emitGroupOperation(add)
 		}, false, putOnStack)
 	case token.MINUS:
 		e.left.emitUnary(nil, func() {
 			e.right.emitGetter(true)
-			e.c.emit(sub)
+			e.c.emitGroupOperation(sub)
 		}, false, putOnStack)
 	case token.MULTIPLY:
 		e.left.emitUnary(nil, func() {
 			e.right.emitGetter(true)
-			e.c.emit(mul)
+			e.c.emitGroupOperation(mul)
 		}, false, putOnStack)
 	case token.EXPONENT:
 		e.left.emitUnary(nil, func() {
 			e.right.emitGetter(true)
-			e.c.emit(exp)
+			e.c.emitGroupOperation(exp)
 		}, false, putOnStack)
 	case token.SLASH:
 		e.left.emitUnary(nil, func() {
 			e.right.emitGetter(true)
-			e.c.emit(div)
+			e.c.emitGroupOperation(div)
 		}, false, putOnStack)
 	case token.REMAINDER:
 		e.left.emitUnary(nil, func() {
 			e.right.emitGetter(true)
-			e.c.emit(mod)
+			e.c.emitGroupOperation(mod)
 		}, false, putOnStack)
 	case token.OR:
 		e.left.emitUnary(nil, func() {
 			e.right.emitGetter(true)
-			e.c.emit(or)
+			e.c.emitGroupOperation(or)
 		}, false, putOnStack)
 	case token.AND:
 		e.left.emitUnary(nil, func() {
 			e.right.emitGetter(true)
-			e.c.emit(and)
+			e.c.emitGroupOperation(and)
 		}, false, putOnStack)
 	case token.EXCLUSIVE_OR:
 		e.left.emitUnary(nil, func() {
 			e.right.emitGetter(true)
-			e.c.emit(xor)
+			e.c.emitGroupOperation(xor)
 		}, false, putOnStack)
 	case token.SHIFT_LEFT:
 		e.left.emitUnary(nil, func() {
 			e.right.emitGetter(true)
-			e.c.emit(sal)
+			e.c.emitGroupOperation(sal)
 		}, false, putOnStack)
 	case token.SHIFT_RIGHT:
 		e.left.emitUnary(nil, func() {
 			e.right.emitGetter(true)
-			e.c.emit(sar)
+			e.c.emitGroupOperation(sar)
 		}, false, putOnStack)
 	case token.UNSIGNED_SHIFT_RIGHT:
 		e.left.emitUnary(nil, func() {
 			e.right.emitGetter(true)
-			e.c.emit(shr)
+			e.c.emitGroupOperation(shr)
 		}, false, putOnStack)
 	case token.LOGICAL_AND, token.LOGICAL_OR, token.COALESCE:
 		e.left.emitRef()
@@ -1342,6 +1353,9 @@ func (e *compiledTemplateLiteral) emitGetter(putOnStack bool) {
 				}
 				e.c.emit(concatStrings(stringCount))
 			}
+		}
+		if e.c.rhinoGroupKeys {
+			e.c.emit(markRhinoConcat{})
 		}
 	} else {
 		cooked := make([]Value, len(e.elements))
@@ -2592,6 +2606,9 @@ func (e *compiledUnaryExpr) emitGetter(putOnStack bool) {
 	case token.PLUS:
 		e.c.emitExpr(e.operand, true)
 		e.c.emit(plus)
+		if e.c.rhinoGroupKeys && !e.constant() {
+			e.c.emit(markRhinoDouble{})
+		}
 		goto end
 	case token.INCREMENT:
 		prepare = toNumber
@@ -2779,7 +2796,7 @@ func (e *compiledLogicalAnd) emitGetter(putOnStack bool) {
 }
 
 func (e *compiledBinaryExpr) constant() bool {
-	return e.left.constant() && e.right.constant()
+	return !e.rhinoConcat && e.left.constant() && e.right.constant()
 }
 
 func (e *compiledBinaryExpr) emitGetter(putOnStack bool) {
@@ -2806,6 +2823,9 @@ func (e *compiledBinaryExpr) emitGetter(putOnStack bool) {
 		e.c.emit(op_strict_neq)
 	case token.PLUS:
 		e.c.emit(add)
+		if e.rhinoConcat {
+			e.c.emit(markRhinoConcat{})
+		}
 	case token.MINUS:
 		e.c.emit(sub)
 	case token.MULTIPLY:
@@ -2837,6 +2857,13 @@ func (e *compiledBinaryExpr) emitGetter(putOnStack bool) {
 		panic("unreachable")
 	}
 
+	if putOnStack && e.c.rhinoGroupKeys && !e.constant() {
+		switch e.operator {
+		case token.PLUS, token.MINUS, token.MULTIPLY, token.SLASH, token.REMAINDER, token.EXPONENT,
+			token.AND, token.OR, token.EXCLUSIVE_OR, token.SHIFT_LEFT, token.SHIFT_RIGHT, token.UNSIGNED_SHIFT_RIGHT:
+			e.c.emit(markRhinoDouble{})
+		}
+	}
 	if !putOnStack {
 		e.c.emit(pop)
 	}
@@ -2858,9 +2885,10 @@ func (c *compiler) compileBinaryExpression(v *ast.BinaryExpression) compiledExpr
 	}
 
 	r := &compiledBinaryExpr{
-		left:     c.compileExpression(v.Left),
-		right:    c.compileExpression(v.Right),
-		operator: v.Operator,
+		rhinoConcat: v.RhinoConcat,
+		left:        c.compileExpression(v.Left),
+		right:       c.compileExpression(v.Right),
+		operator:    v.Operator,
 	}
 	r.init(c, v.Idx0())
 	return r
@@ -2929,7 +2957,7 @@ func (e *compiledObjectLiteral) emitGetter(putOnStack bool) {
 		switch prop := prop.(type) {
 		case *ast.PropertyKeyed:
 			key, computed := e.c.processKey(prop.Key)
-			valueExpr := e.c.compileExpression(prop.Value)
+			valueExpr := e.c.compileBoxedExpression(prop.Value)
 			var ne namedEmitter
 			if fn, ok := valueExpr.(*compiledFunctionLiteral); ok {
 				if fn.name == nil {
@@ -3042,7 +3070,7 @@ func (e *compiledArrayLiteral) emitGetter(putOnStack bool) {
 			e.c.emit(pushArraySpread)
 		} else {
 			if v != nil {
-				e.c.emitExpr(e.c.compileExpression(v), true)
+				e.c.emitExpr(e.c.compileBoxedExpression(v), true)
 			} else {
 				e.c.emit(loadNil)
 			}
@@ -3262,6 +3290,27 @@ func (c *compiler) compileIdentifierExpression(v *ast.Identifier) compiledExpr {
 	r.offset = int(v.Idx) - 1
 	r.init(c, v.Idx0())
 	return r
+}
+
+// Rhino boxes int32 literals stored in a JS array/object or directly returned
+// from a function as Integer. Other local expressions may undergo Rhino's own
+// numeric data-flow optimization and are deliberately left unclassified.
+func (c *compiler) compileBoxedExpression(v ast.Expression) compiledExpr {
+	expr := c.compileExpression(v)
+	if c.rhinoGroupKeys {
+		markBoxedLiterals(expr)
+	}
+	return expr
+}
+
+func markBoxedLiterals(expr compiledExpr) {
+	switch e := expr.(type) {
+	case *compiledLiteral:
+		e.val = markGroupNumber(e.val, false)
+	case *compiledConditionalExpr:
+		markBoxedLiterals(e.consequent)
+		markBoxedLiterals(e.alternate)
+	}
 }
 
 func (c *compiler) compileNumberLiteral(v *ast.NumberLiteral) compiledExpr {

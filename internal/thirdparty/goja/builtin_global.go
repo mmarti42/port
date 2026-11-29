@@ -31,7 +31,7 @@ func (r *Runtime) builtin_parseInt(call FunctionCall) Value {
 	str := call.Argument(0).toString().toTrimmedUTF8()
 	radix := int(toInt32(call.Argument(1)))
 	v, _ := parseInt(str, radix)
-	return v
+	return r.groupDouble(v)
 }
 
 func (r *Runtime) builtin_parseFloat(call FunctionCall) Value {
@@ -47,7 +47,7 @@ func (r *Runtime) builtin_parseFloat(call FunctionCall) Value {
 			default:
 				f, err := strconv.ParseFloat(s, 64)
 				if err == nil || isRangeErr(err) {
-					return floatToValue(f)
+					return r.groupDouble(floatToValue(f))
 				}
 			}
 		}

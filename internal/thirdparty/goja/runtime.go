@@ -178,6 +178,7 @@ type RandSource func() float64
 type Now func() time.Time
 
 type Runtime struct {
+	rhinoGroupKeys       bool
 	rhinoStopIteration   *Object
 	rhinoHostValues      weakMap
 	rhinoHostEnumeration func()
@@ -209,6 +210,27 @@ type Runtime struct {
 
 	promiseRejectionTracker PromiseRejectionTracker
 	asyncContextTracker     AsyncContextTracker
+}
+
+// EnableRhinoGroupKeys preserves Ranger Rhino's numeric box at verified
+// native numeric producers, such as parseInt. It adds no JavaScript binding.
+func (r *Runtime) EnableRhinoGroupKeys() { r.rhinoGroupKeys = true }
+
+// RhinoGroupIndex boxes the index passed to Map.groupBy's callback as a Double.
+func (r *Runtime) RhinoGroupIndex(index int) Value { return r.groupDouble(intToValue(int64(index))) }
+
+func (r *Runtime) groupInteger(v Value) Value {
+	if n, ok := v.(valueInt); ok && r.rhinoGroupKeys && n >= math.MinInt32 && n <= math.MaxInt32 {
+		return markGroupNumber(v, false)
+	}
+	return v
+}
+
+func (r *Runtime) groupDouble(v Value) Value {
+	if r.rhinoGroupKeys {
+		return markGroupNumber(v, true)
+	}
+	return v
 }
 
 // EnableRhinoIteration installs the JavaScript sentinel used by Rhino's legacy
@@ -886,6 +908,10 @@ func (r *Runtime) newPrimitiveObject(value Value, proto *Object, class string) *
 }
 
 func (r *Runtime) builtin_Number(call FunctionCall) Value {
+	return r.groupDouble(r.numberCallValue(call))
+}
+
+func (r *Runtime) numberCallValue(call FunctionCall) Value {
 	if len(call.Arguments) > 0 {
 		switch t := call.Arguments[0].(type) {
 		case *Object:
@@ -1305,7 +1331,7 @@ func toLength(v Value) int64 {
 func (r *Runtime) toLengthUint32(v Value) uint32 {
 	var intVal int64
 repeat:
-	switch num := v.(type) {
+	switch num := plainNumber(v).(type) {
 	case valueInt:
 		intVal = int64(num)
 	case valueFloat:
@@ -2649,7 +2675,7 @@ func IsInfinity(v Value) bool {
 }
 
 func IsNumber(v Value) bool {
-	switch v.(type) {
+	switch plainNumber(v).(type) {
 	case valueInt, valueFloat:
 		return true
 	default:

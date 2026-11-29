@@ -77,9 +77,10 @@ type Program struct {
 }
 
 type compiler struct {
-	p     *Program
-	scope *scope
-	block *block
+	rhinoGroupKeys bool
+	p              *Program
+	scope          *scope
+	block          *block
 
 	classScope *classScope
 
@@ -394,6 +395,9 @@ func (c *compiler) emitLiteralString(s String) {
 	}
 	internVal := c.stringCache[key]
 	if internVal == nil {
+		if c.rhinoGroupKeys {
+			s = rhinoText(s, rhinoPlainText)
+		}
 		c.stringCache[key] = s
 		internVal = s
 	}
@@ -911,6 +915,7 @@ found:
 
 func (c *compiler) compile(in *ast.Program, strict, inGlobal bool, evalVm *vm) {
 	c.ctxVM = evalVm
+	c.rhinoGroupKeys = in.RhinoGroupKeys
 	c.p.preserveStatementResult = in.PreserveStatementResult
 
 	eval := evalVm != nil

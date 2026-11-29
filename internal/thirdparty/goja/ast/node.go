@@ -95,6 +95,8 @@ type (
 		Left       Expression
 		Right      Expression
 		Comparison bool
+		// RhinoConcat retains the identity of strings created by a runtime addition.
+		RhinoConcat bool
 	}
 
 	BooleanLiteral struct {
@@ -638,6 +640,8 @@ type Program struct {
 	// GlobalBindings enables the JSR-223 top-level declaration rules. A caller
 	// evaluating an ordinary ECMAScript program leaves it false.
 	GlobalBindings bool
+	// RhinoGroupKeys retains Java numeric provenance at boxed literal sites.
+	RhinoGroupKeys bool
 	// PreserveStatementResult selects Rhino's last executed expression statement
 	// as the script result, including expressions inside loops and finally blocks.
 	PreserveStatementResult bool

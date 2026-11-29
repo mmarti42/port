@@ -1,6 +1,26 @@
+--- a/array.go
++++ b/array.go
+@@ -199,7 +199,7 @@
+ }
+ 
+ func (a *arrayObject) getLengthProp() *valueProperty {
+-	a.lengthProp.value = intToValue(int64(a.length))
++	a.lengthProp.value = a.val.runtime.groupInteger(intToValue(int64(a.length)))
+ 	return &a.lengthProp
+ }
+ 
 --- a/ast/node.go
 +++ b/ast/node.go
-@@ -115,6 +115,9 @@
+@@ -95,6 +95,8 @@
+ 		Left       Expression
+ 		Right      Expression
+ 		Comparison bool
++		// RhinoConcat retains the identity of strings created by a runtime addition.
++		RhinoConcat bool
+ 	}
+ 
+ 	BooleanLiteral struct {
+@@ -115,6 +117,9 @@
  		LeftParenthesis  file.Idx
  		ArgumentList     []Expression
  		RightParenthesis file.Idx
@@ -10,7 +30,7 @@
  	}
  
  	ConditionalExpression struct {
-@@ -400,6 +403,7 @@
+@@ -400,6 +405,7 @@
  
  	ForInStatement struct {
  		For    file.Idx
@@ -18,7 +38,7 @@
  		Into   ForInto
  		Source Expression
  		Body   Statement
-@@ -586,9 +590,10 @@
+@@ -586,9 +592,10 @@
  	}
  
  	ForDeclaration struct {
@@ -32,7 +52,7 @@
  	}
  
  	ForIntoExpression struct {
-@@ -630,7 +635,13 @@
+@@ -630,7 +637,15 @@
  // ==== //
  
  type Program struct {
@@ -40,6 +60,8 @@
 +	// GlobalBindings enables the JSR-223 top-level declaration rules. A caller
 +	// evaluating an ordinary ECMAScript program leaves it false.
 +	GlobalBindings bool
++	// RhinoGroupKeys retains Java numeric provenance at boxed literal sites.
++	RhinoGroupKeys bool
 +	// PreserveStatementResult selects Rhino's last executed expression statement
 +	// as the script result, including expressions inside loops and finally blocks.
 +	PreserveStatementResult bool
@@ -49,6 +71,15 @@
  
 --- a/builtin_array.go
 +++ b/builtin_array.go
+@@ -90,7 +90,7 @@
+ func (r *Runtime) builtin_newArray(args []Value, proto *Object) *Object {
+ 	l := len(args)
+ 	if l == 1 {
+-		if al, ok := args[0].(valueInt); ok {
++		if al, ok := plainNumber(args[0]).(valueInt); ok {
+ 			return setArrayLength(r.newArray(proto), int64(al)).val
+ 		} else if f, ok := args[0].(valueFloat); ok {
+ 			al := int64(f)
 @@ -272,6 +272,9 @@
  }
  
@@ -59,6 +90,34 @@
  	spreadable := obj.self.getSym(SymIsConcatSpreadable, nil)
  	if spreadable != nil && spreadable != _undefined {
  		return spreadable.ToBoolean()
+@@ -1596,7 +1599,7 @@
+ 	t.putStr("forEach", func(r *Runtime) Value { return r.methodProp(r.arrayproto_forEach, "forEach", 1) })
+ 	t.putStr("includes", func(r *Runtime) Value { return r.methodProp(r.arrayproto_includes, "includes", 1) })
+ 	t.putStr("indexOf", func(r *Runtime) Value { return r.methodProp(r.arrayproto_indexOf, "indexOf", 1) })
+-	t.putStr("join", func(r *Runtime) Value { return r.methodProp(r.arrayproto_join, "join", 1) })
++	t.putStr("join", func(r *Runtime) Value { return r.methodProp(r.groupStringMethod(r.arrayproto_join), "join", 1) })
+ 	t.putStr("keys", func(r *Runtime) Value { return r.methodProp(r.arrayproto_keys, "keys", 0) })
+ 	t.putStr("lastIndexOf", func(r *Runtime) Value { return r.methodProp(r.arrayproto_lastIndexOf, "lastIndexOf", 1) })
+ 	t.putStr("map", func(r *Runtime) Value { return r.methodProp(r.arrayproto_map, "map", 1) })
+--- a/builtin_bigint.go
++++ b/builtin_bigint.go
+@@ -60,6 +60,7 @@
+ }
+ 
+ func (v *valueBigInt) Equals(other Value) bool {
++	other = plainNumber(other)
+ 	switch o := other.(type) {
+ 	case *valueBigInt:
+ 		return (*big.Int)(v).Cmp((*big.Int)(o)) == 0
+@@ -170,7 +171,7 @@
+ 	case *Object:
+ 		prim := v.toPrimitiveNumber()
+ 		switch prim.(type) {
+-		case valueInt, valueFloat:
++		case valueInt, valueFloat, rhinoGroupNumber:
+ 			return numberToBigInt(prim)
+ 		default:
+ 			return toBigInt(prim)
 --- a/builtin_error.go
 +++ b/builtin_error.go
 @@ -6,8 +6,9 @@
@@ -84,6 +143,35 @@
  	ret.self.setProto(proto, true)
  	return ret
  }
+@@ -162,7 +162,7 @@
+ 	var l = _positiveZero
+ 	if obj.self.hasOwnPropertyStr("length") {
+ 		var li int64
+-		switch lenProp := nilSafe(obj.self.getStr("length", nil)).(type) {
++		switch lenProp := plainNumber(nilSafe(obj.self.getStr("length", nil))).(type) {
+ 		case valueInt:
+ 			li = lenProp.ToInteger()
+ 		case valueFloat:
+--- a/builtin_global.go
++++ b/builtin_global.go
+@@ -31,7 +31,7 @@
+ 	str := call.Argument(0).toString().toTrimmedUTF8()
+ 	radix := int(toInt32(call.Argument(1)))
+ 	v, _ := parseInt(str, radix)
+-	return v
++	return r.groupDouble(v)
+ }
+ 
+ func (r *Runtime) builtin_parseFloat(call FunctionCall) Value {
+@@ -47,7 +47,7 @@
+ 			default:
+ 				f, err := strconv.ParseFloat(s, 64)
+ 				if err == nil || isRangeErr(err) {
+-					return floatToValue(f)
++					return r.groupDouble(floatToValue(f))
+ 				}
+ 			}
+ 		}
 --- a/builtin_json.go
 +++ b/builtin_json.go
 @@ -17,8 +17,36 @@
@@ -191,6 +279,129 @@
  	var arrayValue []Value
  	for {
  		tok, err := d.Token()
+@@ -196,7 +224,7 @@
+ 				var name string
+ 				value := replacer.self.getIdx(valueInt(int64(index)), nil)
+ 				switch v := value.(type) {
+-				case valueFloat, valueInt, String:
++				case valueFloat, valueInt, rhinoGroupNumber, String:
+ 					name = value.String()
+ 				case *Object:
+ 					switch v.self.className() {
+@@ -234,7 +262,7 @@
+ 		}
+ 		isNum := false
+ 		var num int64
+-		if i, ok := spaceValue.(valueInt); ok {
++		if i, ok := plainNumber(spaceValue).(valueInt); ok {
+ 			num = int64(i)
+ 			isNum = true
+ 		} else if f, ok := spaceValue.(valueFloat); ok {
+@@ -351,7 +379,7 @@
+ 		}
+ 	case String:
+ 		ctx.quote(value1)
+-	case valueInt:
++	case valueInt, rhinoGroupNumber:
+ 		ctx.buf.WriteString(value.String())
+ 	case valueFloat:
+ 		if !math.IsNaN(float64(value1)) && !math.IsInf(float64(value1), 0) {
+--- a/builtin_math.go
++++ b/builtin_math.go
+@@ -70,7 +70,7 @@
+ }
+ 
+ func (r *Runtime) math_floor(call FunctionCall) Value {
+-	return floatToValue(math.Floor(call.Argument(0).ToFloat()))
++	return r.groupDouble(floatToValue(math.Floor(call.Argument(0).ToFloat())))
+ }
+ 
+ func (r *Runtime) math_fround(call FunctionCall) Value {
+@@ -150,7 +150,7 @@
+ 		result = math.Max(result, n)
+ 	}
+ 
+-	return floatToValue(result)
++	return r.groupDouble(floatToValue(result))
+ 
+ NaNLoop:
+ 	// All arguments still need to be coerced to number according to the specs.
+@@ -183,8 +183,8 @@
+ }
+ 
+ func pow(x, y Value) Value {
+-	if x, ok := x.(valueInt); ok {
+-		if y, ok := y.(valueInt); ok && y >= 0 {
++	if x, ok := plainNumber(x).(valueInt); ok {
++		if y, ok := plainNumber(y).(valueInt); ok && y >= 0 {
+ 			if y == 0 {
+ 				return intToValue(1)
+ 			}
+@@ -275,7 +275,7 @@
+ 
+ func (r *Runtime) math_trunc(call FunctionCall) Value {
+ 	arg := call.Argument(0)
+-	if i, ok := arg.(valueInt); ok {
++	if i, ok := plainNumber(arg).(valueInt); ok {
+ 		return i
+ 	}
+ 	return floatToValue(math.Trunc(arg.ToFloat()))
+--- a/builtin_number.go
++++ b/builtin_number.go
+@@ -8,9 +8,9 @@
+ )
+ 
+ func (r *Runtime) toNumber(v Value) Value {
+-	switch t := v.(type) {
++	switch t := plainNumber(v).(type) {
+ 	case valueFloat, valueInt:
+-		return v
++		return t
+ 	case *Object:
+ 		switch t := t.self.(type) {
+ 		case *primitiveValueObject:
+@@ -28,12 +28,12 @@
+ }
+ 
+ func (r *Runtime) numberproto_valueOf(call FunctionCall) Value {
+-	return r.toNumber(call.This)
++	return r.groupDouble(r.toNumber(call.This))
+ }
+ 
+ func (r *Runtime) numberproto_toString(call FunctionCall) Value {
+ 	var numVal Value
+-	switch t := call.This.(type) {
++	switch t := plainNumber(call.This).(type) {
+ 	case valueFloat, valueInt:
+ 		numVal = t
+ 	case *Object:
+@@ -155,7 +155,7 @@
+ }
+ 
+ func (r *Runtime) number_isFinite(call FunctionCall) Value {
+-	switch arg := call.Argument(0).(type) {
++	switch arg := plainNumber(call.Argument(0)).(type) {
+ 	case valueInt:
+ 		return valueTrue
+ 	case valueFloat:
+@@ -167,7 +167,7 @@
+ }
+ 
+ func (r *Runtime) number_isInteger(call FunctionCall) Value {
+-	switch arg := call.Argument(0).(type) {
++	switch arg := plainNumber(call.Argument(0)).(type) {
+ 	case valueInt:
+ 		return valueTrue
+ 	case valueFloat:
+@@ -186,7 +186,7 @@
+ }
+ 
+ func (r *Runtime) number_isSafeInteger(call FunctionCall) Value {
+-	arg := call.Argument(0)
++	arg := plainNumber(call.Argument(0))
+ 	if i, ok := arg.(valueInt); ok && i >= -(maxInt-1) && i <= maxInt-1 {
+ 		return valueTrue
+ 	}
 --- a/builtin_object.go
 +++ b/builtin_object.go
 @@ -75,12 +75,18 @@
@@ -231,6 +442,191 @@
  	return r.newArrayValues(obj.self.symbols(true, nil))
  }
  
+--- a/builtin_string.go
++++ b/builtin_string.go
+@@ -36,7 +36,11 @@
+ 
+ func (r *Runtime) builtin_String(call FunctionCall) Value {
+ 	if len(call.Arguments) > 0 {
+-		return toString(call.Arguments[0])
++		s := toString(call.Arguments[0])
++		if r.rhinoGroupKeys {
++			return rhinoText(s, rhinoPlainText)
++		}
++		return s
+ 	} else {
+ 		return stringEmpty
+ 	}
+@@ -92,6 +96,23 @@
+ 	return nil
+ }
+ 
++// A Rhino NativeString method produces a java.lang.String even when its
++// receiver was a ConsString. Leave delegated user callbacks in replace/split
++// alone: their result may legitimately retain a ConsString identity.
++func (r *Runtime) groupPlainString(v Value) Value {
++	if s, ok := v.(String); ok && r.rhinoGroupKeys {
++		return rhinoText(s, rhinoPlainText)
++	}
++	return v
++}
++
++func (r *Runtime) groupStringMethod(fn func(FunctionCall) Value) func(FunctionCall) Value {
++	if !r.rhinoGroupKeys {
++		return fn
++	}
++	return func(call FunctionCall) Value { return r.groupPlainString(fn(call)) }
++}
++
+ func (r *Runtime) stringproto_toString(call FunctionCall) Value {
+ 	return r.stringproto_toStringValueOf(call.This, "toString")
+ }
+@@ -161,7 +182,11 @@
+ 		nextSeg := nilSafe(raw.self.getIdx(valueInt(nextIndex), nil)).toString()
+ 		stringElements.WriteString(nextSeg)
+ 		if nextIndex+1 == literalSegments {
+-			return stringElements.String()
++			value := stringElements.String()
++			if r.rhinoGroupKeys {
++				return rhinoText(value, rhinoRawText)
++			}
++			return value
+ 		}
+ 		if nextIndex < numberOfSubstitutions {
+ 			stringElements.WriteString(nilSafe(call.Arguments[nextIndex+1]).toString())
+@@ -682,7 +707,7 @@
+ 	}
+ 
+ 	str, rcall := getReplaceValue(replaceValue)
+-	return stringReplace(s, found, str, rcall)
++	return r.groupPlainString(stringReplace(s, found, str, rcall))
+ }
+ 
+ func (r *Runtime) stringproto_replaceAll(call FunctionCall) Value {
+@@ -720,7 +745,7 @@
+ 	}
+ 
+ 	str, rcall := getReplaceValue(replaceValue)
+-	return stringReplace(s, found, str, rcall)
++	return r.groupPlainString(stringReplace(s, found, str, rcall))
+ }
+ 
+ func (r *Runtime) stringproto_search(call FunctionCall) Value {
+@@ -807,7 +832,7 @@
+ 			})
+ 		}
+ 	}
+-	s := call.This.toString()
++	s := r.groupPlainString(call.This.toString()).(String)
+ 
+ 	limit := -1
+ 	if limitValue != _undefined {
+@@ -1003,11 +1028,11 @@
+ 
+ 	t.putStr("constructor", func(r *Runtime) Value { return valueProp(r.getString(), true, false, true) })
+ 
+-	t.putStr("at", func(r *Runtime) Value { return r.methodProp(r.stringproto_at, "at", 1) })
+-	t.putStr("charAt", func(r *Runtime) Value { return r.methodProp(r.stringproto_charAt, "charAt", 1) })
++	t.putStr("at", func(r *Runtime) Value { return r.methodProp(r.groupStringMethod(r.stringproto_at), "at", 1) })
++	t.putStr("charAt", func(r *Runtime) Value { return r.methodProp(r.groupStringMethod(r.stringproto_charAt), "charAt", 1) })
+ 	t.putStr("charCodeAt", func(r *Runtime) Value { return r.methodProp(r.stringproto_charCodeAt, "charCodeAt", 1) })
+ 	t.putStr("codePointAt", func(r *Runtime) Value { return r.methodProp(r.stringproto_codePointAt, "codePointAt", 1) })
+-	t.putStr("concat", func(r *Runtime) Value { return r.methodProp(r.stringproto_concat, "concat", 1) })
++	t.putStr("concat", func(r *Runtime) Value { return r.methodProp(r.groupStringMethod(r.stringproto_concat), "concat", 1) })
+ 	t.putStr("endsWith", func(r *Runtime) Value { return r.methodProp(r.stringproto_endsWith, "endsWith", 1) })
+ 	t.putStr("includes", func(r *Runtime) Value { return r.methodProp(r.stringproto_includes, "includes", 1) })
+ 	t.putStr("indexOf", func(r *Runtime) Value { return r.methodProp(r.stringproto_indexOf, "indexOf", 1) })
+@@ -1015,31 +1040,47 @@
+ 	t.putStr("localeCompare", func(r *Runtime) Value { return r.methodProp(r.stringproto_localeCompare, "localeCompare", 1) })
+ 	t.putStr("match", func(r *Runtime) Value { return r.methodProp(r.stringproto_match, "match", 1) })
+ 	t.putStr("matchAll", func(r *Runtime) Value { return r.methodProp(r.stringproto_matchAll, "matchAll", 1) })
+-	t.putStr("normalize", func(r *Runtime) Value { return r.methodProp(r.stringproto_normalize, "normalize", 0) })
+-	t.putStr("padEnd", func(r *Runtime) Value { return r.methodProp(r.stringproto_padEnd, "padEnd", 1) })
+-	t.putStr("padStart", func(r *Runtime) Value { return r.methodProp(r.stringproto_padStart, "padStart", 1) })
+-	t.putStr("repeat", func(r *Runtime) Value { return r.methodProp(r.stringproto_repeat, "repeat", 1) })
++	t.putStr("normalize", func(r *Runtime) Value {
++		return r.methodProp(r.groupStringMethod(r.stringproto_normalize), "normalize", 0)
++	})
++	t.putStr("padEnd", func(r *Runtime) Value { return r.methodProp(r.groupStringMethod(r.stringproto_padEnd), "padEnd", 1) })
++	t.putStr("padStart", func(r *Runtime) Value {
++		return r.methodProp(r.groupStringMethod(r.stringproto_padStart), "padStart", 1)
++	})
++	t.putStr("repeat", func(r *Runtime) Value { return r.methodProp(r.groupStringMethod(r.stringproto_repeat), "repeat", 1) })
+ 	t.putStr("replace", func(r *Runtime) Value { return r.methodProp(r.stringproto_replace, "replace", 2) })
+ 	t.putStr("replaceAll", func(r *Runtime) Value { return r.methodProp(r.stringproto_replaceAll, "replaceAll", 2) })
+ 	t.putStr("search", func(r *Runtime) Value { return r.methodProp(r.stringproto_search, "search", 1) })
+-	t.putStr("slice", func(r *Runtime) Value { return r.methodProp(r.stringproto_slice, "slice", 2) })
++	t.putStr("slice", func(r *Runtime) Value { return r.methodProp(r.groupStringMethod(r.stringproto_slice), "slice", 2) })
+ 	t.putStr("split", func(r *Runtime) Value { return r.methodProp(r.stringproto_split, "split", 2) })
+ 	t.putStr("startsWith", func(r *Runtime) Value { return r.methodProp(r.stringproto_startsWith, "startsWith", 1) })
+-	t.putStr("substring", func(r *Runtime) Value { return r.methodProp(r.stringproto_substring, "substring", 2) })
+-	t.putStr("toLocaleLowerCase", func(r *Runtime) Value { return r.methodProp(r.stringproto_toLowerCase, "toLocaleLowerCase", 0) })
+-	t.putStr("toLocaleUpperCase", func(r *Runtime) Value { return r.methodProp(r.stringproto_toUpperCase, "toLocaleUpperCase", 0) })
+-	t.putStr("toLowerCase", func(r *Runtime) Value { return r.methodProp(r.stringproto_toLowerCase, "toLowerCase", 0) })
+-	t.putStr("toString", func(r *Runtime) Value { return r.methodProp(r.stringproto_toString, "toString", 0) })
+-	t.putStr("toUpperCase", func(r *Runtime) Value { return r.methodProp(r.stringproto_toUpperCase, "toUpperCase", 0) })
+-	t.putStr("trim", func(r *Runtime) Value { return r.methodProp(r.stringproto_trim, "trim", 0) })
++	t.putStr("substring", func(r *Runtime) Value {
++		return r.methodProp(r.groupStringMethod(r.stringproto_substring), "substring", 2)
++	})
++	t.putStr("toLocaleLowerCase", func(r *Runtime) Value {
++		return r.methodProp(r.groupStringMethod(r.stringproto_toLowerCase), "toLocaleLowerCase", 0)
++	})
++	t.putStr("toLocaleUpperCase", func(r *Runtime) Value {
++		return r.methodProp(r.groupStringMethod(r.stringproto_toUpperCase), "toLocaleUpperCase", 0)
++	})
++	t.putStr("toLowerCase", func(r *Runtime) Value {
++		return r.methodProp(r.groupStringMethod(r.stringproto_toLowerCase), "toLowerCase", 0)
++	})
++	t.putStr("toString", func(r *Runtime) Value {
++		return r.methodProp(r.groupStringMethod(r.stringproto_toString), "toString", 0)
++	})
++	t.putStr("toUpperCase", func(r *Runtime) Value {
++		return r.methodProp(r.groupStringMethod(r.stringproto_toUpperCase), "toUpperCase", 0)
++	})
++	t.putStr("trim", func(r *Runtime) Value { return r.methodProp(r.groupStringMethod(r.stringproto_trim), "trim", 0) })
+ 	t.putStr("trimEnd", func(r *Runtime) Value { return valueProp(r.getStringproto_trimEnd(), true, false, true) })
+ 	t.putStr("trimStart", func(r *Runtime) Value { return valueProp(r.getStringproto_trimStart(), true, false, true) })
+ 	t.putStr("trimRight", func(r *Runtime) Value { return valueProp(r.getStringproto_trimEnd(), true, false, true) })
+ 	t.putStr("trimLeft", func(r *Runtime) Value { return valueProp(r.getStringproto_trimStart(), true, false, true) })
+-	t.putStr("valueOf", func(r *Runtime) Value { return r.methodProp(r.stringproto_valueOf, "valueOf", 0) })
++	t.putStr("valueOf", func(r *Runtime) Value { return r.methodProp(r.groupStringMethod(r.stringproto_valueOf), "valueOf", 0) })
+ 
+ 	// Annex B
+-	t.putStr("substr", func(r *Runtime) Value { return r.methodProp(r.stringproto_substr, "substr", 2) })
++	t.putStr("substr", func(r *Runtime) Value { return r.methodProp(r.groupStringMethod(r.stringproto_substr), "substr", 2) })
+ 
+ 	t.putSym(SymIterator, func(r *Runtime) Value {
+ 		return valueProp(r.newNativeFunc(r.stringproto_iterator, "[Symbol.iterator]", 0), true, false, true)
+@@ -1051,7 +1092,7 @@
+ func (r *Runtime) getStringproto_trimEnd() *Object {
+ 	ret := r.global.stringproto_trimEnd
+ 	if ret == nil {
+-		ret = r.newNativeFunc(r.stringproto_trimEnd, "trimEnd", 0)
++		ret = r.newNativeFunc(r.groupStringMethod(r.stringproto_trimEnd), "trimEnd", 0)
+ 		r.global.stringproto_trimEnd = ret
+ 	}
+ 	return ret
+@@ -1060,7 +1101,7 @@
+ func (r *Runtime) getStringproto_trimStart() *Object {
+ 	ret := r.global.stringproto_trimStart
+ 	if ret == nil {
+-		ret = r.newNativeFunc(r.stringproto_trimStart, "trimStart", 0)
++		ret = r.newNativeFunc(r.groupStringMethod(r.stringproto_trimStart), "trimStart", 0)
+ 		r.global.stringproto_trimStart = ret
+ 	}
+ 	return ret
+--- a/builtin_typedarrays.go
++++ b/builtin_typedarrays.go
+@@ -1379,7 +1379,7 @@
+ 	if ta, ok := o.self.(*typedArrayObject); ok {
+ 		ta.viewedArrayBuf.ensureNotDetached(true)
+ 		if len(args) == 1 {
+-			if l, ok := args[0].(valueInt); ok {
++			if l, ok := plainNumber(args[0]).(valueInt); ok {
+ 				if ta.length < int(l) {
+ 					panic(r.NewTypeError("Derived TypedArray constructor created an array which was too small"))
+ 				}
 --- a/compiler.go
 +++ b/compiler.go
 @@ -67,7 +67,9 @@
@@ -244,15 +640,40 @@
  
  	funcName unistring.String
  	src      *file.File
-@@ -909,6 +911,7 @@
+@@ -75,9 +77,10 @@
+ }
+ 
+ type compiler struct {
+-	p     *Program
+-	scope *scope
+-	block *block
++	rhinoGroupKeys bool
++	p              *Program
++	scope          *scope
++	block          *block
+ 
+ 	classScope *classScope
+ 
+@@ -392,6 +395,9 @@
+ 	}
+ 	internVal := c.stringCache[key]
+ 	if internVal == nil {
++		if c.rhinoGroupKeys {
++			s = rhinoText(s, rhinoPlainText)
++		}
+ 		c.stringCache[key] = s
+ 		internVal = s
+ 	}
+@@ -909,6 +915,8 @@
  
  func (c *compiler) compile(in *ast.Program, strict, inGlobal bool, evalVm *vm) {
  	c.ctxVM = evalVm
++	c.rhinoGroupKeys = in.RhinoGroupKeys
 +	c.p.preserveStatementResult = in.PreserveStatementResult
  
  	eval := evalVm != nil
  	c.p.src = in.File
-@@ -935,6 +938,10 @@
+@@ -935,6 +943,10 @@
  			}
  		}
  	}
@@ -263,7 +684,7 @@
  	funcs := c.extractFunctions(in.Body)
  	c.createFunctionBindings(funcs)
  	numFuncs := len(scope.bindings)
-@@ -1007,6 +1014,56 @@
+@@ -1007,6 +1019,56 @@
  	for _, value := range v {
  		c.createVarBindings(value, inFunc)
  	}
@@ -334,7 +755,192 @@
  
  	isVariadic bool
  }
-@@ -3168,7 +3169,9 @@
+@@ -207,6 +208,7 @@
+ 	baseCompiledExpr
+ 	left, right compiledExpr
+ 	operator    token.Token
++	rhinoConcat bool
+ }
+ 
+ type compiledEnumGetExpr struct {
+@@ -1191,6 +1193,16 @@
+ 	}
+ }
+ 
++func (c *compiler) emitGroupOperation(op instruction) {
++	c.emit(op)
++	if c.rhinoGroupKeys {
++		if op == add {
++			c.emit(markRhinoConcat{})
++		}
++		c.emit(markRhinoDouble{})
++	}
++}
++
+ func (e *compiledAssignExpr) emitGetter(putOnStack bool) {
+ 	switch e.operator {
+ 	case token.ASSIGN:
+@@ -1198,62 +1210,62 @@
+ 	case token.PLUS:
+ 		e.left.emitUnary(nil, func() {
+ 			e.right.emitGetter(true)
+-			e.c.emit(add)
++			e.c.emitGroupOperation(add)
+ 		}, false, putOnStack)
+ 	case token.MINUS:
+ 		e.left.emitUnary(nil, func() {
+ 			e.right.emitGetter(true)
+-			e.c.emit(sub)
++			e.c.emitGroupOperation(sub)
+ 		}, false, putOnStack)
+ 	case token.MULTIPLY:
+ 		e.left.emitUnary(nil, func() {
+ 			e.right.emitGetter(true)
+-			e.c.emit(mul)
++			e.c.emitGroupOperation(mul)
+ 		}, false, putOnStack)
+ 	case token.EXPONENT:
+ 		e.left.emitUnary(nil, func() {
+ 			e.right.emitGetter(true)
+-			e.c.emit(exp)
++			e.c.emitGroupOperation(exp)
+ 		}, false, putOnStack)
+ 	case token.SLASH:
+ 		e.left.emitUnary(nil, func() {
+ 			e.right.emitGetter(true)
+-			e.c.emit(div)
++			e.c.emitGroupOperation(div)
+ 		}, false, putOnStack)
+ 	case token.REMAINDER:
+ 		e.left.emitUnary(nil, func() {
+ 			e.right.emitGetter(true)
+-			e.c.emit(mod)
++			e.c.emitGroupOperation(mod)
+ 		}, false, putOnStack)
+ 	case token.OR:
+ 		e.left.emitUnary(nil, func() {
+ 			e.right.emitGetter(true)
+-			e.c.emit(or)
++			e.c.emitGroupOperation(or)
+ 		}, false, putOnStack)
+ 	case token.AND:
+ 		e.left.emitUnary(nil, func() {
+ 			e.right.emitGetter(true)
+-			e.c.emit(and)
++			e.c.emitGroupOperation(and)
+ 		}, false, putOnStack)
+ 	case token.EXCLUSIVE_OR:
+ 		e.left.emitUnary(nil, func() {
+ 			e.right.emitGetter(true)
+-			e.c.emit(xor)
++			e.c.emitGroupOperation(xor)
+ 		}, false, putOnStack)
+ 	case token.SHIFT_LEFT:
+ 		e.left.emitUnary(nil, func() {
+ 			e.right.emitGetter(true)
+-			e.c.emit(sal)
++			e.c.emitGroupOperation(sal)
+ 		}, false, putOnStack)
+ 	case token.SHIFT_RIGHT:
+ 		e.left.emitUnary(nil, func() {
+ 			e.right.emitGetter(true)
+-			e.c.emit(sar)
++			e.c.emitGroupOperation(sar)
+ 		}, false, putOnStack)
+ 	case token.UNSIGNED_SHIFT_RIGHT:
+ 		e.left.emitUnary(nil, func() {
+ 			e.right.emitGetter(true)
+-			e.c.emit(shr)
++			e.c.emitGroupOperation(shr)
+ 		}, false, putOnStack)
+ 	case token.LOGICAL_AND, token.LOGICAL_OR, token.COALESCE:
+ 		e.left.emitRef()
+@@ -1342,6 +1354,9 @@
+ 				e.c.emit(concatStrings(stringCount))
+ 			}
+ 		}
++		if e.c.rhinoGroupKeys {
++			e.c.emit(markRhinoConcat{})
++		}
+ 	} else {
+ 		cooked := make([]Value, len(e.elements))
+ 		raw := make([]Value, len(e.elements))
+@@ -2591,6 +2606,9 @@
+ 	case token.PLUS:
+ 		e.c.emitExpr(e.operand, true)
+ 		e.c.emit(plus)
++		if e.c.rhinoGroupKeys && !e.constant() {
++			e.c.emit(markRhinoDouble{})
++		}
+ 		goto end
+ 	case token.INCREMENT:
+ 		prepare = toNumber
+@@ -2778,7 +2796,7 @@
+ }
+ 
+ func (e *compiledBinaryExpr) constant() bool {
+-	return e.left.constant() && e.right.constant()
++	return !e.rhinoConcat && e.left.constant() && e.right.constant()
+ }
+ 
+ func (e *compiledBinaryExpr) emitGetter(putOnStack bool) {
+@@ -2805,6 +2823,9 @@
+ 		e.c.emit(op_strict_neq)
+ 	case token.PLUS:
+ 		e.c.emit(add)
++		if e.rhinoConcat {
++			e.c.emit(markRhinoConcat{})
++		}
+ 	case token.MINUS:
+ 		e.c.emit(sub)
+ 	case token.MULTIPLY:
+@@ -2836,6 +2857,13 @@
+ 		panic("unreachable")
+ 	}
+ 
++	if putOnStack && e.c.rhinoGroupKeys && !e.constant() {
++		switch e.operator {
++		case token.PLUS, token.MINUS, token.MULTIPLY, token.SLASH, token.REMAINDER, token.EXPONENT,
++			token.AND, token.OR, token.EXCLUSIVE_OR, token.SHIFT_LEFT, token.SHIFT_RIGHT, token.UNSIGNED_SHIFT_RIGHT:
++			e.c.emit(markRhinoDouble{})
++		}
++	}
+ 	if !putOnStack {
+ 		e.c.emit(pop)
+ 	}
+@@ -2857,9 +2885,10 @@
+ 	}
+ 
+ 	r := &compiledBinaryExpr{
+-		left:     c.compileExpression(v.Left),
+-		right:    c.compileExpression(v.Right),
+-		operator: v.Operator,
++		rhinoConcat: v.RhinoConcat,
++		left:        c.compileExpression(v.Left),
++		right:       c.compileExpression(v.Right),
++		operator:    v.Operator,
+ 	}
+ 	r.init(c, v.Idx0())
+ 	return r
+@@ -2928,7 +2957,7 @@
+ 		switch prop := prop.(type) {
+ 		case *ast.PropertyKeyed:
+ 			key, computed := e.c.processKey(prop.Key)
+-			valueExpr := e.c.compileExpression(prop.Value)
++			valueExpr := e.c.compileBoxedExpression(prop.Value)
+ 			var ne namedEmitter
+ 			if fn, ok := valueExpr.(*compiledFunctionLiteral); ok {
+ 				if fn.name == nil {
+@@ -3041,7 +3070,7 @@
+ 			e.c.emit(pushArraySpread)
+ 		} else {
+ 			if v != nil {
+-				e.c.emitExpr(e.c.compileExpression(v), true)
++				e.c.emitExpr(e.c.compileBoxedExpression(v), true)
+ 			} else {
+ 				e.c.emit(loadNil)
+ 			}
+@@ -3168,7 +3197,9 @@
  			sc.dynLookup = true
  		}
  
@@ -345,7 +951,7 @@
  			if e.isVariadic {
  				e.c.emit(callEvalVariadicStrict)
  			} else {
-@@ -3239,9 +3242,10 @@
+@@ -3239,9 +3270,10 @@
  	}
  
  	r := &compiledCallExpr{
@@ -359,6 +965,34 @@
  	}
  	r.init(c, v.LeftParenthesis)
  	return r
+@@ -3258,6 +3290,27 @@
+ 	r.offset = int(v.Idx) - 1
+ 	r.init(c, v.Idx0())
+ 	return r
++}
++
++// Rhino boxes int32 literals stored in a JS array/object or directly returned
++// from a function as Integer. Other local expressions may undergo Rhino's own
++// numeric data-flow optimization and are deliberately left unclassified.
++func (c *compiler) compileBoxedExpression(v ast.Expression) compiledExpr {
++	expr := c.compileExpression(v)
++	if c.rhinoGroupKeys {
++		markBoxedLiterals(expr)
++	}
++	return expr
++}
++
++func markBoxedLiterals(expr compiledExpr) {
++	switch e := expr.(type) {
++	case *compiledLiteral:
++		e.val = markGroupNumber(e.val, false)
++	case *compiledConditionalExpr:
++		markBoxedLiterals(e.consequent)
++		markBoxedLiterals(e.alternate)
++	}
+ }
+ 
+ func (c *compiler) compileNumberLiteral(v *ast.NumberLiteral) compiledExpr {
 --- a/compiler_stmt.go
 +++ b/compiler_stmt.go
 @@ -386,7 +386,7 @@
@@ -432,6 +1066,15 @@
  }
  
  func (c *compiler) compileWhileStatement(v *ast.WhileStatement, needResult bool) {
+@@ -732,7 +760,7 @@
+ 		c.throwSyntaxError(int(v.Return)-1, "Illegal return statement")
+ 	}
+ 	if v.Argument != nil {
+-		c.emitExpr(c.compileExpression(v.Argument), true)
++		c.emitExpr(c.compileBoxedExpression(v.Argument), true)
+ 	} else {
+ 		c.emit(loadUndef)
+ 	}
 @@ -804,6 +832,16 @@
  		}
  		c.emit(loadUndef)
@@ -908,7 +1551,7 @@
  	}
 --- a/runtime.go
 +++ b/runtime.go
-@@ -178,13 +178,21 @@
+@@ -178,13 +178,22 @@
  type Now func() time.Time
  
  type Runtime struct {
@@ -919,6 +1562,7 @@
 -	now             Now
 -	_collator       *collate.Collator
 -	parserOptions   []parser.Option
++	rhinoGroupKeys       bool
 +	rhinoStopIteration   *Object
 +	rhinoHostValues      weakMap
 +	rhinoHostEnumeration func()
@@ -937,10 +1581,31 @@
  
  	symbolRegistry map[unistring.String]*Symbol
  
-@@ -203,6 +211,33 @@
+@@ -203,6 +212,54 @@
  	asyncContextTracker     AsyncContextTracker
  }
  
++// EnableRhinoGroupKeys preserves Ranger Rhino's numeric box at verified
++// native numeric producers, such as parseInt. It adds no JavaScript binding.
++func (r *Runtime) EnableRhinoGroupKeys() { r.rhinoGroupKeys = true }
++
++// RhinoGroupIndex boxes the index passed to Map.groupBy's callback as a Double.
++func (r *Runtime) RhinoGroupIndex(index int) Value { return r.groupDouble(intToValue(int64(index))) }
++
++func (r *Runtime) groupInteger(v Value) Value {
++	if n, ok := v.(valueInt); ok && r.rhinoGroupKeys && n >= math.MinInt32 && n <= math.MaxInt32 {
++		return markGroupNumber(v, false)
++	}
++	return v
++}
++
++func (r *Runtime) groupDouble(v Value) Value {
++	if r.rhinoGroupKeys {
++		return markGroupNumber(v, true)
++	}
++	return v
++}
++
 +// EnableRhinoIteration installs the JavaScript sentinel used by Rhino's legacy
 +// iterator protocol. A standard runtime neither installs nor needs it.
 +func (r *Runtime) EnableRhinoIteration(onHostEnumeration func()) {
@@ -971,7 +1636,7 @@
  type StackFrame struct {
  	prg      *Program
  	funcName unistring.String
-@@ -309,8 +344,9 @@
+@@ -309,8 +366,9 @@
  }
  
  type Exception struct {
@@ -983,7 +1648,7 @@
  }
  
  type baseUncatchableException struct {
-@@ -406,6 +442,17 @@
+@@ -406,6 +464,17 @@
  	return e.val
  }
  
@@ -1001,7 +1666,7 @@
  func (e *Exception) Unwrap() error {
  	if obj, ok := e.val.(*Object); ok {
  		if obj.runtime.getGoError().self.hasInstance(obj) {
-@@ -476,6 +523,11 @@
+@@ -476,6 +545,11 @@
  }
  
  func (r *Runtime) newReferenceError(name unistring.String) Value {
@@ -1013,7 +1678,18 @@
  	return r.newError(r.getReferenceError(), "%s is not defined", name)
  }
  
-@@ -915,7 +967,33 @@
+@@ -834,6 +908,10 @@
+ }
+ 
+ func (r *Runtime) builtin_Number(call FunctionCall) Value {
++	return r.groupDouble(r.numberCallValue(call))
++}
++
++func (r *Runtime) numberCallValue(call FunctionCall) Value {
+ 	if len(call.Arguments) > 0 {
+ 		switch t := call.Arguments[0].(type) {
+ 		case *Object:
+@@ -915,7 +993,33 @@
  	return nil
  }
  
@@ -1048,7 +1724,7 @@
  	src := escapeInvalidUtf16(srcVal)
  	vm := r.vm
  	inGlobal := true
-@@ -937,7 +1015,14 @@
+@@ -937,7 +1041,14 @@
  			funcObj = vm.stack[sb-1]
  		}
  	}
@@ -1064,7 +1740,7 @@
  	if err != nil {
  		panic(err)
  	}
-@@ -956,6 +1041,11 @@
+@@ -956,6 +1067,11 @@
  		panic(ex)
  	}
  	vm.sp -= 2
@@ -1076,7 +1752,7 @@
  	return retval
  }
  
-@@ -964,7 +1054,7 @@
+@@ -964,7 +1080,7 @@
  		return _undefined
  	}
  	if str, ok := call.Arguments[0].(String); ok {
@@ -1085,7 +1761,16 @@
  	}
  	return call.Arguments[0]
  }
-@@ -1377,6 +1467,11 @@
+@@ -1215,7 +1331,7 @@
+ func (r *Runtime) toLengthUint32(v Value) uint32 {
+ 	var intVal int64
+ repeat:
+-	switch num := v.(type) {
++	switch num := plainNumber(v).(type) {
+ 	case valueInt:
+ 		intVal = int64(num)
+ 	case valueFloat:
+@@ -1377,6 +1493,11 @@
  
  func (r *Runtime) compile(name, src string, strict, inGlobal bool, evalVm *vm) (p *Program, err error) {
  	p, err = compile(name, src, strict, inGlobal, evalVm, r.parserOptions...)
@@ -1097,7 +1782,7 @@
  	if err != nil {
  		switch x1 := err.(type) {
  		case *CompilerSyntaxError:
-@@ -1389,7 +1484,7 @@
+@@ -1389,7 +1510,7 @@
  			} // TODO proper message
  		}
  	}
@@ -1106,25 +1791,351 @@
  }
  
  // RunString executes the given string in the global context.
-@@ -2392,6 +2487,12 @@
- // Note, any existing references to the previous global object will continue to reference that object.
- func (r *Runtime) SetGlobalObject(object *Object) {
+@@ -2394,6 +2515,12 @@
  	r.globalObject = object
-+}
-+
+ }
+ 
 +// EnableJSR223Bindings converts reads of declared globals in a Java Bindings
 +// scope. Other runtimes and function-local JS variables keep native values.
 +func (r *Runtime) EnableJSR223Bindings() {
 +	r.bindingNames = make(map[unistring.String]bool)
++}
++
+ // Set the specified variable in the global context.
+ // Equivalent to running "name = value" in non-strict mode.
+ // The value is first converted using ToValue().
+@@ -2548,7 +2675,7 @@
  }
  
- // Set the specified variable in the global context.
+ func IsNumber(v Value) bool {
+-	switch v.(type) {
++	switch plainNumber(v).(type) {
+ 	case valueInt, valueFloat:
+ 		return true
+ 	default:
+--- a/string.go
++++ b/string.go
+@@ -154,7 +154,7 @@
+ 	if s.value != nil {
+ 		s.length = s.value.Length()
+ 	}
+-	s.lengthProp.value = intToValue(int64(s.length))
++	s.lengthProp.value = s.val.runtime.groupInteger(intToValue(int64(s.length)))
+ 	s._put("length", &s.lengthProp)
+ }
+ 
+@@ -202,7 +202,11 @@
+ }
+ 
+ func (s *stringObject) _getIdx(idx int) Value {
+-	return s.value.Substring(idx, idx+1)
++	v := s.value.Substring(idx, idx+1)
++	if s.val.runtime.rhinoGroupKeys {
++		return rhinoText(v, rhinoPlainText)
++	}
++	return v
+ }
+ 
+ func (s *stringObject) setOwnStr(name unistring.String, val Value, throw bool) bool {
+--- a/string_ascii.go
++++ b/string_ascii.go
+@@ -246,6 +246,7 @@
+ }
+ 
+ func (s asciiString) Equals(other Value) bool {
++	other = plainNumber(other)
+ 	if s.StrictEquals(other) {
+ 		return true
+ 	}
+--- a/string_imported.go
++++ b/string_imported.go
+@@ -25,9 +25,46 @@
+ 	s string
+ 	u unicodeString
+ 
+-	scanned bool
++	scanned    bool
++	groupClass rhinoTextClass
+ }
+ 
++type rhinoTextClass uint8
++
++const (
++	rhinoPlainText rhinoTextClass = iota + 1
++	rhinoConsText
++	rhinoRawText
++)
++
++// RhinoGroupText identifies the class used by Rhino's intermediate Java map.
++// The opaque identity of a ConsString can be compared, even for unpaired UTF-16.
++func RhinoGroupText(value Value) (class string, identity interface{}) {
++	if s, ok := value.(*importedString); ok {
++		switch s.groupClass {
++		case rhinoPlainText:
++			return "plain", nil
++		case rhinoConsText:
++			return "cons", s
++		case rhinoRawText:
++			return "builder", nil
++		}
++	}
++	return "", nil
++}
++
++func rhinoText(s String, class rhinoTextClass) String {
++	if old, ok := s.(*importedString); ok && class == rhinoPlainText && old.groupClass == class {
++		return old
++	}
++	a, u := devirtualizeString(s)
++	text := &importedString{s: string(a), u: u, scanned: true, groupClass: class}
++	if u != nil {
++		text.s = u.String()
++	}
++	return text
++}
++
+ func (i *importedString) scan() {
+ 	i.u = unistring.Scan(i.s)
+ 	i.scanned = true
+@@ -96,6 +133,7 @@
+ }
+ 
+ func (i *importedString) Equals(other Value) bool {
++	other = plainNumber(other)
+ 	if i.StrictEquals(other) {
+ 		return true
+ 	}
+@@ -119,6 +157,13 @@
+ 			return true
+ 		}
+ 	case *importedString:
++		if i.groupClass != 0 || otherStr.groupClass != 0 {
++			otherStr.ensureScanned()
++			i.ensureScanned()
++			if i.u != nil || otherStr.u != nil {
++				return i.u != nil && otherStr.u != nil && i.u.equals(otherStr.u)
++			}
++		}
+ 		return i.s == otherStr.s
+ 	}
+ 	return false
+@@ -188,6 +233,13 @@
+ }
+ 
+ func (i *importedString) CompareTo(v String) int {
++	if j, ok := v.(*importedString); i.groupClass != 0 || ok && j.groupClass != 0 {
++		i.ensureScanned()
++		if i.u != nil {
++			return i.u.CompareTo(v)
++		}
++		return asciiString(i.s).CompareTo(v)
++	}
+ 	return strings.Compare(i.s, v.String())
+ }
+ 
+--- a/string_unicode.go
++++ b/string_unicode.go
+@@ -422,6 +422,7 @@
+ }
+ 
+ func (s unicodeString) Equals(other Value) bool {
++	other = plainNumber(other)
+ 	if s.StrictEquals(other) {
+ 		return true
+ 	}
+--- a/typedarrays.go
++++ b/typedarrays.go
+@@ -162,7 +162,7 @@
+ }
+ 
+ func (a *uint8Array) typeMatch(v Value) bool {
+-	if i, ok := v.(valueInt); ok {
++	if i, ok := plainNumber(v).(valueInt); ok {
+ 		return i >= 0 && i <= 255
+ 	}
+ 	return false
+@@ -211,7 +211,7 @@
+ }
+ 
+ func (a *uint8ClampedArray) typeMatch(v Value) bool {
+-	if i, ok := v.(valueInt); ok {
++	if i, ok := plainNumber(v).(valueInt); ok {
+ 		return i >= 0 && i <= 255
+ 	}
+ 	return false
+@@ -260,7 +260,7 @@
+ }
+ 
+ func (a *int8Array) typeMatch(v Value) bool {
+-	if i, ok := v.(valueInt); ok {
++	if i, ok := plainNumber(v).(valueInt); ok {
+ 		return i >= math.MinInt8 && i <= math.MaxInt8
+ 	}
+ 	return false
+@@ -316,7 +316,7 @@
+ }
+ 
+ func (a *uint16Array) typeMatch(v Value) bool {
+-	if i, ok := v.(valueInt); ok {
++	if i, ok := plainNumber(v).(valueInt); ok {
+ 		return i >= 0 && i <= math.MaxUint16
+ 	}
+ 	return false
+@@ -372,7 +372,7 @@
+ }
+ 
+ func (a *int16Array) typeMatch(v Value) bool {
+-	if i, ok := v.(valueInt); ok {
++	if i, ok := plainNumber(v).(valueInt); ok {
+ 		return i >= math.MinInt16 && i <= math.MaxInt16
+ 	}
+ 	return false
+@@ -428,7 +428,7 @@
+ }
+ 
+ func (a *uint32Array) typeMatch(v Value) bool {
+-	if i, ok := v.(valueInt); ok {
++	if i, ok := plainNumber(v).(valueInt); ok {
+ 		return i >= 0 && i <= math.MaxUint32
+ 	}
+ 	return false
+@@ -484,7 +484,7 @@
+ }
+ 
+ func (a *int32Array) typeMatch(v Value) bool {
+-	if i, ok := v.(valueInt); ok {
++	if i, ok := plainNumber(v).(valueInt); ok {
+ 		return i >= math.MinInt32 && i <= math.MaxInt32
+ 	}
+ 	return false
+@@ -555,7 +555,7 @@
+ 
+ func (a *float32Array) typeMatch(v Value) bool {
+ 	switch v.(type) {
+-	case valueInt, valueFloat:
++	case valueInt, valueFloat, rhinoGroupNumber:
+ 		return true
+ 	}
+ 	return false
+@@ -612,7 +612,7 @@
+ 
+ func (a *float64Array) typeMatch(v Value) bool {
+ 	switch v.(type) {
+-	case valueInt, valueFloat:
++	case valueInt, valueFloat, rhinoGroupNumber:
+ 		return true
+ 	}
+ 	return false
 --- a/value.go
 +++ b/value.go
-@@ -815,6 +815,31 @@
- 	return o.self.getSym(sym, nil)
+@@ -104,6 +104,47 @@
+ type referenceError string
+ type syntaxError string
+ 
++// Only the intermediate Java LinkedHashMap distinguishes boxed int32 values
++// from equal Doubles. Delegate to the original JS primitive everywhere
++// else. Values from producers without a verified Java box stay unmarked.
++type rhinoGroupNumber struct {
++	Value
++	double bool
++}
++
++func plainNumber(v Value) Value {
++	if n, ok := v.(rhinoGroupNumber); ok {
++		return n.Value
++	}
++	return v
++}
++
++// RhinoNumberClass reports the verified Java box of an integral primitive.
++func RhinoNumberClass(v Value) string {
++	if n, ok := v.(rhinoGroupNumber); ok {
++		if n.double {
++			return "double"
++		}
++		return "integer"
++	}
++	return ""
++}
++
++func markGroupNumber(v Value, double bool) Value {
++	switch n := plainNumber(v).(type) {
++	case valueInt:
++		if n != 0 {
++			return rhinoGroupNumber{n, double || n < math.MinInt32 || n > math.MaxInt32}
++		}
++	case valueFloat:
++		f := float64(n)
++		if f != 0 && !math.IsInf(f, 0) && f == math.Trunc(f) {
++			return rhinoGroupNumber{n, true}
++		}
++	}
++	return v
++}
++
+ type valueInt int64
+ type valueFloat float64
+ type valueBool bool
+@@ -214,10 +255,12 @@
  }
  
+ func (i valueInt) SameAs(other Value) bool {
++	other = plainNumber(other)
+ 	return i == other
+ }
+ 
+ func (i valueInt) Equals(other Value) bool {
++	other = plainNumber(other)
+ 	switch o := other.(type) {
+ 	case valueInt:
+ 		return i == o
+@@ -237,6 +280,7 @@
+ }
+ 
+ func (i valueInt) StrictEquals(other Value) bool {
++	other = plainNumber(other)
+ 	switch o := other.(type) {
+ 	case valueInt:
+ 		return i == o
+@@ -617,6 +661,7 @@
+ }
+ 
+ func (f valueFloat) SameAs(other Value) bool {
++	other = plainNumber(other)
+ 	switch o := other.(type) {
+ 	case valueFloat:
+ 		this := float64(f)
+@@ -643,6 +688,7 @@
+ }
+ 
+ func (f valueFloat) Equals(other Value) bool {
++	other = plainNumber(other)
+ 	switch o := other.(type) {
+ 	case valueFloat:
+ 		return f == o
+@@ -667,6 +713,7 @@
+ }
+ 
+ func (f valueFloat) StrictEquals(other Value) bool {
++	other = plainNumber(other)
+ 	switch o := other.(type) {
+ 	case valueFloat:
+ 		return f == o
+@@ -742,7 +789,7 @@
+ 	}
+ 
+ 	switch o1 := other.(type) {
+-	case valueInt, valueFloat, *valueBigInt, String, *Symbol:
++	case valueInt, valueFloat, rhinoGroupNumber, *valueBigInt, String, *Symbol:
+ 		return o.toPrimitive().Equals(other)
+ 	case valueBool:
+ 		return o.Equals(o1.ToNumber())
+@@ -813,6 +860,31 @@
+ // This method will panic with an *Exception if a JavaScript exception is thrown in the process. Use Runtime.Try to catch these.
+ func (o *Object) GetSymbol(sym *Symbol) Value {
+ 	return o.self.getSym(sym, nil)
++}
++
 +// SetHostBindingValue tags a host wrapper with its value after conversion by
 +// JSR-223. The private weak-map slot is invisible to JS, including reflection,
 +// and never consults an object's own properties, interceptors or prototype.
@@ -1148,11 +2159,9 @@
 +
 +func (o *Object) HostBindingReference() interface{} {
 +	return o.hostBindingReference
-+}
-+
+ }
+ 
  // Keys returns a list of Object's enumerable keys.
- // This method will panic with an *Exception if a JavaScript exception is thrown in the process. Use Runtime.Try to catch these.
- func (o *Object) Keys() (keys []string) {
 --- a/vm.go
 +++ b/vm.go
 @@ -10,6 +10,7 @@
@@ -1198,7 +2207,32 @@
  	vm.pc++
  }
  
-@@ -3504,6 +3511,12 @@
+@@ -1310,6 +1317,24 @@
+ 	vm.pc++
+ }
+ 
++// Rhino uses reference equality on a ConsString only while constructing
++// Map.groupBy's intermediate Java groups. It remains a primitive JS string.
++type markRhinoDouble struct{}
++
++func (markRhinoDouble) exec(vm *vm) {
++	vm.stack[vm.sp-1] = markGroupNumber(vm.stack[vm.sp-1], true)
++	vm.pc++
++}
++
++type markRhinoConcat struct{}
++
++func (markRhinoConcat) exec(vm *vm) {
++	if s, ok := vm.stack[vm.sp-1].(String); ok {
++		vm.stack[vm.sp-1] = rhinoText(s, rhinoConsText)
++	}
++	vm.pc++
++}
++
+ type _sub struct{}
+ 
+ var sub _sub
+@@ -3504,6 +3529,12 @@
  	if val == nil {
  		val = vm.r.globalObject.self.getStr(name, nil)
  		if val == nil {
@@ -1211,7 +2245,7 @@
  			val = valueUnresolved{r: vm.r, ref: name}
  		}
  	}
-@@ -3526,11 +3539,25 @@
+@@ -3526,11 +3557,25 @@
  }
  
  func (vm *vm) callEval(n int, strict bool) {
@@ -1238,7 +2272,7 @@
  				vm.stack[vm.sp-n-2] = ret
  			} else {
  				vm.stack[vm.sp-n-2] = srcVal
-@@ -4282,13 +4309,23 @@
+@@ -4282,13 +4327,23 @@
  	vm.checkBindLexGlobal(b.lets)
  	vm.checkBindLexGlobal(b.consts)
  	vm.checkBindVarsGlobal(b.vars)
@@ -1264,7 +2298,7 @@
  	}
  	vm.createGlobalFuncBindings(b.funcs, b.deletable)
  	vm.createGlobalVarBindings(b.vars, b.deletable)
-@@ -4692,6 +4729,9 @@
+@@ -4692,6 +4747,9 @@
  func (_op_in) exec(vm *vm) {
  	left := vm.stack[vm.sp-2]
  	right := vm.r.toObject(vm.stack[vm.sp-1])
@@ -1274,7 +2308,7 @@
  
  	if right.hasProperty(left) {
  		vm.stack[vm.sp-2] = valueTrue
-@@ -4768,6 +4808,14 @@
+@@ -4768,6 +4826,14 @@
  
  type _throw struct{}
  
@@ -1289,7 +2323,16 @@
  var throw _throw
  
  func (_throw) exec(vm *vm) {
-@@ -4991,7 +5039,11 @@
+@@ -4880,7 +4946,7 @@
+ 		r = stringBoolean
+ 	case String:
+ 		r = stringString
+-	case valueInt, valueFloat:
++	case valueInt, valueFloat, rhinoGroupNumber:
+ 		r = stringNumber
+ 	case *valueBigInt:
+ 		r = stringBigInt
+@@ -4991,7 +5057,11 @@
  	if v == _undefined || v == _null {
  		vm.iterStack = append(vm.iterStack, iterStackItem{f: emptyIter})
  	} else {
@@ -1302,7 +2345,7 @@
  	}
  	vm.sp--
  	vm.pc++
-@@ -4999,8 +5051,118 @@
+@@ -4999,8 +5069,118 @@
  
  type enumNext int32
  
@@ -1421,7 +2464,7 @@
  	item, n := vm.iterStack[l].f()
  	if n != nil {
  		vm.iterStack[l].val = item.name
-@@ -5017,7 +5179,16 @@
+@@ -5017,7 +5197,16 @@
  
  func (_enumGet) exec(vm *vm) {
  	l := len(vm.iterStack) - 1

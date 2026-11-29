@@ -21,6 +21,7 @@ const localReceiverBinding = "\x00RangerLocalReceiver"
 // evaluation order and avoiding edits inside strings, comments and regexps.
 func compileRangerAST(program *ast.Program) (*goja.Program, error) {
 	program.GlobalBindings = true
+	program.RhinoGroupKeys = true
 	prepareRangerAST(program)
 	return goja.CompileAST(program, false)
 }
@@ -75,6 +76,10 @@ func prepareRangerAST(program *ast.Program) {
 			}
 			n, ok := v.Addr().Interface().(*ast.BinaryExpression)
 			if !ok {
+				return
+			}
+			if n.Operator == token.PLUS {
+				n.RhinoConcat = foldedRhinoLiteral(n) == ""
 				return
 			}
 			binding := hostEqualityBinding

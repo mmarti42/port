@@ -83,7 +83,6 @@ func compileConditions(raw []model.Condition, s *ServiceSchema) (conditions, err
 type compiledScript struct {
 	code              *goja.Program
 	inspectIntrinsics bool
-	collectionSites   collectionSites
 	evalDisabled      bool
 }
 
@@ -117,7 +116,7 @@ func compileScript(name, source string) (*compiledScript, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &compiledScript{code: code, inspectIntrinsics: mayInspectIntrinsics(source), collectionSites: collectionCallSites(name, source)}, nil
+	return &compiledScript{code: code, inspectIntrinsics: mayInspectIntrinsics(source)}, nil
 }
 
 func (c conditions) match(r model.AccessRequest) (bool, error) {
@@ -134,8 +133,6 @@ func (c conditions) match(r model.AccessRequest) (bool, error) {
 // An absent Ranger binding is an implementation error even if the script catches
 // a JavaScript exception. An authorization result cannot depend on that absence.
 type scriptContext struct {
-	activeProgram                *compiledScript
-	multiplePrograms             bool
 	functionConstructor          *goja.Object
 	methods                      map[string]goja.Value
 	wrapped                      map[string]goja.Value
@@ -272,6 +269,7 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 		return vm.ToValue(left.Equals(right))
 	})
 	ctx := &scriptContext{vm: vm, wrapped: map[string]goja.Value{}, userIdentity: request.UserStringIdentity, actionIdentity: request.ActionStringIdentity, contextStringOrigins: request.ContextStringOrigins}
+	vm.EnableRhinoGroupKeys()
 	vm.EnableRhinoIteration(func() {
 		ctx.err = fmt.Errorf("for each enumeration of a Java host object is unsupported")
 		panic(vm.NewTypeError("%s", ctx.err))
@@ -404,10 +402,6 @@ func (state *scriptRuntime) run(program *compiledScript) (goja.Value, bool, erro
 		// Rhino caught a parse error before any statements or setters ran.
 		return goja.Null(), ctx.result, nil
 	}
-	if ctx.activeProgram != nil && ctx.activeProgram != program {
-		ctx.multiplePrograms = true
-	}
-	ctx.activeProgram = program
 	if program.inspectIntrinsics {
 		state.ensureIntrinsics()
 	}

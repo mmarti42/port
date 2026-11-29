@@ -1,6 +1,6 @@
 // Methods exposed by NativeString, NativeSet and NativeMap in Rhino 1.9.1.
 // The closures retain the built-ins used by Rhino's internal collection slots.
-(function (install, keyMode, unsupported, equalFold, roundFloat16, wellFormedText) {
+(function (install, groupIndex, representation, unsupported, equalFold, roundFloat16, wellFormedText) {
     "use strict";
     install(String.prototype, "equals", 1, function (value) {
         return `${this}` === `${value}`;
@@ -79,7 +79,6 @@
     const setNext = Object.getPrototypeOf(apply(entries, new SetCtor(), [])).next;
     const get = mp.get, put = mp.set;
     const push = Array.prototype.push, isInteger = Number.isInteger, floor = Math.floor;
-    const fnString = Object.getPrototypeOf(function () {}).toString;
     // NativeSet.add/has and NativeMap.set compare every Java Number (including
     // BigInteger) with negative zero. NativeSet.delete and NativeMap.get/has do not.
     const canonical = value => value === 0n ? 0 : value;
@@ -214,30 +213,42 @@
         if (items == null) throw new TypeError("Map.prototype.groupBy method called on null or undefined");
         callable(cb, typeof cb === "function" ? "" : String(cb));
         const result = new MapCtor();
-        let mode;
+        // AbstractEcmaObjectOperations first builds a LinkedHashMap with Java
+        // equality. NativeMap then inserts the completed groups in that order.
+        // A late occurrence of an early group must not overwrite a later group.
+        const groups = [], primary = new MapCtor(), doubles = new MapCtor();
+        const classify = representation();
+        const numberClasses = new MapCtor(), stringClasses = new MapCtor();
         let i = 0;
         visit(items, item => {
-            let key = cb(item, i++);
-            // Java treats 0n as a Number whose doubleValue equals negativeZero.
+            let key = cb(item, groupIndex(i++));
             if (key === 0n || key === 0) key = 0;
-            let group = apply(get, result, [key]);
-            if (group !== undefined) {
-                const kind = typeof key;
-                if (!mode && (kind === "string" || kind === "number")) mode = keyMode(apply(fnString, cb, []));
-                if (kind === "string" && mode.string === "fresh") {
-                    // A new Rhino ConsString has a distinct Java identity on
-                    // every call. The final NativeMap uses JS key equality.
-                    group = undefined;
-                } else if (kind === "string" && !mode.string || kind === "number" && key !== 0 && isInteger(key) && !mode.number) {
-                    unsupported(kind);
+            let lookup = key, table = primary;
+            if (typeof key === "number" && key !== 0 && isInteger(key)) {
+                const kind = classify(key);
+                const previous = apply(get, numberClasses, [key]);
+                if (previous !== undefined && (!kind || !previous)) unsupported("number");
+                apply(put, numberClasses, [key, kind]);
+                if (kind === "double") table = doubles;
+            } else if (typeof key === "string") {
+                const id = classify(key);
+                if (id === "builder") unsupported("builder");
+                if (typeof id === "symbol") lookup = id;
+                else {
+                    const previous = apply(get, stringClasses, [key]);
+                    if (previous !== undefined && (!id || !previous)) unsupported("string");
+                    apply(put, stringClasses, [key, id]);
                 }
             }
+            let group = apply(get, table, [lookup]);
             if (group === undefined) {
                 group = [];
-                apply(put, result, [key, group]);
+                apply(put, table, [lookup, group]);
+                apply(push, groups, [[key, group]]);
             }
             apply(push, group, [item]);
         });
+        for (let j = 0; j < groups.length; ++j) apply(put, result, groups[j]);
         return result;
     });
 })

@@ -70,7 +70,7 @@ func (r *Runtime) math_expm1(call FunctionCall) Value {
 }
 
 func (r *Runtime) math_floor(call FunctionCall) Value {
-	return floatToValue(math.Floor(call.Argument(0).ToFloat()))
+	return r.groupDouble(floatToValue(math.Floor(call.Argument(0).ToFloat())))
 }
 
 func (r *Runtime) math_fround(call FunctionCall) Value {
@@ -150,7 +150,7 @@ func (r *Runtime) math_max(call FunctionCall) Value {
 		result = math.Max(result, n)
 	}
 
-	return floatToValue(result)
+	return r.groupDouble(floatToValue(result))
 
 NaNLoop:
 	// All arguments still need to be coerced to number according to the specs.
@@ -183,8 +183,8 @@ NaNLoop:
 }
 
 func pow(x, y Value) Value {
-	if x, ok := x.(valueInt); ok {
-		if y, ok := y.(valueInt); ok && y >= 0 {
+	if x, ok := plainNumber(x).(valueInt); ok {
+		if y, ok := plainNumber(y).(valueInt); ok && y >= 0 {
 			if y == 0 {
 				return intToValue(1)
 			}
@@ -275,7 +275,7 @@ func (r *Runtime) math_tanh(call FunctionCall) Value {
 
 func (r *Runtime) math_trunc(call FunctionCall) Value {
 	arg := call.Argument(0)
-	if i, ok := arg.(valueInt); ok {
+	if i, ok := plainNumber(arg).(valueInt); ok {
 		return i
 	}
 	return floatToValue(math.Trunc(arg.ToFloat()))

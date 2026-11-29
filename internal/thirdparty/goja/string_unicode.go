@@ -422,6 +422,7 @@ func (s unicodeString) SameAs(other Value) bool {
 }
 
 func (s unicodeString) Equals(other Value) bool {
+	other = plainNumber(other)
 	if s.StrictEquals(other) {
 		return true
 	}

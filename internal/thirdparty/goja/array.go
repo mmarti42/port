@@ -199,7 +199,7 @@ func (a *arrayObject) getStr(name unistring.String, receiver Value) Value {
 }
 
 func (a *arrayObject) getLengthProp() *valueProperty {
-	a.lengthProp.value = intToValue(int64(a.length))
+	a.lengthProp.value = a.val.runtime.groupInteger(intToValue(int64(a.length)))
 	return &a.lengthProp
 }
 

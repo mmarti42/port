@@ -246,6 +246,7 @@ func (s asciiString) SameAs(other Value) bool {
 }
 
 func (s asciiString) Equals(other Value) bool {
+	other = plainNumber(other)
 	if s.StrictEquals(other) {
 		return true
 	}

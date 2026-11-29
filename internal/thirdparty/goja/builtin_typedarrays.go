@@ -1379,7 +1379,7 @@ func (r *Runtime) typedArrayCreate(ctor *Object, args ...Value) *typedArrayObjec
 	if ta, ok := o.self.(*typedArrayObject); ok {
 		ta.viewedArrayBuf.ensureNotDetached(true)
 		if len(args) == 1 {
-			if l, ok := args[0].(valueInt); ok {
+			if l, ok := plainNumber(args[0]).(valueInt); ok {
 				if ta.length < int(l) {
 					panic(r.NewTypeError("Derived TypedArray constructor created an array which was too small"))
 				}

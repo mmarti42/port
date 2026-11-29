@@ -17,7 +17,9 @@ import static org.junit.Assert.assertEquals;
 public class CollectionPoliciesOracle {
     @Test public void greenplumCollectionPolicies() throws Exception {
         var json = new ObjectMapper();
-        var cases = json.readTree(Path.of("/fixtures/requestscripts/collections.json").toFile());
+        var cases = (ArrayNode) json.readTree(Path.of("/fixtures/requestscripts/collections.json").toFile());
+        cases.addAll((ArrayNode) json.readTree(Path.of("/fixtures/requestscripts/group-key-origins.json").toFile()));
+        cases.addAll((ArrayNode) json.readTree(Path.of("/fixtures/requestscripts/group-key-boundaries.json").toFile()));
         var snapshot = (ObjectNode) json.readTree(Path.of("/fixtures/greenplum_programs.json").toFile());
         ObjectNode policy = (ObjectNode) snapshot.path("policies").get(0);
         ArrayNode policies = snapshot.putArray("policies");
@@ -54,7 +56,9 @@ public class CollectionPoliciesOracle {
                 boolean allow = row.path("allow").asBoolean();
                 String name = row.path("name").asText();
                 assertEquals(name,allow?"ALLOW":"DENY",result.path("decision").asText());
+                assertEquals(name,allow?"ALLOW":"DENY",result.at("/permissions/select/access/decision").asText());
                 assertEquals(name,allow?i+2000:-1,result.at("/permissions/select/access/policy/id").asInt());
+                if (allow) assertEquals(name,2,result.at("/permissions/select/access/policy/version").asInt());
             }
         } finally {
             authorizer.close();

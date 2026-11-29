@@ -154,7 +154,7 @@ func (s *stringObject) setLength() {
 	if s.value != nil {
 		s.length = s.value.Length()
 	}
-	s.lengthProp.value = intToValue(int64(s.length))
+	s.lengthProp.value = s.val.runtime.groupInteger(intToValue(int64(s.length)))
 	s._put("length", &s.lengthProp)
 }
 
@@ -202,7 +202,11 @@ func (s *stringObject) getOwnPropIdx(idx valueInt) Value {
 }
 
 func (s *stringObject) _getIdx(idx int) Value {
-	return s.value.Substring(idx, idx+1)
+	v := s.value.Substring(idx, idx+1)
+	if s.val.runtime.rhinoGroupKeys {
+		return rhinoText(v, rhinoPlainText)
+	}
+	return v
 }
 
 func (s *stringObject) setOwnStr(name unistring.String, val Value, throw bool) bool {

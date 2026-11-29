@@ -104,6 +104,47 @@ type rangeError string
 type referenceError string
 type syntaxError string
 
+// Only the intermediate Java LinkedHashMap distinguishes boxed int32 values
+// from equal Doubles. Delegate to the original JS primitive everywhere
+// else. Values from producers without a verified Java box stay unmarked.
+type rhinoGroupNumber struct {
+	Value
+	double bool
+}
+
+func plainNumber(v Value) Value {
+	if n, ok := v.(rhinoGroupNumber); ok {
+		return n.Value
+	}
+	return v
+}
+
+// RhinoNumberClass reports the verified Java box of an integral primitive.
+func RhinoNumberClass(v Value) string {
+	if n, ok := v.(rhinoGroupNumber); ok {
+		if n.double {
+			return "double"
+		}
+		return "integer"
+	}
+	return ""
+}
+
+func markGroupNumber(v Value, double bool) Value {
+	switch n := plainNumber(v).(type) {
+	case valueInt:
+		if n != 0 {
+			return rhinoGroupNumber{n, double || n < math.MinInt32 || n > math.MaxInt32}
+		}
+	case valueFloat:
+		f := float64(n)
+		if f != 0 && !math.IsInf(f, 0) && f == math.Trunc(f) {
+			return rhinoGroupNumber{n, true}
+		}
+	}
+	return v
+}
+
 type valueInt int64
 type valueFloat float64
 type valueBool bool
@@ -214,10 +255,12 @@ func (i valueInt) ToNumber() Value {
 }
 
 func (i valueInt) SameAs(other Value) bool {
+	other = plainNumber(other)
 	return i == other
 }
 
 func (i valueInt) Equals(other Value) bool {
+	other = plainNumber(other)
 	switch o := other.(type) {
 	case valueInt:
 		return i == o
@@ -237,6 +280,7 @@ func (i valueInt) Equals(other Value) bool {
 }
 
 func (i valueInt) StrictEquals(other Value) bool {
+	other = plainNumber(other)
 	switch o := other.(type) {
 	case valueInt:
 		return i == o
@@ -617,6 +661,7 @@ func (f valueFloat) ToNumber() Value {
 }
 
 func (f valueFloat) SameAs(other Value) bool {
+	other = plainNumber(other)
 	switch o := other.(type) {
 	case valueFloat:
 		this := float64(f)
@@ -643,6 +688,7 @@ func (f valueFloat) SameAs(other Value) bool {
 }
 
 func (f valueFloat) Equals(other Value) bool {
+	other = plainNumber(other)
 	switch o := other.(type) {
 	case valueFloat:
 		return f == o
@@ -667,6 +713,7 @@ func (f valueFloat) Equals(other Value) bool {
 }
 
 func (f valueFloat) StrictEquals(other Value) bool {
+	other = plainNumber(other)
 	switch o := other.(type) {
 	case valueFloat:
 		return f == o
@@ -742,7 +789,7 @@ func (o *Object) Equals(other Value) bool {
 	}
 
 	switch o1 := other.(type) {
-	case valueInt, valueFloat, *valueBigInt, String, *Symbol:
+	case valueInt, valueFloat, rhinoGroupNumber, *valueBigInt, String, *Symbol:
 		return o.toPrimitive().Equals(other)
 	case valueBool:
 		return o.Equals(o1.ToNumber())

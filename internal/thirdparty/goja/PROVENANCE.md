@@ -37,6 +37,16 @@ the Ranger HTTP server. The SHA-256 of NativeJavaArray.java from the Rhino
 source JAR is `3878a1e1b8a64881c2f48a6bb598ea7c7df18ff433899f0cec7664c9cb929174`.
 [Public examples and reproduction](../../../testdata/greenplum/requestscripts/group-array-acceptance/README.md)
 
+`RhinoGroupKeys` on a compiled policy and `EnableRhinoGroupKeys` on its
+runtime preserve the Java grouping class at verified numeric and string
+producers. A concatenation retains reference identity across assignments.
+The intermediate groups follow Java key equality and insertion order. The
+final map, ordinary ECMAScript equality and collections still use their JS
+semantics. The default Goja runtime does not tag keys. The port diagnoses
+unclassified duplicate keys, including locals whose class depends on Rhino's
+numeric optimizer. It also diagnoses a `String.raw` Java StringBuilder used
+as a group key. [Policy cases and remaining boundaries](../../../testdata/greenplum/requestscripts/group-key-origins.md)
+
 The Go module manifest, production dependencies inside the module, and the
 upstream copyright notices in the Go sources are included. The distribution
 includes the MIT license and the Lucene and V8 notices for `ftoa`.

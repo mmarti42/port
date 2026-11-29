@@ -8,9 +8,9 @@ import (
 )
 
 func (r *Runtime) toNumber(v Value) Value {
-	switch t := v.(type) {
+	switch t := plainNumber(v).(type) {
 	case valueFloat, valueInt:
-		return v
+		return t
 	case *Object:
 		switch t := t.self.(type) {
 		case *primitiveValueObject:
@@ -28,12 +28,12 @@ func (r *Runtime) toNumber(v Value) Value {
 }
 
 func (r *Runtime) numberproto_valueOf(call FunctionCall) Value {
-	return r.toNumber(call.This)
+	return r.groupDouble(r.toNumber(call.This))
 }
 
 func (r *Runtime) numberproto_toString(call FunctionCall) Value {
 	var numVal Value
-	switch t := call.This.(type) {
+	switch t := plainNumber(call.This).(type) {
 	case valueFloat, valueInt:
 		numVal = t
 	case *Object:
@@ -155,7 +155,7 @@ func (r *Runtime) numberproto_toPrecision(call FunctionCall) Value {
 }
 
 func (r *Runtime) number_isFinite(call FunctionCall) Value {
-	switch arg := call.Argument(0).(type) {
+	switch arg := plainNumber(call.Argument(0)).(type) {
 	case valueInt:
 		return valueTrue
 	case valueFloat:
@@ -167,7 +167,7 @@ func (r *Runtime) number_isFinite(call FunctionCall) Value {
 }
 
 func (r *Runtime) number_isInteger(call FunctionCall) Value {
-	switch arg := call.Argument(0).(type) {
+	switch arg := plainNumber(call.Argument(0)).(type) {
 	case valueInt:
 		return valueTrue
 	case valueFloat:
@@ -186,7 +186,7 @@ func (r *Runtime) number_isNaN(call FunctionCall) Value {
 }
 
 func (r *Runtime) number_isSafeInteger(call FunctionCall) Value {
-	arg := call.Argument(0)
+	arg := plainNumber(call.Argument(0))
 	if i, ok := arg.(valueInt); ok && i >= -(maxInt-1) && i <= maxInt-1 {
 		return valueTrue
 	}

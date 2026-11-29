@@ -224,7 +224,7 @@ func (r *Runtime) builtinJSON_stringify(call FunctionCall) Value {
 				var name string
 				value := replacer.self.getIdx(valueInt(int64(index)), nil)
 				switch v := value.(type) {
-				case valueFloat, valueInt, String:
+				case valueFloat, valueInt, rhinoGroupNumber, String:
 					name = value.String()
 				case *Object:
 					switch v.self.className() {
@@ -262,7 +262,7 @@ func (r *Runtime) builtinJSON_stringify(call FunctionCall) Value {
 		}
 		isNum := false
 		var num int64
-		if i, ok := spaceValue.(valueInt); ok {
+		if i, ok := plainNumber(spaceValue).(valueInt); ok {
 			num = int64(i)
 			isNum = true
 		} else if f, ok := spaceValue.(valueFloat); ok {
@@ -379,7 +379,7 @@ func (ctx *_builtinJSON_stringifyContext) str(key Value, holder *Object) bool {
 		}
 	case String:
 		ctx.quote(value1)
-	case valueInt:
+	case valueInt, rhinoGroupNumber:
 		ctx.buf.WriteString(value.String())
 	case valueFloat:
 		if !math.IsNaN(float64(value1)) && !math.IsInf(float64(value1), 0) {

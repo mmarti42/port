@@ -760,7 +760,7 @@ func (c *compiler) compileReturnStatement(v *ast.ReturnStatement) {
 		c.throwSyntaxError(int(v.Return)-1, "Illegal return statement")
 	}
 	if v.Argument != nil {
-		c.emitExpr(c.compileExpression(v.Argument), true)
+		c.emitExpr(c.compileBoxedExpression(v.Argument), true)
 	} else {
 		c.emit(loadUndef)
 	}

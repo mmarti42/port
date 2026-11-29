@@ -60,6 +60,7 @@ func (v *valueBigInt) SameAs(other Value) bool {
 }
 
 func (v *valueBigInt) Equals(other Value) bool {
+	other = plainNumber(other)
 	switch o := other.(type) {
 	case *valueBigInt:
 		return (*big.Int)(v).Cmp((*big.Int)(o)) == 0
@@ -170,7 +171,7 @@ func numberToBigInt(v Value) *valueBigInt {
 	case *Object:
 		prim := v.toPrimitiveNumber()
 		switch prim.(type) {
-		case valueInt, valueFloat:
+		case valueInt, valueFloat, rhinoGroupNumber:
 			return numberToBigInt(prim)
 		default:
 			return toBigInt(prim)

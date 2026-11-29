@@ -23,11 +23,17 @@ func TestGreenplumCollectionPolicies(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	var rows []struct {
+	type collectionCase struct {
 		Name, Script, Diagnostic string
 		Allow                    bool
 	}
+	var rows, origins, boundaries []collectionCase
 	read("requestscripts/collections.json", &rows)
+	read("requestscripts/group-key-origins.json", &origins)
+	rows = append(rows, origins...)
+	exact := len(rows)
+	read("requestscripts/group-key-boundaries.json", &boundaries)
+	rows = append(rows, boundaries...)
 	var snapshot map[string]json.RawMessage
 	read("greenplum_programs.json", &snapshot)
 	delete(snapshot, "tests")
@@ -66,9 +72,9 @@ func TestGreenplumCollectionPolicies(t *testing.T) {
 				t.Fatal(err)
 			}
 			result, err := authz.Authorize(store.View(), "gpdb_dev", req)
-			if row.Diagnostic != "" {
-				if err == nil || !strings.Contains(err.Error(), "ambiguous Rhino Java representation") || result.Decision == "ALLOW" {
-					t.Fatalf("expected a diagnostic for a %s key, got %+v, %v", row.Diagnostic, result, err)
+			if i >= exact {
+				if err == nil || !strings.Contains(err.Error(), row.Diagnostic) || result.Decision == "ALLOW" {
+					t.Fatalf("expected %q, got %+v, %v", row.Diagnostic, result, err)
 				}
 				if os.Getenv("GP6_STRICT_ACCEPTANCE") == "1" {
 					t.Errorf("STRICT_MISMATCH %s: Ranger returned allow=%t; Go returned %v", row.Name, row.Allow, err)

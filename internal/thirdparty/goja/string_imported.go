@@ -25,7 +25,44 @@ type importedString struct {
 	s string
 	u unicodeString
 
-	scanned bool
+	scanned    bool
+	groupClass rhinoTextClass
+}
+
+type rhinoTextClass uint8
+
+const (
+	rhinoPlainText rhinoTextClass = iota + 1
+	rhinoConsText
+	rhinoRawText
+)
+
+// RhinoGroupText identifies the class used by Rhino's intermediate Java map.
+// The opaque identity of a ConsString can be compared, even for unpaired UTF-16.
+func RhinoGroupText(value Value) (class string, identity interface{}) {
+	if s, ok := value.(*importedString); ok {
+		switch s.groupClass {
+		case rhinoPlainText:
+			return "plain", nil
+		case rhinoConsText:
+			return "cons", s
+		case rhinoRawText:
+			return "builder", nil
+		}
+	}
+	return "", nil
+}
+
+func rhinoText(s String, class rhinoTextClass) String {
+	if old, ok := s.(*importedString); ok && class == rhinoPlainText && old.groupClass == class {
+		return old
+	}
+	a, u := devirtualizeString(s)
+	text := &importedString{s: string(a), u: u, scanned: true, groupClass: class}
+	if u != nil {
+		text.s = u.String()
+	}
+	return text
 }
 
 func (i *importedString) scan() {
@@ -96,6 +133,7 @@ func (i *importedString) SameAs(other Value) bool {
 }
 
 func (i *importedString) Equals(other Value) bool {
+	other = plainNumber(other)
 	if i.StrictEquals(other) {
 		return true
 	}
@@ -119,6 +157,13 @@ func (i *importedString) StrictEquals(other Value) bool {
 			return true
 		}
 	case *importedString:
+		if i.groupClass != 0 || otherStr.groupClass != 0 {
+			otherStr.ensureScanned()
+			i.ensureScanned()
+			if i.u != nil || otherStr.u != nil {
+				return i.u != nil && otherStr.u != nil && i.u.equals(otherStr.u)
+			}
+		}
 		return i.s == otherStr.s
 	}
 	return false
@@ -188,6 +233,13 @@ func (i *importedString) Substring(start, end int) String {
 }
 
 func (i *importedString) CompareTo(v String) int {
+	if j, ok := v.(*importedString); i.groupClass != 0 || ok && j.groupClass != 0 {
+		i.ensureScanned()
+		if i.u != nil {
+			return i.u.CompareTo(v)
+		}
+		return asciiString(i.s).CompareTo(v)
+	}
 	return strings.Compare(i.s, v.String())
 }
 

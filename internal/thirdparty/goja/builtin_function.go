@@ -162,7 +162,7 @@ func (r *Runtime) functionproto_bind(call FunctionCall) Value {
 	var l = _positiveZero
 	if obj.self.hasOwnPropertyStr("length") {
 		var li int64
-		switch lenProp := nilSafe(obj.self.getStr("length", nil)).(type) {
+		switch lenProp := plainNumber(nilSafe(obj.self.getStr("length", nil))).(type) {
 		case valueInt:
 			li = lenProp.ToInteger()
 		case valueFloat:

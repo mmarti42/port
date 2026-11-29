@@ -90,7 +90,7 @@ func (r *Runtime) newArrayLength(l int64) *Object {
 func (r *Runtime) builtin_newArray(args []Value, proto *Object) *Object {
 	l := len(args)
 	if l == 1 {
-		if al, ok := args[0].(valueInt); ok {
+		if al, ok := plainNumber(args[0]).(valueInt); ok {
 			return setArrayLength(r.newArray(proto), int64(al)).val
 		} else if f, ok := args[0].(valueFloat); ok {
 			al := int64(f)
@@ -1599,7 +1599,7 @@ func createArrayProtoTemplate() *objectTemplate {
 	t.putStr("forEach", func(r *Runtime) Value { return r.methodProp(r.arrayproto_forEach, "forEach", 1) })
 	t.putStr("includes", func(r *Runtime) Value { return r.methodProp(r.arrayproto_includes, "includes", 1) })
 	t.putStr("indexOf", func(r *Runtime) Value { return r.methodProp(r.arrayproto_indexOf, "indexOf", 1) })
-	t.putStr("join", func(r *Runtime) Value { return r.methodProp(r.arrayproto_join, "join", 1) })
+	t.putStr("join", func(r *Runtime) Value { return r.methodProp(r.groupStringMethod(r.arrayproto_join), "join", 1) })
 	t.putStr("keys", func(r *Runtime) Value { return r.methodProp(r.arrayproto_keys, "keys", 0) })
 	t.putStr("lastIndexOf", func(r *Runtime) Value { return r.methodProp(r.arrayproto_lastIndexOf, "lastIndexOf", 1) })
 	t.putStr("map", func(r *Runtime) Value { return r.methodProp(r.arrayproto_map, "map", 1) })

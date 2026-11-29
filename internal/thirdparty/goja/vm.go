@@ -1317,6 +1317,24 @@ func (_add) exec(vm *vm) {
 	vm.pc++
 }
 
+// Rhino uses reference equality on a ConsString only while constructing
+// Map.groupBy's intermediate Java groups. It remains a primitive JS string.
+type markRhinoDouble struct{}
+
+func (markRhinoDouble) exec(vm *vm) {
+	vm.stack[vm.sp-1] = markGroupNumber(vm.stack[vm.sp-1], true)
+	vm.pc++
+}
+
+type markRhinoConcat struct{}
+
+func (markRhinoConcat) exec(vm *vm) {
+	if s, ok := vm.stack[vm.sp-1].(String); ok {
+		vm.stack[vm.sp-1] = rhinoText(s, rhinoConsText)
+	}
+	vm.pc++
+}
+
 type _sub struct{}
 
 var sub _sub
@@ -4928,7 +4946,7 @@ func (_typeof) exec(vm *vm) {
 		r = stringBoolean
 	case String:
 		r = stringString
-	case valueInt, valueFloat:
+	case valueInt, valueFloat, rhinoGroupNumber:
 		r = stringNumber
 	case *valueBigInt:
 		r = stringBigInt
