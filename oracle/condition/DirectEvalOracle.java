@@ -30,6 +30,11 @@ public class DirectEvalOracle {
   }
 
   @Test
+  public void greenplumFunctionLiterals() throws Exception {
+    verify("function-literals.json");
+  }
+
+  @Test
   public void greenplumRuntimeEval() throws Exception {
     verify("runtime-eval.json");
   }

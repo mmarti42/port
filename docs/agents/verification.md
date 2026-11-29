@@ -6,6 +6,8 @@
 
 ## Команды
 
+Для конструктора `Function` запустите `docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/policystore -run '^TestGreenplumFunctionLiterals$'`. В Java-профиле `DirectEvalOracle.greenplumFunctionLiterals` передаёт каждый запрос в `RangerEmbeddedAuthorizer` и сверяет решение, ID и версию политики. При пересмотре поддержки проверяйте контрольные случаи с обычной функцией и локальным параметром с именем `Function`. [26 политик](../../testdata/greenplum/requestscripts/function-literals.json)
+
 При изменении локальных привязок `ctx` или пользовательского метода `equals` запустите `TestJavaStringReferenceIdentity` и HTTP-тест для `local-js-methods`. Эталоны Java получены отдельно для общего объекта строки, двух независимо созданных объектов и запросов после разбора JSON. [Данные и команды](../../testdata/greenplum/requestscripts/local-js-methods/README.md)
 
 Для переполнения диапазона lookbehind выполните `TestWrappedLookbehindWindows` и `TestWrappedLookbehindWindowHTTP`. JUnit пересчитывает SHA-256 всех смещений, групп, подстановок и результатов Ranger RegEx для каждой из 61 строки шаблонов. В публичном тесте сравниваются 36 полных ответов в каждой фазе. [Входы Java](../../testdata/apache/requestprocessor/lookbehind_windows.json) · [Правила и HTTP-входы](../../testdata/greenplum/requestprocessor/lookbehind_windows/README.md)

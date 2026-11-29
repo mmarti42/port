@@ -20,6 +20,7 @@ func TestGreenplumLegacySyntax(t *testing.T)          { checkEvalPolicies(t, "le
 func TestGreenplumExpressionClosureIf(t *testing.T)   { checkEvalPolicies(t, "legacy-closure-if.json") }
 func TestGreenplumMissingCtxMembers(t *testing.T)     { checkEvalPolicies(t, "ctx-missing.json") }
 func TestGreenplumLiteralEval(t *testing.T)           { checkEvalPolicies(t, "direct-eval.json") }
+func TestGreenplumFunctionLiterals(t *testing.T)      { checkEvalPolicies(t, "function-literals.json") }
 func TestGreenplumRuntimeEval(t *testing.T)           { checkEvalPolicies(t, "runtime-eval.json") }
 func TestGreenplumEvalArguments(t *testing.T)         { checkEvalPolicies(t, "eval-arguments.json") }
 func TestGreenplumStaticConditionSyntax(t *testing.T) { checkEvalPolicies(t, "static-syntax.json") }
@@ -36,6 +37,7 @@ type evalFixtureProfile struct {
 }
 
 var evalFixtureProfiles = map[string]evalFixtureProfile{
+	"function-literals.json":   {"f0734ef15b108bd4143cd4ed6a491a9d064d1e84bcff2fc07cb9004af349b0aa", false, nil},
 	"foreach-controls.json":    {"1f8662aa7b39a777c2f9e3de2cb4fbb5e51ff4241599ec332841adc9fd9f2e28", false, []string{"eval loop source", "eval opt-in stays independent", "eval in variable initializer", "eval in let initializer"}},
 	"group-host-controls.json": {"7bfbd68d97a08a5d840a705afc95f67a5e27dcd8558668d0890f9956dc95d570", false, nil},
 	"legacy-loops.json":        {"b1378b315567661ea63470f01b4e3704b063746fa2d87b7dcc85d6cf5d2baa52", false, []string{"eval inside closure banned by Go", "eval inside for each banned by Go"}},
