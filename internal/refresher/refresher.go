@@ -115,6 +115,9 @@ func (r *Refresher) Refresh(ctx context.Context) (result error) {
 		if initializedFromTagCache {
 			r.activated.Tags = time.Now().UnixMilli()
 		}
+		if r.activated.UserStore == 0 && base.AdminUserStoreVersion() >= 0 {
+			r.activated.UserStore = time.Now().UnixMilli()
+		}
 		return diagnostic
 	}
 	if err := r.store.InstallUpdate(base, docs); err != nil {
@@ -132,10 +135,9 @@ func (r *Refresher) Refresh(ctx context.Context) (result error) {
 			if downloadErr != nil || full.Document == nil {
 				return errors.Join(err, downloadErr)
 			}
-			docs.Policies = full.RawJSON
 			// A recovery download can change the enricher list carried in the
-			// rejected delta. Re-select both Admin and multi-source documents.
-			docs.UserStore, docs.MultiUserStores = nil, nil
+			// rejected delta. Re-select UserStores and their publication origins.
+			docs = policystore.Documents{Policies: full.RawJSON, Roles: docs.Roles, Tags: docs.Tags}
 			diagnostic, downloadErr = r.fetchUsers(ctx, base, &docs, errs[1])
 			if downloadErr != nil {
 				return errors.Join(err, downloadErr)
@@ -175,7 +177,7 @@ func (r *Refresher) Refresh(ctx context.Context) (result error) {
 	if docs.Tags != nil || initializedFromTagCache {
 		r.activated.Tags = now
 	}
-	if docs.UserStore != nil {
+	if docs.UserStore != nil || r.activated.UserStore == 0 && r.store.View().AdminUserStoreVersion() >= 0 {
 		r.activated.UserStore = now
 	}
 	return diagnostic

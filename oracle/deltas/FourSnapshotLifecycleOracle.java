@@ -28,10 +28,14 @@ public final class FourSnapshotLifecycleOracle {
   private final JsonNode suite;
   private JsonNode phase;
   private final Map<String, Set<Integer>> replies = new TreeMap<>();
+  private final List<String> userPolls = new ArrayList<>();
 
-  private FourSnapshotLifecycleOracle(Path dir) throws Exception {
-    this.dir = dir;
-    this.suite = JSON.readTree(dir.resolve("suite.json").toFile());
+  private FourSnapshotLifecycleOracle(Path input) throws Exception {
+    dir = Files.isDirectory(input) ? input : input.getParent();
+    suite = JSON.readTree(dir.resolve("suite.json").toFile());
+    if (!Files.isDirectory(input)) {
+      ((ObjectNode) suite).setAll((ObjectNode) JSON.readTree(input.toFile()));
+    }
   }
 
   private enum Document {
@@ -53,8 +57,18 @@ public final class FourSnapshotLifecycleOracle {
       int version = phase.get(doc.key).asInt();
       boolean unchanged = Arrays.asList(http.getRequestURI().getRawQuery().split("&"))
           .contains(doc.versionParam + "=" + version);
-      int status = doc == Document.TAGS && phase.has("tagError") ? phase.get("tagError").asInt()
+      int status = doc == Document.USERS && phase.has("userStatus") ? phase.get("userStatus").asInt()
+          : doc == Document.TAGS && phase.has("tagError") ? phase.get("tagError").asInt()
           : unchanged || phase.path("restart").asBoolean() ? 304 : 200;
+      if (doc == Document.USERS) {
+        if (!replies.containsKey("policies")) throw new AssertionError("User poll before policy response " + phase.get("id"));
+        String known = Arrays.stream(http.getRequestURI().getRawQuery().split("&"))
+            .filter(k -> k.startsWith(doc.versionParam + "=")).findFirst().orElseThrow();
+        // The HTTP client may retry an error. Compare retriever versions and
+        // transitions, independently of the configured transport retry count.
+        String observation = known.substring(known.indexOf('=') + 1) + "/" + status;
+        userPolls.add(observation);
+      }
       replies.computeIfAbsent(doc.key, k -> new TreeSet<>()).add(status);
       byte[] body = status == 200 ? Files.readAllBytes(dir.resolve(doc.file + version + ".json"))
           : "{\"status\":\"unavailable\"}".getBytes(StandardCharsets.UTF_8);
@@ -134,15 +148,23 @@ public final class FourSnapshotLifecycleOracle {
           embedded = null;
           held = null;
         }
-        synchronized (this) { phase = step; replies.clear(); }
+        synchronized (this) { phase = step; replies.clear(); userPolls.clear(); }
         if (embedded == null) {
           embedded = new RangerAuthzPlugin("greenplum", suite.get("service").asText(), "foursnap", config);
         } else {
           embedded.getPlugin().refreshPoliciesAndTags();
         }
         var plugin = embedded.getPlugin();
+        List<String> before;
+        synchronized (this) { before = List.copyOf(userPolls); }
         pollUser(plugin);
         var row = observations.addObject().put("id", step.get("id").asText());
+        if (suite.path("recordUserPolls").asBoolean()) {
+          synchronized (this) {
+            row.set("initUserPoll", JSON.valueToTree(distinctPolls(before)));
+            row.set("scheduledUserPoll", JSON.valueToTree(distinctPolls(userPolls.subList(before.size(), userPolls.size()))));
+          }
+        }
         row.putObject("versions").put("policies", plugin.getPoliciesVersion()).put("roles", plugin.getRolesVersion())
             .put("tags", plugin.getTagsVersion()).put("userStore", plugin.getUserStoreVersion());
         var results = row.putObject("responses");
@@ -171,6 +193,14 @@ public final class FourSnapshotLifecycleOracle {
     return observations;
   }
 
+  private static List<String> distinctPolls(List<String> polls) {
+    List<String> transitions = new ArrayList<>();
+    for (var poll : polls) {
+      if (transitions.isEmpty() || !transitions.get(transitions.size() - 1).equals(poll)) transitions.add(poll);
+    }
+    return transitions;
+  }
+
   public static void main(String[] args) throws Exception {
     Path dir = Path.of(args[0]);
     // The genuine worker's completion latch has no timeout of its own.
@@ -183,7 +213,8 @@ public final class FourSnapshotLifecycleOracle {
     }
     JSON.writerWithDefaultPrettyPrinter().writeValue(Path.of(args[1]).toFile(), rows);
     if (args.length == 2) {
-      assertEquals(JSON.readTree(dir.resolve("java.json").toFile()), JSON.readTree(JSON.writeValueAsBytes(rows)));
+      Path expected = Files.isDirectory(dir) ? dir.resolve("java.json") : dir.resolveSibling("java-" + dir.getFileName());
+      assertEquals(JSON.readTree(expected.toFile()), JSON.readTree(JSON.writeValueAsBytes(rows)));
     } else if (args.length != 3 || !args[2].equals("--record")) {
       throw new IllegalArgumentException("directory output [--record]");
     }

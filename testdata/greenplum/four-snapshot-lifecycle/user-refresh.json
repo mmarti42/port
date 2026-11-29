@@ -1,0 +1,96 @@
+{
+  "recordUserPolls": true,
+  "stages": [
+    {
+      "id": "U01-bootstrap",
+      "policies": 11,
+      "roles": 21,
+      "tags": 31,
+      "userStore": 41
+    },
+    {
+      "id": "U02-conditional-user-only",
+      "policies": 11,
+      "roles": 21,
+      "tags": 31,
+      "userStore": 42
+    },
+    {
+      "id": "U03-all-not-modified",
+      "policies": 11,
+      "roles": 21,
+      "tags": 31,
+      "userStore": 42
+    },
+    {
+      "id": "U04-full-user-304",
+      "policies": 12,
+      "roles": 23,
+      "tags": 32,
+      "userStore": 42,
+      "userStatus": 304,
+      "captureHeld": "Q6-bob-history"
+    },
+    {
+      "id": "U05-full-user-500",
+      "policies": 13,
+      "roles": 23,
+      "tags": 32,
+      "userStore": 42,
+      "userStatus": 500
+    },
+    {
+      "id": "U06-warm-user-503-roles-changed",
+      "policies": 13,
+      "roles": 24,
+      "tags": 32,
+      "userStore": 42,
+      "userStatus": 503
+    },
+    {
+      "id": "U06b-warm-user-403",
+      "policies": 13,
+      "roles": 24,
+      "tags": 32,
+      "userStore": 42,
+      "userStatus": 403
+    },
+    {
+      "id": "U07-retry",
+      "policies": 13,
+      "roles": 24,
+      "tags": 32,
+      "userStore": 43
+    },
+    {
+      "id": "U08-transient-user",
+      "policies": 13,
+      "roles": 24,
+      "tags": 32,
+      "userStore": -1
+    },
+    {
+      "id": "U09-reopen-durable-user",
+      "policies": 14,
+      "roles": 24,
+      "tags": 32,
+      "userStore": 43,
+      "userStatus": 304
+    },
+    {
+      "id": "U10-cached-restart",
+      "policies": 14,
+      "roles": 24,
+      "tags": 32,
+      "userStore": 43,
+      "restart": true
+    },
+    {
+      "id": "U11-post-restart-conditional",
+      "policies": 14,
+      "roles": 24,
+      "tags": 32,
+      "userStore": 43
+    }
+  ]
+}

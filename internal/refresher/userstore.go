@@ -84,18 +84,16 @@ func (r *Refresher) fetchUsers(ctx context.Context, base policystore.View, docs 
 	if roleErr != nil && !hasMulti {
 		return nil, componentError("roles", roleErr)
 	}
-	if r.client != nil && slices.ContainsFunc(sources, func(source policystore.UserStoreSource) bool { return source.Key == "" && !source.MaterializedOnly }) {
-		version, activation := base.AdminUserStoreVersion(), r.activated.UserStore
-		if version < 0 {
-			activation = 0
-		}
-		if err := fetch(r.client.UserStore, ctx, version, activation, &docs.UserStore); err != nil {
-			return nil, componentError("user store", err)
+	admin := slices.IndexFunc(sources, func(source policystore.UserStoreSource) bool { return source.Key == "" && !source.MaterializedOnly })
+	if r.client != nil && admin >= 0 {
+		diagnostic, fatal = r.fetchAdminUsers(ctx, base, docs, sources[admin].NewRepository)
+		if fatal != nil {
+			return nil, fatal
 		}
 	}
 	if !hasMulti {
 		r.multiUsers = nil
-		return nil, nil
+		return diagnostic, nil
 	}
 	var roles *model.RangerRoles
 	if docs.Roles != nil {
@@ -106,7 +104,7 @@ func (r *Refresher) fetchUsers(ctx context.Context, base policystore.View, docs 
 	} else {
 		roles = base.RolesDocument()
 	}
-	diagnostic = componentError("roles", roleErr)
+	diagnostic = errors.Join(diagnostic, componentError("roles", roleErr))
 	next := make(map[string]*multiUserSource)
 	rawStores := make(map[string]json.RawMessage)
 	changed := false
@@ -147,6 +145,39 @@ func (r *Refresher) fetchUsers(ctx context.Context, base policystore.View, docs 
 	r.multiUsers = next
 	if changed || docs.Policies != nil {
 		docs.MultiUserStores = rawStores
+	}
+	return diagnostic, nil
+}
+
+func (r *Refresher) fetchAdminUsers(ctx context.Context, base policystore.View, docs *policystore.Documents, newRepository bool) (diagnostic, fatal error) {
+	version, activation := base.AdminUserStoreVersion(), r.activated.UserStore
+	starting := newRepository || activation == 0
+	if starting || version < 0 {
+		version, activation = -1, 0
+	}
+	err := fetch(r.client.UserStore, ctx, version, activation, &docs.UserStore)
+	if err != nil {
+		var status *adminclient.HTTPError
+		if ctx.Err() != nil || !errors.As(err, &status) {
+			return nil, componentError("user store", err)
+		}
+		if status.StatusCode != http.StatusForbidden && (status.StatusCode < 500 || status.StatusCode >= 600) {
+			return nil, componentError("user store", err)
+		}
+		diagnostic = componentError("user store", err)
+	}
+	if docs.UserStore != nil {
+		return nil, nil
+	}
+	// A new repository loads the durable Admin document. A running receiver
+	// keeps its current object, including a transient version -1. RestoreCache
+	// already published its decoded generation before the first periodic poll.
+	if newRepository {
+		if !base.RestoreAdminUserStore(docs) {
+			return nil, diagnostic
+		}
+	} else if !base.HasActiveAdminUserStore() {
+		return nil, diagnostic
 	}
 	return diagnostic, nil
 }

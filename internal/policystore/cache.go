@@ -20,6 +20,7 @@ type cachedDocuments struct {
 	MultiUserStores        map[string]json.RawMessage `json:"multiUserStores"`
 	UserStoreOrigin        string                     `json:"userStoreOrigin,omitempty"`
 	PublishedUserStores    bool                       `json:"publishedUserStores,omitempty"`
+	OpaqueAdminReferences  bool                       `json:"opaqueAdminReferences,omitempty"`
 	UserStoreDigest        []byte                     `json:"userStoreDigest,omitempty"`
 	NormalizationUserStore json.RawMessage            `json:"normalizationUserStore,omitempty"`
 	NormalizationSource    string                     `json:"normalizationSource"`
@@ -73,7 +74,7 @@ func (s *Store) RestoreCache() error {
 	if d.Policies == nil && d.Roles == nil && d.Tags == nil && d.UserStore == nil {
 		return nil
 	}
-	return s.installLocked(Documents{Policies: d.Policies, Roles: d.Roles, Tags: d.Tags, UserStore: d.UserStore, MultiUserStores: d.MultiUserStores}, installation{restoring: true, fromAdmin: d.TagsFromAdmin, savedTagFiles: d.TagFiles, savedUserStoreOrigin: d.UserStoreOrigin, publishedUserStores: d.PublishedUserStores, savedUserStoreDigest: d.UserStoreDigest, savedNormalizationRaw: d.NormalizationUserStore, savedNormalizationKey: d.NormalizationSource})
+	return s.installLocked(Documents{Policies: d.Policies, Roles: d.Roles, Tags: d.Tags, UserStore: d.UserStore, MultiUserStores: d.MultiUserStores}, installation{restoring: true, fromAdmin: d.TagsFromAdmin, savedTagFiles: d.TagFiles, savedUserStoreOrigin: d.UserStoreOrigin, publishedUserStores: d.PublishedUserStores, savedOpaqueAdminReferences: d.OpaqueAdminReferences, savedUserStoreDigest: d.UserStoreDigest, savedNormalizationRaw: d.NormalizationUserStore, savedNormalizationKey: d.NormalizationSource})
 }
 
 // RangerUserStoreRefresher supplies transient publications to its receiver
@@ -89,6 +90,7 @@ func (g *generation) cacheUserStores(previous *generation, restoring bool) error
 	d := &g.cached
 	d.PublishedUserStores = true
 	if (previous == nil || g.adminUserSource != previous.adminUserSource) && (restoring || !transientUserStore(g.adminUserSource)) {
+		d.OpaqueAdminReferences = g.userStoreFromAdmin && g.opaqueAdminReferences
 		d.UserStoreOrigin = "packet"
 		if g.userStoreFromAdmin {
 			d.UserStoreOrigin = "admin"

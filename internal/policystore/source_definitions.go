@@ -7,16 +7,8 @@ func (v View) nextEnrichers(raw []byte) (enricherDefinitions, error) {
 	if err != nil {
 		return enricherDefinitions{}, err
 	}
-	resource, tag, implicit, err := v.sourceDefinitions(raw)
-	if err != nil {
-		return enricherDefinitions{}, err
-	}
-	return selectEnrichers(resource, tag, implicit, v.disableContextEnrichers)
-}
-
-// Inspect the definitions that the next live repository will use before the
-// refresher contacts any retriever. Full loads and delta clones can differ.
-func (v View) sourceDefinitions(policies []byte) (resource, tag []json.RawMessage, implicitTags bool, err error) {
+	// Full repositories construct new retrievers; delta clones retain their
+	// existing resource repository. Use the same packet classification for both.
 	type definition struct{ ContextEnrichers []json.RawMessage }
 	var header struct {
 		ServiceDef  definition
@@ -27,35 +19,40 @@ func (v View) sourceDefinitions(policies []byte) (resource, tag []json.RawMessag
 		PolicyDeltas  []struct{ Policy struct{ ServiceType string } }
 		SecurityZones map[string]struct{ PolicyDeltas []json.RawMessage }
 	}
-	if err := json.Unmarshal(policies, &header); err != nil {
-		return nil, nil, false, err
+	if err := json.Unmarshal(raw, &header); err != nil {
+		return enricherDefinitions{}, err
 	}
-	resource = header.ServiceDef.ContextEnrichers
+	resource := header.ServiceDef.ContextEnrichers
 	t := header.TagPolicies
 	isDelta := header.PolicyDeltas != nil
 	for _, zone := range header.SecurityZones {
 		isDelta = isDelta || zone.PolicyDeltas != nil
 	}
+	selectSources := func(resource, tag []json.RawMessage, implicit bool) (enricherDefinitions, error) {
+		active, err := selectEnrichers(resource, tag, implicit, v.disableContextEnrichers)
+		active.fullRepository = !isDelta
+		return active, err
+	}
 	if isDelta && v.state != nil {
 		installed := v.state.policySource
 		resource = installed.ServiceDef.ContextEnrichers
 		if old := installed.TagPolicies; old != nil {
-			return resource, old.ServiceDef.ContextEnrichers, true, nil
+			return selectSources(resource, old.ServiceDef.ContextEnrichers, true)
 		}
 		if t != nil && t.ServiceDef != nil {
 			for _, change := range header.PolicyDeltas {
 				if change.Policy.ServiceType == "tag" {
-					return resource, t.ServiceDef.ContextEnrichers, true, nil
+					return selectSources(resource, t.ServiceDef.ContextEnrichers, true)
 				}
 			}
 		}
-		return resource, nil, !v.state.suppressImplicitTags, nil
+		return selectSources(resource, nil, !v.state.suppressImplicitTags)
 	}
 	if t == nil {
-		return resource, nil, !v.disableTagPolicies, nil
+		return selectSources(resource, nil, !v.disableTagPolicies)
 	}
 	if v.disableTagPolicies || t.ServiceName == "" || t.ServiceDef == nil {
-		return resource, nil, false, nil
+		return selectSources(resource, nil, false)
 	}
-	return resource, t.ServiceDef.ContextEnrichers, true, nil
+	return selectSources(resource, t.ServiceDef.ContextEnrichers, true)
 }

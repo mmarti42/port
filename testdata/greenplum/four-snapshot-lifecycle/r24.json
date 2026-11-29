@@ -1,0 +1,10 @@
+{
+  "serviceName" : "gpdb_dev",
+  "rangerRoles" : [ {
+    "name" : "role-1",
+    "users" : [ {
+      "name" : "bob"
+    } ]
+  } ],
+  "roleVersion" : 24
+}

@@ -22,6 +22,14 @@ import (
 )
 
 func TestFourSnapshotLifecycle(t *testing.T) {
+	checkFourSnapshots(t, "", "java.json", 8, 3)
+}
+
+func TestAdminUserStoreRetrieverLifecycle(t *testing.T) {
+	checkFourSnapshots(t, "user-refresh.json", "java-user-refresh.json", 12, 7)
+}
+
+func checkFourSnapshots(t *testing.T, profile, golden string, phases, heldCount int) {
 	const dir = "../../testdata/greenplum/four-snapshot-lifecycle"
 	read := func(file string, v any) {
 		t.Helper()
@@ -37,6 +45,7 @@ func TestFourSnapshotLifecycle(t *testing.T) {
 	type stage struct {
 		ID, CaptureHeld string
 		TagError        int
+		UserStatus      int
 		Restart         bool
 		policystore.Versions
 	}
@@ -53,20 +62,26 @@ func TestFourSnapshotLifecycle(t *testing.T) {
 		PolicyVersion *int64
 	}
 	var observed []struct {
-		ID        string
-		Versions  policystore.Versions
-		Responses map[string]json.RawMessage
-		Held      *heldResult
+		ID                              string
+		Versions                        policystore.Versions
+		Responses                       map[string]json.RawMessage
+		Held                            *heldResult
+		InitUserPoll, ScheduledUserPoll []string
 	}
 	read("suite.json", &suite)
-	read("java.json", &observed)
-	if len(suite.Stages) != len(observed) || len(suite.Stages) != 8 || len(suite.Queries) != 7 {
+	if profile != "" {
+		suite.Stages = nil
+		read(profile, &suite)
+	}
+	read(golden, &observed)
+	if len(suite.Stages) != len(observed) || len(suite.Stages) != phases || len(suite.Queries) != 7 {
 		t.Fatal("incomplete lifecycle input or Java observation set")
 	}
 
 	var mu sync.Mutex
 	var phase stage
 	var replies map[string]map[int]bool
+	var userPoll []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -88,6 +103,8 @@ func TestFourSnapshotLifecycle(t *testing.T) {
 		}
 		status := http.StatusOK
 		switch {
+		case name == "userStore" && phase.UserStatus != 0:
+			status = phase.UserStatus
 		case name == "tags" && phase.TagError != 0:
 			status = phase.TagError
 		case phase.Restart || r.URL.Query().Get(param) == strconv.FormatInt(version, 10):
@@ -97,6 +114,12 @@ func TestFourSnapshotLifecycle(t *testing.T) {
 			replies[name] = make(map[int]bool)
 		}
 		replies[name][status] = true
+		if name == "userStore" {
+			if len(replies["policies"]) == 0 {
+				t.Errorf("%s: user store was polled before resolving the policy response", phase.ID)
+			}
+			userPoll = append(userPoll, fmt.Sprintf("%s/%d", r.URL.Query().Get(param), status))
+		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
 		if status == http.StatusOK {
@@ -128,7 +151,7 @@ func TestFourSnapshotLifecycle(t *testing.T) {
 			t.Fatalf("invalid golden for %s", step.ID)
 		}
 		mu.Lock()
-		phase, replies = step, make(map[string]map[int]bool)
+		phase, replies, userPoll = step, make(map[string]map[int]bool), nil
 		mu.Unlock()
 		if store == nil || step.Restart {
 			store, err = policystore.NewWithOptions(suite.Service, opts)
@@ -143,10 +166,14 @@ func TestFourSnapshotLifecycle(t *testing.T) {
 			refresh = New(client, store)
 		}
 		err := refresh.Refresh(t.Context())
-		if step.TagError != 0 {
+		wantError := step.TagError
+		if step.UserStatus >= 400 {
+			wantError = step.UserStatus
+		}
+		if wantError != 0 {
 			var failure *adminclient.HTTPError
-			if !errors.As(err, &failure) || failure.StatusCode != step.TagError {
-				t.Errorf("%s: expected Admin tag diagnostic %d, got %v", step.ID, step.TagError, err)
+			if !errors.As(err, &failure) || failure.StatusCode != wantError {
+				t.Errorf("%s: expected Admin diagnostic %d, got %v", step.ID, wantError, err)
 			}
 		} else if err != nil {
 			t.Fatalf("%s: refresh: %v", step.ID, err)
@@ -154,6 +181,17 @@ func TestFourSnapshotLifecycle(t *testing.T) {
 		view := store.View()
 		mu.Lock()
 		t.Logf("%s: Admin replies %v, native versions %+v", step.ID, replies, view.Versions())
+		if profile != "" {
+			// A Go refresh makes the new receiver's initial GET, or one
+			// scheduled GET on a receiver that survived the policy poll.
+			expected := want.InitUserPoll
+			if len(expected) == 0 {
+				expected = want.ScheduledUserPoll
+			}
+			if !reflect.DeepEqual(userPoll, expected) {
+				t.Errorf("%s: UserStore GET %v, Java %v", step.ID, userPoll, expected)
+			}
+		}
 		if len(replies) != 4 {
 			t.Errorf("%s: missing Admin download: %v", step.ID, replies)
 		}
@@ -219,7 +257,7 @@ func TestFourSnapshotLifecycle(t *testing.T) {
 			heldChecks++
 		}
 	}
-	if responses != 56 || versions != 8 || heldChecks != 3 {
+	if responses != phases*len(suite.Queries) || versions != phases || heldChecks != heldCount {
 		t.Fatalf("incomplete lifecycle checks: embedded %d, version sets %d, held %d", responses, versions, heldChecks)
 	}
 	t.Logf("%d embedded responses, %d four-version sets, %d native held results", responses, versions, heldChecks)

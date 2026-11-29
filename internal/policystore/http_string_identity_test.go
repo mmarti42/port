@@ -1,6 +1,7 @@
 package policystore
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -106,4 +107,50 @@ func TestEmailStringOriginFollowsAcceptedGeneration(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(old.View(), false, false)
+	// A legacy Admin cache can reinitialize a retriever during a full update.
+	// It cannot prove reference aliases until another actual publication.
+	documents := legacy["documents"].(map[string]any)
+	documents["userStoreOrigin"] = "admin"
+	documents["normalizationSource"] = ""
+	raw, err = json.Marshal(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(options.CacheFile, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	reopen := func() *Store {
+		t.Helper()
+		s, err := NewWithOptions("gpdb_dev", options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.RestoreCache(); err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	s := reopen()
+	view := s.View()
+	check(view, false, false)
+	pending := Documents{Policies: policies}
+	if !view.RestoreAdminUserStore(&pending) {
+		t.Fatal("missing cached Admin document")
+	}
+	if err := s.InstallUpdate(view, pending); err != nil {
+		t.Fatal(err)
+	}
+	check(s.View(), false, false)
+	check(reopen().View(), false, false)
+	heldLegacy := s.View()
+	admin200 := bytes.Clone(pending.UserStore)
+	if !bytes.Equal(admin200, heldLegacy.state.adminUserRaw) || heldLegacy.AdminUserStoreVersion() != 7 {
+		t.Fatal("control requires identical bytes at the same installed version")
+	}
+	if err := s.InstallUpdate(heldLegacy, Documents{UserStore: admin200}); err != nil {
+		t.Fatal(err)
+	}
+	check(s.View(), true, true)
+	check(heldLegacy, false, false)
+	check(reopen().View(), true, true)
 }

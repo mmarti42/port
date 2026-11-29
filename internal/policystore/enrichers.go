@@ -18,8 +18,9 @@ const userEnricherClass = "org.apache.ranger.plugin.contextenricher.RangerUserSt
 const multiUserRetriever = "org.apache.ranger.plugin.contextenricher.externalretrievers.RangerMultiSourceUserStoreRetriever"
 
 type enricherDefinitions struct {
-	resource, tag []json.RawMessage
-	implicitTags  bool
+	fullRepository bool
+	resource, tag  []json.RawMessage
+	implicitTags   bool
 }
 
 // Ranger checks IsEnabled on each declaration before constructing its class.

@@ -18,6 +18,9 @@ import (
 // snapshot instead. Multi-source keys include declaration position, options and their
 // original JSON iteration order. Returned maps/slices belong to the caller.
 type UserStoreSource struct {
+	// NewRepository starts its Admin retriever at version -1 even when a
+	// previous full repository published a user store with the same version.
+	NewRepository    bool
 	MaterializedOnly bool
 	Key              string
 	Options          map[string]*string
@@ -80,6 +83,8 @@ func (d enricherDefinitions) userStoreSources(disableRetriever bool) ([]UserStor
 				}
 				digest := sha256.Sum256(encoded)
 				source.Key = "multi-userstore:" + hex.EncodeToString(digest[:])
+			} else {
+				source.NewRepository = d.fullRepository
 			}
 			result = append(result, source)
 		}
@@ -150,10 +155,25 @@ func optionOrder(raw json.RawMessage) ([]string, error) {
 }
 
 func (v View) AdminUserStoreVersion() int64 {
-	if v.state == nil || !v.state.usesAdminUserStore || !v.state.userStoreFromAdmin || v.state.adminUserSource == nil || v.state.adminUserSource.UserStoreVersion == nil {
+	if !v.HasActiveAdminUserStore() || v.state.adminUserSource.UserStoreVersion == nil {
 		return -1
 	}
 	return *v.state.adminUserSource.UserStoreVersion
+}
+
+func (v View) HasActiveAdminUserStore() bool {
+	return v.state != nil && v.state.usesAdminUserStore && v.state.userStoreFromAdmin && v.state.adminUserSource != nil
+}
+
+// RestoreAdminUserStore supplies this service's last durable Admin publication
+// during retriever initialization. Legacy caches retain unknown reference identity.
+func (v View) RestoreAdminUserStore(docs *Documents) bool {
+	if v.state == nil || v.state.cached.UserStoreOrigin != "admin" || len(v.state.cached.UserStore) == 0 {
+		return false
+	}
+	docs.UserStore = bytes.Clone(v.state.cached.UserStore)
+	docs.opaqueAdminCache = v.state.cached.OpaqueAdminReferences
+	return true
 }
 func (v View) MultiUserDocument(key string) json.RawMessage {
 	if v.state == nil {
@@ -200,6 +220,7 @@ func cloneUserDocuments(documents map[string]json.RawMessage) map[string]json.Ra
 func (g *generation) installUserStores(doc *snapshot.ServicePolicies, previous *generation, input Documents, install installation) error {
 	if previous != nil {
 		g.adminUserSource, g.adminUserRaw = previous.adminUserSource, previous.adminUserRaw
+		g.opaqueAdminReferences = previous.opaqueAdminReferences
 		g.userStoreFromAdmin, g.manualUserStore = previous.userStoreFromAdmin, previous.manualUserStore
 		g.multiUserStores = previous.multiUserStores
 		g.userSource, g.normalizationRaw, g.normalizationKey = previous.userSource, previous.normalizationRaw, previous.normalizationKey
@@ -238,7 +259,12 @@ func (g *generation) installUserStores(doc *snapshot.ServicePolicies, previous *
 				return err
 			}
 		}
-		g.adminUserSource, g.adminUserRaw = g.prepareUserStore(users, userStoreJSONReader(!fromAdmin), install), bytes.Clone(input.UserStore)
+		reader := userStoreJSONReader(!fromAdmin)
+		if input.opaqueAdminCache || install.savedOpaqueAdminReferences {
+			reader = model.UserStoreOpaque
+		}
+		g.opaqueAdminReferences = fromAdmin && (reader == model.UserStoreOpaque || install.restoring && !install.publishedUserStores)
+		g.adminUserSource, g.adminUserRaw = g.prepareUserStore(users, reader, install), bytes.Clone(input.UserStore)
 		g.userStoreFromAdmin, g.manualUserStore = fromAdmin, manual
 		g.userStoreDigest = sha256.Sum256(input.UserStore)
 		if len(install.savedUserStoreDigest) == sha256.Size {
@@ -287,7 +313,11 @@ func (g *generation) installUserStores(doc *snapshot.ServicePolicies, previous *
 		if err != nil {
 			return fmt.Errorf("normalization user store cache: %w", err)
 		}
-		g.userSource = g.prepareUserStore(users, normalizationUserStoreReader(install.savedNormalizationKey), install)
+		reader := normalizationUserStoreReader(install.savedNormalizationKey)
+		if install.savedNormalizationKey == "" && install.savedOpaqueAdminReferences {
+			reader = model.UserStoreOpaque
+		}
+		g.userSource = g.prepareUserStore(users, reader, install)
 		g.normalizationRaw, g.normalizationKey = bytes.Clone(install.savedNormalizationRaw), install.savedNormalizationKey
 		for _, source := range sources {
 			if _, _, err := g.userStoreForSource(source); err != nil {
@@ -311,7 +341,9 @@ func (g *generation) installUserStores(doc *snapshot.ServicePolicies, previous *
 			key = "materialized"
 			changed = changed || input.UserStore != nil && (previous == nil || !previous.manualUserStore || !bytes.Equal(raw, previous.adminUserRaw))
 		} else if source.Key == "" {
-			changed = changed || input.UserStore != nil && (previous == nil || previous.manualUserStore || previous.userStoreFromAdmin != g.userStoreFromAdmin || !bytes.Equal(raw, previous.adminUserRaw))
+			changed = changed || input.UserStore != nil && (previous == nil || previous.manualUserStore ||
+				previous.userStoreFromAdmin != g.userStoreFromAdmin || previous.opaqueAdminReferences != g.opaqueAdminReferences ||
+				!bytes.Equal(raw, previous.adminUserRaw))
 		} else if input.MultiUserStores != nil {
 			var old []byte
 			if previous != nil {
