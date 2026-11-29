@@ -36,41 +36,40 @@ type Store struct {
 }
 
 type generation struct {
-	processor              *requestprocessor.Processor
-	resourceTemplates      map[string][]string
-	rawTags                []byte
-	tagsFromAdmin          bool
-	fileTags               map[string]json.RawMessage
-	usesAdminTags          bool
-	suppressImplicitTags   bool
-	addedUserEnricher      bool
-	localTagVersion        *int64
-	superPrincipals        model.SuperPrincipals
-	cached                 cachedDocuments
-	options                Options
-	zones                  *zoneRepositories
-	policyVersion          *int64
-	roles                  *model.RoleIndex
-	roleVersion            *int64
-	policySource           *snapshot.ServicePolicies
-	tagSource              *model.ServiceTags
-	userSource             *model.RangerUserStore
-	userStoreDigest        [sha256.Size]byte
-	adminUserSource        *model.RangerUserStore
-	adminUserRaw           json.RawMessage
-	userStoreFromAdmin     bool
-	manualUserStore        bool
-	usesAdminUserStore     bool
-	multiUserStores        map[string]json.RawMessage
-	multiUserSources       map[string]*model.RangerUserStore
-	normalizationRaw       json.RawMessage
-	normalizationKey       string
-	userSourceFreshStrings bool
-	rolesSource            *model.RangerRoles
-	enricher               *tagenricher.Enricher
-	geolocation            *geolocation.Providers
-	audit, tagAudit        auditfilter.Filters
-	auditExclusions        audit.Exclusions
+	processor            *requestprocessor.Processor
+	resourceTemplates    map[string][]string
+	rawTags              []byte
+	tagsFromAdmin        bool
+	fileTags             map[string]json.RawMessage
+	usesAdminTags        bool
+	suppressImplicitTags bool
+	addedUserEnricher    bool
+	localTagVersion      *int64
+	superPrincipals      model.SuperPrincipals
+	cached               cachedDocuments
+	options              Options
+	zones                *zoneRepositories
+	policyVersion        *int64
+	roles                *model.RoleIndex
+	roleVersion          *int64
+	policySource         *snapshot.ServicePolicies
+	tagSource            *model.ServiceTags
+	userSource           *model.RangerUserStore
+	userStoreDigest      [sha256.Size]byte
+	adminUserSource      *model.RangerUserStore
+	adminUserRaw         json.RawMessage
+	userStoreFromAdmin   bool
+	manualUserStore      bool
+	usesAdminUserStore   bool
+	multiUserStores      map[string]json.RawMessage
+	multiUserSources     map[string]*model.RangerUserStore
+	normalizationRaw     json.RawMessage
+	normalizationKey     string
+	rolesSource          *model.RangerRoles
+	enricher             *tagenricher.Enricher
+	geolocation          *geolocation.Providers
+	audit, tagAudit      auditfilter.Filters
+	auditExclusions      audit.Exclusions
 }
 
 func New(serviceName string) (*Store, error) {
@@ -397,11 +396,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 		}
 		next.zones.connectEvaluators(previousZones, install.policyChanges)
 	}
-	next.userSourceFreshStrings = !install.restoring && next.normalizationKey == "materialized"
-	if previous != nil && next.userSource == previous.userSource {
-		next.userSourceFreshStrings = previous.userSourceFreshStrings
-	}
-	environment := requestprocessor.Environment{UserStore: next.userSource, Zones: next.zones.matcher, UserStoreFreshStrings: next.userSourceFreshStrings}
+	environment := requestprocessor.Environment{UserStore: next.userSource, Zones: next.zones.matcher}
 	if next.roles != nil {
 		environment.Roles = next.roles
 	}

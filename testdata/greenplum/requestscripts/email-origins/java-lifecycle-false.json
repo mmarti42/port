@@ -1,0 +1,1653 @@
+[
+  {
+    "name": "stage0/identity",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62000,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage0/equals",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62001,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage0/value",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62002,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage0/string-action",
+    "status": 200,
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage0/false",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62000,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage0/permissions-and-children",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "update": {
+          "permission": "update",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62000,
+              "version": 1
+            }
+          },
+          "subResources": {
+            "schema:second": {
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 62000,
+                  "version": 1
+                }
+              }
+            },
+            "schema:first": {
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 62000,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62000,
+              "version": 1
+            }
+          },
+          "subResources": {
+            "schema:second": {
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 62000,
+                  "version": 1
+                }
+              }
+            },
+            "schema:first": {
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 62000,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage0/multi",
+    "status": 200,
+    "json": {
+      "decision": "PARTIAL",
+      "accesses": [
+        {
+          "decision": "ALLOW",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 62000,
+                  "version": 1
+                }
+              }
+            },
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 62000,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "stage1/identity",
+    "status": 200,
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage1/equals",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62001,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage1/value",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62002,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage1/string-action",
+    "status": 200,
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage1/false",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62000,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage1/permissions-and-children",
+    "status": 200,
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "update": {
+          "permission": "update",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          },
+          "subResources": {
+            "schema:second": {
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            },
+            "schema:first": {
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          },
+          "subResources": {
+            "schema:second": {
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            },
+            "schema:first": {
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage1/multi",
+    "status": 200,
+    "json": {
+      "decision": "DENY",
+      "accesses": [
+        {
+          "decision": "DENY",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            },
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "stage2/identity",
+    "status": 200,
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage2/equals",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62001,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage2/value",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62002,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage2/string-action",
+    "status": 200,
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage2/false",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62000,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage2/permissions-and-children",
+    "status": 200,
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "update": {
+          "permission": "update",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          },
+          "subResources": {
+            "schema:second": {
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            },
+            "schema:first": {
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          },
+          "subResources": {
+            "schema:second": {
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            },
+            "schema:first": {
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage2/multi",
+    "status": 200,
+    "json": {
+      "decision": "DENY",
+      "accesses": [
+        {
+          "decision": "DENY",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            },
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "stage3/identity",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62000,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage3/equals",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62001,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage3/value",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62002,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage3/string-action",
+    "status": 200,
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage3/false",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62000,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage3/permissions-and-children",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "update": {
+          "permission": "update",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62000,
+              "version": 1
+            }
+          },
+          "subResources": {
+            "schema:second": {
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 62000,
+                  "version": 1
+                }
+              }
+            },
+            "schema:first": {
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 62000,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62000,
+              "version": 1
+            }
+          },
+          "subResources": {
+            "schema:second": {
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 62000,
+                  "version": 1
+                }
+              }
+            },
+            "schema:first": {
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 62000,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage3/multi",
+    "status": 200,
+    "json": {
+      "decision": "PARTIAL",
+      "accesses": [
+        {
+          "decision": "ALLOW",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 62000,
+                  "version": 1
+                }
+              }
+            },
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 62000,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "stage4/identity",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62000,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage4/equals",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62001,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage4/value",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62002,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage4/string-action",
+    "status": 200,
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage4/false",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62000,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage4/permissions-and-children",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "update": {
+          "permission": "update",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62000,
+              "version": 1
+            }
+          },
+          "subResources": {
+            "schema:second": {
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 62000,
+                  "version": 1
+                }
+              }
+            },
+            "schema:first": {
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 62000,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62000,
+              "version": 1
+            }
+          },
+          "subResources": {
+            "schema:second": {
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 62000,
+                  "version": 1
+                }
+              }
+            },
+            "schema:first": {
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 62000,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage4/multi",
+    "status": 200,
+    "json": {
+      "decision": "PARTIAL",
+      "accesses": [
+        {
+          "decision": "ALLOW",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 62000,
+                  "version": 1
+                }
+              }
+            },
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 62000,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "stage5/identity",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62000,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage5/equals",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62001,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage5/value",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62002,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage5/string-action",
+    "status": 200,
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage5/false",
+    "status": 200,
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage5/permissions-and-children",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "update": {
+          "permission": "update",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62000,
+              "version": 1
+            }
+          },
+          "subResources": {
+            "schema:second": {
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 62000,
+                  "version": 1
+                }
+              }
+            },
+            "schema:first": {
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 62000,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62000,
+              "version": 1
+            }
+          },
+          "subResources": {
+            "schema:second": {
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 62000,
+                  "version": 1
+                }
+              }
+            },
+            "schema:first": {
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 62000,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage5/multi",
+    "status": 200,
+    "json": {
+      "decision": "PARTIAL",
+      "accesses": [
+        {
+          "decision": "ALLOW",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 62000,
+                  "version": 1
+                }
+              }
+            },
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 62000,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "stage6/identity",
+    "status": 200,
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage6/equals",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62001,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage6/value",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62002,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage6/string-action",
+    "status": 200,
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage6/false",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62000,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage6/permissions-and-children",
+    "status": 200,
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "update": {
+          "permission": "update",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          },
+          "subResources": {
+            "schema:second": {
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            },
+            "schema:first": {
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          },
+          "subResources": {
+            "schema:second": {
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            },
+            "schema:first": {
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage6/multi",
+    "status": 200,
+    "json": {
+      "decision": "DENY",
+      "accesses": [
+        {
+          "decision": "DENY",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            },
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "stage7/identity",
+    "status": 200,
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage7/equals",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62001,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage7/value",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62002,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage7/string-action",
+    "status": 200,
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage7/false",
+    "status": 200,
+    "json": {
+      "decision": "ALLOW",
+      "permissions": {
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "ALLOW",
+            "policy": {
+              "id": 62000,
+              "version": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage7/permissions-and-children",
+    "status": 200,
+    "json": {
+      "decision": "DENY",
+      "permissions": {
+        "update": {
+          "permission": "update",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          },
+          "subResources": {
+            "schema:second": {
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            },
+            "schema:first": {
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "select": {
+          "permission": "select",
+          "access": {
+            "decision": "DENY",
+            "policy": {
+              "id": -1
+            }
+          },
+          "subResources": {
+            "schema:second": {
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            },
+            "schema:first": {
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "stage7/multi",
+    "status": 200,
+    "json": {
+      "decision": "DENY",
+      "accesses": [
+        {
+          "decision": "DENY",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            },
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+]

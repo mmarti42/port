@@ -1,0 +1,2933 @@
+{
+  "java" : "17.0.21+9",
+  "ranger" : "2.9.0",
+  "cases" : [ {
+    "name" : "basic/gson/false",
+    "reader" : "gson",
+    "dedup" : false,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "true", "false" ],
+      "attributes" : {
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : false,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : false
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "true", "false" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "basic/gson/true",
+    "reader" : "gson",
+    "dedup" : true,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "true", "false" ],
+      "attributes" : {
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : false,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : false
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "true", "false" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "basic/jackson/false",
+    "reader" : "jackson",
+    "dedup" : false,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "true", "false" ],
+      "attributes" : {
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : true,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : true
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "true", "false" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "basic/jackson/true",
+    "reader" : "jackson",
+    "dedup" : true,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "true", "false" ],
+      "attributes" : {
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : true,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : true
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "true", "false" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "prior-value/gson/false",
+    "reader" : "gson",
+    "dedup" : false,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"some\":\"true\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "prefix", "true", "false" ],
+      "attributes" : {
+        "prefix" : [ "some" ],
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : false,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : false
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"some\":\"true\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "prefix", "true", "false" ],
+        "attributes" : {
+          "prefix" : [ "some" ],
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "some" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : false,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "prior-value/gson/true",
+    "reader" : "gson",
+    "dedup" : true,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"some\":\"true\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "true", "false", "prefix" ],
+      "attributes" : {
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ],
+        "prefix" : [ "some" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : false,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : false
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"},\"prefix\":{\"some\":\"true\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "some" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "some" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "prior-value/jackson/false",
+    "reader" : "jackson",
+    "dedup" : false,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"some\":\"true\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "prefix", "true", "false" ],
+      "attributes" : {
+        "prefix" : [ "some" ],
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : true,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : true
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"some\":\"true\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "prefix", "true", "false" ],
+        "attributes" : {
+          "prefix" : [ "some" ],
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "some" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : false,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "prior-value/jackson/true",
+    "reader" : "jackson",
+    "dedup" : true,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"some\":\"true\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "true", "false", "prefix" ],
+      "attributes" : {
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ],
+        "prefix" : [ "some" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : false,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : true
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"},\"prefix\":{\"some\":\"true\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "some" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "some" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "inner-value-first/gson/false",
+    "reader" : "gson",
+    "dedup" : false,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"some\":\"true\",\"true\":\"other\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "prefix", "true", "false" ],
+      "attributes" : {
+        "prefix" : [ "some", "true" ],
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : false,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : false
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"some\":\"true\",\"true\":\"other\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "prefix", "true", "false" ],
+        "attributes" : {
+          "prefix" : [ "some", "true" ],
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "true", "some" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : false,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "inner-value-first/gson/true",
+    "reader" : "gson",
+    "dedup" : true,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"some\":\"true\",\"true\":\"other\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "true", "false", "prefix" ],
+      "attributes" : {
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ],
+        "prefix" : [ "true", "some" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : false,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : false
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"},\"prefix\":{\"true\":\"other\",\"some\":\"true\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "true", "some" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "true", "some" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "inner-value-first/jackson/false",
+    "reader" : "jackson",
+    "dedup" : false,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"some\":\"true\",\"true\":\"other\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "prefix", "true", "false" ],
+      "attributes" : {
+        "prefix" : [ "some", "true" ],
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : true,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : true
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"some\":\"true\",\"true\":\"other\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "prefix", "true", "false" ],
+        "attributes" : {
+          "prefix" : [ "some", "true" ],
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "true", "some" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : false,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "inner-value-first/jackson/true",
+    "reader" : "jackson",
+    "dedup" : true,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"some\":\"true\",\"true\":\"other\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "true", "false", "prefix" ],
+      "attributes" : {
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ],
+        "prefix" : [ "true", "some" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : false,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : true
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"},\"prefix\":{\"true\":\"other\",\"some\":\"true\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "true", "some" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "true", "some" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "inner-key-first/gson/false",
+    "reader" : "gson",
+    "dedup" : false,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"true\":\"other\",\"some\":\"true\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "prefix", "true", "false" ],
+      "attributes" : {
+        "prefix" : [ "true", "some" ],
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : false,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : false
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"true\":\"other\",\"some\":\"true\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "prefix", "true", "false" ],
+        "attributes" : {
+          "prefix" : [ "true", "some" ],
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "true", "some" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "inner-key-first/gson/true",
+    "reader" : "gson",
+    "dedup" : true,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"true\":\"other\",\"some\":\"true\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "true", "false", "prefix" ],
+      "attributes" : {
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ],
+        "prefix" : [ "true", "some" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : false,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : false
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"},\"prefix\":{\"true\":\"other\",\"some\":\"true\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "true", "some" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "true", "some" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "inner-key-first/jackson/false",
+    "reader" : "jackson",
+    "dedup" : false,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"true\":\"other\",\"some\":\"true\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "prefix", "true", "false" ],
+      "attributes" : {
+        "prefix" : [ "true", "some" ],
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : true,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : true
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"true\":\"other\",\"some\":\"true\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "prefix", "true", "false" ],
+        "attributes" : {
+          "prefix" : [ "true", "some" ],
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "true", "some" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "inner-key-first/jackson/true",
+    "reader" : "jackson",
+    "dedup" : true,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"true\":\"other\",\"some\":\"true\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "true", "false", "prefix" ],
+      "attributes" : {
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ],
+        "prefix" : [ "true", "some" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : true,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : true
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"},\"prefix\":{\"true\":\"other\",\"some\":\"true\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "true", "some" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "true", "some" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "nulls/gson/false",
+    "reader" : "gson",
+    "dedup" : false,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"none\":null,\"some\":\"true\"},\"empty\":null,\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "prefix", "empty", "true", "false" ],
+      "attributes" : {
+        "prefix" : [ "none", "some" ],
+        "empty" : null,
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : false,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : false
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"none\":null,\"some\":\"true\"},\"empty\":null,\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "prefix", "empty", "true", "false" ],
+        "attributes" : {
+          "prefix" : [ "none", "some" ],
+          "empty" : null,
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false", "prefix", "empty" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "some", "none" ],
+          "empty" : null
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : false,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "nulls/gson/true",
+    "reader" : "gson",
+    "dedup" : true,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"none\":null,\"some\":\"true\"},\"empty\":null,\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "true", "false", "prefix", "empty" ],
+      "attributes" : {
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ],
+        "prefix" : [ "some", "none" ],
+        "empty" : null
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : false,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : false
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"},\"prefix\":{\"some\":\"true\",\"none\":null},\"empty\":null}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "true", "false", "prefix", "empty" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "some", "none" ],
+          "empty" : null
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false", "prefix", "empty" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "some", "none" ],
+          "empty" : null
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "nulls/jackson/false",
+    "reader" : "jackson",
+    "dedup" : false,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"none\":null,\"some\":\"true\"},\"empty\":null,\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "prefix", "empty", "true", "false" ],
+      "attributes" : {
+        "prefix" : [ "none", "some" ],
+        "empty" : null,
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : true,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : true
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"none\":null,\"some\":\"true\"},\"empty\":null,\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "prefix", "empty", "true", "false" ],
+        "attributes" : {
+          "prefix" : [ "none", "some" ],
+          "empty" : null,
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false", "prefix", "empty" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "some", "none" ],
+          "empty" : null
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : false,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "nulls/jackson/true",
+    "reader" : "jackson",
+    "dedup" : true,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"none\":null,\"some\":\"true\"},\"empty\":null,\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "true", "false", "prefix", "empty" ],
+      "attributes" : {
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ],
+        "prefix" : [ "some", "none" ],
+        "empty" : null
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : false,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : true
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"},\"prefix\":{\"some\":\"true\",\"none\":null},\"empty\":null}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "true", "false", "prefix", "empty" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "some", "none" ],
+          "empty" : null
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false", "prefix", "empty" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "some", "none" ],
+          "empty" : null
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "unicode/gson/false",
+    "reader" : "gson",
+    "dedup" : false,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"\uD83D\uDE00é\":{\"BB\":\"true\",\"Aa\":\"other\",\"true\":\"other\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "\uD83D\uDE00é", "true", "false" ],
+      "attributes" : {
+        "\uD83D\uDE00é" : [ "BB", "Aa", "true" ],
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : false,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : false
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"\uD83D\uDE00é\":{\"BB\":\"true\",\"Aa\":\"other\",\"true\":\"other\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "\uD83D\uDE00é", "true", "false" ],
+        "attributes" : {
+          "\uD83D\uDE00é" : [ "BB", "Aa", "true" ],
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "\uD83D\uDE00é", "true", "false" ],
+        "attributes" : {
+          "\uD83D\uDE00é" : [ "BB", "Aa", "true" ],
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : false,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "unicode/gson/true",
+    "reader" : "gson",
+    "dedup" : true,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"\uD83D\uDE00é\":{\"BB\":\"true\",\"Aa\":\"other\",\"true\":\"other\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "\uD83D\uDE00é", "true", "false" ],
+      "attributes" : {
+        "\uD83D\uDE00é" : [ "BB", "Aa", "true" ],
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : false,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : false
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"\uD83D\uDE00é\":{\"BB\":\"true\",\"Aa\":\"other\",\"true\":\"other\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "\uD83D\uDE00é", "true", "false" ],
+        "attributes" : {
+          "\uD83D\uDE00é" : [ "BB", "Aa", "true" ],
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "\uD83D\uDE00é", "true", "false" ],
+        "attributes" : {
+          "\uD83D\uDE00é" : [ "BB", "Aa", "true" ],
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : false,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "unicode/jackson/false",
+    "reader" : "jackson",
+    "dedup" : false,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"\uD83D\uDE00é\":{\"BB\":\"true\",\"Aa\":\"other\",\"true\":\"other\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "\uD83D\uDE00é", "true", "false" ],
+      "attributes" : {
+        "\uD83D\uDE00é" : [ "BB", "Aa", "true" ],
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : true,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : true
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"\uD83D\uDE00é\":{\"BB\":\"true\",\"Aa\":\"other\",\"true\":\"other\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "\uD83D\uDE00é", "true", "false" ],
+        "attributes" : {
+          "\uD83D\uDE00é" : [ "BB", "Aa", "true" ],
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "\uD83D\uDE00é", "true", "false" ],
+        "attributes" : {
+          "\uD83D\uDE00é" : [ "BB", "Aa", "true" ],
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : false,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "unicode/jackson/true",
+    "reader" : "jackson",
+    "dedup" : true,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"\uD83D\uDE00é\":{\"BB\":\"true\",\"Aa\":\"other\",\"true\":\"other\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "\uD83D\uDE00é", "true", "false" ],
+      "attributes" : {
+        "\uD83D\uDE00é" : [ "BB", "Aa", "true" ],
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : false,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : true
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"\uD83D\uDE00é\":{\"BB\":\"true\",\"Aa\":\"other\",\"true\":\"other\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "\uD83D\uDE00é", "true", "false" ],
+        "attributes" : {
+          "\uD83D\uDE00é" : [ "BB", "Aa", "true" ],
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "\uD83D\uDE00é", "true", "false" ],
+        "attributes" : {
+          "\uD83D\uDE00é" : [ "BB", "Aa", "true" ],
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : false,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "false-prior/gson/false",
+    "reader" : "gson",
+    "dedup" : false,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"some\":\"false\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "prefix", "true", "false" ],
+      "attributes" : {
+        "prefix" : [ "some" ],
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : false,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : false
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"some\":\"false\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "prefix", "true", "false" ],
+        "attributes" : {
+          "prefix" : [ "some" ],
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "some" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : false
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "false-prior/gson/true",
+    "reader" : "gson",
+    "dedup" : true,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"some\":\"false\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "true", "false", "prefix" ],
+      "attributes" : {
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ],
+        "prefix" : [ "some" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : false,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : false
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"},\"prefix\":{\"some\":\"false\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "some" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "some" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "false-prior/jackson/false",
+    "reader" : "jackson",
+    "dedup" : false,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"some\":\"false\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "prefix", "true", "false" ],
+      "attributes" : {
+        "prefix" : [ "some" ],
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : true,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : true
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"some\":\"false\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "prefix", "true", "false" ],
+        "attributes" : {
+          "prefix" : [ "some" ],
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "some" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : false
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "false-prior/jackson/true",
+    "reader" : "jackson",
+    "dedup" : true,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"some\":\"false\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "true", "false", "prefix" ],
+      "attributes" : {
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ],
+        "prefix" : [ "some" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : true,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : false
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"},\"prefix\":{\"some\":\"false\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "some" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "some" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "tree-outer/gson/false",
+    "reader" : "gson",
+    "dedup" : false,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"AaAaAaAaAa\":{\"some\":\"true\"},\"AaAaAaAaBB\":{\"some\":\"true\"},\"AaAaAaBBAa\":{\"some\":\"true\"},\"AaAaAaBBBB\":{\"some\":\"true\"},\"AaAaBBAaAa\":{\"some\":\"true\"},\"AaAaBBAaBB\":{\"some\":\"true\"},\"AaAaBBBBAa\":{\"some\":\"true\"},\"AaAaBBBBBB\":{\"some\":\"true\"},\"AaBBAaAaAa\":{\"some\":\"true\"},\"AaBBAaAaBB\":{\"some\":\"true\"},\"AaBBAaBBAa\":{\"some\":\"true\"},\"AaBBAaBBBB\":{\"some\":\"true\"},\"AaBBBBAaAa\":{\"some\":\"true\"},\"AaBBBBAaBB\":{\"some\":\"true\"},\"AaBBBBBBAa\":{\"some\":\"true\"},\"AaBBBBBBBB\":{\"some\":\"true\"},\"BBAaAaAaAa\":{\"some\":\"true\"},\"BBAaAaAaBB\":{\"some\":\"true\"},\"BBAaAaBBAa\":{\"some\":\"true\"},\"BBAaAaBBBB\":{\"some\":\"true\"},\"BBAaBBAaAa\":{\"some\":\"true\"},\"BBAaBBAaBB\":{\"some\":\"true\"},\"BBAaBBBBAa\":{\"some\":\"true\"},\"BBAaBBBBBB\":{\"some\":\"true\"},\"BBBBAaAaAa\":{\"some\":\"true\"},\"BBBBAaAaBB\":{\"some\":\"true\"},\"BBBBAaBBAa\":{\"some\":\"true\"},\"BBBBAaBBBB\":{\"some\":\"true\"},\"BBBBBBAaAa\":{\"some\":\"true\"},\"BBBBBBAaBB\":{\"some\":\"true\"},\"BBBBBBBBAa\":{\"some\":\"true\"},\"BBBBBBBBBB\":{\"some\":\"true\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "AaAaAaAaAa", "AaAaAaAaBB", "AaAaAaBBAa", "AaAaAaBBBB", "AaAaBBAaAa", "AaAaBBAaBB", "AaAaBBBBAa", "AaAaBBBBBB", "AaBBAaAaAa", "AaBBAaAaBB", "AaBBAaBBAa", "AaBBAaBBBB", "AaBBBBAaAa", "AaBBBBAaBB", "AaBBBBBBAa", "AaBBBBBBBB", "BBAaAaAaAa", "BBAaAaAaBB", "BBAaAaBBAa", "BBAaAaBBBB", "BBAaBBAaAa", "BBAaBBAaBB", "BBAaBBBBAa", "BBAaBBBBBB", "BBBBAaAaAa", "BBBBAaAaBB", "BBBBAaBBAa", "BBBBAaBBBB", "BBBBBBAaAa", "BBBBBBAaBB", "BBBBBBBBAa", "BBBBBBBBBB", "true", "false" ],
+      "attributes" : {
+        "AaAaAaAaAa" : [ "some" ],
+        "AaAaAaAaBB" : [ "some" ],
+        "AaAaAaBBAa" : [ "some" ],
+        "AaAaAaBBBB" : [ "some" ],
+        "AaAaBBAaAa" : [ "some" ],
+        "AaAaBBAaBB" : [ "some" ],
+        "AaAaBBBBAa" : [ "some" ],
+        "AaAaBBBBBB" : [ "some" ],
+        "AaBBAaAaAa" : [ "some" ],
+        "AaBBAaAaBB" : [ "some" ],
+        "AaBBAaBBAa" : [ "some" ],
+        "AaBBAaBBBB" : [ "some" ],
+        "AaBBBBAaAa" : [ "some" ],
+        "AaBBBBAaBB" : [ "some" ],
+        "AaBBBBBBAa" : [ "some" ],
+        "AaBBBBBBBB" : [ "some" ],
+        "BBAaAaAaAa" : [ "some" ],
+        "BBAaAaAaBB" : [ "some" ],
+        "BBAaAaBBAa" : [ "some" ],
+        "BBAaAaBBBB" : [ "some" ],
+        "BBAaBBAaAa" : [ "some" ],
+        "BBAaBBAaBB" : [ "some" ],
+        "BBAaBBBBAa" : [ "some" ],
+        "BBAaBBBBBB" : [ "some" ],
+        "BBBBAaAaAa" : [ "some" ],
+        "BBBBAaAaBB" : [ "some" ],
+        "BBBBAaBBAa" : [ "some" ],
+        "BBBBAaBBBB" : [ "some" ],
+        "BBBBBBAaAa" : [ "some" ],
+        "BBBBBBAaBB" : [ "some" ],
+        "BBBBBBBBAa" : [ "some" ],
+        "BBBBBBBBBB" : [ "some" ],
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : false,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : false
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"AaAaAaAaAa\":{\"some\":\"true\"},\"AaAaAaAaBB\":{\"some\":\"true\"},\"AaAaAaBBAa\":{\"some\":\"true\"},\"AaAaAaBBBB\":{\"some\":\"true\"},\"AaAaBBAaAa\":{\"some\":\"true\"},\"AaAaBBAaBB\":{\"some\":\"true\"},\"AaAaBBBBAa\":{\"some\":\"true\"},\"AaAaBBBBBB\":{\"some\":\"true\"},\"AaBBAaAaAa\":{\"some\":\"true\"},\"AaBBAaAaBB\":{\"some\":\"true\"},\"AaBBAaBBAa\":{\"some\":\"true\"},\"AaBBAaBBBB\":{\"some\":\"true\"},\"AaBBBBAaAa\":{\"some\":\"true\"},\"AaBBBBAaBB\":{\"some\":\"true\"},\"AaBBBBBBAa\":{\"some\":\"true\"},\"AaBBBBBBBB\":{\"some\":\"true\"},\"BBAaAaAaAa\":{\"some\":\"true\"},\"BBAaAaAaBB\":{\"some\":\"true\"},\"BBAaAaBBAa\":{\"some\":\"true\"},\"BBAaAaBBBB\":{\"some\":\"true\"},\"BBAaBBAaAa\":{\"some\":\"true\"},\"BBAaBBAaBB\":{\"some\":\"true\"},\"BBAaBBBBAa\":{\"some\":\"true\"},\"BBAaBBBBBB\":{\"some\":\"true\"},\"BBBBAaAaAa\":{\"some\":\"true\"},\"BBBBAaAaBB\":{\"some\":\"true\"},\"BBBBAaBBAa\":{\"some\":\"true\"},\"BBBBAaBBBB\":{\"some\":\"true\"},\"BBBBBBAaAa\":{\"some\":\"true\"},\"BBBBBBAaBB\":{\"some\":\"true\"},\"BBBBBBBBAa\":{\"some\":\"true\"},\"BBBBBBBBBB\":{\"some\":\"true\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "AaAaAaAaAa", "AaAaAaAaBB", "AaAaAaBBAa", "AaAaAaBBBB", "AaAaBBAaAa", "AaAaBBAaBB", "AaAaBBBBAa", "AaAaBBBBBB", "AaBBAaAaAa", "AaBBAaAaBB", "AaBBAaBBAa", "AaBBAaBBBB", "AaBBBBAaAa", "AaBBBBAaBB", "AaBBBBBBAa", "AaBBBBBBBB", "BBAaAaAaAa", "BBAaAaAaBB", "BBAaAaBBAa", "BBAaAaBBBB", "BBAaBBAaAa", "BBAaBBAaBB", "BBAaBBBBAa", "BBAaBBBBBB", "BBBBAaAaAa", "BBBBAaAaBB", "BBBBAaBBAa", "BBBBAaBBBB", "BBBBBBAaAa", "BBBBBBAaBB", "BBBBBBBBAa", "BBBBBBBBBB", "true", "false" ],
+        "attributes" : {
+          "AaAaAaAaAa" : [ "some" ],
+          "AaAaAaAaBB" : [ "some" ],
+          "AaAaAaBBAa" : [ "some" ],
+          "AaAaAaBBBB" : [ "some" ],
+          "AaAaBBAaAa" : [ "some" ],
+          "AaAaBBAaBB" : [ "some" ],
+          "AaAaBBBBAa" : [ "some" ],
+          "AaAaBBBBBB" : [ "some" ],
+          "AaBBAaAaAa" : [ "some" ],
+          "AaBBAaAaBB" : [ "some" ],
+          "AaBBAaBBAa" : [ "some" ],
+          "AaBBAaBBBB" : [ "some" ],
+          "AaBBBBAaAa" : [ "some" ],
+          "AaBBBBAaBB" : [ "some" ],
+          "AaBBBBBBAa" : [ "some" ],
+          "AaBBBBBBBB" : [ "some" ],
+          "BBAaAaAaAa" : [ "some" ],
+          "BBAaAaAaBB" : [ "some" ],
+          "BBAaAaBBAa" : [ "some" ],
+          "BBAaAaBBBB" : [ "some" ],
+          "BBAaBBAaAa" : [ "some" ],
+          "BBAaBBAaBB" : [ "some" ],
+          "BBAaBBBBAa" : [ "some" ],
+          "BBAaBBBBBB" : [ "some" ],
+          "BBBBAaAaAa" : [ "some" ],
+          "BBBBAaAaBB" : [ "some" ],
+          "BBBBAaBBAa" : [ "some" ],
+          "BBBBAaBBBB" : [ "some" ],
+          "BBBBBBAaAa" : [ "some" ],
+          "BBBBBBAaBB" : [ "some" ],
+          "BBBBBBBBAa" : [ "some" ],
+          "BBBBBBBBBB" : [ "some" ],
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "AaAaBBBBBB", "AaAaAaBBBB", "AaAaAaAaAa", "AaAaAaAaBB", "AaAaAaBBAa", "AaAaBBAaAa", "AaAaBBAaBB", "AaAaBBBBAa", "AaBBAaAaAa", "AaBBAaAaBB", "AaBBAaBBAa", "AaBBAaBBBB", "AaBBBBAaAa", "AaBBBBAaBB", "AaBBBBBBAa", "AaBBBBBBBB", "BBAaAaAaAa", "BBAaAaAaBB", "BBAaAaBBAa", "BBAaAaBBBB", "BBAaBBAaAa", "BBAaBBAaBB", "BBAaBBBBAa", "BBAaBBBBBB", "BBBBAaAaAa", "BBBBAaAaBB", "BBBBAaBBAa", "BBBBAaBBBB", "BBBBBBAaAa", "BBBBBBAaBB", "BBBBBBBBAa", "BBBBBBBBBB", "false", "true" ],
+        "attributes" : {
+          "AaAaBBBBBB" : [ "some" ],
+          "AaAaAaBBBB" : [ "some" ],
+          "AaAaAaAaAa" : [ "some" ],
+          "AaAaAaAaBB" : [ "some" ],
+          "AaAaAaBBAa" : [ "some" ],
+          "AaAaBBAaAa" : [ "some" ],
+          "AaAaBBAaBB" : [ "some" ],
+          "AaAaBBBBAa" : [ "some" ],
+          "AaBBAaAaAa" : [ "some" ],
+          "AaBBAaAaBB" : [ "some" ],
+          "AaBBAaBBAa" : [ "some" ],
+          "AaBBAaBBBB" : [ "some" ],
+          "AaBBBBAaAa" : [ "some" ],
+          "AaBBBBAaBB" : [ "some" ],
+          "AaBBBBBBAa" : [ "some" ],
+          "AaBBBBBBBB" : [ "some" ],
+          "BBAaAaAaAa" : [ "some" ],
+          "BBAaAaAaBB" : [ "some" ],
+          "BBAaAaBBAa" : [ "some" ],
+          "BBAaAaBBBB" : [ "some" ],
+          "BBAaBBAaAa" : [ "some" ],
+          "BBAaBBAaBB" : [ "some" ],
+          "BBAaBBBBAa" : [ "some" ],
+          "BBAaBBBBBB" : [ "some" ],
+          "BBBBAaAaAa" : [ "some" ],
+          "BBBBAaAaBB" : [ "some" ],
+          "BBBBAaBBAa" : [ "some" ],
+          "BBBBAaBBBB" : [ "some" ],
+          "BBBBBBAaAa" : [ "some" ],
+          "BBBBBBAaBB" : [ "some" ],
+          "BBBBBBBBAa" : [ "some" ],
+          "BBBBBBBBBB" : [ "some" ],
+          "false" : [ "_emailAddress" ],
+          "true" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : false,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "tree-outer/gson/true",
+    "reader" : "gson",
+    "dedup" : true,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"AaAaAaAaAa\":{\"some\":\"true\"},\"AaAaAaAaBB\":{\"some\":\"true\"},\"AaAaAaBBAa\":{\"some\":\"true\"},\"AaAaAaBBBB\":{\"some\":\"true\"},\"AaAaBBAaAa\":{\"some\":\"true\"},\"AaAaBBAaBB\":{\"some\":\"true\"},\"AaAaBBBBAa\":{\"some\":\"true\"},\"AaAaBBBBBB\":{\"some\":\"true\"},\"AaBBAaAaAa\":{\"some\":\"true\"},\"AaBBAaAaBB\":{\"some\":\"true\"},\"AaBBAaBBAa\":{\"some\":\"true\"},\"AaBBAaBBBB\":{\"some\":\"true\"},\"AaBBBBAaAa\":{\"some\":\"true\"},\"AaBBBBAaBB\":{\"some\":\"true\"},\"AaBBBBBBAa\":{\"some\":\"true\"},\"AaBBBBBBBB\":{\"some\":\"true\"},\"BBAaAaAaAa\":{\"some\":\"true\"},\"BBAaAaAaBB\":{\"some\":\"true\"},\"BBAaAaBBAa\":{\"some\":\"true\"},\"BBAaAaBBBB\":{\"some\":\"true\"},\"BBAaBBAaAa\":{\"some\":\"true\"},\"BBAaBBAaBB\":{\"some\":\"true\"},\"BBAaBBBBAa\":{\"some\":\"true\"},\"BBAaBBBBBB\":{\"some\":\"true\"},\"BBBBAaAaAa\":{\"some\":\"true\"},\"BBBBAaAaBB\":{\"some\":\"true\"},\"BBBBAaBBAa\":{\"some\":\"true\"},\"BBBBAaBBBB\":{\"some\":\"true\"},\"BBBBBBAaAa\":{\"some\":\"true\"},\"BBBBBBAaBB\":{\"some\":\"true\"},\"BBBBBBBBAa\":{\"some\":\"true\"},\"BBBBBBBBBB\":{\"some\":\"true\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "AaAaBBBBBB", "AaAaAaBBBB", "AaAaAaAaAa", "AaAaAaAaBB", "AaAaAaBBAa", "AaAaBBAaAa", "AaAaBBAaBB", "AaAaBBBBAa", "AaBBAaAaAa", "AaBBAaAaBB", "AaBBAaBBAa", "AaBBAaBBBB", "AaBBBBAaAa", "AaBBBBAaBB", "AaBBBBBBAa", "AaBBBBBBBB", "BBAaAaAaAa", "BBAaAaAaBB", "BBAaAaBBAa", "BBAaAaBBBB", "BBAaBBAaAa", "BBAaBBAaBB", "BBAaBBBBAa", "BBAaBBBBBB", "BBBBAaAaAa", "BBBBAaAaBB", "BBBBAaBBAa", "BBBBAaBBBB", "BBBBBBAaAa", "BBBBBBAaBB", "BBBBBBBBAa", "BBBBBBBBBB", "false", "true" ],
+      "attributes" : {
+        "AaAaBBBBBB" : [ "some" ],
+        "AaAaAaBBBB" : [ "some" ],
+        "AaAaAaAaAa" : [ "some" ],
+        "AaAaAaAaBB" : [ "some" ],
+        "AaAaAaBBAa" : [ "some" ],
+        "AaAaBBAaAa" : [ "some" ],
+        "AaAaBBAaBB" : [ "some" ],
+        "AaAaBBBBAa" : [ "some" ],
+        "AaBBAaAaAa" : [ "some" ],
+        "AaBBAaAaBB" : [ "some" ],
+        "AaBBAaBBAa" : [ "some" ],
+        "AaBBAaBBBB" : [ "some" ],
+        "AaBBBBAaAa" : [ "some" ],
+        "AaBBBBAaBB" : [ "some" ],
+        "AaBBBBBBAa" : [ "some" ],
+        "AaBBBBBBBB" : [ "some" ],
+        "BBAaAaAaAa" : [ "some" ],
+        "BBAaAaAaBB" : [ "some" ],
+        "BBAaAaBBAa" : [ "some" ],
+        "BBAaAaBBBB" : [ "some" ],
+        "BBAaBBAaAa" : [ "some" ],
+        "BBAaBBAaBB" : [ "some" ],
+        "BBAaBBBBAa" : [ "some" ],
+        "BBAaBBBBBB" : [ "some" ],
+        "BBBBAaAaAa" : [ "some" ],
+        "BBBBAaAaBB" : [ "some" ],
+        "BBBBAaBBAa" : [ "some" ],
+        "BBBBAaBBBB" : [ "some" ],
+        "BBBBBBAaAa" : [ "some" ],
+        "BBBBBBAaBB" : [ "some" ],
+        "BBBBBBBBAa" : [ "some" ],
+        "BBBBBBBBBB" : [ "some" ],
+        "false" : [ "_emailAddress" ],
+        "true" : [ "_emailAddress" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : false,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : false
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"AaAaBBBBBB\":{\"some\":\"true\"},\"AaAaAaBBBB\":{\"some\":\"true\"},\"AaAaAaAaAa\":{\"some\":\"true\"},\"AaAaAaAaBB\":{\"some\":\"true\"},\"AaAaAaBBAa\":{\"some\":\"true\"},\"AaAaBBAaAa\":{\"some\":\"true\"},\"AaAaBBAaBB\":{\"some\":\"true\"},\"AaAaBBBBAa\":{\"some\":\"true\"},\"AaBBAaAaAa\":{\"some\":\"true\"},\"AaBBAaAaBB\":{\"some\":\"true\"},\"AaBBAaBBAa\":{\"some\":\"true\"},\"AaBBAaBBBB\":{\"some\":\"true\"},\"AaBBBBAaAa\":{\"some\":\"true\"},\"AaBBBBAaBB\":{\"some\":\"true\"},\"AaBBBBBBAa\":{\"some\":\"true\"},\"AaBBBBBBBB\":{\"some\":\"true\"},\"BBAaAaAaAa\":{\"some\":\"true\"},\"BBAaAaAaBB\":{\"some\":\"true\"},\"BBAaAaBBAa\":{\"some\":\"true\"},\"BBAaAaBBBB\":{\"some\":\"true\"},\"BBAaBBAaAa\":{\"some\":\"true\"},\"BBAaBBAaBB\":{\"some\":\"true\"},\"BBAaBBBBAa\":{\"some\":\"true\"},\"BBAaBBBBBB\":{\"some\":\"true\"},\"BBBBAaAaAa\":{\"some\":\"true\"},\"BBBBAaAaBB\":{\"some\":\"true\"},\"BBBBAaBBAa\":{\"some\":\"true\"},\"BBBBAaBBBB\":{\"some\":\"true\"},\"BBBBBBAaAa\":{\"some\":\"true\"},\"BBBBBBAaBB\":{\"some\":\"true\"},\"BBBBBBBBAa\":{\"some\":\"true\"},\"BBBBBBBBBB\":{\"some\":\"true\"},\"false\":{\"_emailAddress\":\"false@example.test\"},\"true\":{\"_emailAddress\":\"alias@example.test\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "AaAaBBBBBB", "AaAaAaBBBB", "AaAaAaAaAa", "AaAaAaAaBB", "AaAaAaBBAa", "AaAaBBAaAa", "AaAaBBAaBB", "AaAaBBBBAa", "AaBBAaAaAa", "AaBBAaAaBB", "AaBBAaBBAa", "AaBBAaBBBB", "AaBBBBAaAa", "AaBBBBAaBB", "AaBBBBBBAa", "AaBBBBBBBB", "BBAaAaAaAa", "BBAaAaAaBB", "BBAaAaBBAa", "BBAaAaBBBB", "BBAaBBAaAa", "BBAaBBAaBB", "BBAaBBBBAa", "BBAaBBBBBB", "BBBBAaAaAa", "BBBBAaAaBB", "BBBBAaBBAa", "BBBBAaBBBB", "BBBBBBAaAa", "BBBBBBAaBB", "BBBBBBBBAa", "BBBBBBBBBB", "false", "true" ],
+        "attributes" : {
+          "AaAaBBBBBB" : [ "some" ],
+          "AaAaAaBBBB" : [ "some" ],
+          "AaAaAaAaAa" : [ "some" ],
+          "AaAaAaAaBB" : [ "some" ],
+          "AaAaAaBBAa" : [ "some" ],
+          "AaAaBBAaAa" : [ "some" ],
+          "AaAaBBAaBB" : [ "some" ],
+          "AaAaBBBBAa" : [ "some" ],
+          "AaBBAaAaAa" : [ "some" ],
+          "AaBBAaAaBB" : [ "some" ],
+          "AaBBAaBBAa" : [ "some" ],
+          "AaBBAaBBBB" : [ "some" ],
+          "AaBBBBAaAa" : [ "some" ],
+          "AaBBBBAaBB" : [ "some" ],
+          "AaBBBBBBAa" : [ "some" ],
+          "AaBBBBBBBB" : [ "some" ],
+          "BBAaAaAaAa" : [ "some" ],
+          "BBAaAaAaBB" : [ "some" ],
+          "BBAaAaBBAa" : [ "some" ],
+          "BBAaAaBBBB" : [ "some" ],
+          "BBAaBBAaAa" : [ "some" ],
+          "BBAaBBAaBB" : [ "some" ],
+          "BBAaBBBBAa" : [ "some" ],
+          "BBAaBBBBBB" : [ "some" ],
+          "BBBBAaAaAa" : [ "some" ],
+          "BBBBAaAaBB" : [ "some" ],
+          "BBBBAaBBAa" : [ "some" ],
+          "BBBBAaBBBB" : [ "some" ],
+          "BBBBBBAaAa" : [ "some" ],
+          "BBBBBBAaBB" : [ "some" ],
+          "BBBBBBBBAa" : [ "some" ],
+          "BBBBBBBBBB" : [ "some" ],
+          "false" : [ "_emailAddress" ],
+          "true" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "AaBBAaAaBB", "AaAaBBAaBB", "AaAaAaBBBB", "AaAaBBBBBB", "AaAaAaAaAa", "AaAaAaAaBB", "AaAaAaBBAa", "AaAaBBAaAa", "AaAaBBBBAa", "AaBBAaAaAa", "AaBBAaBBAa", "AaBBAaBBBB", "AaBBBBAaAa", "AaBBBBAaBB", "AaBBBBBBAa", "AaBBBBBBBB", "BBAaAaAaAa", "BBAaAaAaBB", "BBAaAaBBAa", "BBAaAaBBBB", "BBAaBBAaAa", "BBAaBBAaBB", "BBAaBBBBAa", "BBAaBBBBBB", "BBBBAaAaAa", "BBBBAaAaBB", "BBBBAaBBAa", "BBBBAaBBBB", "BBBBBBAaAa", "BBBBBBAaBB", "BBBBBBBBAa", "BBBBBBBBBB", "false", "true" ],
+        "attributes" : {
+          "AaBBAaAaBB" : [ "some" ],
+          "AaAaBBAaBB" : [ "some" ],
+          "AaAaAaBBBB" : [ "some" ],
+          "AaAaBBBBBB" : [ "some" ],
+          "AaAaAaAaAa" : [ "some" ],
+          "AaAaAaAaBB" : [ "some" ],
+          "AaAaAaBBAa" : [ "some" ],
+          "AaAaBBAaAa" : [ "some" ],
+          "AaAaBBBBAa" : [ "some" ],
+          "AaBBAaAaAa" : [ "some" ],
+          "AaBBAaBBAa" : [ "some" ],
+          "AaBBAaBBBB" : [ "some" ],
+          "AaBBBBAaAa" : [ "some" ],
+          "AaBBBBAaBB" : [ "some" ],
+          "AaBBBBBBAa" : [ "some" ],
+          "AaBBBBBBBB" : [ "some" ],
+          "BBAaAaAaAa" : [ "some" ],
+          "BBAaAaAaBB" : [ "some" ],
+          "BBAaAaBBAa" : [ "some" ],
+          "BBAaAaBBBB" : [ "some" ],
+          "BBAaBBAaAa" : [ "some" ],
+          "BBAaBBAaBB" : [ "some" ],
+          "BBAaBBBBAa" : [ "some" ],
+          "BBAaBBBBBB" : [ "some" ],
+          "BBBBAaAaAa" : [ "some" ],
+          "BBBBAaAaBB" : [ "some" ],
+          "BBBBAaBBAa" : [ "some" ],
+          "BBBBAaBBBB" : [ "some" ],
+          "BBBBBBAaAa" : [ "some" ],
+          "BBBBBBAaBB" : [ "some" ],
+          "BBBBBBBBAa" : [ "some" ],
+          "BBBBBBBBBB" : [ "some" ],
+          "false" : [ "_emailAddress" ],
+          "true" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : false,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "tree-outer/jackson/false",
+    "reader" : "jackson",
+    "dedup" : false,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"AaAaAaAaAa\":{\"some\":\"true\"},\"AaAaAaAaBB\":{\"some\":\"true\"},\"AaAaAaBBAa\":{\"some\":\"true\"},\"AaAaAaBBBB\":{\"some\":\"true\"},\"AaAaBBAaAa\":{\"some\":\"true\"},\"AaAaBBAaBB\":{\"some\":\"true\"},\"AaAaBBBBAa\":{\"some\":\"true\"},\"AaAaBBBBBB\":{\"some\":\"true\"},\"AaBBAaAaAa\":{\"some\":\"true\"},\"AaBBAaAaBB\":{\"some\":\"true\"},\"AaBBAaBBAa\":{\"some\":\"true\"},\"AaBBAaBBBB\":{\"some\":\"true\"},\"AaBBBBAaAa\":{\"some\":\"true\"},\"AaBBBBAaBB\":{\"some\":\"true\"},\"AaBBBBBBAa\":{\"some\":\"true\"},\"AaBBBBBBBB\":{\"some\":\"true\"},\"BBAaAaAaAa\":{\"some\":\"true\"},\"BBAaAaAaBB\":{\"some\":\"true\"},\"BBAaAaBBAa\":{\"some\":\"true\"},\"BBAaAaBBBB\":{\"some\":\"true\"},\"BBAaBBAaAa\":{\"some\":\"true\"},\"BBAaBBAaBB\":{\"some\":\"true\"},\"BBAaBBBBAa\":{\"some\":\"true\"},\"BBAaBBBBBB\":{\"some\":\"true\"},\"BBBBAaAaAa\":{\"some\":\"true\"},\"BBBBAaAaBB\":{\"some\":\"true\"},\"BBBBAaBBAa\":{\"some\":\"true\"},\"BBBBAaBBBB\":{\"some\":\"true\"},\"BBBBBBAaAa\":{\"some\":\"true\"},\"BBBBBBAaBB\":{\"some\":\"true\"},\"BBBBBBBBAa\":{\"some\":\"true\"},\"BBBBBBBBBB\":{\"some\":\"true\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "AaAaAaAaAa", "AaAaAaAaBB", "AaAaAaBBAa", "AaAaAaBBBB", "AaAaBBAaAa", "AaAaBBAaBB", "AaAaBBBBAa", "AaAaBBBBBB", "AaBBAaAaAa", "AaBBAaAaBB", "AaBBAaBBAa", "AaBBAaBBBB", "AaBBBBAaAa", "AaBBBBAaBB", "AaBBBBBBAa", "AaBBBBBBBB", "BBAaAaAaAa", "BBAaAaAaBB", "BBAaAaBBAa", "BBAaAaBBBB", "BBAaBBAaAa", "BBAaBBAaBB", "BBAaBBBBAa", "BBAaBBBBBB", "BBBBAaAaAa", "BBBBAaAaBB", "BBBBAaBBAa", "BBBBAaBBBB", "BBBBBBAaAa", "BBBBBBAaBB", "BBBBBBBBAa", "BBBBBBBBBB", "true", "false" ],
+      "attributes" : {
+        "AaAaAaAaAa" : [ "some" ],
+        "AaAaAaAaBB" : [ "some" ],
+        "AaAaAaBBAa" : [ "some" ],
+        "AaAaAaBBBB" : [ "some" ],
+        "AaAaBBAaAa" : [ "some" ],
+        "AaAaBBAaBB" : [ "some" ],
+        "AaAaBBBBAa" : [ "some" ],
+        "AaAaBBBBBB" : [ "some" ],
+        "AaBBAaAaAa" : [ "some" ],
+        "AaBBAaAaBB" : [ "some" ],
+        "AaBBAaBBAa" : [ "some" ],
+        "AaBBAaBBBB" : [ "some" ],
+        "AaBBBBAaAa" : [ "some" ],
+        "AaBBBBAaBB" : [ "some" ],
+        "AaBBBBBBAa" : [ "some" ],
+        "AaBBBBBBBB" : [ "some" ],
+        "BBAaAaAaAa" : [ "some" ],
+        "BBAaAaAaBB" : [ "some" ],
+        "BBAaAaBBAa" : [ "some" ],
+        "BBAaAaBBBB" : [ "some" ],
+        "BBAaBBAaAa" : [ "some" ],
+        "BBAaBBAaBB" : [ "some" ],
+        "BBAaBBBBAa" : [ "some" ],
+        "BBAaBBBBBB" : [ "some" ],
+        "BBBBAaAaAa" : [ "some" ],
+        "BBBBAaAaBB" : [ "some" ],
+        "BBBBAaBBAa" : [ "some" ],
+        "BBBBAaBBBB" : [ "some" ],
+        "BBBBBBAaAa" : [ "some" ],
+        "BBBBBBAaBB" : [ "some" ],
+        "BBBBBBBBAa" : [ "some" ],
+        "BBBBBBBBBB" : [ "some" ],
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : true,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : true
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"AaAaAaAaAa\":{\"some\":\"true\"},\"AaAaAaAaBB\":{\"some\":\"true\"},\"AaAaAaBBAa\":{\"some\":\"true\"},\"AaAaAaBBBB\":{\"some\":\"true\"},\"AaAaBBAaAa\":{\"some\":\"true\"},\"AaAaBBAaBB\":{\"some\":\"true\"},\"AaAaBBBBAa\":{\"some\":\"true\"},\"AaAaBBBBBB\":{\"some\":\"true\"},\"AaBBAaAaAa\":{\"some\":\"true\"},\"AaBBAaAaBB\":{\"some\":\"true\"},\"AaBBAaBBAa\":{\"some\":\"true\"},\"AaBBAaBBBB\":{\"some\":\"true\"},\"AaBBBBAaAa\":{\"some\":\"true\"},\"AaBBBBAaBB\":{\"some\":\"true\"},\"AaBBBBBBAa\":{\"some\":\"true\"},\"AaBBBBBBBB\":{\"some\":\"true\"},\"BBAaAaAaAa\":{\"some\":\"true\"},\"BBAaAaAaBB\":{\"some\":\"true\"},\"BBAaAaBBAa\":{\"some\":\"true\"},\"BBAaAaBBBB\":{\"some\":\"true\"},\"BBAaBBAaAa\":{\"some\":\"true\"},\"BBAaBBAaBB\":{\"some\":\"true\"},\"BBAaBBBBAa\":{\"some\":\"true\"},\"BBAaBBBBBB\":{\"some\":\"true\"},\"BBBBAaAaAa\":{\"some\":\"true\"},\"BBBBAaAaBB\":{\"some\":\"true\"},\"BBBBAaBBAa\":{\"some\":\"true\"},\"BBBBAaBBBB\":{\"some\":\"true\"},\"BBBBBBAaAa\":{\"some\":\"true\"},\"BBBBBBAaBB\":{\"some\":\"true\"},\"BBBBBBBBAa\":{\"some\":\"true\"},\"BBBBBBBBBB\":{\"some\":\"true\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "AaAaAaAaAa", "AaAaAaAaBB", "AaAaAaBBAa", "AaAaAaBBBB", "AaAaBBAaAa", "AaAaBBAaBB", "AaAaBBBBAa", "AaAaBBBBBB", "AaBBAaAaAa", "AaBBAaAaBB", "AaBBAaBBAa", "AaBBAaBBBB", "AaBBBBAaAa", "AaBBBBAaBB", "AaBBBBBBAa", "AaBBBBBBBB", "BBAaAaAaAa", "BBAaAaAaBB", "BBAaAaBBAa", "BBAaAaBBBB", "BBAaBBAaAa", "BBAaBBAaBB", "BBAaBBBBAa", "BBAaBBBBBB", "BBBBAaAaAa", "BBBBAaAaBB", "BBBBAaBBAa", "BBBBAaBBBB", "BBBBBBAaAa", "BBBBBBAaBB", "BBBBBBBBAa", "BBBBBBBBBB", "true", "false" ],
+        "attributes" : {
+          "AaAaAaAaAa" : [ "some" ],
+          "AaAaAaAaBB" : [ "some" ],
+          "AaAaAaBBAa" : [ "some" ],
+          "AaAaAaBBBB" : [ "some" ],
+          "AaAaBBAaAa" : [ "some" ],
+          "AaAaBBAaBB" : [ "some" ],
+          "AaAaBBBBAa" : [ "some" ],
+          "AaAaBBBBBB" : [ "some" ],
+          "AaBBAaAaAa" : [ "some" ],
+          "AaBBAaAaBB" : [ "some" ],
+          "AaBBAaBBAa" : [ "some" ],
+          "AaBBAaBBBB" : [ "some" ],
+          "AaBBBBAaAa" : [ "some" ],
+          "AaBBBBAaBB" : [ "some" ],
+          "AaBBBBBBAa" : [ "some" ],
+          "AaBBBBBBBB" : [ "some" ],
+          "BBAaAaAaAa" : [ "some" ],
+          "BBAaAaAaBB" : [ "some" ],
+          "BBAaAaBBAa" : [ "some" ],
+          "BBAaAaBBBB" : [ "some" ],
+          "BBAaBBAaAa" : [ "some" ],
+          "BBAaBBAaBB" : [ "some" ],
+          "BBAaBBBBAa" : [ "some" ],
+          "BBAaBBBBBB" : [ "some" ],
+          "BBBBAaAaAa" : [ "some" ],
+          "BBBBAaAaBB" : [ "some" ],
+          "BBBBAaBBAa" : [ "some" ],
+          "BBBBAaBBBB" : [ "some" ],
+          "BBBBBBAaAa" : [ "some" ],
+          "BBBBBBAaBB" : [ "some" ],
+          "BBBBBBBBAa" : [ "some" ],
+          "BBBBBBBBBB" : [ "some" ],
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "AaAaBBBBBB", "AaAaAaBBBB", "AaAaAaAaAa", "AaAaAaAaBB", "AaAaAaBBAa", "AaAaBBAaAa", "AaAaBBAaBB", "AaAaBBBBAa", "AaBBAaAaAa", "AaBBAaAaBB", "AaBBAaBBAa", "AaBBAaBBBB", "AaBBBBAaAa", "AaBBBBAaBB", "AaBBBBBBAa", "AaBBBBBBBB", "BBAaAaAaAa", "BBAaAaAaBB", "BBAaAaBBAa", "BBAaAaBBBB", "BBAaBBAaAa", "BBAaBBAaBB", "BBAaBBBBAa", "BBAaBBBBBB", "BBBBAaAaAa", "BBBBAaAaBB", "BBBBAaBBAa", "BBBBAaBBBB", "BBBBBBAaAa", "BBBBBBAaBB", "BBBBBBBBAa", "BBBBBBBBBB", "false", "true" ],
+        "attributes" : {
+          "AaAaBBBBBB" : [ "some" ],
+          "AaAaAaBBBB" : [ "some" ],
+          "AaAaAaAaAa" : [ "some" ],
+          "AaAaAaAaBB" : [ "some" ],
+          "AaAaAaBBAa" : [ "some" ],
+          "AaAaBBAaAa" : [ "some" ],
+          "AaAaBBAaBB" : [ "some" ],
+          "AaAaBBBBAa" : [ "some" ],
+          "AaBBAaAaAa" : [ "some" ],
+          "AaBBAaAaBB" : [ "some" ],
+          "AaBBAaBBAa" : [ "some" ],
+          "AaBBAaBBBB" : [ "some" ],
+          "AaBBBBAaAa" : [ "some" ],
+          "AaBBBBAaBB" : [ "some" ],
+          "AaBBBBBBAa" : [ "some" ],
+          "AaBBBBBBBB" : [ "some" ],
+          "BBAaAaAaAa" : [ "some" ],
+          "BBAaAaAaBB" : [ "some" ],
+          "BBAaAaBBAa" : [ "some" ],
+          "BBAaAaBBBB" : [ "some" ],
+          "BBAaBBAaAa" : [ "some" ],
+          "BBAaBBAaBB" : [ "some" ],
+          "BBAaBBBBAa" : [ "some" ],
+          "BBAaBBBBBB" : [ "some" ],
+          "BBBBAaAaAa" : [ "some" ],
+          "BBBBAaAaBB" : [ "some" ],
+          "BBBBAaBBAa" : [ "some" ],
+          "BBBBAaBBBB" : [ "some" ],
+          "BBBBBBAaAa" : [ "some" ],
+          "BBBBBBAaBB" : [ "some" ],
+          "BBBBBBBBAa" : [ "some" ],
+          "BBBBBBBBBB" : [ "some" ],
+          "false" : [ "_emailAddress" ],
+          "true" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : false,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "tree-outer/jackson/true",
+    "reader" : "jackson",
+    "dedup" : true,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"AaAaAaAaAa\":{\"some\":\"true\"},\"AaAaAaAaBB\":{\"some\":\"true\"},\"AaAaAaBBAa\":{\"some\":\"true\"},\"AaAaAaBBBB\":{\"some\":\"true\"},\"AaAaBBAaAa\":{\"some\":\"true\"},\"AaAaBBAaBB\":{\"some\":\"true\"},\"AaAaBBBBAa\":{\"some\":\"true\"},\"AaAaBBBBBB\":{\"some\":\"true\"},\"AaBBAaAaAa\":{\"some\":\"true\"},\"AaBBAaAaBB\":{\"some\":\"true\"},\"AaBBAaBBAa\":{\"some\":\"true\"},\"AaBBAaBBBB\":{\"some\":\"true\"},\"AaBBBBAaAa\":{\"some\":\"true\"},\"AaBBBBAaBB\":{\"some\":\"true\"},\"AaBBBBBBAa\":{\"some\":\"true\"},\"AaBBBBBBBB\":{\"some\":\"true\"},\"BBAaAaAaAa\":{\"some\":\"true\"},\"BBAaAaAaBB\":{\"some\":\"true\"},\"BBAaAaBBAa\":{\"some\":\"true\"},\"BBAaAaBBBB\":{\"some\":\"true\"},\"BBAaBBAaAa\":{\"some\":\"true\"},\"BBAaBBAaBB\":{\"some\":\"true\"},\"BBAaBBBBAa\":{\"some\":\"true\"},\"BBAaBBBBBB\":{\"some\":\"true\"},\"BBBBAaAaAa\":{\"some\":\"true\"},\"BBBBAaAaBB\":{\"some\":\"true\"},\"BBBBAaBBAa\":{\"some\":\"true\"},\"BBBBAaBBBB\":{\"some\":\"true\"},\"BBBBBBAaAa\":{\"some\":\"true\"},\"BBBBBBAaBB\":{\"some\":\"true\"},\"BBBBBBBBAa\":{\"some\":\"true\"},\"BBBBBBBBBB\":{\"some\":\"true\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "AaAaBBBBBB", "AaAaAaBBBB", "AaAaAaAaAa", "AaAaAaAaBB", "AaAaAaBBAa", "AaAaBBAaAa", "AaAaBBAaBB", "AaAaBBBBAa", "AaBBAaAaAa", "AaBBAaAaBB", "AaBBAaBBAa", "AaBBAaBBBB", "AaBBBBAaAa", "AaBBBBAaBB", "AaBBBBBBAa", "AaBBBBBBBB", "BBAaAaAaAa", "BBAaAaAaBB", "BBAaAaBBAa", "BBAaAaBBBB", "BBAaBBAaAa", "BBAaBBAaBB", "BBAaBBBBAa", "BBAaBBBBBB", "BBBBAaAaAa", "BBBBAaAaBB", "BBBBAaBBAa", "BBBBAaBBBB", "BBBBBBAaAa", "BBBBBBAaBB", "BBBBBBBBAa", "BBBBBBBBBB", "false", "true" ],
+      "attributes" : {
+        "AaAaBBBBBB" : [ "some" ],
+        "AaAaAaBBBB" : [ "some" ],
+        "AaAaAaAaAa" : [ "some" ],
+        "AaAaAaAaBB" : [ "some" ],
+        "AaAaAaBBAa" : [ "some" ],
+        "AaAaBBAaAa" : [ "some" ],
+        "AaAaBBAaBB" : [ "some" ],
+        "AaAaBBBBAa" : [ "some" ],
+        "AaBBAaAaAa" : [ "some" ],
+        "AaBBAaAaBB" : [ "some" ],
+        "AaBBAaBBAa" : [ "some" ],
+        "AaBBAaBBBB" : [ "some" ],
+        "AaBBBBAaAa" : [ "some" ],
+        "AaBBBBAaBB" : [ "some" ],
+        "AaBBBBBBAa" : [ "some" ],
+        "AaBBBBBBBB" : [ "some" ],
+        "BBAaAaAaAa" : [ "some" ],
+        "BBAaAaAaBB" : [ "some" ],
+        "BBAaAaBBAa" : [ "some" ],
+        "BBAaAaBBBB" : [ "some" ],
+        "BBAaBBAaAa" : [ "some" ],
+        "BBAaBBAaBB" : [ "some" ],
+        "BBAaBBBBAa" : [ "some" ],
+        "BBAaBBBBBB" : [ "some" ],
+        "BBBBAaAaAa" : [ "some" ],
+        "BBBBAaAaBB" : [ "some" ],
+        "BBBBAaBBAa" : [ "some" ],
+        "BBBBAaBBBB" : [ "some" ],
+        "BBBBBBAaAa" : [ "some" ],
+        "BBBBBBAaBB" : [ "some" ],
+        "BBBBBBBBAa" : [ "some" ],
+        "BBBBBBBBBB" : [ "some" ],
+        "false" : [ "_emailAddress" ],
+        "true" : [ "_emailAddress" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : false,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : true
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"AaAaBBBBBB\":{\"some\":\"true\"},\"AaAaAaBBBB\":{\"some\":\"true\"},\"AaAaAaAaAa\":{\"some\":\"true\"},\"AaAaAaAaBB\":{\"some\":\"true\"},\"AaAaAaBBAa\":{\"some\":\"true\"},\"AaAaBBAaAa\":{\"some\":\"true\"},\"AaAaBBAaBB\":{\"some\":\"true\"},\"AaAaBBBBAa\":{\"some\":\"true\"},\"AaBBAaAaAa\":{\"some\":\"true\"},\"AaBBAaAaBB\":{\"some\":\"true\"},\"AaBBAaBBAa\":{\"some\":\"true\"},\"AaBBAaBBBB\":{\"some\":\"true\"},\"AaBBBBAaAa\":{\"some\":\"true\"},\"AaBBBBAaBB\":{\"some\":\"true\"},\"AaBBBBBBAa\":{\"some\":\"true\"},\"AaBBBBBBBB\":{\"some\":\"true\"},\"BBAaAaAaAa\":{\"some\":\"true\"},\"BBAaAaAaBB\":{\"some\":\"true\"},\"BBAaAaBBAa\":{\"some\":\"true\"},\"BBAaAaBBBB\":{\"some\":\"true\"},\"BBAaBBAaAa\":{\"some\":\"true\"},\"BBAaBBAaBB\":{\"some\":\"true\"},\"BBAaBBBBAa\":{\"some\":\"true\"},\"BBAaBBBBBB\":{\"some\":\"true\"},\"BBBBAaAaAa\":{\"some\":\"true\"},\"BBBBAaAaBB\":{\"some\":\"true\"},\"BBBBAaBBAa\":{\"some\":\"true\"},\"BBBBAaBBBB\":{\"some\":\"true\"},\"BBBBBBAaAa\":{\"some\":\"true\"},\"BBBBBBAaBB\":{\"some\":\"true\"},\"BBBBBBBBAa\":{\"some\":\"true\"},\"BBBBBBBBBB\":{\"some\":\"true\"},\"false\":{\"_emailAddress\":\"false@example.test\"},\"true\":{\"_emailAddress\":\"alias@example.test\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "AaAaBBBBBB", "AaAaAaBBBB", "AaAaAaAaAa", "AaAaAaAaBB", "AaAaAaBBAa", "AaAaBBAaAa", "AaAaBBAaBB", "AaAaBBBBAa", "AaBBAaAaAa", "AaBBAaAaBB", "AaBBAaBBAa", "AaBBAaBBBB", "AaBBBBAaAa", "AaBBBBAaBB", "AaBBBBBBAa", "AaBBBBBBBB", "BBAaAaAaAa", "BBAaAaAaBB", "BBAaAaBBAa", "BBAaAaBBBB", "BBAaBBAaAa", "BBAaBBAaBB", "BBAaBBBBAa", "BBAaBBBBBB", "BBBBAaAaAa", "BBBBAaAaBB", "BBBBAaBBAa", "BBBBAaBBBB", "BBBBBBAaAa", "BBBBBBAaBB", "BBBBBBBBAa", "BBBBBBBBBB", "false", "true" ],
+        "attributes" : {
+          "AaAaBBBBBB" : [ "some" ],
+          "AaAaAaBBBB" : [ "some" ],
+          "AaAaAaAaAa" : [ "some" ],
+          "AaAaAaAaBB" : [ "some" ],
+          "AaAaAaBBAa" : [ "some" ],
+          "AaAaBBAaAa" : [ "some" ],
+          "AaAaBBAaBB" : [ "some" ],
+          "AaAaBBBBAa" : [ "some" ],
+          "AaBBAaAaAa" : [ "some" ],
+          "AaBBAaAaBB" : [ "some" ],
+          "AaBBAaBBAa" : [ "some" ],
+          "AaBBAaBBBB" : [ "some" ],
+          "AaBBBBAaAa" : [ "some" ],
+          "AaBBBBAaBB" : [ "some" ],
+          "AaBBBBBBAa" : [ "some" ],
+          "AaBBBBBBBB" : [ "some" ],
+          "BBAaAaAaAa" : [ "some" ],
+          "BBAaAaAaBB" : [ "some" ],
+          "BBAaAaBBAa" : [ "some" ],
+          "BBAaAaBBBB" : [ "some" ],
+          "BBAaBBAaAa" : [ "some" ],
+          "BBAaBBAaBB" : [ "some" ],
+          "BBAaBBBBAa" : [ "some" ],
+          "BBAaBBBBBB" : [ "some" ],
+          "BBBBAaAaAa" : [ "some" ],
+          "BBBBAaAaBB" : [ "some" ],
+          "BBBBAaBBAa" : [ "some" ],
+          "BBBBAaBBBB" : [ "some" ],
+          "BBBBBBAaAa" : [ "some" ],
+          "BBBBBBAaBB" : [ "some" ],
+          "BBBBBBBBAa" : [ "some" ],
+          "BBBBBBBBBB" : [ "some" ],
+          "false" : [ "_emailAddress" ],
+          "true" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "AaBBAaAaBB", "AaAaBBAaBB", "AaAaAaBBBB", "AaAaBBBBBB", "AaAaAaAaAa", "AaAaAaAaBB", "AaAaAaBBAa", "AaAaBBAaAa", "AaAaBBBBAa", "AaBBAaAaAa", "AaBBAaBBAa", "AaBBAaBBBB", "AaBBBBAaAa", "AaBBBBAaBB", "AaBBBBBBAa", "AaBBBBBBBB", "BBAaAaAaAa", "BBAaAaAaBB", "BBAaAaBBAa", "BBAaAaBBBB", "BBAaBBAaAa", "BBAaBBAaBB", "BBAaBBBBAa", "BBAaBBBBBB", "BBBBAaAaAa", "BBBBAaAaBB", "BBBBAaBBAa", "BBBBAaBBBB", "BBBBBBAaAa", "BBBBBBAaBB", "BBBBBBBBAa", "BBBBBBBBBB", "false", "true" ],
+        "attributes" : {
+          "AaBBAaAaBB" : [ "some" ],
+          "AaAaBBAaBB" : [ "some" ],
+          "AaAaAaBBBB" : [ "some" ],
+          "AaAaBBBBBB" : [ "some" ],
+          "AaAaAaAaAa" : [ "some" ],
+          "AaAaAaAaBB" : [ "some" ],
+          "AaAaAaBBAa" : [ "some" ],
+          "AaAaBBAaAa" : [ "some" ],
+          "AaAaBBBBAa" : [ "some" ],
+          "AaBBAaAaAa" : [ "some" ],
+          "AaBBAaBBAa" : [ "some" ],
+          "AaBBAaBBBB" : [ "some" ],
+          "AaBBBBAaAa" : [ "some" ],
+          "AaBBBBAaBB" : [ "some" ],
+          "AaBBBBBBAa" : [ "some" ],
+          "AaBBBBBBBB" : [ "some" ],
+          "BBAaAaAaAa" : [ "some" ],
+          "BBAaAaAaBB" : [ "some" ],
+          "BBAaAaBBAa" : [ "some" ],
+          "BBAaAaBBBB" : [ "some" ],
+          "BBAaBBAaAa" : [ "some" ],
+          "BBAaBBAaBB" : [ "some" ],
+          "BBAaBBBBAa" : [ "some" ],
+          "BBAaBBBBBB" : [ "some" ],
+          "BBBBAaAaAa" : [ "some" ],
+          "BBBBAaAaBB" : [ "some" ],
+          "BBBBAaBBAa" : [ "some" ],
+          "BBBBAaBBBB" : [ "some" ],
+          "BBBBBBAaAa" : [ "some" ],
+          "BBBBBBAaBB" : [ "some" ],
+          "BBBBBBBBAa" : [ "some" ],
+          "BBBBBBBBBB" : [ "some" ],
+          "false" : [ "_emailAddress" ],
+          "true" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : false,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "tree-inner/gson/false",
+    "reader" : "gson",
+    "dedup" : false,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"AaAaAaAaAa\":\"true\",\"AaAaAaAaBB\":\"true\",\"AaAaAaBBAa\":\"true\",\"AaAaAaBBBB\":\"true\",\"AaAaBBAaAa\":\"true\",\"AaAaBBAaBB\":\"true\",\"AaAaBBBBAa\":\"true\",\"AaAaBBBBBB\":\"true\",\"AaBBAaAaAa\":\"true\",\"AaBBAaAaBB\":\"true\",\"AaBBAaBBAa\":\"true\",\"AaBBAaBBBB\":\"true\",\"AaBBBBAaAa\":\"true\",\"AaBBBBAaBB\":\"true\",\"AaBBBBBBAa\":\"true\",\"AaBBBBBBBB\":\"true\",\"BBAaAaAaAa\":\"true\",\"BBAaAaAaBB\":\"true\",\"BBAaAaBBAa\":\"true\",\"BBAaAaBBBB\":\"true\",\"BBAaBBAaAa\":\"true\",\"BBAaBBAaBB\":\"true\",\"BBAaBBBBAa\":\"true\",\"BBAaBBBBBB\":\"true\",\"BBBBAaAaAa\":\"true\",\"BBBBAaAaBB\":\"true\",\"BBBBAaBBAa\":\"true\",\"BBBBAaBBBB\":\"true\",\"BBBBBBAaAa\":\"true\",\"BBBBBBAaBB\":\"true\",\"BBBBBBBBAa\":\"true\",\"BBBBBBBBBB\":\"true\",\"true\":\"other\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "prefix", "true", "false" ],
+      "attributes" : {
+        "prefix" : [ "AaAaAaAaAa", "AaAaAaAaBB", "AaAaAaBBAa", "AaAaAaBBBB", "AaAaBBAaAa", "AaAaBBAaBB", "AaAaBBBBAa", "AaAaBBBBBB", "AaBBAaAaAa", "AaBBAaAaBB", "AaBBAaBBAa", "AaBBAaBBBB", "AaBBBBAaAa", "AaBBBBAaBB", "AaBBBBBBAa", "AaBBBBBBBB", "BBAaAaAaAa", "BBAaAaAaBB", "BBAaAaBBAa", "BBAaAaBBBB", "BBAaBBAaAa", "BBAaBBAaBB", "BBAaBBBBAa", "BBAaBBBBBB", "BBBBAaAaAa", "BBBBAaAaBB", "BBBBAaBBAa", "BBBBAaBBBB", "BBBBBBAaAa", "BBBBBBAaBB", "BBBBBBBBAa", "BBBBBBBBBB", "true" ],
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : false,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : false
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"AaAaAaAaAa\":\"true\",\"AaAaAaAaBB\":\"true\",\"AaAaAaBBAa\":\"true\",\"AaAaAaBBBB\":\"true\",\"AaAaBBAaAa\":\"true\",\"AaAaBBAaBB\":\"true\",\"AaAaBBBBAa\":\"true\",\"AaAaBBBBBB\":\"true\",\"AaBBAaAaAa\":\"true\",\"AaBBAaAaBB\":\"true\",\"AaBBAaBBAa\":\"true\",\"AaBBAaBBBB\":\"true\",\"AaBBBBAaAa\":\"true\",\"AaBBBBAaBB\":\"true\",\"AaBBBBBBAa\":\"true\",\"AaBBBBBBBB\":\"true\",\"BBAaAaAaAa\":\"true\",\"BBAaAaAaBB\":\"true\",\"BBAaAaBBAa\":\"true\",\"BBAaAaBBBB\":\"true\",\"BBAaBBAaAa\":\"true\",\"BBAaBBAaBB\":\"true\",\"BBAaBBBBAa\":\"true\",\"BBAaBBBBBB\":\"true\",\"BBBBAaAaAa\":\"true\",\"BBBBAaAaBB\":\"true\",\"BBBBAaBBAa\":\"true\",\"BBBBAaBBBB\":\"true\",\"BBBBBBAaAa\":\"true\",\"BBBBBBAaBB\":\"true\",\"BBBBBBBBAa\":\"true\",\"BBBBBBBBBB\":\"true\",\"true\":\"other\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "prefix", "true", "false" ],
+        "attributes" : {
+          "prefix" : [ "AaAaAaAaAa", "AaAaAaAaBB", "AaAaAaBBAa", "AaAaAaBBBB", "AaAaBBAaAa", "AaAaBBAaBB", "AaAaBBBBAa", "AaAaBBBBBB", "AaBBAaAaAa", "AaBBAaAaBB", "AaBBAaBBAa", "AaBBAaBBBB", "AaBBBBAaAa", "AaBBBBAaBB", "AaBBBBBBAa", "AaBBBBBBBB", "BBAaAaAaAa", "BBAaAaAaBB", "BBAaAaBBAa", "BBAaAaBBBB", "BBAaBBAaAa", "BBAaBBAaBB", "BBAaBBBBAa", "BBAaBBBBBB", "BBBBAaAaAa", "BBBBAaAaBB", "BBBBAaBBAa", "BBBBAaBBBB", "BBBBBBAaAa", "BBBBBBAaBB", "BBBBBBBBAa", "BBBBBBBBBB", "true" ],
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "AaAaBBBBBB", "AaAaAaBBBB", "AaAaAaAaAa", "AaAaAaAaBB", "AaAaAaBBAa", "AaAaBBAaAa", "AaAaBBAaBB", "AaAaBBBBAa", "AaBBAaAaAa", "AaBBAaAaBB", "AaBBAaBBAa", "AaBBAaBBBB", "AaBBBBAaAa", "AaBBBBAaBB", "AaBBBBBBAa", "AaBBBBBBBB", "BBAaAaAaAa", "BBAaAaAaBB", "BBAaAaBBAa", "BBAaAaBBBB", "BBAaBBAaAa", "BBAaBBAaBB", "BBAaBBBBAa", "BBAaBBBBBB", "BBBBAaAaAa", "BBBBAaAaBB", "BBBBAaBBAa", "BBBBAaBBBB", "BBBBBBAaAa", "BBBBBBAaBB", "BBBBBBBBAa", "BBBBBBBBBB", "true" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : false,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "tree-inner/gson/true",
+    "reader" : "gson",
+    "dedup" : true,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"AaAaAaAaAa\":\"true\",\"AaAaAaAaBB\":\"true\",\"AaAaAaBBAa\":\"true\",\"AaAaAaBBBB\":\"true\",\"AaAaBBAaAa\":\"true\",\"AaAaBBAaBB\":\"true\",\"AaAaBBBBAa\":\"true\",\"AaAaBBBBBB\":\"true\",\"AaBBAaAaAa\":\"true\",\"AaBBAaAaBB\":\"true\",\"AaBBAaBBAa\":\"true\",\"AaBBAaBBBB\":\"true\",\"AaBBBBAaAa\":\"true\",\"AaBBBBAaBB\":\"true\",\"AaBBBBBBAa\":\"true\",\"AaBBBBBBBB\":\"true\",\"BBAaAaAaAa\":\"true\",\"BBAaAaAaBB\":\"true\",\"BBAaAaBBAa\":\"true\",\"BBAaAaBBBB\":\"true\",\"BBAaBBAaAa\":\"true\",\"BBAaBBAaBB\":\"true\",\"BBAaBBBBAa\":\"true\",\"BBAaBBBBBB\":\"true\",\"BBBBAaAaAa\":\"true\",\"BBBBAaAaBB\":\"true\",\"BBBBAaBBAa\":\"true\",\"BBBBAaBBBB\":\"true\",\"BBBBBBAaAa\":\"true\",\"BBBBBBAaBB\":\"true\",\"BBBBBBBBAa\":\"true\",\"BBBBBBBBBB\":\"true\",\"true\":\"other\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "true", "false", "prefix" ],
+      "attributes" : {
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ],
+        "prefix" : [ "AaAaBBBBBB", "AaAaAaBBBB", "AaAaAaAaAa", "AaAaAaAaBB", "AaAaAaBBAa", "AaAaBBAaAa", "AaAaBBAaBB", "AaAaBBBBAa", "AaBBAaAaAa", "AaBBAaAaBB", "AaBBAaBBAa", "AaBBAaBBBB", "AaBBBBAaAa", "AaBBBBAaBB", "AaBBBBBBAa", "AaBBBBBBBB", "BBAaAaAaAa", "BBAaAaAaBB", "BBAaAaBBAa", "BBAaAaBBBB", "BBAaBBAaAa", "BBAaBBAaBB", "BBAaBBBBAa", "BBAaBBBBBB", "BBBBAaAaAa", "BBBBAaAaBB", "BBBBAaBBAa", "BBBBAaBBBB", "BBBBBBAaAa", "BBBBBBAaBB", "BBBBBBBBAa", "BBBBBBBBBB", "true" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : false,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : false
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"},\"prefix\":{\"AaAaBBBBBB\":\"true\",\"AaAaAaBBBB\":\"true\",\"AaAaAaAaAa\":\"true\",\"AaAaAaAaBB\":\"true\",\"AaAaAaBBAa\":\"true\",\"AaAaBBAaAa\":\"true\",\"AaAaBBAaBB\":\"true\",\"AaAaBBBBAa\":\"true\",\"AaBBAaAaAa\":\"true\",\"AaBBAaAaBB\":\"true\",\"AaBBAaBBAa\":\"true\",\"AaBBAaBBBB\":\"true\",\"AaBBBBAaAa\":\"true\",\"AaBBBBAaBB\":\"true\",\"AaBBBBBBAa\":\"true\",\"AaBBBBBBBB\":\"true\",\"BBAaAaAaAa\":\"true\",\"BBAaAaAaBB\":\"true\",\"BBAaAaBBAa\":\"true\",\"BBAaAaBBBB\":\"true\",\"BBAaBBAaAa\":\"true\",\"BBAaBBAaBB\":\"true\",\"BBAaBBBBAa\":\"true\",\"BBAaBBBBBB\":\"true\",\"BBBBAaAaAa\":\"true\",\"BBBBAaAaBB\":\"true\",\"BBBBAaBBAa\":\"true\",\"BBBBAaBBBB\":\"true\",\"BBBBBBAaAa\":\"true\",\"BBBBBBAaBB\":\"true\",\"BBBBBBBBAa\":\"true\",\"BBBBBBBBBB\":\"true\",\"true\":\"other\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "AaAaBBBBBB", "AaAaAaBBBB", "AaAaAaAaAa", "AaAaAaAaBB", "AaAaAaBBAa", "AaAaBBAaAa", "AaAaBBAaBB", "AaAaBBBBAa", "AaBBAaAaAa", "AaBBAaAaBB", "AaBBAaBBAa", "AaBBAaBBBB", "AaBBBBAaAa", "AaBBBBAaBB", "AaBBBBBBAa", "AaBBBBBBBB", "BBAaAaAaAa", "BBAaAaAaBB", "BBAaAaBBAa", "BBAaAaBBBB", "BBAaBBAaAa", "BBAaBBAaBB", "BBAaBBBBAa", "BBAaBBBBBB", "BBBBAaAaAa", "BBBBAaAaBB", "BBBBAaBBAa", "BBBBAaBBBB", "BBBBBBAaAa", "BBBBBBAaBB", "BBBBBBBBAa", "BBBBBBBBBB", "true" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "AaBBAaAaBB", "AaAaBBAaBB", "AaAaAaBBBB", "AaAaBBBBBB", "AaAaAaAaAa", "AaAaAaAaBB", "AaAaAaBBAa", "AaAaBBAaAa", "AaAaBBBBAa", "AaBBAaAaAa", "AaBBAaBBAa", "AaBBAaBBBB", "AaBBBBAaAa", "AaBBBBAaBB", "AaBBBBBBAa", "AaBBBBBBBB", "BBAaAaAaAa", "BBAaAaAaBB", "BBAaAaBBAa", "BBAaAaBBBB", "BBAaBBAaAa", "BBAaBBAaBB", "BBAaBBBBAa", "BBAaBBBBBB", "BBBBAaAaAa", "BBBBAaAaBB", "BBBBAaBBAa", "BBBBAaBBBB", "BBBBBBAaAa", "BBBBBBAaBB", "BBBBBBBBAa", "BBBBBBBBBB", "true" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "tree-inner/jackson/false",
+    "reader" : "jackson",
+    "dedup" : false,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"AaAaAaAaAa\":\"true\",\"AaAaAaAaBB\":\"true\",\"AaAaAaBBAa\":\"true\",\"AaAaAaBBBB\":\"true\",\"AaAaBBAaAa\":\"true\",\"AaAaBBAaBB\":\"true\",\"AaAaBBBBAa\":\"true\",\"AaAaBBBBBB\":\"true\",\"AaBBAaAaAa\":\"true\",\"AaBBAaAaBB\":\"true\",\"AaBBAaBBAa\":\"true\",\"AaBBAaBBBB\":\"true\",\"AaBBBBAaAa\":\"true\",\"AaBBBBAaBB\":\"true\",\"AaBBBBBBAa\":\"true\",\"AaBBBBBBBB\":\"true\",\"BBAaAaAaAa\":\"true\",\"BBAaAaAaBB\":\"true\",\"BBAaAaBBAa\":\"true\",\"BBAaAaBBBB\":\"true\",\"BBAaBBAaAa\":\"true\",\"BBAaBBAaBB\":\"true\",\"BBAaBBBBAa\":\"true\",\"BBAaBBBBBB\":\"true\",\"BBBBAaAaAa\":\"true\",\"BBBBAaAaBB\":\"true\",\"BBBBAaBBAa\":\"true\",\"BBBBAaBBBB\":\"true\",\"BBBBBBAaAa\":\"true\",\"BBBBBBAaBB\":\"true\",\"BBBBBBBBAa\":\"true\",\"BBBBBBBBBB\":\"true\",\"true\":\"other\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "prefix", "true", "false" ],
+      "attributes" : {
+        "prefix" : [ "AaAaAaAaAa", "AaAaAaAaBB", "AaAaAaBBAa", "AaAaAaBBBB", "AaAaBBAaAa", "AaAaBBAaBB", "AaAaBBBBAa", "AaAaBBBBBB", "AaBBAaAaAa", "AaBBAaAaBB", "AaBBAaBBAa", "AaBBAaBBBB", "AaBBBBAaAa", "AaBBBBAaBB", "AaBBBBBBAa", "AaBBBBBBBB", "BBAaAaAaAa", "BBAaAaAaBB", "BBAaAaBBAa", "BBAaAaBBBB", "BBAaBBAaAa", "BBAaBBAaBB", "BBAaBBBBAa", "BBAaBBBBBB", "BBBBAaAaAa", "BBBBAaAaBB", "BBBBAaBBAa", "BBBBAaBBBB", "BBBBBBAaAa", "BBBBBBAaBB", "BBBBBBBBAa", "BBBBBBBBBB", "true" ],
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : true,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : true
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"AaAaAaAaAa\":\"true\",\"AaAaAaAaBB\":\"true\",\"AaAaAaBBAa\":\"true\",\"AaAaAaBBBB\":\"true\",\"AaAaBBAaAa\":\"true\",\"AaAaBBAaBB\":\"true\",\"AaAaBBBBAa\":\"true\",\"AaAaBBBBBB\":\"true\",\"AaBBAaAaAa\":\"true\",\"AaBBAaAaBB\":\"true\",\"AaBBAaBBAa\":\"true\",\"AaBBAaBBBB\":\"true\",\"AaBBBBAaAa\":\"true\",\"AaBBBBAaBB\":\"true\",\"AaBBBBBBAa\":\"true\",\"AaBBBBBBBB\":\"true\",\"BBAaAaAaAa\":\"true\",\"BBAaAaAaBB\":\"true\",\"BBAaAaBBAa\":\"true\",\"BBAaAaBBBB\":\"true\",\"BBAaBBAaAa\":\"true\",\"BBAaBBAaBB\":\"true\",\"BBAaBBBBAa\":\"true\",\"BBAaBBBBBB\":\"true\",\"BBBBAaAaAa\":\"true\",\"BBBBAaAaBB\":\"true\",\"BBBBAaBBAa\":\"true\",\"BBBBAaBBBB\":\"true\",\"BBBBBBAaAa\":\"true\",\"BBBBBBAaBB\":\"true\",\"BBBBBBBBAa\":\"true\",\"BBBBBBBBBB\":\"true\",\"true\":\"other\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "prefix", "true", "false" ],
+        "attributes" : {
+          "prefix" : [ "AaAaAaAaAa", "AaAaAaAaBB", "AaAaAaBBAa", "AaAaAaBBBB", "AaAaBBAaAa", "AaAaBBAaBB", "AaAaBBBBAa", "AaAaBBBBBB", "AaBBAaAaAa", "AaBBAaAaBB", "AaBBAaBBAa", "AaBBAaBBBB", "AaBBBBAaAa", "AaBBBBAaBB", "AaBBBBBBAa", "AaBBBBBBBB", "BBAaAaAaAa", "BBAaAaAaBB", "BBAaAaBBAa", "BBAaAaBBBB", "BBAaBBAaAa", "BBAaBBAaBB", "BBAaBBBBAa", "BBAaBBBBBB", "BBBBAaAaAa", "BBBBAaAaBB", "BBBBAaBBAa", "BBBBAaBBBB", "BBBBBBAaAa", "BBBBBBAaBB", "BBBBBBBBAa", "BBBBBBBBBB", "true" ],
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "AaAaBBBBBB", "AaAaAaBBBB", "AaAaAaAaAa", "AaAaAaAaBB", "AaAaAaBBAa", "AaAaBBAaAa", "AaAaBBAaBB", "AaAaBBBBAa", "AaBBAaAaAa", "AaBBAaAaBB", "AaBBAaBBAa", "AaBBAaBBBB", "AaBBBBAaAa", "AaBBBBAaBB", "AaBBBBBBAa", "AaBBBBBBBB", "BBAaAaAaAa", "BBAaAaAaBB", "BBAaAaBBAa", "BBAaAaBBBB", "BBAaBBAaAa", "BBAaBBAaBB", "BBAaBBBBAa", "BBAaBBBBBB", "BBBBAaAaAa", "BBBBAaAaBB", "BBBBAaBBAa", "BBBBAaBBBB", "BBBBBBAaAa", "BBBBBBAaBB", "BBBBBBBBAa", "BBBBBBBBBB", "true" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : false,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  }, {
+    "name" : "tree-inner/jackson/true",
+    "reader" : "jackson",
+    "dedup" : true,
+    "document" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"prefix\":{\"AaAaAaAaAa\":\"true\",\"AaAaAaAaBB\":\"true\",\"AaAaAaBBAa\":\"true\",\"AaAaAaBBBB\":\"true\",\"AaAaBBAaAa\":\"true\",\"AaAaBBAaBB\":\"true\",\"AaAaBBBBAa\":\"true\",\"AaAaBBBBBB\":\"true\",\"AaBBAaAaAa\":\"true\",\"AaBBAaAaBB\":\"true\",\"AaBBAaBBAa\":\"true\",\"AaBBAaBBBB\":\"true\",\"AaBBBBAaAa\":\"true\",\"AaBBBBAaBB\":\"true\",\"AaBBBBBBAa\":\"true\",\"AaBBBBBBBB\":\"true\",\"BBAaAaAaAa\":\"true\",\"BBAaAaAaBB\":\"true\",\"BBAaAaBBAa\":\"true\",\"BBAaAaBBBB\":\"true\",\"BBAaBBAaAa\":\"true\",\"BBAaBBAaBB\":\"true\",\"BBAaBBBBAa\":\"true\",\"BBAaBBBBBB\":\"true\",\"BBBBAaAaAa\":\"true\",\"BBBBAaAaBB\":\"true\",\"BBBBAaBBAa\":\"true\",\"BBBBAaBBBB\":\"true\",\"BBBBBBAaAa\":\"true\",\"BBBBBBAaBB\":\"true\",\"BBBBBBBBAa\":\"true\",\"BBBBBBBBBB\":\"true\",\"true\":\"other\"},\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"}}}",
+    "expected" : {
+      "users" : [ "true", "false", "prefix" ],
+      "attributes" : {
+        "true" : [ "_emailAddress" ],
+        "false" : [ "_emailAddress" ],
+        "prefix" : [ "AaAaBBBBBB", "AaAaAaBBBB", "AaAaAaAaAa", "AaAaAaAaBB", "AaAaAaBBAa", "AaAaBBAaAa", "AaAaBBAaBB", "AaAaBBBBAa", "AaBBAaAaAa", "AaBBAaAaBB", "AaBBAaBBAa", "AaBBAaBBBB", "AaBBBBAaAa", "AaBBBBAaBB", "AaBBBBBBAa", "AaBBBBBBBB", "BBAaAaAaAa", "BBAaAaAaBB", "BBAaAaBBAa", "BBAaAaBBBB", "BBAaBBAaAa", "BBAaBBAaBB", "BBAaBBBBAa", "BBAaBBBBBB", "BBBBAaAaAa", "BBBBAaAaBB", "BBBBAaBBAa", "BBBBAaBBBB", "BBBBBBAaAa", "BBBBBBAaBB", "BBBBBBBBAa", "BBBBBBBBBB", "true" ]
+      },
+      "lookups" : {
+        "alias@example.test" : {
+          "name" : "true",
+          "sameTrue" : false,
+          "sameFalse" : false
+        },
+        "false@example.test" : {
+          "name" : "false",
+          "sameTrue" : false,
+          "sameFalse" : true
+        }
+      }
+    },
+    "cacheDocument" : "{\"userStoreVersion\":7,\"userAttrMapping\":{\"true\":{\"_emailAddress\":\"alias@example.test\"},\"false\":{\"_emailAddress\":\"false@example.test\"},\"prefix\":{\"AaAaBBBBBB\":\"true\",\"AaAaAaBBBB\":\"true\",\"AaAaAaAaAa\":\"true\",\"AaAaAaAaBB\":\"true\",\"AaAaAaBBAa\":\"true\",\"AaAaBBAaAa\":\"true\",\"AaAaBBAaBB\":\"true\",\"AaAaBBBBAa\":\"true\",\"AaBBAaAaAa\":\"true\",\"AaBBAaAaBB\":\"true\",\"AaBBAaBBAa\":\"true\",\"AaBBAaBBBB\":\"true\",\"AaBBBBAaAa\":\"true\",\"AaBBBBAaBB\":\"true\",\"AaBBBBBBAa\":\"true\",\"AaBBBBBBBB\":\"true\",\"BBAaAaAaAa\":\"true\",\"BBAaAaAaBB\":\"true\",\"BBAaAaBBAa\":\"true\",\"BBAaAaBBBB\":\"true\",\"BBAaBBAaAa\":\"true\",\"BBAaBBAaBB\":\"true\",\"BBAaBBBBAa\":\"true\",\"BBAaBBBBBB\":\"true\",\"BBBBAaAaAa\":\"true\",\"BBBBAaAaBB\":\"true\",\"BBBBAaBBAa\":\"true\",\"BBBBAaBBBB\":\"true\",\"BBBBBBAaAa\":\"true\",\"BBBBBBAaBB\":\"true\",\"BBBBBBBBAa\":\"true\",\"BBBBBBBBBB\":\"true\",\"true\":\"other\"}}}",
+    "restores" : [ {
+      "dedup" : false,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "AaAaBBBBBB", "AaAaAaBBBB", "AaAaAaAaAa", "AaAaAaAaBB", "AaAaAaBBAa", "AaAaBBAaAa", "AaAaBBAaBB", "AaAaBBBBAa", "AaBBAaAaAa", "AaBBAaAaBB", "AaBBAaBBAa", "AaBBAaBBBB", "AaBBBBAaAa", "AaBBBBAaBB", "AaBBBBBBAa", "AaBBBBBBBB", "BBAaAaAaAa", "BBAaAaAaBB", "BBAaAaBBAa", "BBAaAaBBBB", "BBAaBBAaAa", "BBAaBBAaBB", "BBAaBBBBAa", "BBAaBBBBBB", "BBBBAaAaAa", "BBBBAaAaBB", "BBBBAaBBAa", "BBBBAaBBBB", "BBBBBBAaAa", "BBBBBBAaBB", "BBBBBBBBAa", "BBBBBBBBBB", "true" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    }, {
+      "dedup" : true,
+      "expected" : {
+        "users" : [ "true", "false", "prefix" ],
+        "attributes" : {
+          "true" : [ "_emailAddress" ],
+          "false" : [ "_emailAddress" ],
+          "prefix" : [ "AaBBAaAaBB", "AaAaBBAaBB", "AaAaAaBBBB", "AaAaBBBBBB", "AaAaAaAaAa", "AaAaAaAaBB", "AaAaAaBBAa", "AaAaBBAaAa", "AaAaBBBBAa", "AaBBAaAaAa", "AaBBAaBBAa", "AaBBAaBBBB", "AaBBBBAaAa", "AaBBBBAaBB", "AaBBBBBBAa", "AaBBBBBBBB", "BBAaAaAaAa", "BBAaAaAaBB", "BBAaAaBBAa", "BBAaAaBBBB", "BBAaBBAaAa", "BBAaBBAaBB", "BBAaBBBBAa", "BBAaBBBBBB", "BBBBAaAaAa", "BBBBAaAaBB", "BBBBAaBBAa", "BBBBAaBBBB", "BBBBBBAaAa", "BBBBBBAaBB", "BBBBBBBBAa", "BBBBBBBBBB", "true" ]
+        },
+        "lookups" : {
+          "alias@example.test" : {
+            "name" : "true",
+            "sameTrue" : true,
+            "sameFalse" : false
+          },
+          "false@example.test" : {
+            "name" : "false",
+            "sameTrue" : false,
+            "sameFalse" : true
+          }
+        }
+      }
+    } ]
+  } ]
+}

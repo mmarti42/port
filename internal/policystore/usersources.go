@@ -238,7 +238,7 @@ func (g *generation) installUserStores(doc *snapshot.ServicePolicies, previous *
 				return err
 			}
 		}
-		g.adminUserSource, g.adminUserRaw = g.prepareUserStore(users, !fromAdmin, install), bytes.Clone(input.UserStore)
+		g.adminUserSource, g.adminUserRaw = g.prepareUserStore(users, userStoreJSONReader(!fromAdmin), install), bytes.Clone(input.UserStore)
 		g.userStoreFromAdmin, g.manualUserStore = fromAdmin, manual
 		g.userStoreDigest = sha256.Sum256(input.UserStore)
 		if len(install.savedUserStoreDigest) == sha256.Size {
@@ -269,7 +269,7 @@ func (g *generation) installUserStores(doc *snapshot.ServicePolicies, previous *
 				}
 			}
 		}
-		g.multiUserSources[key] = g.prepareUserStore(users, false, install)
+		g.multiUserSources[key] = g.prepareUserStore(users, model.UserStoreOpaque, install)
 	}
 	sources, err := g.userStoreSources(doc)
 	if err != nil {
@@ -287,7 +287,7 @@ func (g *generation) installUserStores(doc *snapshot.ServicePolicies, previous *
 		if err != nil {
 			return fmt.Errorf("normalization user store cache: %w", err)
 		}
-		g.userSource = g.prepareUserStore(users, install.savedNormalizationKey == "materialized", install)
+		g.userSource = g.prepareUserStore(users, normalizationUserStoreReader(install.savedNormalizationKey), install)
 		g.normalizationRaw, g.normalizationKey = bytes.Clone(install.savedNormalizationRaw), install.savedNormalizationKey
 		for _, source := range sources {
 			if _, _, err := g.userStoreForSource(source); err != nil {
@@ -338,18 +338,35 @@ func (g *generation) userStoreForSource(source UserStoreSource) (*model.RangerUs
 	return nil, nil, fmt.Errorf("multi-source user store %q requires its own materialized merged document or explicit null in MultiUserStores; ordinary Ranger Admin user store is not that source (offline fallback: -userstore, online: -userstore-source-file)", source.Key)
 }
 
-func (g *generation) prepareUserStore(users *model.RangerUserStore, embedded bool, install installation) *model.RangerUserStore {
-	reader := model.UserStoreJackson
+func userStoreJSONReader(embedded bool) model.UserStoreReader {
 	if embedded {
-		reader = model.UserStoreGson
+		return model.UserStoreGson
 	}
+	return model.UserStoreJackson
+}
+func normalizationUserStoreReader(key string) model.UserStoreReader {
+	switch key {
+	case "materialized":
+		return model.UserStoreGson
+	case "":
+		return model.UserStoreJackson
+	default:
+		return model.UserStoreOpaque
+	}
+}
+func (g *generation) prepareUserStore(users *model.RangerUserStore, reader model.UserStoreReader, install installation) *model.RangerUserStore {
 	if install.restoring {
 		if !install.publishedUserStores {
 			// Older native caches retained input documents; the only supported
 			// setting at that time was dedup.strings=true.
 			users = users.ForEnricher(reader, true)
+			// Their input-only format did not preserve the actual reader/ref
+			// history. Keep collection compatibility without claiming aliases.
+			reader = model.UserStoreOpaque
 		}
-		reader = model.UserStoreJackson
+		if reader != model.UserStoreOpaque {
+			reader = model.UserStoreJackson
+		}
 	}
 	return users.ForEnricher(reader, !g.options.DisableUserStoreStringDedup)
 }

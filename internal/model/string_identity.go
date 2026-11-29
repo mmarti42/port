@@ -4,17 +4,60 @@ package model
 // reference. Its zero value is unknown. It is never accepted from JSON.
 // Tokens have nonzero size so fresh objects cannot share a zero-size address.
 type JavaStringIdentity struct{ token *javaStringToken }
-type javaStringToken struct{ marker byte }
+type javaStringToken struct {
+	marker   byte
+	interned string
+}
 
 var (
-	javaEmptyString = JavaStringIdentity{&javaStringToken{1}}
-	javaTrueString  = JavaStringIdentity{&javaStringToken{2}}
-	javaFalseString = JavaStringIdentity{&javaStringToken{3}}
+	javaEmptyString = JavaStringIdentity{&javaStringToken{marker: 1}}
+	javaTrueString  = JavaStringIdentity{&javaStringToken{marker: 2}}
+	javaFalseString = JavaStringIdentity{&javaStringToken{marker: 3}}
 )
 
 func (id JavaStringIdentity) Known() bool { return id.token != nil }
 func (id JavaStringIdentity) Same(other JavaStringIdentity) (same, known bool) {
-	return id.token == other.token, id.Known() && other.Known()
+	known = id.Known() && other.Known()
+	if !known {
+		return false, false
+	}
+	if id.token == other.token {
+		return true, true
+	}
+	a, ak := id.internedValue()
+	b, bk := other.internedValue()
+	return ak && bk && a == b, true
+}
+
+// Compare text only after BOTH references were proved interned by their
+// decoder. This models String.intern without retaining an unbounded pool.
+func (id JavaStringIdentity) internedValue() (string, bool) {
+	if id.token == nil {
+		return "", false
+	}
+	switch id.token.marker {
+	case 1:
+		return "", true
+	case 2:
+		return "true", true
+	case 3:
+		return "false", true
+	case 5:
+		return id.token.interned, true
+	}
+	return "", false
+}
+
+func javaInternedString(value string) JavaStringIdentity {
+	switch value {
+	case "":
+		return javaEmptyString
+	case "true":
+		return javaTrueString
+	case "false":
+		return javaFalseString
+	}
+	return JavaStringIdentity{&javaStringToken{marker: 5, interned: value}}
 }
 
 // FreshJavaString records a proved new nonempty allocation, or JDK's canonical
@@ -23,7 +66,7 @@ func FreshJavaString(value string) JavaStringIdentity {
 	if value == "" {
 		return javaEmptyString
 	}
-	return JavaStringIdentity{&javaStringToken{4}}
+	return JavaStringIdentity{&javaStringToken{marker: 4}}
 }
 
 // JSONBooleanString records Jackson's JsonToken.VALUE_TRUE/FALSE text.

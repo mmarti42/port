@@ -267,7 +267,7 @@ docker compose --profile verification run --build --rm parity
 
 Происхождение фиксируется до normalizeWire и закрыто для JSON. При переносе нового декодера проверяйте String, Boolean, number, пустую строку, escape, null и отсутствие поля. Успешная RegEx-замена с прежним текстом создаёт новую Java-ссылку. Отсутствие совпадения сохраняет её. PreparedAccess.Next переносит effective user между permissions, новый access в authorizeMulti берёт исходный user. Игнорируемые access/accesses не участвуют в происхождении связанного DTO. При отсутствующем user HTTP principal не подставляется.
 
-Равный текст из общего native-входа, Admin/MultiSource email и восстановленного Jackson-кэша не доказывает ссылочную идентичность. Регрессии `TestStringOriginsCannotBeSuppliedByJSON`, `TestHTTPIdentityUsesBoundDTOOnly` и `TestEmailStringOriginFollowsAcceptedGeneration` защищают эти границы. JVM и новые возможности скрипта не добавляются.
+Равный текст из общего native-входа и материализованного MultiSource не доказывает ссылочную идентичность. Admin и JSON-кэш Admin/Embedded получают закрытые метаданные декодера, включая inner key order и выбор первой ссылки при dedup. Новый [полный verifier Admin/cache](../../oracle/experiments/http-string-identity/product-email/README.md) повторяет 621+8 исходных HTTP, 315 профилей источников, 112 lifecycle и 108 model/cache наблюдений. Регрессии `TestStringOriginsCannotBeSuppliedByJSON`, `TestHTTPIdentityUsesBoundDTOOnly` и `TestEmailStringOriginFollowsAcceptedGeneration` защищают эти границы. JVM и новые возможности скрипта не добавляются.
 
 ## Скрипты запроса и экземпляры тегов
 

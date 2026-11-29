@@ -75,6 +75,7 @@ func (s RangerUserStore) projectNames(name func(string) string) RangerUserStore 
 		d.users = nameList(d.users, name)
 		d.groups = nameList(d.groups, name)
 		d.memberships = nameList(d.memberships, name)
+		d.references = d.references.project(name)
 		s.display = &d
 	}
 	return s

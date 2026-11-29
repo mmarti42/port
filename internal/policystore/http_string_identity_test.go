@@ -36,14 +36,14 @@ func TestEmailStringOriginFollowsAcceptedGeneration(t *testing.T) {
 		t.Fatal(err)
 	}
 	held := store.View()
-	check := func(view View, known bool) {
+	check := func(view View, known, wantSame bool) {
 		t.Helper()
 		prepared, err := view.PrepareAccess(model.AccessRequest{User: "alias@example.test", Action: "true", UserStringIdentity: model.FreshJavaString("alias@example.test"), ActionStringIdentity: model.JSONBooleanString(true), Resource: model.AccessResource{Elements: map[string]string{"database": "identity"}}, AccessType: "select"})
 		if err != nil {
 			t.Fatal(err)
 		}
 		same, found := prepared.request.UserStringIdentity.Same(prepared.request.ActionStringIdentity)
-		if prepared.request.User != "true" || found != known || found && same {
+		if prepared.request.User != "true" || found != known || found && same != wantSame {
 			t.Fatalf("email origin user=%q known=%v same=%v", prepared.request.User, found, same)
 		}
 		// The next permission starts from the effective user and origin.
@@ -55,11 +55,11 @@ func TestEmailStringOriginFollowsAcceptedGeneration(t *testing.T) {
 			t.Fatal("permission discarded effective origin")
 		}
 	}
-	check(held, true)
+	check(held, true, false)
 	if err := store.InstallDocuments(Documents{}); err != nil {
 		t.Fatal(err)
 	}
-	check(store.View(), true)
+	check(store.View(), true, false)
 	restored, err := NewWithOptions("gpdb_dev", options)
 	if err != nil {
 		t.Fatal(err)
@@ -67,11 +67,11 @@ func TestEmailStringOriginFollowsAcceptedGeneration(t *testing.T) {
 	if err := restored.RestoreCache(); err != nil {
 		t.Fatal(err)
 	}
-	check(restored.View(), false)
+	check(restored.View(), true, true)
 	if err := restored.InstallDocuments(Documents{}); err != nil {
 		t.Fatal(err)
 	}
-	check(restored.View(), false)
+	check(restored.View(), true, true)
 	admin, err := NewWithOptions("gpdb_dev", Options{ConvertEmailToUsername: true, UserStoreFromAdmin: true})
 	if err != nil {
 		t.Fatal(err)
@@ -79,6 +79,31 @@ func TestEmailStringOriginFollowsAcceptedGeneration(t *testing.T) {
 	if err := admin.InstallDocuments(Documents{Policies: policies, UserStore: users}); err != nil {
 		t.Fatal(err)
 	}
-	check(admin.View(), false)
-	check(held, true)
+	check(admin.View(), true, true)
+	check(held, true, false)
+	// Legacy input-only caches lack the published decoder/reference history.
+	raw, err := os.ReadFile(options.CacheFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var legacy map[string]any
+	if err := json.Unmarshal(raw, &legacy); err != nil {
+		t.Fatal(err)
+	}
+	legacy["documents"].(map[string]any)["publishedUserStores"] = false
+	raw, err = json.Marshal(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(options.CacheFile, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	old, err := NewWithOptions("gpdb_dev", options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := old.RestoreCache(); err != nil {
+		t.Fatal(err)
+	}
+	check(old.View(), false, false)
 }

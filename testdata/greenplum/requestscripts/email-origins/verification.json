@@ -1,0 +1,31 @@
+{
+  "checked": "2026-11-29",
+  "sourceCommit": "dbab06101478ad5c1490bf5996c8fbb8aaa68ecd",
+  "sourceTree": "92ee7b6610a451ffbbd722fc587bc73f39148700",
+  "reference": {
+    "ranger": "2.9.0",
+    "apacheCommit": "0aad6958efb0bd40b1fcac28a7cab2837e80e20e",
+    "java": "17.0.21+9",
+    "jackson": "2.17.2"
+  },
+  "model": {
+    "initial": 36,
+    "cache": 72
+  },
+  "http": {
+    "lifecycle": 112,
+    "sourceProfiles": 315,
+    "sourceExact": 283,
+    "opaqueDiagnostics": 32,
+    "baseline": 621,
+    "dtoCorners": 8,
+    "nativeUnknownControls": 102
+  },
+  "artifacts": {
+    "policies.json": "e66f3b353fa512772cc32df756e89f913234d700e5ba686679fda0f84928d8d0",
+    "model.json": "7e8425e5b6a78c60bef8f7924c9d5a6483d31c5f6dac77933efb45300d0571ee",
+    "lifecycle.json": "f41b56eab6738e8d1a71442fddbe374b70737e0dbdc178bd3bb7b38b35512f0b",
+    "java-lifecycle-false.json": "e07a83d8ff07d8c545a95c8d2bb1df03ee0a70b8296c7863c5c2a59cf336edc0",
+    "java-lifecycle-true.json": "0654d45fb1fbd7aebd99846a2edab149bddc4de9fb1a1fd8e5788e974c11ebf4"
+  }
+}

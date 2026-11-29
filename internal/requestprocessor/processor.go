@@ -47,14 +47,11 @@ type ContextEnricher interface {
 	EnrichContext(*model.AccessRequest) error
 }
 type Environment struct {
-	UserStore *model.RangerUserStore
-	// UserStoreFreshStrings is set only for a freshly decoded materialized
-	// Gson document. Admin, MultiSource and restored cache origins are unknown.
-	UserStoreFreshStrings bool
-	Roles                 Roles
-	Zones                 Zones
-	Enricher              Enricher
-	ContextEnrichers      []ContextEnricher
+	UserStore        *model.RangerUserStore
+	Roles            Roles
+	Zones            Zones
+	Enricher         Enricher
+	ContextEnrichers []ContextEnricher
 }
 
 type Processor struct {
@@ -98,14 +95,7 @@ func New(options Options, config map[string]*string, environment Environment) (*
 		}
 		if options.ConvertEmailToUsername {
 			p.emailToUser = environment.UserStore.UsersByEmail()
-			if environment.UserStoreFreshStrings {
-				p.userNameIdentities = map[string]model.JavaStringIdentity{}
-				for _, name := range p.emailToUser {
-					if _, ok := p.userNameIdentities[name]; !ok {
-						p.userNameIdentities[name] = model.FreshJavaString(name)
-					}
-				}
-			}
+			p.userNameIdentities = environment.UserStore.UserNameStringIdentities()
 		}
 	}
 	return p, nil

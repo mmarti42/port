@@ -1,0 +1,46 @@
+{
+  "multi-file": [
+    "alias@example.test/true/identity",
+    "alias@example.test/\"true\"/identity",
+    "false@example.test/false/identity",
+    "false@example.test/\"false\"/identity",
+    "one@example.test/1/identity",
+    "one@example.test/\"1\"/identity"
+  ],
+  "multi-role": [
+    "alias@example.test/true/identity",
+    "alias@example.test/\"true\"/identity"
+  ],
+  "multi-url": [
+    "alias@example.test/true/identity",
+    "alias@example.test/\"true\"/identity",
+    "false@example.test/false/identity",
+    "false@example.test/\"false\"/identity",
+    "one@example.test/1/identity",
+    "one@example.test/\"1\"/identity"
+  ],
+  "multi-url-dedupfalse-priortrue-restorefalse": [
+    "alias@example.test/true/identity",
+    "alias@example.test/\"true\"/identity",
+    "false@example.test/false/identity",
+    "false@example.test/\"false\"/identity",
+    "one@example.test/1/identity",
+    "one@example.test/\"1\"/identity"
+  ],
+  "multi-url-deduptrue-priorfalse-restoretrue": [
+    "alias@example.test/true/identity",
+    "alias@example.test/\"true\"/identity",
+    "false@example.test/false/identity",
+    "false@example.test/\"false\"/identity",
+    "one@example.test/1/identity",
+    "one@example.test/\"1\"/identity"
+  ],
+  "multi-url-deduptrue-priortrue-restorefalse": [
+    "alias@example.test/true/identity",
+    "alias@example.test/\"true\"/identity",
+    "false@example.test/false/identity",
+    "false@example.test/\"false\"/identity",
+    "one@example.test/1/identity",
+    "one@example.test/\"1\"/identity"
+  ]
+}

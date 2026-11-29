@@ -19,6 +19,7 @@ type userStoreDisplay struct {
 	created                    time.Time
 	defaultVersion             bool
 	prepared                   bool
+	references                 *userStoreReferences
 }
 
 func (s *RangerUserStore) UnmarshalJSON(raw []byte) error {
@@ -38,6 +39,7 @@ func (s *RangerUserStore) UnmarshalJSON(raw []byte) error {
 		return err
 	}
 	display := &userStoreDisplay{}
+	display.references = decodeUserStoreReferences(top["userAttrMapping"])
 	for name, dst := range map[string]*[]string{"userAttrMapping": &display.users, "groupAttrMapping": &display.groups, "userGroupMapping": &display.memberships} {
 		*dst = objectKeyOrder(top[name])
 	}
@@ -169,6 +171,11 @@ func (s RangerUserStore) marshalProjected(cache bool) ([]byte, error) {
 		if err := json.Unmarshal(doc[name], &values); err != nil {
 			return nil, err
 		}
+		if name == "userAttrMapping" {
+			if err := s.orderedUserAttributes(values); err != nil {
+				return nil, err
+			}
+		}
 		ordered := javaObjectValue{keys: mapOrder(values, order), fields: make(map[string]any, len(values))}
 		for k, v := range values {
 			ordered.fields[k] = v
@@ -200,6 +207,9 @@ type UserStoreReader int
 const (
 	UserStoreJackson UserStoreReader = iota
 	UserStoreGson
+	// UserStoreOpaque retains Jackson-style collection order without claiming
+	// the original references of a materialized non-JSON transport.
+	UserStoreOpaque
 )
 
 // ForEnricher produces the collections seen after setRangerUserStore. It
@@ -210,6 +220,7 @@ func (s RangerUserStore) ForEnricher(reader UserStoreReader, dedup bool) *Ranger
 		meta = *s.display
 	}
 	meta.users = mapOrder(s.UserAttrMapping, meta.users)
+	meta.references = s.prepareReferences(reader, dedup, meta.users)
 	meta.groups = mapOrder(s.GroupAttrMapping, meta.groups)
 	meta.memberships = mapOrder(s.UserGroupMapping, meta.memberships)
 	if dedup {
@@ -232,7 +243,7 @@ func (s RangerUserStore) ForEnricher(reader UserStoreReader, dedup bool) *Ranger
 					seen[name] = true
 				}
 			}
-			if reader == UserStoreJackson {
+			if reader != UserStoreGson {
 				JavaHashMapOrder(names)
 			}
 			if dedup {

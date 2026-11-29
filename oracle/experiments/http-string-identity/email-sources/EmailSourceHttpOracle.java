@@ -27,6 +27,14 @@ public final class EmailSourceHttpOracle {
   private static final Pattern TITLE = Pattern.compile("<title>([^<]*)</title>");
 
   public static void main(String[] args) throws Exception {
+    run(args, (authorizer, test) -> {});
+  }
+
+  interface BeforeRequest {
+    void apply(RangerEmbeddedAuthorizer authorizer, JsonObject test) throws Exception;
+  }
+
+  static void run(String[] args, BeforeRequest beforeRequest) throws Exception {
     JsonObject fixture = JSON.fromJson(Files.readString(Path.of(args[0])), JsonObject.class);
     Path resources = Path.of("/oracle/resources/pdp-corners");
     Files.createDirectories(resources);
@@ -122,6 +130,7 @@ public final class EmailSourceHttpOracle {
       int port = tomcat.getConnector().getLocalPort();
       for (JsonElement element : fixture.getAsJsonArray("cases")) {
         JsonObject test = element.getAsJsonObject();
+        beforeRequest.apply(authorizer, test);
         long[] before = counters(stats);
         HttpRequest.Builder request =
             HttpRequest.newBuilder(
