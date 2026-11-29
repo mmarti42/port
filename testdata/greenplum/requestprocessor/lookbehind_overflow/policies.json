@@ -1,0 +1,288 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 1,
+  "serviceDef": {
+    "name": "greenplum",
+    "resources": [
+      {
+        "itemId": 1,
+        "name": "database",
+        "type": "string",
+        "level": 1,
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      },
+      {
+        "itemId": 2,
+        "name": "insert"
+      },
+      {
+        "itemId": 3,
+        "name": "update"
+      }
+    ]
+  },
+  "serviceConfig": {
+    "ranger.plugins.conf.mapping.regex.separator": "~",
+    "ranger.plugins.conf.mapping.username.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+    "ranger.plugins.conf.mapping.username.regex": "s~(?<=(a{2147483646}bb))p~P~",
+    "ranger.plugins.conf.mapping.username.regex.1": "s~(?<!(a{2147483646}bb))n~N~",
+    "ranger.plugins.conf.mapping.username.regex.2": "s~(?<=😀+ab)c~T~",
+    "ranger.plugins.conf.mapping.username.regex.3": "s~(?<!😀+ab)k~K~",
+    "ranger.plugins.conf.mapping.groupname.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+    "ranger.plugins.conf.mapping.groupname.regex": "s~(?<=(a{2147483646}bb))p~P~",
+    "ranger.plugins.conf.mapping.groupname.regex.1": "s~(?<!(a{2147483646}bb))n~N~",
+    "ranger.plugins.conf.mapping.groupname.regex.2": "s~(?<=😀+ab)c~T~",
+    "ranger.plugins.conf.mapping.groupname.regex.3": "s~(?<!😀+ab)k~K~"
+  },
+  "policies": [
+    {
+      "id": 58281,
+      "version": 1,
+      "name": "plain",
+      "resources": {
+        "database": {
+          "values": [
+            "plain"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "aabbp"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "aabbp"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "roles": [
+            "role-plain"
+          ],
+          "accesses": [
+            {
+              "type": "insert",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58282,
+      "version": 1,
+      "name": "negative",
+      "resources": {
+        "database": {
+          "values": [
+            "negative"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "aabbN"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "aabbN"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "roles": [
+            "role-negative"
+          ],
+          "accesses": [
+            {
+              "type": "insert",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58283,
+      "version": 1,
+      "name": "longtail",
+      "resources": {
+        "database": {
+          "values": [
+            "longtail"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "😀abT123",
+            "😀abT😀X",
+            "😀😀abT123"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "😀abT123",
+            "😀abT😀X",
+            "😀😀abT123"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "roles": [
+            "role-longtail"
+          ],
+          "accesses": [
+            {
+              "type": "insert",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58284,
+      "version": 1,
+      "name": "shorttail",
+      "resources": {
+        "database": {
+          "values": [
+            "shorttail"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "😀abc12",
+            "😀abc😀"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "😀abc12",
+            "😀abc😀"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "roles": [
+            "role-shorttail"
+          ],
+          "accesses": [
+            {
+              "type": "insert",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58285,
+      "version": 1,
+      "name": "remaining",
+      "resources": {
+        "database": {
+          "values": [
+            "remaining"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "😀abK12",
+            "😀abk123"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "😀abK12",
+            "😀abk123"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "roles": [
+            "role-remaining"
+          ],
+          "accesses": [
+            {
+              "type": "insert",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

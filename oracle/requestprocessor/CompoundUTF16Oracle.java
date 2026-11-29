@@ -117,6 +117,14 @@ public final class CompoundUTF16Oracle {
         }
     }
 
+    @Test public void wrappedLookbehindWidths() throws Exception {
+        verify("lookbehind_overflow.json");
+        // These valid JDK constructions remain explicit Go compilation limits.
+        assertEquals(true, Pattern.compile("(?<=😀+a?b?)c").matcher("😀abc123").find());
+        Pattern.compile("(?<=a{2147483646}bbb)c");
+        assertEquals(true, Pattern.compile("(?<=(😀+)ab)c").matcher("😀abc123").find());
+    }
+
     private static void verify(String filename) throws Exception {
         var file = Path.of("/fixtures/requestprocessor", filename);
         var want = JSON.fromJson(Files.readString(file), JsonObject.class);

@@ -1,0 +1,95 @@
+{
+  "serviceName": "gpdb_dev",
+  "roleVersion": 1,
+  "rangerRoles": [
+    {
+      "name": "role-plain",
+      "users": [
+        {
+          "name": "aabbp"
+        }
+      ],
+      "groups": [
+        {
+          "name": "aabbp"
+        }
+      ]
+    },
+    {
+      "name": "role-negative",
+      "users": [
+        {
+          "name": "aabbN"
+        }
+      ],
+      "groups": [
+        {
+          "name": "aabbN"
+        }
+      ]
+    },
+    {
+      "name": "role-longtail",
+      "users": [
+        {
+          "name": "😀abT123"
+        },
+        {
+          "name": "😀abT😀X"
+        },
+        {
+          "name": "😀😀abT123"
+        }
+      ],
+      "groups": [
+        {
+          "name": "😀abT123"
+        },
+        {
+          "name": "😀abT😀X"
+        },
+        {
+          "name": "😀😀abT123"
+        }
+      ]
+    },
+    {
+      "name": "role-shorttail",
+      "users": [
+        {
+          "name": "😀abc12"
+        },
+        {
+          "name": "😀abc😀"
+        }
+      ],
+      "groups": [
+        {
+          "name": "😀abc12"
+        },
+        {
+          "name": "😀abc😀"
+        }
+      ]
+    },
+    {
+      "name": "role-remaining",
+      "users": [
+        {
+          "name": "😀abK12"
+        },
+        {
+          "name": "😀abk123"
+        }
+      ],
+      "groups": [
+        {
+          "name": "😀abK12"
+        },
+        {
+          "name": "😀abk123"
+        }
+      ]
+    }
+  ]
+}

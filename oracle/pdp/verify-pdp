@@ -112,6 +112,9 @@ java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
 behind=/fixtures/requestprocessor/grapheme_behind
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     EmbeddedHttpOracle "$behind/http.json" "$behind/policies.json" /results/java-http-grapheme-behind.json
+overflow=/fixtures/requestprocessor/lookbehind_overflow
+java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+    EmbeddedHttpOracle "$overflow/http.json" "$overflow/policies.json" /results/java-http-lookbehind-overflow.json
 canon=/fixtures/requestprocessor/canonical_units
 for profile in codepoint unit; do
     java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \

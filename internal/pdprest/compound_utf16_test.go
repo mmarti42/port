@@ -21,3 +21,7 @@ func TestCanonicalUTF16PrincipalHTTP(t *testing.T) {
 func TestGraphemeLookbehindPrincipalHTTP(t *testing.T) {
 	checkEmbeddedHTTP(t, "../../testdata/greenplum/requestprocessor/grapheme_behind", "http.json", 44)
 }
+
+func TestWrappedLookbehindPrincipalHTTP(t *testing.T) {
+	checkEmbeddedHTTP(t, "../../testdata/greenplum/requestprocessor/lookbehind_overflow", "http.json", 60)
+}

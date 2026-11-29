@@ -40,8 +40,8 @@ func TestJavaLookbehind(t *testing.T) {
 	var chain *mapper
 	var compileErr error
 	bad := map[string]int{}
-	invalid, bounds, exact, widthBoundaries := 0, 0, 0, 0
-	for i, row := range rows {
+	invalid, bounds, exact := 0, 0, 0
+	for _, row := range rows {
 		if name != row.Pattern {
 			name = row.Pattern
 			find, compileErr = CompileJavaPattern(name, false)
@@ -59,15 +59,6 @@ func TestJavaLookbehind(t *testing.T) {
 		}
 		if !row.Valid {
 			invalid++
-		}
-		switch name {
-		case "(?<=(a{2147483646}bb))c", "(?<=😀+ab)c":
-			if !row.Valid || !errors.Is(compileErr, ErrUnsupportedRegex) || chain != nil {
-				t.Fatalf("%s: expected explicitly diagnosed JDK width overflow, valid=%v error=%v", name, row.Valid, compileErr)
-			}
-			widthBoundaries++
-			reportPatternDifference(t, "lookbehind_cases", i, name, row.Input, row.Mapped, compileErr)
-			continue
 		}
 		if (compileErr == nil) != row.Valid || errors.Is(compileErr, ErrUnsupportedRegex) || chain == nil {
 			bad[name]++
@@ -130,8 +121,8 @@ func TestJavaLookbehind(t *testing.T) {
 			exact++
 		}
 	}
-	t.Logf("%d JDK observations (%d invalid-pattern cases), %d exact, %d exact unpaired results, %d width boundaries, differences %v", len(rows), invalid, exact, bounds, widthBoundaries, bad)
-	if len(rows) != 24624 || invalid != 6080 || exact != 23944 || bounds != 72 || widthBoundaries != 608 {
+	t.Logf("%d JDK observations (%d invalid-pattern cases), %d exact, %d exact unpaired results, differences %v", len(rows), invalid, exact, bounds, bad)
+	if len(rows) != 24624 || invalid != 6080 || exact != 24552 || bounds != 72 {
 		t.Fatal("lookbehind corpus coverage changed; review supported cases and diagnostics")
 	}
 }
@@ -170,6 +161,29 @@ func TestLookbehindRunnerOptIn(t *testing.T) {
 	hit, err = re.FindStringMatch("b")
 	if err != nil || hit != nil {
 		t.Fatal("captures leaked across searches", hit, err)
+	}
+}
+
+func TestWrappedLookbehindCompilationBounds(t *testing.T) {
+	for i, source := range []string{"(?<=😀+a?b?)c", "(?<=a{2147483646}bbb)c", "(?<=(😀+)ab)c"} {
+		if _, err := CompileJavaPattern(source, false); !errors.Is(err, ErrUnsupportedRegex) {
+			t.Errorf("%s should report the unproven overflow, got %v", source, err)
+		} else if os.Getenv("GP6_STRICT_ACCEPTANCE") == "1" {
+			t.Errorf("STRICT_MISMATCH lookbehind_overflow_compile/%d pattern=%q Ranger=valid Go=%v", i+1, source, err)
+		}
+	}
+	for _, source := range []string{"(?<=(a{2147483646}bb))c", "(?<=😀+ab)c"} {
+		re, err := compileRuleWithUnitInput(source, false, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Both emitted programs have size bounded by the literal spelling.
+		// Empty-window capture slots stay present without their original body.
+		for _, program := range []string{re.regex.String(), re.utf16Regex.String()} {
+			if strings.Contains(program, "2147483646") || strings.ContainsAny(program, "+*") {
+				t.Errorf("%s emitted the original repetition: %s", source, program)
+			}
+		}
 	}
 }
 

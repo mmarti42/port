@@ -110,6 +110,10 @@ func TestGraphemeLookbehindUTF16(t *testing.T) {
 	checkCompoundUTF16(t, "grapheme_behind.json", 43, 420, 212)
 }
 
+func TestWrappedLookbehindUTF16(t *testing.T) {
+	checkCompoundUTF16(t, "lookbehind_overflow.json", 26, 532, 249)
+}
+
 func checkCompoundUTF16(t *testing.T, filename string, patterns, values, controls int) {
 	t.Helper()
 	raw, err := os.ReadFile("../../testdata/apache/requestprocessor/" + filename)

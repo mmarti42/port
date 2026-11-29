@@ -171,6 +171,7 @@ public final class Oracle {
         runSuite(CompoundUTF16Oracle.class, "graphemeAtoms");
         runSuite(CompoundUTF16Oracle.class, "canonicalAtoms");
         runSuite(CompoundUTF16Oracle.class, "graphemeLookbehind");
+        runSuite(CompoundUTF16Oracle.class, "wrappedLookbehindWidths");
         runSuite(SurrogateOracle.class, "greenplumRecoveredPrincipals");
         runSuite(GeolocationOracle.class, "localLookupAndReload");
         runSuite(org.apache.ranger.authz.embedded.PermissionsOracle.class, "resourcePermissions");
