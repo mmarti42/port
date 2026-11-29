@@ -7,7 +7,9 @@ func TestGreenplumObjectRightsHTTP(t *testing.T) {
 }
 
 func TestGreenplumBatchGrants(t *testing.T) {
-	compareEmbeddedHTTP(t, "../../testdata/greenplum/batch-grants", "http.json.gz", 2916, false)
+	const root = "../../testdata/greenplum/batch-grants"
+	t.Run("pairs", func(t *testing.T) { compareEmbeddedHTTP(t, root, "http.json.gz", 2916, false) })
+	t.Run("full-width", func(t *testing.T) { compareEmbeddedHTTP(t, root+"/full-width", "http.json.gz", 116, false) })
 }
 
 func TestGreenplumSingleObjectGrantsHTTP(t *testing.T) {

@@ -8,7 +8,7 @@
 
 При изменении `auditMode` запускайте `TestGreenplumAuditModes` в пакете `internal/authz`. В профиле `parity` класс `AuditModeOracle` сравнивает обе загрузки настоящего `RangerEmbeddedAuthorizer` с тем же эталоном. [Входы, проверяемые поля и команда](../../testdata/greenplum/audit/README.md#режим-аудита-сервиса)
 
-При изменениях `authorizeMulti` запускайте `TestGreenplumBatchGrants`. В Java-профиле `GreenplumBatchGrants` строит все упорядоченные пары одиночных прав. Для PARTIAL порядок двух элементов проверяется в обоих направлениях. [Исходные права, случаи и команда](../../testdata/greenplum/batch-grants/README.md)
+При изменениях `authorizeMulti` запускайте `TestGreenplumBatchGrants`. В Java-профиле `GreenplumBatchGrants` строит все упорядоченные пары одиночных прав. В 116 дополнительных запросах все 27 прав идут в прямом или обратном порядке. Одна разрешённая либо одна запрещённая позиция проверяется последовательно по всей длине ответа. [Исходные права, случаи и команда](../../testdata/greenplum/batch-grants/README.md)
 
 Для сравнения идентичности строк в нативном API запускайте `TestJavaStringReferenceIdentity`, `TestNativeRequestOwnership` и `TestGreenplumGlobalScriptBindings`. Исходный `DirectEvalOracle` восстанавливает запрос из JSON, а `GroupEnumerationOracle` собирает DTO программно. В тестах Go важно сохранить эту разницу. [Эталоны для трёх вариантов запроса](../../testdata/greenplum/requestscripts/string-identities/README.md)
 

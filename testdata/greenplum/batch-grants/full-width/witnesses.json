@@ -1,0 +1,8 @@
+{
+  "forward/all":{"decision":"ALLOW"},
+  "reverse/none":{"decision":"DENY"},
+  "forward/only/database-grant-connect":{"decision":"PARTIAL"},
+  "reverse/except/table-grant-select":{"decision":"PARTIAL"},
+  "forward/odd":{"decision":"PARTIAL"},
+  "reverse/even":{"decision":"PARTIAL"}
+}
