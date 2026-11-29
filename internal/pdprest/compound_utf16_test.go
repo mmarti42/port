@@ -25,3 +25,7 @@ func TestGraphemeLookbehindPrincipalHTTP(t *testing.T) {
 func TestWrappedLookbehindPrincipalHTTP(t *testing.T) {
 	checkEmbeddedHTTP(t, "../../testdata/greenplum/requestprocessor/lookbehind_overflow", "http.json", 60)
 }
+
+func TestWrappedLookbehindWindowHTTP(t *testing.T) {
+	compareEmbeddedHTTP(t, "../../testdata/greenplum/requestprocessor/lookbehind_windows", "http.json", 36, false)
+}

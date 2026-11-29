@@ -165,14 +165,7 @@ func TestLookbehindRunnerOptIn(t *testing.T) {
 }
 
 func TestWrappedLookbehindCompilationBounds(t *testing.T) {
-	for i, source := range []string{"(?<=😀+a?b?)c", "(?<=a{2147483646}bbb)c", "(?<=(😀+)ab)c"} {
-		if _, err := CompileJavaPattern(source, false); !errors.Is(err, ErrUnsupportedRegex) {
-			t.Errorf("%s should report the unproven overflow, got %v", source, err)
-		} else if os.Getenv("GP6_STRICT_ACCEPTANCE") == "1" {
-			t.Errorf("STRICT_MISMATCH lookbehind_overflow_compile/%d pattern=%q Ranger=valid Go=%v", i+1, source, err)
-		}
-	}
-	for _, source := range []string{"(?<=(a{2147483646}bb))c", "(?<=😀+ab)c"} {
+	for _, source := range []string{"(?<=(a{2147483646}bb))c", "(?<=a{2147483646}bbb)c", "(?<=😀+ab)c"} {
 		re, err := compileRuleWithUnitInput(source, false, true)
 		if err != nil {
 			t.Fatal(err)

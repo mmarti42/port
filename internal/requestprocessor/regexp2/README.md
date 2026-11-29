@@ -12,6 +12,8 @@ For the UTF-16 name-mapping interpreter, a nonzero UTF16SurrogateBase enables th
 
 When `JavaPreviousMatchEnd` is enabled, a search after an empty match has two positions. Scanning resumes one position later and the Java `\G` anchor stays at the end of the previous match. The default keeps the original regexp2 behavior.
 
+`SetLookbehindWindows` registers JDK lookbehind markers whose signed maximum width wrapped below zero. In a right-to-left step the marker reference bounds the distance using UTF-16 units in the code points following the saved endpoint. The forward body uses the same marker to test its endpoint and retain captures.
+
 When the parser supplies `JavaGraphemeEnd`, the Boundary instruction implements JDK `\b{g}` and Nonboundary records the end of an independent submatch. This position survives backtracking and feeds the next grapheme check. Word boundaries in the same pattern compile to explicit assertions. The runner resets both the position and its cached cluster end on each search. `JavaMinSearch` limits candidate positions using the minimum remaining length of the JDK pattern.
 
 The parser, bytecode, prefix search and character classes come from the original pinned `github.com/dlclark/regexp2/syntax` package. The Go implementation of the Java comparison and the JDK tables live in the parent directory. Other dependencies, including Goja, continue to import the upstream regexp2 package.

@@ -1,0 +1,371 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 1,
+  "serviceDef": {
+    "name": "greenplum",
+    "resources": [
+      {
+        "itemId": 1,
+        "name": "database",
+        "type": "string",
+        "level": 1,
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      },
+      {
+        "itemId": 2,
+        "name": "insert"
+      },
+      {
+        "itemId": 3,
+        "name": "update"
+      }
+    ]
+  },
+  "serviceConfig": {
+    "ranger.plugins.conf.mapping.regex.separator": "~",
+    "ranger.plugins.conf.mapping.username.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+    "ranger.plugins.conf.mapping.groupname.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+    "ranger.plugins.conf.mapping.username.regex": "s~(?<=(😀+)ab)c~[$1]~",
+    "ranger.plugins.conf.mapping.username.regex.1": "s~(?<=😀+a?b?)k~K~",
+    "ranger.plugins.conf.mapping.username.regex.2": "s~(?<=😀+a+)m~M~",
+    "ranger.plugins.conf.mapping.username.regex.3": "s~(?<=a{2147483646}bbb)n~BAD~",
+    "ranger.plugins.conf.mapping.username.regex.4": "s~(?<!a{2147483646}bbb)n~N~",
+    "ranger.plugins.conf.mapping.groupname.regex": "s~(?<=(😀+)ab)c~[$1]~",
+    "ranger.plugins.conf.mapping.groupname.regex.1": "s~(?<=😀+a?b?)k~K~",
+    "ranger.plugins.conf.mapping.groupname.regex.2": "s~(?<=😀+a+)m~M~",
+    "ranger.plugins.conf.mapping.groupname.regex.3": "s~(?<=a{2147483646}bbb)n~BAD~",
+    "ranger.plugins.conf.mapping.groupname.regex.4": "s~(?<!a{2147483646}bbb)n~N~"
+  },
+  "policies": [
+    {
+      "id": 58521,
+      "version": 1,
+      "name": "window0",
+      "resources": {
+        "database": {
+          "values": [
+            "window0"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "😀ab[😀]123"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "😀ab[😀]123"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58522,
+      "version": 1,
+      "name": "window1",
+      "resources": {
+        "database": {
+          "values": [
+            "window1"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "😀😀ab[😀]123"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "😀😀ab[😀]123"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58523,
+      "version": 1,
+      "name": "window2",
+      "resources": {
+        "database": {
+          "values": [
+            "window2"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "😀abc12"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "😀abc12"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58524,
+      "version": 1,
+      "name": "window3",
+      "resources": {
+        "database": {
+          "values": [
+            "window3"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "😀abK123"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "😀abK123"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58525,
+      "version": 1,
+      "name": "window4",
+      "resources": {
+        "database": {
+          "values": [
+            "window4"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "😀KX"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "😀KX"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58526,
+      "version": 1,
+      "name": "window5",
+      "resources": {
+        "database": {
+          "values": [
+            "window5"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "😀abk1"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "😀abk1"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58527,
+      "version": 1,
+      "name": "window6",
+      "resources": {
+        "database": {
+          "values": [
+            "window6"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "😀aM😀X"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "😀aM😀X"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58528,
+      "version": 1,
+      "name": "window7",
+      "resources": {
+        "database": {
+          "values": [
+            "window7"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "😀amXY"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "😀amXY"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58529,
+      "version": 1,
+      "name": "window8",
+      "resources": {
+        "database": {
+          "values": [
+            "window8"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "aabbN"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "aabbN"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

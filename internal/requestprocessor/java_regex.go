@@ -43,6 +43,7 @@ func compileRuleWithUnitInput(pattern string, whole, wantUnits bool) (replacemen
 	re.JavaPreviousMatchEnd = true
 	configureGraphemeBoundary(re, parser, whole)
 	re.SetLookbehindEnds(parser.lookbehindEnds)
+	re.SetLookbehindWindows(parser.lookbehindWindows, 0)
 	var utf16Regex *regexp2.Regexp
 	needUnits := parser.utf16Lookbehind || parser.isolatedSurrogates
 	canUseUnits := !standaloneBoundary && !parser.unitUnsupported
@@ -75,6 +76,7 @@ func compileRuleWithUnitInput(pattern string, whole, wantUnits bool) (replacemen
 		utf16Regex.JavaPreviousMatchEnd = true
 		configureGraphemeBoundary(utf16Regex, unitsParser, whole)
 		utf16Regex.SetLookbehindEnds(unitsParser.lookbehindEnds)
+		utf16Regex.SetLookbehindWindows(unitsParser.lookbehindWindows, surrogateBase)
 	}
 	var zeroWidth *javaZeroWidth
 	if !standaloneBoundary && parser.groups == 0 {

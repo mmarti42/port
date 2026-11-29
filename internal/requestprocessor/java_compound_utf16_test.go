@@ -117,6 +117,10 @@ func TestWrappedLookbehindUTF16(t *testing.T) {
 	checkCompoundUTF16(t, "lookbehind_overflow.json", 26, 532, 0, 249)
 }
 
+func TestWrappedLookbehindWindows(t *testing.T) {
+	checkCompoundUTF16(t, "lookbehind_windows.json", 61, 450, 573, 488)
+}
+
 func checkCompoundUTF16(t *testing.T, filename string, patterns, unpaired, scalarInputs, controls int) {
 	t.Helper()
 	raw, err := os.ReadFile("../../testdata/apache/requestprocessor/" + filename)

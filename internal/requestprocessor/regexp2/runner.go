@@ -18,8 +18,9 @@ type runner struct {
 	re                 *Regexp
 	code               *syntax.Code
 
-	runtextstart             int // starting point for search
-	javaLast, javaClusterEnd int
+	runtextstart                         int // starting point for search
+	javaLast, javaClusterEnd             int
+	windowEnd, windowBudget, windowUnits int
 
 	runtext    []rune // text to search
 	runtextpos int    // current position in text
@@ -116,6 +117,7 @@ func (r *runner) scan(rt []rune, textstart, anchorStart int, quick bool, timeout
 	r.timeout = timeout
 	r.ignoreTimeout = (time.Duration(math.MaxInt64) == timeout)
 	r.runtextstart = anchorStart
+	r.windowEnd = -1
 	r.javaLast, r.javaClusterEnd = anchorStart, -1
 	r.runtext = rt
 	r.runtextend = len(rt)
@@ -191,6 +193,35 @@ func (r *runner) scan(rt []rune, textstart, anchorStart int, quick bool, timeout
 		r.runtextpos += bump
 	}
 	// We never get here
+}
+
+// BehindS uses the UTF-16 length of up to budget code points after end
+// to bound the distance scanned before end. Supplementary inputs use the
+// unit runner. The scalar runner here only receives single-unit characters.
+func (r *runner) withinForwardBudget(end, budget int) bool {
+	distance := end - r.textPos()
+	if distance > r.runtextend-end {
+		return false
+	}
+	if distance <= budget {
+		return true
+	}
+	base := r.re.windowSurrogateBase
+	if base == 0 || distance-budget > budget {
+		return false
+	}
+	if r.windowEnd != end || r.windowBudget != budget {
+		i := end
+		for remaining := budget; i < r.runtextend && remaining > 0; remaining-- {
+			ch := r.runtext[i]
+			i++
+			if ch >= base && ch < base+0x400 && i < r.runtextend && r.runtext[i] >= base+0x400 && r.runtext[i] < base+0x800 {
+				i++
+			}
+		}
+		r.windowEnd, r.windowBudget, r.windowUnits = end, budget, i-end
+	}
+	return distance <= r.windowUnits
 }
 
 func (r *runner) execute() error {
@@ -677,7 +708,11 @@ func (r *runner) execute() error {
 				if matched {
 					start, length = r.runmatch.matchIndex(capnum), r.runmatch.matchLength(capnum)
 				}
-				if members, ok := r.re.lookbehindEnds[capnum]; ok {
+				if budget := r.re.lookbehindWindows[capnum]; r.rightToLeft && budget > 0 {
+					if !r.withinForwardBudget(start, budget) {
+						break
+					}
+				} else if members, ok := r.re.lookbehindEnds[capnum]; ok {
 					if r.textPos() != start {
 						break
 					}

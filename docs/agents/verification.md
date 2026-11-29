@@ -6,6 +6,8 @@
 
 ## Команды
 
+Для переполнения диапазона lookbehind выполните `TestWrappedLookbehindWindows` и `TestWrappedLookbehindWindowHTTP`. JUnit пересчитывает SHA-256 всех смещений, групп, подстановок и результатов Ranger RegEx для каждой из 61 строки шаблонов. В публичном тесте сравниваются 36 полных ответов в каждой фазе. [Входы Java](../../testdata/apache/requestprocessor/lookbehind_windows.json) · [Правила и HTTP-входы](../../testdata/greenplum/requestprocessor/lookbehind_windows/README.md)
+
 Составную границу графемы проверяют `TestGraphemeOffsetsAndRangerResults`, `TestCompoundGraphemeBoundaries` и `TestGreenplumGraphemeBoundaryStateHTTP`. В Java-профиле `parity` метод `CompoundUTF16Oracle.compoundGraphemeBoundaries` заново получает хеши для 136 шаблонов на 642 входах. Для четырёх дополнительных сочетаний с группами запустите `TestGraphemeSubmatchState` в строгом режиме. Числовые и строковые ключи коллекций проверяйте через `TestGreenplumCollectionPolicies` и Java-класс `CollectionPoliciesOracle`. [Низкоуровневый корпус](../../testdata/apache/requestprocessor/grapheme_boundaries.json) · [Политики и команды](../../testdata/greenplum/requestscripts/group-key-origins.md)
 
 Для изменений приоритета политики, исключений и `isDenyAllElse` запускайте `TestGreenplumPriorityExceptions`. В профиль `parity` входит повторный запуск на тех же 544 запросах через HTTP Ranger. [Поля и именованные примеры](../../testdata/greenplum/priority-exceptions/README.md)

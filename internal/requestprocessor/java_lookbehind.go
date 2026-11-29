@@ -14,6 +14,7 @@ const wrappedLookMinimum int64 = 1 << 31
 type lookWidth struct {
 	min, max, checkedPeak                            int64
 	singleChar                                       bool
+	observesStart                                    bool
 	group, nondeterministic, broad, invalid, unknown bool
 }
 
@@ -24,7 +25,13 @@ func (atom patternAtom) lookWidth() lookWidth {
 	if atom.isSet {
 		return lookWidth{min: 1, max: 1, singleChar: true, broad: len(atom.set) > 0 && (atom.set[len(atom.set)-1].hi > 0xffff || len(intersect(atom.set, span(0xd800, 0xdfff))) > 0)}
 	}
-	return atom.width
+	width := atom.width
+	if !width.group {
+		// Zero-width expressions and special atoms may observe a failed
+		// candidate, for example through a retained capture or a bounds error.
+		width.observesStart = true
+	}
+	return width
 }
 func (a lookWidth) concat(b lookWidth) lookWidth {
 	if b.checkedPeak > 0 {
@@ -44,9 +51,10 @@ func (a lookWidth) concat(b lookWidth) lookWidth {
 	a.unknown = a.unknown || b.unknown
 	a.broad = a.broad || b.broad
 	a.nondeterministic = a.nondeterministic || b.nondeterministic
+	a.observesStart = a.observesStart || b.observesStart
 	// Preserve the exact result of unchecked addition, including propagation
 	// out of a group. A checked repeat can use Curly.study's saturation rule.
-	uncheckedWrap := a.min == wrappedLookMinimum && (b.checkedPeak == 0 || b.min == wrappedLookMinimum)
+	uncheckedWrap := a.min <= math.MaxUint32 && (b.checkedPeak == 0 || b.min >= wrappedLookMinimum)
 	if a.min > math.MaxInt32 && !uncheckedWrap {
 		a.unknown = true
 		a.min = math.MaxInt32
@@ -58,16 +66,17 @@ func (a lookWidth) alternate(b lookWidth) lookWidth {
 	return lookWidth{
 		checkedPeak: max(a.checkedPeak, b.checkedPeak),
 		min:         min(a.min, b.min), max: max(a.max, b.max),
-		invalid: a.invalid || b.invalid,
-		unknown: a.unknown || b.unknown || a.min == wrappedLookMinimum || b.min == wrappedLookMinimum,
-		broad:   a.broad || b.broad, nondeterministic: true,
+		invalid:       a.invalid || b.invalid,
+		unknown:       a.unknown || b.unknown || a.min >= wrappedLookMinimum || b.min >= wrappedLookMinimum,
+		observesStart: a.observesStart || b.observesStart,
+		broad:         a.broad || b.broad, nondeterministic: true,
 	}
 }
 func (a lookWidth) repeat(q string, possessive bool) lookWidth {
 	if q == "" {
 		return a
 	}
-	if a.min == wrappedLookMinimum {
+	if a.min >= wrappedLookMinimum {
 		a.unknown = true
 		return a
 	}
@@ -105,7 +114,7 @@ func (a lookWidth) repeat(q string, possessive bool) lookWidth {
 		return a
 	}
 	newMin, newMax := a.min*lo, a.max*hi
-	optimizedCharGreedy := a.singleChar && !lazy && !possessive && (q == "+" || q == "*" || q == "{0,}" || q == "{1,}")
+	optimizedCharGreedy := a.singleChar && !lazy && !possessive && (q == "+" || q == "*" || strings.HasSuffix(q, ",}"))
 	if q != "?" && !optimizedCharGreedy {
 		a.checkedPeak = newMax
 		if int32(newMax) < 0 {
@@ -188,40 +197,48 @@ func (p *patternParser) emptyLookbehind(negative bool, first, last int) patternA
 
 func (p *patternParser) forwardLookbehind(body string, negative bool, first, last int, width lookWidth, bodyStart int) (patternAtom, error) {
 	// Behind walks UTF-16 units. BehindS walks code points and is selected
-	// when the source of this assertion contains a literal supplementary rune.
+	// when Pattern.findSupplementary sees a literal in the remaining source.
 	hasSupplementary := false
-	for _, cp := range p.input[bodyStart : p.index-1] {
-		if cp > 0xffff {
+	for _, cp := range p.input[bodyStart:] {
+		if requiresSupplementaryNode(cp) {
 			hasSupplementary = true
 			break
 		}
 	}
-	if width.min == wrappedLookMinimum {
-		if hasSupplementary {
-			return patternAtom{}, fmt.Errorf("%w: supplementary Java lookbehind minimum overflow", ErrUnsupportedRegex)
+	if width.min >= wrappedLookMinimum {
+		// Behind's initial position is always negative for Integer.MIN_VALUE.
+		// A fixed sequence of consuming character predicates longer than a
+		// Java String cannot finish, including inside one enclosing capture.
+		if (!hasSupplementary && width.min == wrappedLookMinimum) || (!width.nondeterministic && !width.observesStart) {
+			return p.emptyLookbehind(negative, first, last), nil
 		}
-		// For every valid Java index, end - Integer.MIN_VALUE is negative.
-		// Behind starts below its nonnegative lower bound and never runs cond.
-		return p.emptyLookbehind(negative, first, last), nil
+		return patternAtom{}, fmt.Errorf("%w: Java lookbehind with observable minimum overflow", ErrUnsupportedRegex)
 	}
 	// Behind computes max(0, end - rmax) with signed 32-bit arithmetic.
 	// For a negative rmax, the interval stays empty until this subtraction
 	// wraps. At and after that exact UTF-16 position, its lower end is zero.
 	var endGuard string
+	var forwardBudget int
 	signedMax := int64(int32(width.max))
-	if hasSupplementary && signedMax < 0 && signedMax != math.MinInt32 {
+	if hasSupplementary && signedMax == math.MinInt32 {
+		// Negating MIN_VALUE twice in countChars leaves a negative loop
+		// bound. JDK visits only the position at the end of the assertion.
+		width.max = 0
+	} else if hasSupplementary && signedMax < 0 {
 		// BehindS calls countChars(input, end, -rmax) in the forward
 		// direction. The candidate's backward distance must fit in the
 		// number of units counted ahead. When the code-point budget covers
 		// the minimum spelling, checking its unit length ahead is exact.
 		fixed, units, ok := p.shortestLiteralRun(bodyStart)
-		if !ok || units > -signedMax {
-			return patternAtom{}, fmt.Errorf("%w: supplementary Java lookbehind width overflow", ErrUnsupportedRegex)
+		if ok && units <= -signedMax {
+			body = fixed
+			width.max = width.min
+			endGuard = fmt.Sprintf("(?=[\\s\\S]{%d})", units)
+		} else {
+			forwardBudget = int(-signedMax)
+			width.max = math.MaxInt32
 		}
-		body = fixed
-		width.max = width.min
 		p.utf16Lookbehind = true
-		endGuard = fmt.Sprintf("(?=[\\s\\S]{%d})", units)
 	} else if signedMax < 0 {
 		floor := signedMax - math.MinInt32
 		if floor > width.min {
@@ -265,6 +282,15 @@ func (p *patternParser) forwardLookbehind(body string, negative bool, first, las
 		high := encodedUnitSet(span(0xd800, 0xdbff))
 		low := encodedUnitSet(span(0xdc00, 0xdfff))
 		step = "(?:" + high + low + "|(?<!" + high + ")" + low + "|(?!" + low + ")[\\s\\S])"
+	}
+	if forwardBudget > 0 {
+		if p.lookbehindWindows == nil {
+			p.lookbehindWindows = make(map[string]int)
+		}
+		p.lookbehindWindows[marker] = forwardBudget
+		// In a right-to-left assertion the step executes before the reference.
+		// Stop expanding its window as soon as the JDK lower bound is crossed.
+		step = "(?:\\k<" + marker + ">" + step + ")"
 	}
 	text := "(?:(?<" + marker + ">)(" + prefix + "(?=(?:" + body + ")\\k<" + marker + ">)" + step + window + endGuard + "))"
 	return patternAtom{regex: text}, nil

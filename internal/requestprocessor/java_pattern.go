@@ -25,6 +25,7 @@ type patternParser struct {
 	negativeProperty                                             bool
 	lastWidth                                                    lookWidth
 	lookbehindEnds                                               map[string][]string
+	lookbehindWindows                                            map[string]int
 	utf16Lookbehind, utf16Mode                                   bool
 	isolatedSurrogates, codePointSearch                          bool
 	previousMatchEnd                                             bool
@@ -422,6 +423,7 @@ func (p *patternParser) group() (patternAtom, error) {
 		width = lookWidth{}
 	}
 	width.group = true
+	width.observesStart = width.observesStart || capture && width.min < wrappedLookMinimum || prefix == "?=" || prefix == "?!" || prefix == "?>"
 	if prefix == "?=" || prefix == "?!" || prefix == "?>" {
 		p.untrackedGraphemeState = true
 	}

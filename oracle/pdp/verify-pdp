@@ -120,6 +120,9 @@ done
 overflow=/fixtures/requestprocessor/lookbehind_overflow
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     EmbeddedHttpOracle "$overflow/http.json" "$overflow/policies.json" /results/java-http-lookbehind-overflow.json
+window=/fixtures/requestprocessor/lookbehind_windows
+java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+    EmbeddedHttpOracle "$window/http.json" "$window/policies.json" /results/java-http-lookbehind-windows.json
 canon=/fixtures/requestprocessor/canonical_units
 for profile in codepoint unit; do
     java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \

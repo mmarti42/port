@@ -50,6 +50,8 @@ type Regexp struct {
 	// position. All offsets are rune indexes into text.
 	CaseInsensitiveBackref func(group string, text []rune, start, length, position int) (next int, matched bool, err error)
 	lookbehindEnds         map[int][]int
+	lookbehindWindows      map[int]int
+	windowSurrogateBase    rune
 
 	// For translated JDK compound grapheme boundaries the parser reserves
 	// the Boundary and Nonboundary instructions. The first tests the end
@@ -83,27 +85,42 @@ func (re *Regexp) SetLookbehindEnds(groups map[string][]string) {
 		return
 	}
 	re.lookbehindEnds = make(map[int][]int, len(groups))
-	index := func(name string) int {
-		n := re.GroupNumberFromName(name)
-		if re.caps != nil {
-			mapped, ok := re.caps[n]
-			if !ok {
-				return -1
-			}
-			n = mapped
-		}
-		return n
-	}
 	for name, members := range groups {
-		n := index(name)
+		n := re.internalGroupNumber(name)
 		if n < 0 {
 			continue
 		}
 		re.lookbehindEnds[n] = nil
 		for _, member := range members {
-			if g := index(member); g >= 0 {
+			if g := re.internalGroupNumber(member); g >= 0 {
 				re.lookbehindEnds[n] = append(re.lookbehindEnds[n], g)
 			}
+		}
+	}
+}
+
+func (re *Regexp) internalGroupNumber(name string) int {
+	n := re.GroupNumberFromName(name)
+	if re.caps != nil {
+		if mapped, ok := re.caps[n]; ok {
+			return mapped
+		}
+		return -1
+	}
+	return n
+}
+
+// SetLookbehindWindows registers JDK BehindS bounds on the same markers.
+// A backward reference to the marker limits the distance to its saved end.
+func (re *Regexp) SetLookbehindWindows(windows map[string]int, surrogateBase rune) {
+	if len(windows) == 0 {
+		return
+	}
+	re.windowSurrogateBase = surrogateBase
+	re.lookbehindWindows = make(map[int]int, len(windows))
+	for name, budget := range windows {
+		if n := re.internalGroupNumber(name); n >= 0 {
+			re.lookbehindWindows[n] = budget
 		}
 	}
 }
