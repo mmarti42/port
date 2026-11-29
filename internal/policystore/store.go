@@ -495,8 +495,6 @@ func (s *Store) validateSnapshot(doc *snapshot.ServicePolicies) error {
 		return fmt.Errorf("snapshot serviceName %q does not match %q", doc.ServiceName, s.service)
 	case doc.ServiceDef.Name != "greenplum":
 		return fmt.Errorf("expected Greenplum service type, received %q", doc.ServiceDef.Name)
-	case doc.AuditMode != nil && *doc.AuditMode != snapshot.AuditDefault && *doc.AuditMode != "audit-all" && *doc.AuditMode != "audit-none":
-		return fmt.Errorf("unsupported auditMode %q", *doc.AuditMode)
 	}
 	// ServicePolicies also contains Admin-side settings. Each runtime consumer
 	// validates the properties it reads during generation construction.
@@ -767,6 +765,8 @@ func (v View) prepare(req model.AccessRequest) (model.AccessRequest, error) {
 }
 
 func (state *generation) initialAudit(req model.AccessRequest, result model.AccessResult) model.AccessResult {
+	// RangerPolicyRepository recognizes these two exact strings. Every
+	// other value keeps the repository's policy-based audit decision.
 	if mode := state.policySource.AuditMode; mode != nil {
 		switch *mode {
 		case "audit-all":

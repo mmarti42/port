@@ -1,0 +1,30 @@
+{
+  "snapshot": {
+    "serviceName":"gpdb_dev", "serviceId":100, "policyVersion":1,
+    "serviceDef":{
+      "id":100, "name":"greenplum", "options":{"enableDenyAndExceptionsInPolicies":"true"},
+      "resources":[{"itemId":1,"level":1,"name":"database","type":"string","mandatory":true,"isValidLeaf":true}],
+      "accessTypes":[{"itemId":1,"name":"connect"}]
+    },
+    "policies":[
+      {"id":101,"version":3,"name":"logged","isEnabled":true,"isAuditEnabled":true,"resources":{"database":{"values":["logged"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"connect","isAllowed":true}]}],"denyPolicyItems":[{"users":["blocked"],"accesses":[{"type":"connect","isAllowed":true}]}]},
+      {"id":102,"version":4,"name":"quiet","isEnabled":true,"isAuditEnabled":false,"resources":{"database":{"values":["quiet"]}},"policyItems":[{"users":["reader"],"accesses":[{"type":"connect","isAllowed":true}]}],"denyPolicyItems":[{"users":["blocked"],"accesses":[{"type":"connect","isAllowed":true}]}]}
+    ]
+  },
+  "profiles": {
+    "absent":{}, "null":{"auditMode":null}, "default":{"auditMode":"audit-default"},
+    "all":{"auditMode":"audit-all"}, "none":{"auditMode":"audit-none"},
+    "empty":{"auditMode":""}, "whitespace":{"auditMode":" "}, "uppercase":{"auditMode":"AUDIT-ALL"},
+    "trailing-space":{"auditMode":"audit-none "}, "unknown":{"auditMode":"custom"},
+    "no-policies":{"policies":[]}, "no-policies-unknown":{"policies":[],"auditMode":"custom"},
+    "no-policies-none":{"policies":[],"auditMode":"audit-none"}, "no-policies-all":{"policies":[],"auditMode":"audit-all"}
+  },
+  "requests": [
+    {"requestId":"logged-allow","user":{"name":"reader"},"access":{"resource":{"name":"database:logged"},"permissions":["connect"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}},
+    {"requestId":"logged-deny","user":{"name":"blocked"},"access":{"resource":{"name":"database:logged"},"permissions":["connect"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}},
+    {"requestId":"logged-no-grant","user":{"name":"other"},"access":{"resource":{"name":"database:logged"},"permissions":["connect"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}},
+    {"requestId":"quiet-allow","user":{"name":"reader"},"access":{"resource":{"name":"database:quiet"},"permissions":["connect"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}},
+    {"requestId":"quiet-deny","user":{"name":"blocked"},"access":{"resource":{"name":"database:quiet"},"permissions":["connect"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}},
+    {"requestId":"no-policy","user":{"name":"reader"},"access":{"resource":{"name":"database:missing"},"permissions":["connect"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}}
+  ]
+}

@@ -144,7 +144,7 @@ func TestFailedInstallKeepsPoliciesAndRoles(t *testing.T) {
 		{"invalid zone document", replace(`"policies":[`, `"securityZones":{"zone":null},"policies":[`), string(roleDoc(4, "new")), "securityZones"},
 		{"malformed audit filter", replace(`"policies":[`, `"serviceConfig":{"ranger.plugin.audit.filters":"[bad]"},"policies":[`), string(roleDoc(4, "new")), "ranger.plugin.audit.filters"},
 		{"custom transformer", replace(`"policies":[`, `"serviceConfig":{"ranger.plugins.conf.mapping.groupname.handler":"custom.Mapper"},"policies":[`), string(roleDoc(4, "new")), "serviceConfig"},
-		{"unknown audit mode", replace(`"policies":[`, `"auditMode":"invalid","policies":[`), string(roleDoc(4, "new")), "auditMode"},
+		{"malformed audit mode", replace(`"policies":[`, `"auditMode":{},"policies":[`), string(roleDoc(4, "new")), "auditMode"},
 		{"policy deltas", replace(`"policies":[`, `"policyDeltas":[],"policies":[`), string(roleDoc(4, "new")), "policyDeltas"},
 		{"mask items in access", replace(`"policyItems":[`, `"dataMaskPolicyItems":[{}],"policyItems":[`), string(roleDoc(4, "new")), "data masks"},
 		{"invalid policy options", replace(`"policyItems":[`, `"options":["extension"],"policyItems":[`), string(roleDoc(4, "new")), "policy options"},

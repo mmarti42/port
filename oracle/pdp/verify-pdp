@@ -197,6 +197,8 @@ java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" EmbeddedHttpOracle \
 
 # Compare in-memory audit strings, the original file destination, and JDK stdout.
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+    org.apache.ranger.authz.embedded.AuditModeOracle verify /fixtures/audit/modes
+java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     org.apache.ranger.authz.embedded.AuditTagsOracle \
     /fixtures/base-plugin /fixtures/audit/tag-events /results/audit-tags
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
