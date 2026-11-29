@@ -95,6 +95,9 @@ func withRun(destination string, work func(string) (runReceipt, error)) (retErr 
 			fmt.Fprintln(os.Stderr, "output lock needs manual inspection:", err)
 		}
 	}()
+	if err = claimOutput(root); err != nil {
+		return err
+	}
 	if err = os.Remove(filepath.Join(root, "ACCEPTED.json")); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
@@ -150,19 +153,9 @@ func withRun(destination string, work func(string) (runReceipt, error)) (retErr 
 }
 
 func archiveLegacy(root string) error {
-	var present []string
-	for _, name := range legacyNames {
-		info, err := os.Lstat(filepath.Join(root, name))
-		if errors.Is(err, os.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return err
-		}
-		if !info.Mode().IsRegular() {
-			return fmt.Errorf("legacy generated path is not a regular file: %s", name)
-		}
-		present = append(present, name)
+	present, err := recognizedLegacy(root)
+	if err != nil {
+		return err
 	}
 	if len(present) == 0 {
 		return nil

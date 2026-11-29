@@ -97,11 +97,7 @@ func TestConcurrentAttemptsCannotMixOrPublishSecondRun(t *testing.T) {
 
 func TestLegacyMigrationPreservesKnownFilesAndUserData(t *testing.T) {
 	root := t.TempDir()
-	for _, name := range legacyNames {
-		if err := os.WriteFile(filepath.Join(root, name), []byte("old "+name), 0644); err != nil {
-			t.Fatal(err)
-		}
-	}
+	legacyFixture(t, root)
 	if err := os.WriteFile(filepath.Join(root, "operator-notes.txt"), []byte("keep"), 0644); err != nil {
 		t.Fatal(err)
 	}
