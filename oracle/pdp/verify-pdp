@@ -22,6 +22,8 @@ java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
 java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     GreenplumPriorityCorpus verify /fixtures /results/acceptance
 java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+    GreenplumBatchGrants verify /fixtures /results/acceptance
+java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     GreenplumResourceSets verify /fixtures /results/acceptance
 java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     GreenplumResourceSets verify /fixtures /results/acceptance long-policy-numbers

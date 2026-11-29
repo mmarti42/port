@@ -1,0 +1,6 @@
+{
+  "database-grant-connect/table-grant-select/ALLOW-ALLOW": {"decision":"ALLOW"},
+  "database-grant-connect/table-grant-select/ALLOW-DENY": {"decision":"PARTIAL"},
+  "table-grant-select/database-grant-connect/DENY-ALLOW": {"decision":"PARTIAL"},
+  "table-grant-select/table-grant-select/DENY-DENY": {"decision":"DENY"}
+}

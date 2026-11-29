@@ -139,7 +139,7 @@ public final class GreenplumInteractionCorpus {
     compareOrRecord(args[0], suite, run, snapshot(root, suite), new Matrix(read(suite.resolve("axes.json"))).build());
   }
 
-  static void compareOrRecord(String mode, Path suite, Path run, JsonObject policies, JsonObject inputs)
+  static JsonArray compareOrRecord(String mode, Path suite, Path run, JsonObject policies, JsonObject inputs)
       throws Exception {
     boolean record = mode.equals("record");
     Path policyFile = run.resolve("policies.json");
@@ -153,7 +153,7 @@ public final class GreenplumInteractionCorpus {
       if (rows.size() != fresh.size()) throw new AssertionError("Case count changed");
       for (int i = 0; i < rows.size(); i++)
         fresh.get(i).getAsJsonObject().add("expected", rows.get(i).getAsJsonObject().get("expected"));
-      if (!ExactJson.equal(inputs, reference) || !ExactJson.equal(policies, read(suite.resolve("policies.json"))))
+      if (!ExactJson.equal(inputs, reference) || !ExactJson.equal(policies, read(suite.resolve(inputs.get("snapshot").getAsString()))))
         throw new AssertionError("Generated inputs differ from the frozen corpus");
     }
     Files.writeString(fixture, JSON.toJson(inputs));
@@ -176,5 +176,6 @@ public final class GreenplumInteractionCorpus {
       }
     }
     System.out.println("GP6_HTTP_MATRIX " + suite.getFileName() + " " + mode + " cases=" + inputs.getAsJsonArray("cases").size());
+    return observed;
   }
 }

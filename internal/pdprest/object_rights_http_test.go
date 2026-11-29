@@ -6,6 +6,10 @@ func TestGreenplumObjectRightsHTTP(t *testing.T) {
 	checkEmbeddedHTTP(t, "../../testdata/greenplum/object-rights-http", "http.json", 180)
 }
 
+func TestGreenplumBatchGrants(t *testing.T) {
+	compareEmbeddedHTTP(t, "../../testdata/greenplum/batch-grants", "http.json.gz", 2916, false)
+}
+
 func TestGreenplumSingleObjectGrantsHTTP(t *testing.T) {
 	const root = "../../testdata/greenplum/object-rights-http/"
 	for _, suite := range []struct {

@@ -6,6 +6,8 @@
 
 ## Команды
 
+При изменениях `authorizeMulti` запускайте `TestGreenplumBatchGrants`. В Java-профиле `GreenplumBatchGrants` строит все упорядоченные пары одиночных прав. Для PARTIAL порядок двух элементов проверяется в обоих направлениях. [Исходные права, случаи и команда](../../testdata/greenplum/batch-grants/README.md)
+
 Для сравнения идентичности строк в нативном API запускайте `TestJavaStringReferenceIdentity`, `TestNativeRequestOwnership` и `TestGreenplumGlobalScriptBindings`. Исходный `DirectEvalOracle` восстанавливает запрос из JSON, а `GroupEnumerationOracle` собирает DTO программно. В тестах Go важно сохранить эту разницу. [Эталоны для трёх вариантов запроса](../../testdata/greenplum/requestscripts/string-identities/README.md)
 
 Для конструктора `Function` запустите `docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/policystore -run '^TestGreenplumFunctionLiterals$'`. В Java-профиле `DirectEvalOracle.greenplumFunctionLiterals` передаёт каждый запрос в `RangerEmbeddedAuthorizer` и сверяет решение, ID и версию политики. При пересмотре поддержки проверяйте контрольные случаи с обычной функцией и локальным параметром с именем `Function`. [26 политик](../../testdata/greenplum/requestscripts/function-literals.json)
