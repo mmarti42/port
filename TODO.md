@@ -4,6 +4,8 @@
 
 ## Где остановились
 
+- [x] Перенесены `String.prototype.isWellFormed` и `toWellFormed`; поле `action` доходит до скрипта с исходными единицами UTF-16. Проверено на 107 публичных запросах до и после восстановления кеша. [Примеры](testdata/greenplum/requestscripts/well-formed/README.md)
+
 - [x] Условия с `Math.f16round` работают после загрузки и восстановления кеша. Сверены 64 полных HTTP-ответа Ranger и 266 256 числовых результатов Rhino. [Политики и команды](testdata/greenplum/requestscripts/math-f16round/README.md)
 
 - [x] Исправлено сравнение имён ресурсов по регистру Java. Проверено на 106 ответах `authorize` и `permissions` и на 20 184 сравнениях строк с Apache Commons Lang. [Данные и запуск](testdata/greenplum/resource-paths/README.md)

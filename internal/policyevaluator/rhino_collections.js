@@ -1,6 +1,6 @@
 // Methods exposed by NativeString, NativeSet and NativeMap in Rhino 1.9.1.
 // The closures retain the built-ins used by Rhino's internal collection slots.
-(function (install, keyMode, unsupported, equalFold, roundFloat16) {
+(function (install, keyMode, unsupported, equalFold, roundFloat16, wellFormedText) {
     "use strict";
     install(String.prototype, "equals", 1, function (value) {
         return `${this}` === `${value}`;
@@ -34,23 +34,23 @@
         return v === null || (typeof v !== "object" && typeof v !== "function");
     }
     // Preserve user-thrown exceptions and Rhino's catchable conversion errors.
-    function numberInput(v) {
+    function primitiveInput(v, hint) {
         if (primitive(v)) return v;
         const hook = v[toPrimitive];
         if (hook !== null && hook !== undefined) {
             if (typeof hook !== "function") {
                 throw new InputTypeError(intrinsicString(hook) + " is not a function, it is " + typeof hook + ".");
             }
-            const result = apply(hook, v, ["number"]);
+            const result = apply(hook, v, [hint]);
             if (primitive(result)) return result;
             throw new InputTypeError("Cannot convert object to primitive value.");
         }
-        let method = v.valueOf;
+        let method = hint === "string" ? v.toString : v.valueOf;
         if (typeof method === "function") {
             const result = apply(method, v, []);
             if (primitive(result)) return result;
         }
-        method = v.toString;
+        method = hint === "string" ? v.valueOf : v.toString;
         if (typeof method === "function") {
             const result = apply(method, v, []);
             if (primitive(result)) return result;
@@ -58,11 +58,21 @@
         throw new InputTypeError("Cannot find default value for object.");
     }
     install(Math, "f16round", 1, function(value) {
-        const input = numberInput(value);
+        const input = primitiveInput(value, "number");
         if (typeof input === "symbol") throw new InputTypeError("The object is not a number");
         if (typeof input === "bigint") throw new InputTypeError("Cannot convert BigInt to a number");
         return roundFloat16(typeof input === "string" ? stringNumber(input) : +input);
     });
+    for (const name of ["isWellFormed", "toWellFormed"]) {
+        install(String.prototype, name, 0, function () {
+            if (this === null || this === undefined) {
+                throw new InputTypeError("String.prototype." + name + " method called on null or undefined");
+            }
+            const value = primitiveInput(this, "string");
+            if (typeof value === "symbol") throw new InputTypeError("The object is not a string");
+            return wellFormedText(intrinsicString(value), name === "toWellFormed");
+        });
+    }
     const sp = Set.prototype, mp = Map.prototype;
     const size = Object.getOwnPropertyDescriptor(sp, "size").get;
     const origHas = sp.has, origAdd = sp.add, erase = sp.delete, entries = sp.values;

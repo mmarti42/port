@@ -206,7 +206,7 @@ func (r *AccessRequest) decodeJSON(data []byte, strict bool) error {
 		Roles         jtext.Names           `json:"userRoles"`
 		Groups        []*jtext.String       `json:"userGroups"`
 		ClientKind    *string               `json:"clientType"`
-		Action        *string               `json:"action"`
+		Action        *jtext.String         `json:"action"`
 		RequestData   *string               `json:"requestData"`
 	}
 	d := json.NewDecoder(bytes.NewReader(data))
@@ -231,7 +231,7 @@ func (r *AccessRequest) decodeJSON(data []byte, strict bool) error {
 		r.ClientTypeSpecified = true
 	}
 	if decoded.Action != nil {
-		r.Action = *decoded.Action
+		r.Action = string(*decoded.Action)
 		r.ActionSpecified = true
 	}
 	if decoded.RequestData != nil {

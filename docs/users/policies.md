@@ -118,6 +118,8 @@ PDP выбирает и возвращает обязательство. Пот�
 
 JavaScript исполняет Goja. Объекты, функции, замыкания, массивы, `Map`, `Set` и выражения запросов описаны в [матрице поддержки](../GREENPLUM-6-COVERAGE.md).
 
+Выражение `String(ctx.getAction()).isWellFormed()` проверяет корректность пар UTF-16. Чтобы получить копию строки с заменой каждой непарной единицы на U+FFFD, используйте `toWellFormed()`. У поля `REQ.action` сохраняются исходные кодовые единицы. [Примеры политик на одинаковых запросах Java и Go](../../testdata/greenplum/requestscripts/well-formed/README.md)
+
 Политики могут применять `Math.f16round` при сравнении с числовым порогом. Метод повторяет округление Rhino 1.9.1, включая знак нуля. Например, при входе `2 ** -15` результат равен `+0`. [Числовые примеры и 64 ответа Greenplum](../../testdata/greenplum/requestscripts/math-f16round/README.md)
 
 Методы `ctx.isAccessTimeBefore`, `ctx.isAccessTimeAfter` и `ctx.isAccessTimeBetween` принимают часовой пояс Java. Например, `PST` обозначает `America/Los_Angeles` и учитывает переход на летнее время. Чтобы сохранить одно смещение круглый год, используйте `GMT-08:00`. Пояс зависит от регистра. `GMT+05:30` задаёт смещение, а для неизвестного `gmt+05:30` Ranger использует GMT. У `Between` начало включительно, конец исключительно. [Тестовые политики](../../testdata/greenplum/embedded/script-time-zones.json)

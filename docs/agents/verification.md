@@ -6,6 +6,8 @@
 
 ## Команды
 
+Изменения строковых методов и поля `access.action` проверяйте на исходном JSON через `TestGreenplumWellFormedStrings` и `TestActionJSONRoundTrip`. В `parity` те же 107 тел запроса проходят через Jersey и штатный RangerEmbeddedAuthorizer. [Тестовые данные и команды](../../testdata/greenplum/requestscripts/well-formed/README.md)
+
 Для `Math.f16round` сверяйте биты результата с `Float16Oracle`, а полный HTTP-ответ — с `EmbeddedHttpOracle`. Исходный Rhino учитывает знак нуля и особенности округления небольших чисел. [Тесты и команды](../../testdata/greenplum/requestscripts/math-f16round/README.md)
 
 Для изменения сравнения имён ресурсов выполняйте `TestResourceTextAgainstCommonsLang` и `TestGreenplumResourceCaseMatching` в Docker. `ResourceTextOracle` вызывает Apache Commons Lang из закреплённого дистрибутива. Общий `parity` также запускает Jersey с этими 106 публичными запросами. [Формат входных данных и команды](../../testdata/greenplum/resource-paths/README.md)

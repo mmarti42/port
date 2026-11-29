@@ -37,12 +37,17 @@ func (r AccessResource) MarshalJSON() ([]byte, error) {
 }
 func (r AccessRequest) MarshalJSON() ([]byte, error) {
 	type alias AccessRequest
+	var action *jtext.String
+	if r.ActionSpecified || r.Action != "" {
+		action = (*jtext.String)(&r.Action)
+	}
 	return json.Marshal(struct {
 		alias
-		User   jtext.String `json:"user"`
-		Groups jtext.Names  `json:"userGroups"`
-		Roles  jtext.Names  `json:"userRoles"`
-	}{alias(r), jtext.String(r.User), r.UserGroups, r.UserRoles})
+		User   jtext.String  `json:"user"`
+		Groups jtext.Names   `json:"userGroups"`
+		Roles  jtext.Names   `json:"userRoles"`
+		Action *jtext.String `json:"action,omitempty"`
+	}{alias(r), jtext.String(r.User), r.UserGroups, r.UserRoles, action})
 }
 func (c *Condition) UnmarshalJSON(raw []byte) error {
 	var w struct {

@@ -84,7 +84,7 @@ func bindRangerMacros(c *scriptContext, r model.AccessRequest, user map[string]s
 		if s == "" {
 			return goja.Null()
 		}
-		return c.vm.ToValue(s)
+		return vmText(c.vm, s)
 	}
 	bind("getClientIPAddress", func() goja.Value {
 		if r.HasClientIP() {
@@ -102,7 +102,7 @@ func bindRangerMacros(c *scriptContext, r model.AccessRequest, user map[string]s
 	for _, field := range fields {
 		bind(field.name, func() goja.Value {
 			if field.specified {
-				return c.vm.ToValue(field.value)
+				return vmText(c.vm, field.value)
 			}
 			return nullable(field.value)
 		})

@@ -1,0 +1,495 @@
+{
+  "serviceName": "gpdb_dev",
+  "serviceId": 66572,
+  "policyVersion": 1,
+  "serviceDef": {
+    "id": 66572,
+    "name": "greenplum",
+    "resources": [
+      {
+        "itemId": 1,
+        "type": "string",
+        "level": 1,
+        "name": "database",
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      }
+    ],
+    "policyConditions": [
+      {
+        "itemId": 1,
+        "name": "script",
+        "evaluator": "org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator"
+      }
+    ]
+  },
+  "policies": [
+    {
+      "id": 66572,
+      "version": 2,
+      "name": "valid",
+      "resources": {
+        "database": {
+          "values": [
+            "valid"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "script",
+              "values": [
+                "String(ctx.getAction()).isWellFormed()"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66573,
+      "version": 2,
+      "name": "repair",
+      "resources": {
+        "database": {
+          "values": [
+            "repair"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "script",
+              "values": [
+                "String(ctx.getAction()).toWellFormed() === String(ctx.getUser())"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66574,
+      "version": 2,
+      "name": "stable",
+      "resources": {
+        "database": {
+          "values": [
+            "stable"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "script",
+              "values": [
+                "var value=String(ctx.getAction()).toWellFormed(); value.isWellFormed() && value.toWellFormed() === value"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66575,
+      "version": 2,
+      "name": "methods",
+      "resources": {
+        "database": {
+          "values": [
+            "methods"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "script",
+              "values": [
+                "typeof ''.isWellFormed === 'function' && String.prototype.toWellFormed.length === 0 && String.prototype.isWellFormed.name === 'isWellFormed'"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66576,
+      "version": 2,
+      "name": "number",
+      "resources": {
+        "database": {
+          "values": [
+            "number"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "script",
+              "values": [
+                "String.prototype.toWellFormed.call(17) === '17' && String.prototype.isWellFormed.call(false)"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66577,
+      "version": 2,
+      "name": "object",
+      "resources": {
+        "database": {
+          "values": [
+            "object"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "script",
+              "values": [
+                "var n=0; var obj={toString:function(){n++;return 'ok'},valueOf:function(){return 14}}; String.prototype.toWellFormed.call(obj)==='ok' && n===1"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66578,
+      "version": 2,
+      "name": "hook",
+      "resources": {
+        "database": {
+          "values": [
+            "hook"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "script",
+              "values": [
+                "var o={}; o[Symbol.toPrimitive]=function(h){return h==='string'?'yes':'no'}; String.prototype.toWellFormed.call(o)==='yes'"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66579,
+      "version": 2,
+      "name": "throw",
+      "resources": {
+        "database": {
+          "values": [
+            "throw"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "script",
+              "values": [
+                "var o={toString:function(){throw new RangeError('fromObject')}}; try {String.prototype.isWellFormed.call(o);false} catch(e){e.name==='RangeError' && e.message==='fromObject'}"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66580,
+      "version": 2,
+      "name": "null",
+      "resources": {
+        "database": {
+          "values": [
+            "null"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "script",
+              "values": [
+                "try {String.prototype.isWellFormed.call(null);false} catch(e){e.name==='TypeError' && e.message==='String.prototype.isWellFormed method called on null or undefined'}"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66581,
+      "version": 2,
+      "name": "undefined",
+      "resources": {
+        "database": {
+          "values": [
+            "undefined"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "script",
+              "values": [
+                "try {String.prototype.toWellFormed.call(undefined);false} catch(e){e.name==='TypeError' && e.message==='String.prototype.toWellFormed method called on null or undefined'}"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66582,
+      "version": 2,
+      "name": "symbol",
+      "resources": {
+        "database": {
+          "values": [
+            "symbol"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "script",
+              "values": [
+                "try {String.prototype.toWellFormed.call(Symbol('x'));false} catch(e){e.name==='TypeError' && e.message==='The object is not a string'}"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66583,
+      "version": 2,
+      "name": "alias",
+      "resources": {
+        "database": {
+          "values": [
+            "alias"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "script",
+              "values": [
+                "var who='isWell'+'Formed'; String(ctx.getAction())[who]()"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66584,
+      "version": 2,
+      "name": "typed",
+      "resources": {
+        "database": {
+          "values": [
+            "typed"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "script",
+              "values": [
+                "var fn=String.prototype.toWellFormed; fn.call(new String(String(ctx.getAction())))===String(ctx.getUser())"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 66612,
+      "version": 2,
+      "name": "json-action",
+      "resources": {
+        "database": {
+          "values": [
+            "json-action"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "script",
+              "values": [
+                "REQ.action.toWellFormed() === String(ctx.getUser()) && REQ.action.isWellFormed() === String(ctx.getAction()).isWellFormed()"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

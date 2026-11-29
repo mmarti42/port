@@ -13,6 +13,7 @@ import (
 	"github.com/dop251/goja/file"
 	"github.com/dop251/goja/parser"
 	"github.com/dop251/goja/token"
+	"github.com/mmarti42/port/internal/jtext"
 	"github.com/mmarti42/port/internal/scriptcheck"
 )
 
@@ -58,7 +59,15 @@ func (c *scriptContext) installCollectionMethods() {
 	equalFold := func(call goja.FunctionCall) goja.Value {
 		return vm.ToValue(equalFoldJavaText(scriptText(call.Argument(0)), scriptText(call.Argument(1))))
 	}
-	_, err = makeMethods(goja.Undefined(), vm.ToValue(install), vm.ToValue(c.groupKeyMode), vm.ToValue(unsupported), vm.ToValue(equalFold), vm.ToValue(roundRhinoFloat16))
+	wellFormed := func(call goja.FunctionCall) goja.Value {
+		s := call.Argument(0).(goja.String)
+		if call.Argument(1).ToBoolean() {
+			// Goja decodes UTF-16 to Unicode, replacing each unpaired unit with U+FFFD.
+			return vm.ToValue(s.String())
+		}
+		return vm.ToValue(!jtext.HasUnpaired(scriptText(s)))
+	}
+	_, err = makeMethods(goja.Undefined(), vm.ToValue(install), vm.ToValue(c.groupKeyMode), vm.ToValue(unsupported), vm.ToValue(equalFold), vm.ToValue(roundRhinoFloat16), vm.ToValue(wellFormed))
 	if err != nil {
 		panic(err)
 	}

@@ -7,8 +7,30 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/policystore"
 )
+
+func TestActionJSONRoundTrip(t *testing.T) {
+	for _, tc := range []struct{ input, want string }{
+		{`{}`, ""}, {`{"action":null}`, ""}, {`{"action":""}`, `""`},
+		{`{"action":"x\ud801"}`, `"x\ud801"`}, {`{"action":"�"}`, `"�"`},
+	} {
+		for _, dst := range []any{new(Access), new(model.AccessRequest)} {
+			if err := json.Unmarshal([]byte(tc.input), dst); err != nil {
+				t.Fatal(err)
+			}
+			raw, err := json.Marshal(dst)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var wire map[string]json.RawMessage
+			if err := json.Unmarshal(raw, &wire); err != nil || string(wire["action"]) != tc.want {
+				t.Fatalf("%T input %s gave action %s, want %s (%v)", dst, tc.input, wire["action"], tc.want, err)
+			}
+		}
+	}
+}
 
 // AuthorizationOracle.authorize runs these requests with the release
 // RangerEmbeddedAuthorizer, a Jackson read and the same ServicePolicies.

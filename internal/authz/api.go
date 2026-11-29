@@ -132,17 +132,29 @@ func (a *Access) UnmarshalJSON(data []byte) error {
 	type plain Access
 	var wire struct {
 		plain
-		Action *string `json:"action"`
+		Action *jtext.String `json:"action"`
 	}
 	if err := json.Unmarshal(data, &wire); err != nil {
 		return err
 	}
 	*a = Access(wire.plain)
 	if wire.Action != nil {
-		a.Action = *wire.Action
+		a.Action = string(*wire.Action)
 		a.actionSpecified = true
 	}
 	return nil
+}
+
+func (a Access) MarshalJSON() ([]byte, error) {
+	type plain Access
+	var action *jtext.String
+	if a.actionSpecified || a.Action != "" {
+		action = (*jtext.String)(&a.Action)
+	}
+	return json.Marshal(struct {
+		plain
+		Action *jtext.String `json:"action,omitempty"`
+	}{plain(a), action})
 }
 
 type Context struct {
