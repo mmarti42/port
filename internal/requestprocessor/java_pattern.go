@@ -163,7 +163,7 @@ func (p *patternParser) sequence() (string, error) {
 	var literals []rune
 	runFlags := p.flags
 	flush := func() {
-		if len(literals) == 1 && requiresSupplementaryNode(literals[0]) {
+		if len(literals) == 1 && javaGeneralSingle(literals[0], runFlags) {
 			p.codePointSearch = true
 		}
 		for _, cp := range literals {
@@ -200,7 +200,7 @@ func (p *patternParser) sequence() (string, error) {
 			text = p.renderSet(atom.set)
 		}
 		if atom.literal != nil {
-			if requiresSupplementaryNode(*atom.literal) {
+			if javaGeneralSingle(*atom.literal, flags) {
 				p.codePointSearch = true
 			}
 			text = p.renderSet(foldLiteral(*atom.literal, flags, false))
@@ -224,10 +224,12 @@ func (p *patternParser) atom() (patternAtom, error) {
 	case '[':
 		p.index--
 		set, err := p.class()
-		if len(intersect(set, span(0xd800, 0xdfff))) > 0 || len(set) > 0 && set[len(set)-1].hi > 0xffff {
+		if !p.flags.canonical && (len(intersect(set, span(0xd800, 0xdfff))) > 0 || len(set) > 0 && set[len(set)-1].hi > 0xffff) {
 			p.codePointSearch = true
 		}
 		if p.flags.canonical {
+			// The JDK wraps this predicate in NFCCharProperty directly.
+			// It skips newCharProperty's test for a non-BMP predicate.
 			p.lastCanonicalStart, p.lastCanonicalEnd = start, p.index
 		}
 		return p.propertyAtom(set, true), err
@@ -527,7 +529,7 @@ func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 		if cp != lower {
 			set = complement(set)
 		}
-		if cp != lower || p.flags.unicodeClass && (lower == 'd' || lower == 's' || lower == 'w') {
+		if (!inClass || !p.flags.canonical) && (cp != lower || p.flags.unicodeClass && (lower == 'd' || lower == 's' || lower == 'w')) {
 			p.codePointSearch = true
 		}
 		return setAtom(set), nil
@@ -549,7 +551,7 @@ func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 			name.WriteRune(p.take())
 		}
 		set, bmp, err := propertySet(name.String(), p.flags)
-		if cp == 'P' || !bmp {
+		if cp == 'P' || !bmp && !p.flags.canonical {
 			p.codePointSearch = true
 		}
 		if cp == 'P' {
@@ -747,7 +749,9 @@ func (p *patternParser) class() (runeSet, error) {
 		return nil, fmt.Errorf("unclosed Java character class")
 	}
 	if negative {
-		p.codePointSearch = true
+		if !p.flags.canonical {
+			p.codePointSearch = true
+		}
 		result = complement(result)
 	}
 	return result, nil
@@ -807,10 +811,19 @@ func (p *patternParser) classUnion(first *bool) (runeSet, error) {
 				if err != nil || end.literal == nil || *end.literal < lo {
 					return nil, fmt.Errorf("invalid Java character range")
 				}
-				result = union(result, foldRange(lo, *end.literal, p.flags))
+				hi := *end.literal
+				if !p.flags.canonical && (p.flags.insensitive || hi > 0xffff || hi >= 0xd800 && lo <= 0xdfff) {
+					p.codePointSearch = true
+				}
+				result = union(result, foldRange(lo, hi, p.flags))
 				continue
 			}
 			p.index = saved
+		}
+		// Pattern.bitsOrSingle stores most Latin-1 characters in its BMP
+		// bitset. These case-folding exceptions are routed through single().
+		if !p.flags.canonical && (lo >= 256 || strings.ContainsRune("ÿµIiSsKkÅå", lo)) && javaGeneralSingle(lo, p.flags) {
+			p.codePointSearch = true
 		}
 		result = union(result, foldLiteral(lo, p.flags, false))
 	}

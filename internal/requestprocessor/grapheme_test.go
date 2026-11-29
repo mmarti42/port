@@ -62,7 +62,7 @@ func TestGraphemeOffsetsAndRangerResults(t *testing.T) {
 		if row.SearchBoundary {
 			supplementarySearches++
 		}
-		positions := graphemeMatchPositions(t, p.rule, row.Input)
+		positions := javaMatchPositions(t, p.rule, row.Input)
 		if err != nil || !slices.Equal(jtext.Units(got), row.ExpectedUTF16) || !slices.Equal(positions, row.Positions) {
 			if mismatches < 10 {
 				t.Errorf("%q %U: got %q %v (%v); expected UTF16 %v %v", row.Pattern, []rune(row.Input), got, positions, err, row.ExpectedUTF16, row.Positions)
@@ -119,7 +119,7 @@ func TestGraphemeJavaPatternOperations(t *testing.T) {
 	}
 }
 
-func graphemeMatchPositions(t *testing.T, rule replacementRule, value string) []int {
+func javaMatchPositions(t *testing.T, rule replacementRule, value string) []int {
 	t.Helper()
 	if rule.needsUTF16Input && rule.utf16Regex != nil {
 		_, units := lookbehindUnits(value)

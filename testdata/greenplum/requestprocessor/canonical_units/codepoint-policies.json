@@ -1,0 +1,266 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 1,
+  "serviceDef": {
+    "name": "greenplum",
+    "resources": [
+      {
+        "itemId": 1,
+        "name": "database",
+        "type": "string",
+        "level": 1,
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      },
+      {
+        "itemId": 2,
+        "name": "insert"
+      },
+      {
+        "itemId": 3,
+        "name": "update"
+      }
+    ]
+  },
+  "serviceConfig": {
+    "ranger.plugins.conf.mapping.regex.separator": "~",
+    "ranger.plugins.conf.mapping.username.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+    "ranger.plugins.conf.mapping.username.regex": "s~(?c)[^x](?-c:\\p{M})~m~",
+    "ranger.plugins.conf.mapping.username.regex.1": "s~\\A\\uD83Dm\\z~inside~",
+    "ranger.plugins.conf.mapping.groupname.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+    "ranger.plugins.conf.mapping.groupname.regex": "s~(?c)[^x](?-c:\\p{M})~m~",
+    "ranger.plugins.conf.mapping.groupname.regex.1": "s~\\A\\uD83Dm\\z~inside~"
+  },
+  "policies": [
+    {
+      "id": 58241,
+      "version": 1,
+      "name": "direct-select",
+      "resources": {
+        "database": {
+          "values": [
+            "direct"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "😀́"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58242,
+      "version": 1,
+      "name": "direct-insert",
+      "resources": {
+        "database": {
+          "values": [
+            "direct"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "inside"
+          ],
+          "accesses": [
+            {
+              "type": "insert",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58243,
+      "version": 1,
+      "name": "direct-update",
+      "resources": {
+        "database": {
+          "values": [
+            "direct"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "m"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58244,
+      "version": 1,
+      "name": "groupdb-select",
+      "resources": {
+        "database": {
+          "values": [
+            "groupdb"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "groups": [
+            "😀́"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58245,
+      "version": 1,
+      "name": "groupdb-insert",
+      "resources": {
+        "database": {
+          "values": [
+            "groupdb"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "groups": [
+            "inside"
+          ],
+          "accesses": [
+            {
+              "type": "insert",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58246,
+      "version": 1,
+      "name": "groupdb-update",
+      "resources": {
+        "database": {
+          "values": [
+            "groupdb"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "groups": [
+            "m"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58247,
+      "version": 1,
+      "name": "roledb-select",
+      "resources": {
+        "database": {
+          "values": [
+            "roledb"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "roles": [
+            "role-select"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58248,
+      "version": 1,
+      "name": "roledb-insert",
+      "resources": {
+        "database": {
+          "values": [
+            "roledb"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "roles": [
+            "role-insert"
+          ],
+          "accesses": [
+            {
+              "type": "insert",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58249,
+      "version": 1,
+      "name": "roledb-update",
+      "resources": {
+        "database": {
+          "values": [
+            "roledb"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "roles": [
+            "role-update"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

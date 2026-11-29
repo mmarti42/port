@@ -43,7 +43,12 @@ type graphemeStart struct {
 	suffix string
 }
 
-var canonicalSingletons = sync.OnceValue(func() []graphemeStart {
+var canonicalSingletons = sync.OnceValue(func() []graphemeStart { return canonicalStarts(runeSet.regex) })
+var canonicalUnitSingletons = sync.OnceValue(func() []graphemeStart {
+	return canonicalStarts((&patternParser{utf16Mode: true}).renderSet)
+})
+
+func canonicalStarts(render func(runeSet) string) []graphemeStart {
 	data := canonical17()
 	grouped := map[int]runeSet{}
 	for i, name := range data.Classes {
@@ -65,12 +70,12 @@ var canonicalSingletons = sync.OnceValue(func() []graphemeStart {
 					following = union(following, graphemeSets()[name])
 				}
 			}
-			suffix = "(?!" + following.regex() + ")"
+			suffix = "(?!" + render(following) + ")"
 		}
 		rules = append(rules, graphemeStart{grouped[mask], suffix})
 	}
 	return rules
-})
+}
 
 type canonicalTrie struct {
 	terminal bool
@@ -108,7 +113,7 @@ func (node *canonicalTrie) insert(text string) {
 	}
 	node.terminal = true
 }
-func (node *canonicalTrie) regex() string {
+func (node *canonicalTrie) regex(render func(runeSet) string) string {
 	if len(node.children) == 0 {
 		return ""
 	}
@@ -116,12 +121,12 @@ func (node *canonicalTrie) regex() string {
 	// branches sharing a suffix and let Java try longer prefixes first.
 	grouped := map[string]runeSet{}
 	for cp, child := range node.children {
-		suffix := child.regex()
+		suffix := child.regex(render)
 		grouped[suffix] = append(grouped[suffix], runeSpan{cp, cp})
 	}
 	var choices []string
 	for suffix, first := range grouped {
-		choices = append(choices, union(first).regex()+suffix)
+		choices = append(choices, render(union(first))+suffix)
 	}
 	slices.Sort(choices)
 	expr := "(?:" + strings.Join(choices, "|") + ")"
@@ -135,7 +140,6 @@ func (p *patternParser) propertyAtom(set runeSet, outsideClass bool) patternAtom
 	if !outsideClass || !p.flags.canonical {
 		return setAtom(set)
 	}
-	p.unitUnsupported = true
 	p.canonicalVersion++
 	p.lastCanonicalSet = set
 	if len(intersect(set, span(0xdc00, 0xdfff))) != 0 {
@@ -149,11 +153,15 @@ func (p *patternParser) propertyAtom(set runeSet, outsideClass bool) patternAtom
 	}
 	var alternatives []string
 	if len(trie.children) > 0 {
-		alternatives = append(alternatives, trie.regex())
+		alternatives = append(alternatives, trie.regex(p.renderSet))
 	}
-	for _, rule := range canonicalSingletons() {
+	starts := canonicalSingletons
+	if p.utf16Mode {
+		starts = canonicalUnitSingletons
+	}
+	for _, rule := range starts() {
 		if first := intersect(set, rule.first); len(first) > 0 {
-			alternatives = append(alternatives, first.regex()+rule.suffix)
+			alternatives = append(alternatives, p.renderSet(first)+rule.suffix)
 		}
 	}
 	if len(alternatives) == 0 {

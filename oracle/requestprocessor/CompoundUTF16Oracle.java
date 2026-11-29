@@ -101,6 +101,10 @@ public final class CompoundUTF16Oracle {
         verify("grapheme_units.json");
     }
 
+    @Test public void canonicalAtoms() throws Exception {
+        verify("canonical_units.json");
+    }
+
     private static void verify(String filename) throws Exception {
         var file = Path.of("/fixtures/requestprocessor", filename);
         var want = JSON.fromJson(Files.readString(file), JsonObject.class);

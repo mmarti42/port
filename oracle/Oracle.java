@@ -169,6 +169,7 @@ public final class Oracle {
         runSuite(CompoundUTF16Oracle.class, "compoundUnpairedInput");
         runSuite(CompoundUTF16Oracle.class, "supplementaryLiterals");
         runSuite(CompoundUTF16Oracle.class, "graphemeAtoms");
+        runSuite(CompoundUTF16Oracle.class, "canonicalAtoms");
         runSuite(SurrogateOracle.class, "greenplumRecoveredPrincipals");
         runSuite(GeolocationOracle.class, "localLookupAndReload");
         runSuite(org.apache.ranger.authz.embedded.PermissionsOracle.class, "resourcePermissions");

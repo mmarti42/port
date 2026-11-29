@@ -1,0 +1,819 @@
+{
+  "snapshot": "codepoint-policies.json",
+  "rolesFile": "roles.json",
+  "nameTransformation": true,
+  "cases": [
+    {
+      "name": "user-emoji-select",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"user-emoji-select\",\"user\":{\"name\":\"😀́\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:direct\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "user-emoji-select",
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58241,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "user-emoji-insert",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"user-emoji-insert\",\"user\":{\"name\":\"😀́\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:direct\"},\"permissions\":[\"insert\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "user-emoji-insert",
+          "decision": "DENY",
+          "permissions": {
+            "insert": {
+              "permission": "insert",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "user-decomposed",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"user-decomposed\",\"user\":{\"name\":\"é́\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:direct\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "user-decomposed",
+          "decision": "ALLOW",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58243,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "user-long-prefix",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"user-long-prefix\",\"user\":{\"name\":\"Ǻ́\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:direct\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "user-long-prefix",
+          "decision": "ALLOW",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58243,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "user-no-mark",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"user-no-mark\",\"user\":{\"name\":\"😀\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:direct\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "user-no-mark",
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "user-other-high",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"user-other-high\",\"user\":{\"name\":\"𐐀́\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:direct\"},\"permissions\":[\"insert\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "user-other-high",
+          "decision": "DENY",
+          "permissions": {
+            "insert": {
+              "permission": "insert",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "user-different-mark",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"user-different-mark\",\"user\":{\"name\":\"😀̈\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:direct\"},\"permissions\":[\"insert\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "user-different-mark",
+          "decision": "DENY",
+          "permissions": {
+            "insert": {
+              "permission": "insert",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "user-replacement-char",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"user-replacement-char\",\"user\":{\"name\":\"�́\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:direct\"},\"permissions\":[\"insert\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "user-replacement-char",
+          "decision": "DENY",
+          "permissions": {
+            "insert": {
+              "permission": "insert",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "group-emoji-select",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"group-emoji-select\",\"user\":{\"name\":\"u\",\"groups\":[\"😀́\"]},\"access\":{\"resource\":{\"name\":\"database:groupdb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "group-emoji-select",
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58244,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "group-emoji-insert",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"group-emoji-insert\",\"user\":{\"name\":\"u\",\"groups\":[\"😀́\"]},\"access\":{\"resource\":{\"name\":\"database:groupdb\"},\"permissions\":[\"insert\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "group-emoji-insert",
+          "decision": "DENY",
+          "permissions": {
+            "insert": {
+              "permission": "insert",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "group-decomposed",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"group-decomposed\",\"user\":{\"name\":\"u\",\"groups\":[\"é́\"]},\"access\":{\"resource\":{\"name\":\"database:groupdb\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "group-decomposed",
+          "decision": "ALLOW",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58246,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "group-long-prefix",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"group-long-prefix\",\"user\":{\"name\":\"u\",\"groups\":[\"Ǻ́\"]},\"access\":{\"resource\":{\"name\":\"database:groupdb\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "group-long-prefix",
+          "decision": "ALLOW",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58246,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "group-no-mark",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"group-no-mark\",\"user\":{\"name\":\"u\",\"groups\":[\"😀\"]},\"access\":{\"resource\":{\"name\":\"database:groupdb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "group-no-mark",
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "group-other-high",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"group-other-high\",\"user\":{\"name\":\"u\",\"groups\":[\"𐐀́\"]},\"access\":{\"resource\":{\"name\":\"database:groupdb\"},\"permissions\":[\"insert\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "group-other-high",
+          "decision": "DENY",
+          "permissions": {
+            "insert": {
+              "permission": "insert",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "group-different-mark",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"group-different-mark\",\"user\":{\"name\":\"u\",\"groups\":[\"😀̈\"]},\"access\":{\"resource\":{\"name\":\"database:groupdb\"},\"permissions\":[\"insert\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "group-different-mark",
+          "decision": "DENY",
+          "permissions": {
+            "insert": {
+              "permission": "insert",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "group-replacement-char",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"group-replacement-char\",\"user\":{\"name\":\"u\",\"groups\":[\"�́\"]},\"access\":{\"resource\":{\"name\":\"database:groupdb\"},\"permissions\":[\"insert\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "group-replacement-char",
+          "decision": "DENY",
+          "permissions": {
+            "insert": {
+              "permission": "insert",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "role-user-emoji-select",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"role-user-emoji-select\",\"user\":{\"name\":\"😀́\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:roledb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "role-user-emoji-select",
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58247,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "role-user-emoji-insert",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"role-user-emoji-insert\",\"user\":{\"name\":\"😀́\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:roledb\"},\"permissions\":[\"insert\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "role-user-emoji-insert",
+          "decision": "DENY",
+          "permissions": {
+            "insert": {
+              "permission": "insert",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "role-user-decomposed",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"role-user-decomposed\",\"user\":{\"name\":\"é́\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:roledb\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "role-user-decomposed",
+          "decision": "ALLOW",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58249,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "role-user-long-prefix",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"role-user-long-prefix\",\"user\":{\"name\":\"Ǻ́\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:roledb\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "role-user-long-prefix",
+          "decision": "ALLOW",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58249,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "role-user-no-mark",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"role-user-no-mark\",\"user\":{\"name\":\"😀\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:roledb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "role-user-no-mark",
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "role-user-other-high",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"role-user-other-high\",\"user\":{\"name\":\"𐐀́\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:roledb\"},\"permissions\":[\"insert\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "role-user-other-high",
+          "decision": "DENY",
+          "permissions": {
+            "insert": {
+              "permission": "insert",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "role-user-different-mark",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"role-user-different-mark\",\"user\":{\"name\":\"😀̈\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:roledb\"},\"permissions\":[\"insert\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "role-user-different-mark",
+          "decision": "DENY",
+          "permissions": {
+            "insert": {
+              "permission": "insert",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "role-user-replacement-char",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"role-user-replacement-char\",\"user\":{\"name\":\"�́\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:roledb\"},\"permissions\":[\"insert\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "role-user-replacement-char",
+          "decision": "DENY",
+          "permissions": {
+            "insert": {
+              "permission": "insert",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "role-group-emoji-select",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"role-group-emoji-select\",\"user\":{\"name\":\"u\",\"groups\":[\"😀́\"]},\"access\":{\"resource\":{\"name\":\"database:roledb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "role-group-emoji-select",
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58247,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "role-group-emoji-insert",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"role-group-emoji-insert\",\"user\":{\"name\":\"u\",\"groups\":[\"😀́\"]},\"access\":{\"resource\":{\"name\":\"database:roledb\"},\"permissions\":[\"insert\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "role-group-emoji-insert",
+          "decision": "DENY",
+          "permissions": {
+            "insert": {
+              "permission": "insert",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "role-group-decomposed",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"role-group-decomposed\",\"user\":{\"name\":\"u\",\"groups\":[\"é́\"]},\"access\":{\"resource\":{\"name\":\"database:roledb\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "role-group-decomposed",
+          "decision": "ALLOW",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58249,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "role-group-long-prefix",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"role-group-long-prefix\",\"user\":{\"name\":\"u\",\"groups\":[\"Ǻ́\"]},\"access\":{\"resource\":{\"name\":\"database:roledb\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "role-group-long-prefix",
+          "decision": "ALLOW",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58249,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "role-group-no-mark",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"role-group-no-mark\",\"user\":{\"name\":\"u\",\"groups\":[\"😀\"]},\"access\":{\"resource\":{\"name\":\"database:roledb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "role-group-no-mark",
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "role-group-other-high",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"role-group-other-high\",\"user\":{\"name\":\"u\",\"groups\":[\"𐐀́\"]},\"access\":{\"resource\":{\"name\":\"database:roledb\"},\"permissions\":[\"insert\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "role-group-other-high",
+          "decision": "DENY",
+          "permissions": {
+            "insert": {
+              "permission": "insert",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "role-group-different-mark",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"role-group-different-mark\",\"user\":{\"name\":\"u\",\"groups\":[\"😀̈\"]},\"access\":{\"resource\":{\"name\":\"database:roledb\"},\"permissions\":[\"insert\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "role-group-different-mark",
+          "decision": "DENY",
+          "permissions": {
+            "insert": {
+              "permission": "insert",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "role-group-replacement-char",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"role-group-replacement-char\",\"user\":{\"name\":\"u\",\"groups\":[\"�́\"]},\"access\":{\"resource\":{\"name\":\"database:roledb\"},\"permissions\":[\"insert\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "role-group-replacement-char",
+          "decision": "DENY",
+          "permissions": {
+            "insert": {
+              "permission": "insert",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

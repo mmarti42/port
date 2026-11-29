@@ -1,0 +1,45 @@
+{
+  "serviceName": "gpdb_dev",
+  "roleVersion": 1,
+  "rangerRoles": [
+    {
+      "name": "role-select",
+      "users": [
+        {
+          "name": "😀́"
+        }
+      ],
+      "groups": [
+        {
+          "name": "😀́"
+        }
+      ]
+    },
+    {
+      "name": "role-insert",
+      "users": [
+        {
+          "name": "inside"
+        }
+      ],
+      "groups": [
+        {
+          "name": "inside"
+        }
+      ]
+    },
+    {
+      "name": "role-update",
+      "users": [
+        {
+          "name": "m"
+        }
+      ],
+      "groups": [
+        {
+          "name": "m"
+        }
+      ]
+    }
+  ]
+}

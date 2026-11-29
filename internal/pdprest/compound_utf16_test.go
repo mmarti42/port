@@ -9,3 +9,11 @@ func TestCompoundUTF16PrincipalHTTP(t *testing.T) {
 func TestGraphemeUTF16PrincipalHTTP(t *testing.T) {
 	checkEmbeddedHTTP(t, "../../testdata/greenplum/requestprocessor/grapheme_units", "http.json", 24)
 }
+
+func TestCanonicalUTF16PrincipalHTTP(t *testing.T) {
+	for _, profile := range []string{"codepoint", "unit"} {
+		t.Run(profile, func(t *testing.T) {
+			checkEmbeddedHTTP(t, "../../testdata/greenplum/requestprocessor/canonical_units", profile+"-http.json", 32)
+		})
+	}
+}

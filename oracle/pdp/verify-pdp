@@ -105,6 +105,11 @@ java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
 grapheme=/fixtures/requestprocessor/grapheme_units
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     EmbeddedHttpOracle "$grapheme/http.json" "$grapheme/policies.json" /results/java-http-grapheme-utf16.json
+canon=/fixtures/requestprocessor/canonical_units
+for profile in codepoint unit; do
+    java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+        EmbeddedHttpOracle "$canon/$profile-http.json" "$canon/$profile-policies.json" "/results/java-http-canonical-$profile.json"
+done
 supplementary=/fixtures/requestprocessor/supplementary
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     EmbeddedHttpOracle "$supplementary/http.json" "$supplementary/policies.json" /results/java-http-supplementary.json

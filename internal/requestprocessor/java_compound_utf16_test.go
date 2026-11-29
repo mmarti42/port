@@ -102,6 +102,10 @@ func TestGraphemeAtomsOnUnpairedInput(t *testing.T) {
 	checkCompoundUTF16(t, "grapheme_units.json", 20, 529, 4)
 }
 
+func TestCanonicalAtomsOnUnpairedInput(t *testing.T) {
+	checkCompoundUTF16(t, "canonical_units.json", 41, 380, 31)
+}
+
 func checkCompoundUTF16(t *testing.T, filename string, patterns, values, controls int) {
 	t.Helper()
 	raw, err := os.ReadFile("../../testdata/apache/requestprocessor/" + filename)

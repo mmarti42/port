@@ -162,6 +162,20 @@ func escapeRune(cp rune) string {
 	}
 	return string(cp)
 }
+
+// Pattern.single uses a general CharPredicate for SingleS and SingleU.
+// A one-character node can therefore select StartS even when cp is ASCII.
+func javaGeneralSingle(cp rune, flags javaFlags) bool {
+	if requiresSupplementaryNode(cp) {
+		return true
+	}
+	if flags.insensitive && flags.unicodeCase {
+		mapped, ok := unicode17().mappings[cp]
+		return ok && mapped[0] != mapped[1]
+	}
+	return false
+}
+
 func foldLiteral(cp rune, flags javaFlags, slice bool) runeSet {
 	if !flags.insensitive {
 		return span(cp, cp)

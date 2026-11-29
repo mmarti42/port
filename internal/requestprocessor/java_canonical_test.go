@@ -4,12 +4,11 @@ import (
 	"compress/gzip"
 	"encoding/json"
 	"errors"
-	"github.com/mmarti42/port/internal/jtext"
 	"os"
 	"slices"
-	"strings"
 	"testing"
-	"unicode/utf16"
+
+	"github.com/mmarti42/port/internal/jtext"
 )
 
 func TestCanonicalOracle(t *testing.T) {
@@ -71,7 +70,7 @@ func TestCanonicalOracle(t *testing.T) {
 			}
 		}
 	}
-	failures, compileBoundaries, searchBoundaries, unpaired := 0, 0, 0, 0
+	failures, compileBoundaries, unpaired := 0, 0, 0
 	var name string
 	var find, whole *JavaPattern
 	var compileErr error
@@ -97,43 +96,11 @@ func TestCanonicalOracle(t *testing.T) {
 		matched, wholeErr := whole.Matches(tc.Input)
 		mapped, mapErr := find.Replace(tc.Input, "<$0>", true)
 		_, found, findErr := find.Find(tc.Input)
-		units := utf16.Encode([]rune(tc.Input))
-		lowRisk := strings.Contains(name, `[^x](?-c:\p{M})`)
-		crossesPair := func(a, b int) bool {
-			if lowRisk {
-				for _, u := range units[a:b] {
-					if u >= 0xd800 && u <= 0xdbff {
-						return true
-					}
-				}
-			}
-			return false
-		}
-		firstEnd := len(units)
-		if len(tc.Positions) > 0 {
-			firstEnd = tc.Positions[0]
-		}
-		firstBoundary := crossesPair(0, firstEnd)
-		start := 0
-		mappedBoundary := false
-		for i := 0; i < len(tc.Positions); i += 2 {
-			mappedBoundary = mappedBoundary || crossesPair(start, tc.Positions[i])
-			start = tc.Positions[i+1]
-		}
-		mappedBoundary = mappedBoundary || crossesPair(start, len(units))
 		if tc.Unpaired {
 			unpaired++
 		}
 		mappingOK := mapErr == nil && slices.Equal(jtext.Units(mapped), tc.Mapped)
-		if mappedBoundary {
-			searchBoundaries++
-			mappingOK = errors.Is(mapErr, ErrUnsupportedRegex)
-			reportPatternDifference(t, "canonical_cases", i, name, tc.Input, tc.Mapped, mapErr)
-		}
 		findOK := findErr == nil && found == (len(tc.Positions) > 0)
-		if firstBoundary {
-			findOK = errors.Is(findErr, ErrUnsupportedRegex)
-		}
 		if find.rule.canonicalLeaf != nil {
 			var offsets []int
 			_, hits := find.rule.canonicalLeaf.search(tc.Input, false)
@@ -143,28 +110,28 @@ func TestCanonicalOracle(t *testing.T) {
 			findOK = findOK && slices.Equal(offsets, tc.Positions)
 			identity, idErr := find.Replace(tc.Input, "$0", true)
 			mappingOK = mappingOK && idErr == nil && identity == tc.Input
-		} else if !mappedBoundary {
-			indices := []int{0}
-			for _, r := range tc.Input {
-				indices = append(indices, indices[len(indices)-1]+utf16.RuneLen(r))
-			}
-			var offsets []int
-			m, e := find.rule.regex.FindStringMatch(tc.Input)
-			for m != nil && e == nil {
-				offsets = append(offsets, indices[m.Index], indices[m.Index+m.Length])
-				m, e = find.rule.regex.FindNextMatch(m)
-			}
-			findOK = findOK && e == nil && slices.Equal(offsets, tc.Positions)
+		} else {
+			findOK = findOK && slices.Equal(javaMatchPositions(t, find.rule, tc.Input), tc.Positions)
 		}
 		if !mappingOK || !findOK || matched != tc.Matches || wholeErr != nil {
 			failures++
 			if failures < 12 {
-				t.Errorf("%s %U; Go whole=%v find=%v %v mapped=%q %v; Java whole=%v offsets=%v mapped=%v; expected bounds %v/%v", name, []rune(tc.Input), matched, found, findErr, mapped, mapErr, tc.Matches, tc.Positions, tc.Mapped, firstBoundary, mappedBoundary)
+				t.Errorf("%s %U; Go whole=%v find=%v %v mapped=%q %v; Java whole=%v offsets=%v mapped=%v", name, []rune(tc.Input), matched, found, findErr, mapped, mapErr, tc.Matches, tc.Positions, tc.Mapped)
 			}
 		}
 	}
-	t.Logf("%d whole matches; %d focused cases, %d compile boundaries, %d search boundaries (plus %d exact unpaired outputs), %d mismatches", len(corpus.Whole)*len(corpus.Masks), len(corpus.Cases), compileBoundaries, searchBoundaries, unpaired, failures)
-	if failures != 0 || len(corpus.Cases) != 4872 || compileBoundaries != 0 || searchBoundaries != 25 || unpaired != 105 {
+	t.Logf("%d whole matches; %d focused cases, %d compile boundaries (plus %d exact unpaired outputs), %d mismatches", len(corpus.Whole)*len(corpus.Masks), len(corpus.Cases), compileBoundaries, unpaired, failures)
+	if failures != 0 || len(corpus.Cases) != 4872 || compileBoundaries != 0 || unpaired != 105 {
 		t.Fail()
+	}
+}
+
+func TestCompoundCanonicalWordBoundaryDiagnostic(t *testing.T) {
+	pattern, err := CompileJavaPattern("(?c)[^x]\\bX", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := pattern.Find("😀"); !errors.Is(err, ErrUnsupportedRegex) {
+		t.Fatalf("expected UTF-16 word-boundary diagnostic, got %v", err)
 	}
 }
