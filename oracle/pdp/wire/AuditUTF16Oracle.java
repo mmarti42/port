@@ -154,7 +154,7 @@ public final class AuditUTF16Oracle {
         System.err.println("AUDIT_CLUSTER " + count + " embedded event/MiscUtil/file cluster_name values matched");
     }
 
-    private static boolean writeAuditFile(Path folder, Collection<AuditEventBase> events) {
+    static boolean writeAuditFile(Path folder, Collection<AuditEventBase> events) {
         Properties config = new Properties();
         config.setProperty("audit.file.dir", folder.toString());
         config.setProperty("audit.file.filename.format", "events.jsonl");

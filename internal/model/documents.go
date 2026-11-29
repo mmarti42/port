@@ -52,6 +52,7 @@ type TagAttributeDef struct {
 
 type Tag struct {
 	ModelObject
+	auditFields     tagAuditMaps
 	Type            string                     `json:"type"`
 	Owner           *int16                     `json:"owner"`
 	Attributes      map[string]string          `json:"attributes"`

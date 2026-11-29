@@ -30,7 +30,7 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 	normalizeNames := flags.Bool("name-transformation", false, "apply built-in name case and RegEx mappings from serviceConfig")
 	implicitUsers := flags.Bool("enable-implicit-userstore-enricher", false, "add RangerUserStoreEnricher when a policy references user or group attributes")
 	rangerGroups := flags.Bool("use-ranger-groups", false, "add the user's Ranger groups to the request")
-	dedupStrings := flags.Bool("dedup-strings", true, "apply Ranger's user-store dedup.strings setting")
+	dedupStrings := flags.Bool("dedup-strings", true, "apply Ranger's dedup.strings setting to users and tags")
 	disableCustomConditions := flags.Bool("disable-custom-conditions", false, "disable Ranger custom policy and item condition evaluators")
 	disableTagPolicies := flags.Bool("disable-tag-policy-evaluation", false, "disable the Ranger tag policy repository on full policy loads")
 	disableContext := flags.Bool("disable-context-enrichers", false, "disable Ranger request context enrichment")

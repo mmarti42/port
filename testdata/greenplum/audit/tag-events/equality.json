@@ -1,0 +1,14 @@
+[
+  {"id":"same-number","left":{"options":{"n":2}},"right":{"options":{"n":2.0}},"equal":true},
+  {"id":"signed-zero","left":{"options":{"n":0}},"right":{"options":{"n":-0.0}},"equal":false},
+  {"id":"nested-map-order","left":{"options":{"m":{"BB":1,"Aa":[2,3]}}},"right":{"options":{"m":{"Aa":[2.0,3],"BB":1.0}}},"equal":true},
+  {"id":"array-order","left":{"options":{"m":[2,3]}},"right":{"options":{"m":[3,2]}},"equal":false},
+  {"id":"empty-maps","left":{},"right":{"attributes":{},"options":{}},"equal":true},
+  {"id":"null-empty","left":{"attributes":{"a":null}},"right":{"attributes":{"a":""}},"equal":false},
+  {"id":"unit-value","left":{"attributes":{"a":"\ud800"}},"right":{"attributes":{"a":"\ud801"}},"equal":false},
+  {"id":"unit-key","left":{"options":{"\ud800":"ok"}},"right":{"options":{"\ud801":"ok"}},"equal":false},
+  {"id":"unit-marker","left":{"attributes":{"a":"\ud800"}},"right":{"attributes":{"a":"\ufdd0\ue000"}},"equal":false},
+  {"id":"number-string","left":{"options":{"n":1}},"right":{"options":{"n":"1.0"}},"equal":false},
+  {"id":"options-null","left":{"options":{"n":null}},"right":{"options":{}},"equal":false},
+  {"id":"overflow-number-and-text","left":{"options":{"n":1e400}},"right":{"options":{"n":"Infinity"}},"equal":false}
+]

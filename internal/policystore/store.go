@@ -361,7 +361,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 		return err
 	}
 	if next.tagSource != nil && !(s.options.DisableTagRetriever && next.tagsFromAdmin) {
-		next.enricher, err = tagenricher.New(def, next.tagSource)
+		next.enricher, err = tagenricher.NewWithStringDedup(def, next.tagSource, !s.options.DisableUserStoreStringDedup)
 		if err != nil {
 			return err
 		}

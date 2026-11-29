@@ -13,6 +13,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/mmarti42/port/internal/jtext"
 	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/validityschedule"
 )
@@ -29,11 +30,9 @@ type Enricher struct {
 }
 
 type compiledTag struct {
-	typeName   string
-	attributes map[string]string
-	options    map[string]json.RawMessage
-	identity   string
-	periods    []*validityschedule.Evaluator
+	template model.TagForEval
+	identity string
+	periods  []*validityschedule.Evaluator
 }
 
 // New compiles tagged resources with the matchers from the service definition.
@@ -42,6 +41,11 @@ type compiledTag struct {
 // The service instance name is carried by ServiceTags, independently of the
 // service type named by def.Name. A nil snapshot represents no installed tags.
 func New(def model.ServiceDef, tags *model.ServiceTags) (*Enricher, error) {
+	return NewWithStringDedup(def, tags, true)
+}
+
+// NewWithStringDedup applies the plugin's dedup.strings policy to tag maps.
+func NewWithStringDedup(def model.ServiceDef, tags *model.ServiceTags, dedup bool) (*Enricher, error) {
 	if tags != nil && tags.IsDelta {
 		return nil, ErrTagDelta
 	}
@@ -58,7 +62,7 @@ func New(def model.ServiceDef, tags *model.ServiceTags) (*Enricher, error) {
 	enricher.active = len(tags.ServiceResources) != 0
 	ids := slices.Sorted(maps.Keys(tags.Tags))
 	for _, id := range ids {
-		tag, err := compileTag(tags.Tags[id])
+		tag, err := compileTag(tags.Tags[id], dedup)
 		if err != nil {
 			return nil, fmt.Errorf("tag %d: %w", id, err)
 		}
@@ -99,7 +103,12 @@ func (e *Enricher) Enrich(request model.AccessRequest) ([]model.TagForEval, erro
 		identity := matchType + ":" + tag.identity
 		if !seen[identity] {
 			seen[identity] = true
-			result = append(result, model.TagForEval{Type: tag.typeName, Attributes: maps.Clone(tag.attributes), Options: cloneTagOptions(tag.options), MatchType: matchType, HasValidityPeriods: len(tag.periods) > 0})
+			current := tag.template
+			current.Attributes = maps.Clone(current.Attributes)
+			current.Options = cloneTagOptions(current.Options)
+			current.MatchType = matchType
+			current.HasValidityPeriods = len(tag.periods) > 0
+			result = append(result, current)
 		}
 	}
 	if len(request.Resource.Elements) == 0 && request.IsAny() {
@@ -130,10 +139,16 @@ func (e *Enricher) Enrich(request model.AccessRequest) ([]model.TagForEval, erro
 	return result, nil
 }
 
-func compileTag(tag model.Tag) (compiledTag, error) {
-	result := compiledTag{typeName: tag.Type, attributes: maps.Clone(tag.Attributes), options: cloneTagOptions(tag.Options)}
-	if result.attributes == nil {
-		result.attributes = make(map[string]string)
+func compileTag(tag model.Tag, dedup bool) (compiledTag, error) {
+	template, fields, err := tag.ForEval(dedup)
+	if err != nil {
+		return compiledTag{}, err
+	}
+	result := compiledTag{template: template}
+	result.template.Attributes = maps.Clone(tag.Attributes)
+	result.template.Options = cloneTagOptions(tag.Options)
+	if result.template.Attributes == nil {
+		result.template.Attributes = make(map[string]string)
 	}
 	periods := tag.ValidityPeriods
 	if len(periods) == 0 {
@@ -161,21 +176,14 @@ func compileTag(tag model.Tag) (compiledTag, error) {
 		}
 		result.periods = append(result.periods, evaluator)
 	}
-	// RangerTagForEval equality excludes database IDs and metadata, but
-	// includes attributes, options, validity periods, type, and match type.
-	options := tag.Options
-	if options == nil {
-		options = make(map[string]json.RawMessage)
-	}
 	if periods == nil {
 		periods = []model.ValiditySchedule{}
 	}
 	identity, err := json.Marshal(struct {
-		Type       string                     `json:"type"`
-		Attributes map[string]string          `json:"attributes"`
-		Options    map[string]json.RawMessage `json:"options"`
-		Periods    []model.ValiditySchedule   `json:"validityPeriods"`
-	}{result.typeName, result.attributes, options, periods})
+		Type    jtext.String             `json:"type"`
+		Fields  json.RawMessage          `json:"fields"`
+		Periods []model.ValiditySchedule `json:"validityPeriods"`
+	}{jtext.String(template.Type), fields, periods})
 	if err != nil {
 		return result, err
 	}

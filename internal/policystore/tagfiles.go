@@ -175,9 +175,9 @@ func (g *generation) fileTagStage(path string, resources model.ServiceDef, files
 	}
 	// The Java file retriever passes the file straight to RangerTagEnricher;
 	// its serviceName is informational (upstream fixtures exercise this).
-	enricher, version, err := compileTagFile(raw, resources)
+	enricher, version, err := g.compileTagFile(raw, resources)
 	if err != nil && files.restoring && previousRaw != nil && !bytes.Equal(raw, previousRaw) {
-		enricher, version, err = compileTagFile(previousRaw, resources)
+		enricher, version, err = g.compileTagFile(previousRaw, resources)
 		g.fileTags[path] = previousRaw
 	}
 	if err != nil {
@@ -187,11 +187,11 @@ func (g *generation) fileTagStage(path string, resources model.ServiceDef, files
 	return tagStage{enricher}, nil
 }
 
-func compileTagFile(raw []byte, resources model.ServiceDef) (*tagenricher.Enricher, *int64, error) {
+func (g *generation) compileTagFile(raw []byte, resources model.ServiceDef) (*tagenricher.Enricher, *int64, error) {
 	doc, err := model.ParseServiceTags(raw)
 	if err != nil {
 		return nil, nil, err
 	}
-	enricher, err := tagenricher.New(resources, doc)
+	enricher, err := tagenricher.NewWithStringDedup(resources, doc, !g.options.DisableUserStoreStringDedup)
 	return enricher, doc.TagVersion, err
 }

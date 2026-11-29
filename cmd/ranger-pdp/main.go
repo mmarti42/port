@@ -53,7 +53,7 @@ func run(ctx context.Context, args []string) error {
 	cache := flags.String("cache", "", "file for the last complete accepted snapshot")
 	implicitUsers := flags.Bool("enable-implicit-userstore-enricher", false, "add RangerUserStoreEnricher when a policy references user or group attributes")
 	rangerGroups := flags.Bool("use-ranger-groups", false, "add Ranger group memberships")
-	dedupStrings := flags.Bool("dedup-strings", true, "apply Ranger's user-store dedup.strings setting")
+	dedupStrings := flags.Bool("dedup-strings", true, "apply Ranger's dedup.strings setting to users and tags")
 	disableCustomConditions := flags.Bool("disable-custom-conditions", false, "disable Ranger custom policy and item condition evaluators")
 	disableTagPolicies := flags.Bool("disable-tag-policy-evaluation", false, "disable the Ranger tag policy repository on full policy loads")
 	disableContext := flags.Bool("disable-context-enrichers", false, "disable Ranger request context enrichment")

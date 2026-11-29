@@ -107,9 +107,7 @@ func Create(service string, serviceType *int64, fields []model.ResourceDef, r mo
 	}
 	tagSet := map[string]bool{}
 	for _, tag := range r.Tags {
-		if blob, err := json.Marshal(tag); err == nil {
-			tagSet[string(blob)] = true
-		}
+		tagSet[tag.AuditString()] = true
 	}
 	e.Tags = slices.Sorted(maps.Keys(tagSet))
 	if e.Tags == nil {

@@ -1,0 +1,211 @@
+[ {
+  "name" : "tag-allow",
+  "result" : {
+    "requestId" : "tag-allow",
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 200
+          }
+        }
+      }
+    }
+  },
+  "tags" : [ "{\"type\":\"CALENDAR\",\"matchType\":\"SELF\"}", "{\"type\":\"EMPTY\",\"matchType\":\"ANCESTOR\"}", "{\"type\":\"EMPTY\",\"matchType\":\"SELF\"}", "{\"type\":\"FIGURES\",\"attributes\":{\"BB\":\"2\",\"Aa\":\"1\",\"label\":\"東京\uD83C\uDF31 <отчёт> & é\",\"empty\":\"\",\"quoted\":\"a\\\\b\\\"c\\n\",\"missing\":null,\"esc\":\"line break\\u001Bend\"},\"options\":{\"description\":\"été ☀\",\"number\":7.0,\"flag\":false,\"nested\":{\"z\":2.0,\"a\":\"<España>\"}},\"matchType\":\"SELF\"}", "{\"type\":\"LEGACY\",\"options\":{\"TAG_VALIDITY_PERIODS\":\"[{\\\"startTime\\\":\\\"2020/01/01 00:00:00\\\",\\\"endTime\\\":\\\"2099/01/01 00:00:00\\\",\\\"timeZone\\\":\\\"GMT\\\"}]\"},\"matchType\":\"SELF\"}", "{\"type\":\"OPTIONS\",\"options\":{\"second\":\"two\",\"first\":\"one\",\"empty\":\"\",\"zero\":0.0,\"extra\":[],\"absent\":null,\"truth\":true,\"list\":[{\"str\":\"é <&>\",\"frac\":1.0E-5},0.0,-1.0,null]},\"matchType\":\"SELF\"}", "{\"type\":\"SALES\",\"matchType\":\"ANCESTOR\"}", "{\"type\":\"SALES\",\"matchType\":\"SELF\"}" ],
+  "resource" : "warehouse/sales/prospects",
+  "policy" : 200,
+  "accessResult" : 1
+}, {
+  "name" : "resource-allow",
+  "result" : {
+    "requestId" : "resource-allow",
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 100
+          }
+        }
+      }
+    }
+  },
+  "tags" : [ "{\"type\":\"CALENDAR\",\"matchType\":\"SELF\"}", "{\"type\":\"EMPTY\",\"matchType\":\"ANCESTOR\"}", "{\"type\":\"EMPTY\",\"matchType\":\"SELF\"}", "{\"type\":\"FIGURES\",\"attributes\":{\"BB\":\"2\",\"Aa\":\"1\",\"label\":\"東京\uD83C\uDF31 <отчёт> & é\",\"empty\":\"\",\"quoted\":\"a\\\\b\\\"c\\n\",\"missing\":null,\"esc\":\"line break\\u001Bend\"},\"options\":{\"description\":\"été ☀\",\"number\":7.0,\"flag\":false,\"nested\":{\"z\":2.0,\"a\":\"<España>\"}},\"matchType\":\"SELF\"}", "{\"type\":\"LEGACY\",\"options\":{\"TAG_VALIDITY_PERIODS\":\"[{\\\"startTime\\\":\\\"2020/01/01 00:00:00\\\",\\\"endTime\\\":\\\"2099/01/01 00:00:00\\\",\\\"timeZone\\\":\\\"GMT\\\"}]\"},\"matchType\":\"SELF\"}", "{\"type\":\"OPTIONS\",\"options\":{\"second\":\"two\",\"first\":\"one\",\"empty\":\"\",\"zero\":0.0,\"extra\":[],\"absent\":null,\"truth\":true,\"list\":[{\"str\":\"é <&>\",\"frac\":1.0E-5},0.0,-1.0,null]},\"matchType\":\"SELF\"}", "{\"type\":\"SALES\",\"matchType\":\"ANCESTOR\"}", "{\"type\":\"SALES\",\"matchType\":\"SELF\"}" ],
+  "resource" : "warehouse/sales/prospects",
+  "policy" : 100,
+  "accessResult" : 1
+}, {
+  "name" : "denied",
+  "result" : {
+    "requestId" : "denied",
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  },
+  "tags" : [ "{\"type\":\"CALENDAR\",\"matchType\":\"SELF\"}", "{\"type\":\"EMPTY\",\"matchType\":\"ANCESTOR\"}", "{\"type\":\"EMPTY\",\"matchType\":\"SELF\"}", "{\"type\":\"FIGURES\",\"attributes\":{\"BB\":\"2\",\"Aa\":\"1\",\"label\":\"東京\uD83C\uDF31 <отчёт> & é\",\"empty\":\"\",\"quoted\":\"a\\\\b\\\"c\\n\",\"missing\":null,\"esc\":\"line break\\u001Bend\"},\"options\":{\"description\":\"été ☀\",\"number\":7.0,\"flag\":false,\"nested\":{\"z\":2.0,\"a\":\"<España>\"}},\"matchType\":\"SELF\"}", "{\"type\":\"LEGACY\",\"options\":{\"TAG_VALIDITY_PERIODS\":\"[{\\\"startTime\\\":\\\"2020/01/01 00:00:00\\\",\\\"endTime\\\":\\\"2099/01/01 00:00:00\\\",\\\"timeZone\\\":\\\"GMT\\\"}]\"},\"matchType\":\"SELF\"}", "{\"type\":\"OPTIONS\",\"options\":{\"second\":\"two\",\"first\":\"one\",\"empty\":\"\",\"zero\":0.0,\"extra\":[],\"absent\":null,\"truth\":true,\"list\":[{\"str\":\"é <&>\",\"frac\":1.0E-5},0.0,-1.0,null]},\"matchType\":\"SELF\"}", "{\"type\":\"SALES\",\"matchType\":\"ANCESTOR\"}", "{\"type\":\"SALES\",\"matchType\":\"SELF\"}" ],
+  "resource" : "warehouse/sales/prospects",
+  "policy" : -1,
+  "accessResult" : 0
+}, {
+  "name" : "alternate-tags",
+  "result" : {
+    "requestId" : "alternate-tags",
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 101
+          }
+        }
+      }
+    }
+  },
+  "tags" : [ "{\"type\":\"EMPTY\",\"matchType\":\"ANCESTOR\"}", "{\"type\":\"FIGURES\",\"attributes\":{\"BB\":\"2\",\"Aa\":\"1\",\"label\":\"東京\uD83C\uDF31 <отчёт> & é\",\"empty\":\"\",\"quoted\":\"a\\\\b\\\"c\\n\",\"missing\":null,\"esc\":\"line break\\u001Bend\"},\"options\":{\"description\":\"été ☀\",\"number\":7.0,\"flag\":false,\"nested\":{\"z\":2.0,\"a\":\"<España>\"}},\"matchType\":\"SELF\"}", "{\"type\":\"SALES\",\"matchType\":\"ANCESTOR\"}", "{\"type\":\"SALES\",\"matchType\":\"SELF\"}" ],
+  "resource" : "warehouse/sales/orders",
+  "policy" : 101,
+  "accessResult" : 1
+}, {
+  "name" : "invoices",
+  "result" : {
+    "requestId" : "invoices",
+    "decision" : "ALLOW",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 201
+          }
+        }
+      }
+    }
+  },
+  "tags" : [ "{\"type\":\"FINANCE\",\"attributes\":{\"language\":\"русский\uD83C\uDF31\"},\"matchType\":\"SELF\"}" ],
+  "resource" : "warehouse/finance/invoices",
+  "policy" : 201,
+  "accessResult" : 1
+}, {
+  "name" : "period",
+  "result" : {
+    "requestId" : "period",
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  },
+  "tags" : [ "{\"type\":\"CALENDAR\",\"matchType\":\"SELF\"}" ],
+  "resource" : "warehouse/shipping/shipments",
+  "policy" : -1,
+  "accessResult" : 0
+}, {
+  "name" : "dedup",
+  "result" : {
+    "requestId" : "dedup",
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  },
+  "tags" : [ "{\"type\":\"EMPTY\",\"matchType\":\"SELF\"}", "{\"type\":\"NULLABLE\",\"attributes\":{\"label\":\"\"},\"matchType\":\"SELF\"}", "{\"type\":\"NULLABLE\",\"attributes\":{\"label\":null},\"matchType\":\"SELF\"}" ],
+  "resource" : "warehouse/customers/contact_info",
+  "policy" : -1,
+  "accessResult" : 0
+}, {
+  "name" : "no-tags",
+  "result" : {
+    "requestId" : "no-tags",
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  },
+  "tags" : [ ],
+  "resource" : "other/public/t",
+  "policy" : -1,
+  "accessResult" : 0
+}, {
+  "name" : "schema",
+  "result" : {
+    "requestId" : "schema",
+    "decision" : "DENY",
+    "permissions" : {
+      "select" : {
+        "permission" : "select",
+        "access" : {
+          "decision" : "DENY",
+          "policy" : {
+            "id" : -1
+          }
+        }
+      }
+    }
+  },
+  "tags" : [ "{\"type\":\"EMPTY\",\"matchType\":\"SELF\"}", "{\"type\":\"SALES\",\"matchType\":\"SELF\"}" ],
+  "resource" : "warehouse/sales",
+  "policy" : -1,
+  "accessResult" : 0
+}, {
+  "name" : "schema-any",
+  "result" : {
+    "requestId" : "schema-any",
+    "decision" : "ALLOW",
+    "permissions" : {
+      "_any" : {
+        "permission" : "_any",
+        "access" : {
+          "decision" : "ALLOW",
+          "policy" : {
+            "id" : 200
+          }
+        }
+      }
+    }
+  },
+  "tags" : [ "{\"type\":\"CALENDAR\",\"matchType\":\"DESCENDANT\"}", "{\"type\":\"EMPTY\",\"matchType\":\"DESCENDANT\"}", "{\"type\":\"EMPTY\",\"matchType\":\"SELF\"}", "{\"type\":\"FIGURES\",\"attributes\":{\"BB\":\"2\",\"Aa\":\"1\",\"label\":\"東京\uD83C\uDF31 <отчёт> & é\",\"empty\":\"\",\"quoted\":\"a\\\\b\\\"c\\n\",\"missing\":null,\"esc\":\"line break\\u001Bend\"},\"options\":{\"description\":\"été ☀\",\"number\":7.0,\"flag\":false,\"nested\":{\"z\":2.0,\"a\":\"<España>\"}},\"matchType\":\"DESCENDANT\"}", "{\"type\":\"LEGACY\",\"options\":{\"TAG_VALIDITY_PERIODS\":\"[{\\\"startTime\\\":\\\"2020/01/01 00:00:00\\\",\\\"endTime\\\":\\\"2099/01/01 00:00:00\\\",\\\"timeZone\\\":\\\"GMT\\\"}]\"},\"matchType\":\"DESCENDANT\"}", "{\"type\":\"OPTIONS\",\"options\":{\"second\":\"two\",\"first\":\"one\",\"empty\":\"\",\"zero\":0.0,\"extra\":[],\"absent\":null,\"truth\":true,\"list\":[{\"str\":\"é <&>\",\"frac\":1.0E-5},0.0,-1.0,null]},\"matchType\":\"DESCENDANT\"}", "{\"type\":\"SALES\",\"matchType\":\"DESCENDANT\"}", "{\"type\":\"SALES\",\"matchType\":\"SELF\"}" ],
+  "resource" : "warehouse/sales",
+  "policy" : 200,
+  "accessResult" : 1
+} ]

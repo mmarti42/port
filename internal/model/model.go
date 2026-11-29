@@ -130,6 +130,7 @@ type AccessResource struct {
 
 // TagForEval is a RangerTagForEval selected by the resource tag enricher.
 type TagForEval struct {
+	auditFields        string
 	HasValidityPeriods bool                       `json:"-"`
 	Type               string                     `json:"type"`
 	Attributes         map[string]string          `json:"attributes,omitempty"`

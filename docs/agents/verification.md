@@ -224,6 +224,8 @@ docker compose --profile verification run --rm --build parity
 
 ## Аудит
 
+При изменении тегов запускайте `TestGreenplumTagAudit`. Два профиля `AuditTagsOracle` в стандартном Docker-прогоне `parity` проверяют порядок ключей, числовые параметры и тип назначения тега после загрузки и восстановления данных. [Снимок, эталоны и команды](../../testdata/greenplum/audit/README.md)
+
 `TestAuditClusterNames` проверяет имя кластера в файле Go PDP через реальный HTTP-запрос. Для тех же 40 комбинаций `AuditUTF16Oracle` проверяет событие Ranger Embedded, JSON от `MiscUtil` и файл `FileAuditDestination` в JDK 17. [Конфигурации и запросы](../../testdata/greenplum/audit/cluster-names.json)
 
 ```sh

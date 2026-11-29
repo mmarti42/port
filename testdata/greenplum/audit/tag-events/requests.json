@@ -1,0 +1,12 @@
+[
+  {"requestId":"tag-allow","user":{"name":"tag-user"},"access":{"resource":{"name":"table:warehouse/sales/prospects"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}},
+  {"requestId":"resource-allow","user":{"name":"res-user"},"access":{"resource":{"name":"table:warehouse/sales/prospects"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}},
+  {"requestId":"denied","user":{"name":"no-user"},"access":{"resource":{"name":"table:warehouse/sales/prospects"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}},
+  {"requestId":"alternate-tags","user":{"name":"res-user"},"access":{"resource":{"name":"table:warehouse/sales/orders"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}},
+  {"requestId":"invoices","user":{"name":"tag-user"},"access":{"resource":{"name":"table:warehouse/finance/invoices"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}},
+  {"requestId":"period","user":{"name":"no-user"},"access":{"resource":{"name":"table:warehouse/shipping/shipments"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}},
+  {"requestId":"dedup","user":{"name":"no-user"},"access":{"resource":{"name":"table:warehouse/customers/contact_info"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}},
+  {"requestId":"no-tags","user":{"name":"no-user"},"access":{"resource":{"name":"table:other/public/t"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}},
+  {"requestId":"schema","user":{"name":"res-user"},"access":{"resource":{"name":"schema:warehouse/sales"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}},
+  {"requestId":"schema-any","user":{"name":"tag-user"},"access":{"resource":{"name":"schema:warehouse/sales"},"permissions":["_any"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}}
+]

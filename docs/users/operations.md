@@ -134,7 +134,7 @@ curl -sS -i --negotiate -u : -G \
 | `-tls-cert`, `-tls-key` | Включают HTTPS вместе |
 | `-refresh` | Интервал обновления, по умолчанию 30 секунд |
 | `-use-ranger-groups`, `-use-only-ranger-groups` | Дополнить или заменить группы после преобразования имени |
-| `-dedup-strings` | Штатная дедупликация user store. По умолчанию `true` |
+| `-dedup-strings` | Настройка Ranger для строк UserStore и тегов. По умолчанию `true`. В аудите влияет на порядок ключей внутри строки тега. [Примеры двух режимов](../../testdata/greenplum/audit/README.md) |
 | `-name-transformation` | Регистр/RegEx из `ServicePolicies.serviceConfig` |
 | `-convert-email-to-user` | Поиск `_emailAddress` в user store, иначе часть перед первым `@` |
 | `-use-forwarded-ip` | Выбрать forwarded IP при отсутствии `clientIpAddress` |

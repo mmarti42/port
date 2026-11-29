@@ -1,0 +1,273 @@
+{
+  "op": "add_or_update",
+  "serviceName": "gpdb_dev",
+  "tagVersion": 77,
+  "tagDefinitions": {},
+  "tags": {
+    "1": {
+      "id": 1,
+      "type": "SALES"
+    },
+    "2": {
+      "id": 2,
+      "type": "EMPTY",
+      "attributes": {},
+      "options": {},
+      "validityPeriods": []
+    },
+    "3": {
+      "id": 3,
+      "type": "FIGURES",
+      "attributes": {
+        "BB": "2",
+        "Aa": "1",
+        "label": "東京🌱 <отчёт> & é",
+        "empty": "",
+        "quoted": "a\\b\"c\n",
+        "missing": null,
+        "esc": "line\u2028break\u001bend"
+      },
+      "options": {
+        "description": "été ☀",
+        "number": 7,
+        "flag": false,
+        "nested": {
+          "z": 2,
+          "a": "<España>"
+        }
+      }
+    },
+    "4": {
+      "id": 4,
+      "type": "CALENDAR",
+      "validityPeriods": [
+        {
+          "startTime": "2020/01/01 00:00:00",
+          "endTime": "2099/01/01 00:00:00",
+          "timeZone": "GMT"
+        }
+      ]
+    },
+    "5": {
+      "id": 5,
+      "type": "EXPIRED",
+      "validityPeriods": [
+        {
+          "startTime": "2000/01/01 00:00:00",
+          "endTime": "2001/01/01 00:00:00"
+        }
+      ]
+    },
+    "6": {
+      "id": 6,
+      "type": "LEGACY",
+      "options": {
+        "TAG_VALIDITY_PERIODS": "[{\"startTime\":\"2020/01/01 00:00:00\",\"endTime\":\"2099/01/01 00:00:00\",\"timeZone\":\"GMT\"}]"
+      }
+    },
+    "7": {
+      "id": 7,
+      "type": "FINANCE",
+      "attributes": {
+        "language": "русский🌱"
+      }
+    },
+    "8": {
+      "id": 8,
+      "type": "EMPTY",
+      "attributes": {}
+    },
+    "9": {
+      "id": 9,
+      "type": "OPTIONS",
+      "options": {
+        "second": "two",
+        "first": "one",
+        "empty": "",
+        "zero": 0,
+        "extra": [],
+        "absent": null,
+        "truth": true,
+        "list": [
+          {
+            "str": "é <&>",
+            "frac": 1E-05
+          },
+          0,
+          -1,
+          null
+        ]
+      }
+    },
+    "10": {
+      "id": 10,
+      "type": "NULLABLE",
+      "attributes": {
+        "label": null
+      }
+    },
+    "11": {
+      "id": 11,
+      "type": "NULLABLE",
+      "attributes": {
+        "label": ""
+      }
+    }
+  },
+  "serviceResources": [
+    {
+      "id": 1,
+      "serviceName": "gpdb_dev",
+      "resourceElements": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        }
+      }
+    },
+    {
+      "id": 2,
+      "serviceName": "gpdb_dev",
+      "resourceElements": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        },
+        "table": {
+          "values": [
+            "prospects"
+          ]
+        }
+      }
+    },
+    {
+      "id": 3,
+      "serviceName": "gpdb_dev",
+      "resourceElements": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        },
+        "table": {
+          "values": [
+            "orders"
+          ]
+        }
+      }
+    },
+    {
+      "id": 4,
+      "serviceName": "gpdb_dev",
+      "resourceElements": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "finance"
+          ]
+        },
+        "table": {
+          "values": [
+            "invoices"
+          ]
+        }
+      }
+    },
+    {
+      "id": 5,
+      "serviceName": "gpdb_dev",
+      "resourceElements": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "shipping"
+          ]
+        },
+        "table": {
+          "values": [
+            "shipments"
+          ]
+        }
+      }
+    },
+    {
+      "id": 6,
+      "serviceName": "gpdb_dev",
+      "resourceElements": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "customers"
+          ]
+        },
+        "table": {
+          "values": [
+            "contact_info"
+          ]
+        }
+      }
+    }
+  ],
+  "resourceToTagIds": {
+    "1": [
+      1,
+      2
+    ],
+    "2": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      8,
+      9
+    ],
+    "3": [
+      1,
+      3
+    ],
+    "4": [
+      7
+    ],
+    "5": [
+      4,
+      5
+    ],
+    "6": [
+      2,
+      8,
+      10,
+      11
+    ]
+  }
+}
