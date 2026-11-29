@@ -1,0 +1,47 @@
+{
+  "values": {
+    "absent": null
+  },
+  "conditions": {
+    "first-line-matches": "try{Function(\"return )\");false}catch(e){e.lineNumber===1}",
+    "first-line-different": "try{Function(\"return )\");false}catch(e){e.lineNumber===2}",
+    "two-faults-matches": "try{Function(\"return ; ) ; ]\");false}catch(e){e.lineNumber===1}",
+    "two-faults-different": "try{Function(\"return ; ) ; ]\");false}catch(e){e.lineNumber===2}",
+    "leading-lf-matches": "\n\ntry{Function(\"\\n\\nreturn ]\");false}catch(e){e.lineNumber===3}",
+    "leading-lf-different": "\n\ntry{Function(\"\\n\\nreturn ]\");false}catch(e){e.lineNumber===4}",
+    "cr-matches": "try{Function(\"return\\r)\");false}catch(e){e.lineNumber===2}",
+    "cr-different": "try{Function(\"return\\r)\");false}catch(e){e.lineNumber===3}",
+    "lf-matches": "try{Function(\"return\\n)\");false}catch(e){e.lineNumber===2}",
+    "lf-different": "try{Function(\"return\\n)\");false}catch(e){e.lineNumber===3}",
+    "crlf-matches": "try{Function(\"return\\r\\n)\");false}catch(e){e.lineNumber===2}",
+    "crlf-different": "try{Function(\"return\\r\\n)\");false}catch(e){e.lineNumber===3}",
+    "ls-matches": "try{Function(\"return )\");false}catch(e){e.lineNumber===2}",
+    "ls-different": "try{Function(\"return )\");false}catch(e){e.lineNumber===3}",
+    "ps-matches": "try{Function(\"return )\");false}catch(e){e.lineNumber===2}",
+    "ps-different": "try{Function(\"return )\");false}catch(e){e.lineNumber===3}",
+    "block-comment-matches": "try{Function(\"/* one\\r\\ntwo */return ]\");false}catch(e){e.lineNumber===2}",
+    "block-comment-different": "try{Function(\"/* one\\r\\ntwo */return ]\");false}catch(e){e.lineNumber===3}",
+    "line-comment-matches": "try{Function(\"// comment\\nreturn ;\\n)\");false}catch(e){e.lineNumber===3}",
+    "line-comment-different": "try{Function(\"// comment\\nreturn ;\\n)\");false}catch(e){e.lineNumber===4}",
+    "binary-matches": "try{Function(\"return 1 +\\n;\");false}catch(e){e.lineNumber===2}",
+    "binary-different": "try{Function(\"return 1 +\\n;\");false}catch(e){e.lineNumber===3}",
+    "nested-matches": "try{Function(\"return (1+\\n])\");false}catch(e){e.lineNumber===2}",
+    "nested-different": "try{Function(\"return (1+\\n])\");false}catch(e){e.lineNumber===3}",
+    "two-lines-matches": "try{Function(\"return ;\\n);\\n]\");false}catch(e){e.lineNumber===2}",
+    "two-lines-different": "try{Function(\"return ;\\n);\\n]\");false}catch(e){e.lineNumber===3}",
+    "same-expression-matches": "try{Function(\"return (\\n;\\n+\\n])\");false}catch(e){e.lineNumber===2}",
+    "same-expression-different": "try{Function(\"return (\\n;\\n+\\n])\");false}catch(e){e.lineNumber===3}",
+    "across-statements-matches": "\n\ntry{Function(\"\\nreturn 1+;\\n);\\n]\");false}catch(e){e.lineNumber===2}",
+    "across-statements-different": "\n\ntry{Function(\"\\nreturn 1+;\\n);\\n]\");false}catch(e){e.lineNumber===3}",
+    "three-faults-matches": "try{Function(\"return ;\\n ];\\r);\\n]\");false}catch(e){e.lineNumber===2}",
+    "three-faults-different": "try{Function(\"return ;\\n ];\\r);\\n]\");false}catch(e){e.lineNumber===3}",
+    "mixed-terminators-matches": "try{Function(\"\\r\\n/*a b*/ return\\n)\");false}catch(e){e.lineNumber===5}",
+    "mixed-terminators-different": "try{Function(\"\\r\\n/*a b*/ return\\n)\");false}catch(e){e.lineNumber===6}",
+    "historical-multiple-name": "try{Function('return ; ) ; ]');false}catch(e){e.name==='SyntaxError'}",
+    "multiple-other-name": "try{Function('return ; ) ; ]');false}catch(e){e.name==='TypeError'}",
+    "positional-new": "try{new Function('x','return x +\\n;');false}catch(e){typeof e.lineNumber==='number' && e.lineNumber===2}",
+    "positional-constant": "var body='/*one\\n*/ return )';try{Function(body);false}catch(problem){problem.lineNumber===2}",
+    "numeric-line": "try{Function('return )');false}catch(e){e.lineNumber==='1'}",
+    "message-type": "try{Function('return ; ) ; ]');false}catch(e){typeof e.message==='string' && e.lineNumber===1}"
+  }
+}

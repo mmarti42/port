@@ -49,6 +49,13 @@ java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     ContextAttributeCorpus verify /fixtures /results/acceptance static-function-sources
 java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     ContextAttributeCorpus verify /fixtures /results/acceptance finite-function-sources
+java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+    ContextAttributeCorpus verify /fixtures /results/acceptance function-syntax-lines
+for profile in 'en US' 'fr FR' 'zh CN'; do
+    set -- $profile
+    java -Duser.language="$1" -Duser.country="$2" -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+        FunctionSyntaxCacheHTTP /fixtures/requestscripts/function-syntax-lines /results/acceptance/function-syntax-cache
+done
 for language in en fr; do
     java -Duser.language="$language" -Duser.timezone=UTC -cp "$cp" FunctionSyntaxLocales \
         /fixtures/requestscripts/static-function-sources/syntax-locales.json

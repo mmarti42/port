@@ -9,72 +9,138 @@ import (
 	"github.com/dop251/goja/unistring"
 )
 
-// Recognize a misplaced delimiter in the shared scalar-expression grammar.
-// Goja locates the invalid token. Substituting one numeric literal must yield
-// a completely checked function, with that literal at the original location.
-// Neither the invalid body nor its repaired witness is executed.
-func knownFunctionSyntaxError(args []ast.Expression) bool {
+// Each replacement is a witness that Goja needed an operand at that exact
+// position in the shared scalar grammar. Only the original policy catch
+// executes. Bound the number of full parses even on an untrusted policy.
+func knownFunctionSyntaxError(args []ast.Expression) (line int, ok bool) {
 	head, body, ok := literalFunctionParts(args)
 	if !ok || len(args) == 0 {
-		return false
+		return 0, false
 	}
-	source := head + "\n" + body + "\n})"
-	broken, err := parser.ParseFile(nil, "literal Function", source, 0, parser.WithDisableSourceMaps)
-	list, ok := err.(parser.ErrorList)
-	if !ok || len(list) == 0 || broken == nil {
-		return false
-	}
-	first := list[0]
-	var delim byte
-	switch first.Message {
-	case "Unexpected token )":
-		delim = ')'
-	case "Unexpected token ]":
-		delim = ']'
-	case "Unexpected token ;":
-		delim = ';'
-	default:
-		return false
-	}
+	const maxFaults = 8
 	prefix := len(head) + 1
-	for offset := 0; offset < len(body); {
-		found := strings.IndexByte(body[offset:], delim)
-		if found < 0 {
+	repaired := []byte(body)
+	var positions []int
+	for {
+		source := head + "\n" + string(repaired) + "\n})"
+		tree, err := parser.ParseFile(nil, "literal Function", source, 0, parser.WithDisableSourceMaps)
+		if err == nil {
 			break
 		}
-		at := offset + found
-		if broken.File.Position(prefix+at) == first.Position {
-			fixed := append([]ast.Expression(nil), args...)
-			fixed[len(fixed)-1] = &ast.StringLiteral{Value: unistring.NewFromString(body[:at] + "0" + body[at+1:])}
-			_, tree := closedConstructor(&ast.CallExpression{Callee: &ast.Identifier{Name: "Function"}, ArgumentList: fixed})
-			if tree == nil {
-				return false
-			}
-			witness := false
-			Walk(tree, func(n ast.Node) {
-				if lit, ok := n.(*ast.NumberLiteral); ok && lit.Literal == "0" && int(lit.Idx) == prefix+at+tree.File.Base() {
-					witness = true
-				}
-			})
-			return witness
+		list, ok := err.(parser.ErrorList)
+		if !ok || len(list) == 0 || tree == nil || len(positions) == maxFaults {
+			return 0, false
 		}
-		offset = at + 1
+		first := list[0]
+		var delim byte
+		switch first.Message {
+		case "Unexpected token )":
+			delim = ')'
+		case "Unexpected token ]":
+			delim = ']'
+		case "Unexpected token ;":
+			delim = ';'
+		default:
+			return 0, false
+		}
+		start := 0
+		if len(positions) != 0 {
+			start = positions[len(positions)-1] + 1
+		}
+		found := -1
+		for at := start; at < len(repaired); at++ {
+			if repaired[at] == delim && tree.File.Position(prefix+at) == first.Position {
+				found = at
+				break
+			}
+		}
+		if found < 0 {
+			return 0, false
+		}
+		if len(positions) == 0 {
+			// The wrapper introduces exactly one line before the first body byte.
+			line = first.Position.Line - 1
+		}
+		positions = append(positions, found)
+		repaired[found] = '0'
 	}
-	return false
+	if len(positions) == 0 {
+		return 0, false
+	}
+	fixed := append([]ast.Expression(nil), args...)
+	fixed[len(fixed)-1] = &ast.StringLiteral{Value: unistring.NewFromString(string(repaired))}
+	_, tree := closedConstructor(&ast.CallExpression{Callee: &ast.Identifier{Name: "Function"}, ArgumentList: fixed})
+	if tree == nil {
+		return 0, false
+	}
+	base := prefix + tree.File.Base()
+	pending := make(map[int]bool, len(positions))
+	for _, pos := range positions {
+		pending[pos+base] = true
+	}
+	if !portableSyntaxPrefix(body[:positions[0]]) {
+		line = 0
+	}
+	Walk(tree, func(n ast.Node) {
+		if lit, ok := n.(*ast.NumberLiteral); ok {
+			if lit.Literal == "0" {
+				delete(pending, int(lit.Idx))
+			}
+			if int(lit.Idx) < base+positions[0] && !plainSyntaxInteger(lit.Literal) {
+				line = 0
+			}
+		}
+	})
+	return line, len(pending) == 0
+}
+
+// Earlier Rhino-specific lexical errors can change the source line. For
+// example Rhino rejects a legacy octal literal after a strict directive.
+// Preserve the existing name/type proof when an exact location is unproven.
+func portableSyntaxPrefix(src string) bool {
+	if strings.ContainsAny(src, "\\`#") || strings.Contains(src, "<!--") || strings.Contains(src, "-->") {
+		return false
+	}
+	for _, r := range src {
+		if r > 127 && r != '\u2028' && r != '\u2029' {
+			return false
+		}
+	}
+	return true
+}
+
+func plainSyntaxInteger(literal string) bool {
+	if len(literal) == 0 || len(literal) > 1 && literal[0] == '0' {
+		return false
+	}
+	return strings.Trim(literal, "0123456789") == ""
 }
 
 // Rhino's message is localized; its name and the type of its message are
 // stable. Prevent the caught value and locale-dependent text from escaping.
-func portableSyntaxCatch(body *ast.BlockStatement, binding *ast.Identifier) bool {
+func portableSyntaxCatch(body *ast.BlockStatement, binding *ast.Identifier, line int) bool {
 	allowed := map[*ast.Identifier]bool{}
+	lineReads := map[ast.Expression]bool{}
 	walkNodes(body, func(n ast.Node) bool {
 		var field *ast.DotExpression
 		switch node := n.(type) {
+		case *ast.BinaryExpression:
+			lineReads[node.Left], lineReads[node.Right] = true, true
+		case *ast.ExpressionStatement:
+			lineReads[node.Expression] = true
+		case *ast.IfStatement:
+			lineReads[node.Test] = true
+		case *ast.ConditionalExpression:
+			lineReads[node.Test] = true
 		case *ast.DotExpression:
-			if node.Identifier.Name == "name" {
+			if node.Identifier.Name == "name" || node.Identifier.Name == "lineNumber" && line > 0 && lineReads[node] {
 				field = node
 			}
 		case *ast.UnaryExpression:
+			switch node.Operator {
+			case token.TYPEOF, token.PLUS, token.MINUS, token.NOT, token.VOID:
+				lineReads[node.Operand] = true
+			}
 			if member, ok := node.Operand.(*ast.DotExpression); ok && node.Operator == token.TYPEOF && member.Identifier.Name == "message" {
 				field = member
 			}

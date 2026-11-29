@@ -1,0 +1,8 @@
+{
+  "script": "try{Function('return ; )');false}catch(e){e.message==='syntax error'}",
+  "decisions": {
+    "en-US": "ALLOW",
+    "fr-FR": "DENY",
+    "zh-CN": "DENY"
+  }
+}

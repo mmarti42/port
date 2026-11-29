@@ -19,6 +19,7 @@ type compiledClosedFunction struct {
 	body            *goja.Program
 	factory         *goja.Program
 	syntaxError     bool
+	syntaxLine      int
 	resultUse       scriptcheck.ClosedResultUse
 	sourceArguments []string
 	alternatives    []compiledClosedFunction
@@ -45,13 +46,14 @@ func compileClosedFunctions(p *ast.Program, condition bool) ([]compiledClosedFun
 		var slot *ast.Expression
 		var tree *ast.Program
 		var invalid bool
+		var syntaxLine int
 		var use scriptcheck.ClosedResultUse
 		var sourceArguments []string
 		var alternatives []scriptcheck.ClosedValue
 		if expr, ok := node.(ast.Expression); ok {
 			if v, exists := values[expr]; exists {
 				slot, tree = v.Slot, v.Body
-				invalid = v.SyntaxError
+				invalid, syntaxLine = v.SyntaxError, v.SyntaxLine
 				sourceArguments = v.SourceArguments
 			}
 		}
@@ -78,7 +80,7 @@ func compileClosedFunctions(p *ast.Program, condition bool) ([]compiledClosedFun
 		if slot == nil || scopes.binding("Function", (*slot).Idx0()) != nil {
 			continue
 		}
-		compiled := compiledClosedFunction{syntaxError: invalid, resultUse: use, sourceArguments: sourceArguments}
+		compiled := compiledClosedFunction{syntaxError: invalid, syntaxLine: syntaxLine, resultUse: use, sourceArguments: sourceArguments}
 		if len(alternatives) != 0 {
 			for _, choice := range alternatives {
 				item := compiledClosedFunction{sourceArguments: choice.SourceArguments}
@@ -205,6 +207,11 @@ func (state *scriptRuntime) bindClosedConstructor(intrinsic goja.Value) {
 				exception, err := vm.New(syntaxError)
 				if err != nil {
 					fail()
+				}
+				if program.syntaxLine > 0 {
+					if err := exception.DefineDataProperty("lineNumber", vm.ToValue(program.syntaxLine), goja.FLAG_TRUE, goja.FLAG_TRUE, goja.FLAG_TRUE); err != nil {
+						fail()
+					}
 				}
 				panic(exception)
 			}

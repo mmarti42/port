@@ -12,6 +12,7 @@ type ClosedValue struct {
 	Slot            *ast.Expression
 	Body            *ast.Program
 	SyntaxError     bool
+	SyntaxLine      int
 	OrdinaryObject  bool
 	SourceArguments []string
 }
@@ -81,7 +82,7 @@ func (s *closedValueScope) caughtSyntax(n *ast.TryStatement) bool {
 		return false
 	}
 	id, ok := n.Catch.Parameter.(*ast.Identifier)
-	if !ok || !portableSyntaxCatch(n.Catch.Body, id) {
+	if !ok {
 		return false
 	}
 	first, ok := n.Body.List[0].(*ast.ExpressionStatement)
@@ -95,7 +96,8 @@ func (s *closedValueScope) caughtSyntax(n *ast.TryStatement) bool {
 	if normalized := s.sources[first.Expression]; normalized != nil {
 		args = normalized
 	}
-	if !knownFunctionSyntaxError(args) {
+	line, proven := knownFunctionSyntaxError(args)
+	if !proven || !portableSyntaxCatch(n.Catch.Body, id, line) {
 		return false
 	}
 	for _, stmt := range n.Body.List[1:] {
@@ -104,7 +106,7 @@ func (s *closedValueScope) caughtSyntax(n *ast.TryStatement) bool {
 			return false
 		}
 	}
-	s.sites[first.Expression] = ClosedValue{Slot: slot, SyntaxError: true}
+	s.sites[first.Expression] = ClosedValue{Slot: slot, SyntaxError: true, SyntaxLine: line}
 	return true
 }
 

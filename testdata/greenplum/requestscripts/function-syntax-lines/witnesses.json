@@ -1,0 +1,122 @@
+{
+  "first-line-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "first-line-different/absent": {
+    "decision": "DENY"
+  },
+  "two-faults-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "two-faults-different/absent": {
+    "decision": "DENY"
+  },
+  "leading-lf-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "leading-lf-different/absent": {
+    "decision": "DENY"
+  },
+  "cr-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "cr-different/absent": {
+    "decision": "DENY"
+  },
+  "lf-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "lf-different/absent": {
+    "decision": "DENY"
+  },
+  "crlf-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "crlf-different/absent": {
+    "decision": "DENY"
+  },
+  "ls-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "ls-different/absent": {
+    "decision": "DENY"
+  },
+  "ps-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "ps-different/absent": {
+    "decision": "DENY"
+  },
+  "block-comment-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "block-comment-different/absent": {
+    "decision": "DENY"
+  },
+  "line-comment-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "line-comment-different/absent": {
+    "decision": "DENY"
+  },
+  "binary-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "binary-different/absent": {
+    "decision": "DENY"
+  },
+  "nested-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "nested-different/absent": {
+    "decision": "DENY"
+  },
+  "two-lines-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "two-lines-different/absent": {
+    "decision": "DENY"
+  },
+  "same-expression-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "same-expression-different/absent": {
+    "decision": "DENY"
+  },
+  "across-statements-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "across-statements-different/absent": {
+    "decision": "DENY"
+  },
+  "three-faults-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "three-faults-different/absent": {
+    "decision": "DENY"
+  },
+  "mixed-terminators-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "mixed-terminators-different/absent": {
+    "decision": "DENY"
+  },
+  "historical-multiple-name/absent": {
+    "decision": "ALLOW"
+  },
+  "multiple-other-name/absent": {
+    "decision": "DENY"
+  },
+  "positional-new/absent": {
+    "decision": "ALLOW"
+  },
+  "positional-constant/absent": {
+    "decision": "ALLOW"
+  },
+  "numeric-line/absent": {
+    "decision": "DENY"
+  },
+  "message-type/absent": {
+    "decision": "ALLOW"
+  }
+}

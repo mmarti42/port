@@ -5,6 +5,6 @@
   {"name":"callback-source","script":"function make(s){return Function(s)()};var src=String(ctx.getUser())==='alice'?'return true':'return false';make(src)","allow":true},
   {"name":"mutable-closed-over","script":"var src='return false';function set(){src='return true'};set();Function(src)()","allow":true},
   {"name":"localized-text","script":"try{Function('return ; )');false}catch(e){e.message==='syntax error'}","allow":true,"diagnostic":"unknown Ranger script binding \"Function\""},
-  {"name":"file-location","script":"try{Function('return )');false}catch(e){e.lineNumber===1}","allow":true,"diagnostic":"unknown Ranger script binding \"Function\""},
-  {"name":"multiple-syntax-faults","script":"try{Function('return ; ) ; ]');false}catch(e){e.name==='SyntaxError'}","allow":true,"diagnostic":"unknown Ranger script binding \"Function\""}
+  {"name":"file-location","script":"try{Function('return )');false}catch(e){e.lineNumber===1}","allow":true},
+  {"name":"multiple-syntax-faults","script":"try{Function('return ; ) ; ]');false}catch(e){e.name==='SyntaxError'}","allow":true}
 ]
