@@ -1,0 +1,12 @@
+{
+  "schema": {
+    "list": ["public", "sales"],
+    "pattern": ["fin*", "ops?"],
+    "requests": ["public", "sales", "finance", "ops1", "ops12", "other"]
+  },
+  "table": {
+    "list": ["orders", "items"],
+    "pattern": ["ord*", "tmp?"],
+    "requests": ["orders", "items", "ordinary", "tmp1", "tmp12", "other"]
+  }
+}

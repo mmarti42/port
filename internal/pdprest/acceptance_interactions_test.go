@@ -10,6 +10,10 @@ func TestGreenplumPriorityExceptions(t *testing.T) {
 	compareEmbeddedHTTP(t, "../../testdata/greenplum/priority-exceptions", "http.json.gz", 544, false)
 }
 
+func TestGreenplumResourceSets(t *testing.T) {
+	compareEmbeddedHTTP(t, "../../testdata/greenplum/resource-sets", "http.json.gz", 2304, false)
+}
+
 func TestContextAttributeStringIdentity(t *testing.T) {
 	compareEmbeddedHTTP(t, "../../testdata/greenplum/requestscripts/context-attribute-values", "http.json.gz", 108, false)
 }

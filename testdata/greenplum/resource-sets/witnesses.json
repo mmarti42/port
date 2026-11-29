@@ -1,0 +1,13 @@
+{
+  "include-list_include-list/public/orders/acl": {"users.reader.select.access.decision":"ALLOW","users.reader.select.access.policy.id":96000},
+  "include-list_include-list/public/orders/reader-select": {"decision":"ALLOW","permissions.select.access.policy.id":96000},
+  "include-list_include-list/public/orders/visitor-select": {"decision":"DENY"},
+  "include-list_include-list/public/orders/reader-insert": {"decision":"DENY"},
+  "exclude-list_exclude-list/public/orders/reader-select": {"decision":"DENY"},
+  "exclude-list_exclude-list/other/other/reader-select": {"decision":"ALLOW","permissions.select.access.policy.id":96005},
+  "include-pattern_include-pattern/ops1/tmp1/reader-select": {"decision":"ALLOW","permissions.select.access.policy.id":96010},
+  "include-pattern_include-pattern/ops1/tmp12/reader-select": {"decision":"DENY"},
+  "include-pattern_include-pattern/ops12/ordinary/reader-select": {"decision":"DENY"},
+  "include-pattern_exclude-pattern/ops1/items/reader-select": {"decision":"ALLOW","permissions.select.access.policy.id":96011},
+  "exclude-pattern_include-pattern/ops12/ordinary/reader-select": {"decision":"ALLOW","permissions.select.access.policy.id":96014}
+}

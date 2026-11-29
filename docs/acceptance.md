@@ -6,10 +6,10 @@
 
 ## Запуск
 
-Быстрый прогон приёмки прав проверяет **2 144 публичных HTTP-входа**. В него входят 180 запросов для объектов и прав, 620 для политик с одним правом и производных прав, 800 для пересечений политик и 544 для приоритетов и исключений. Каждый вход проверяется на загруженном снимке и после восстановления дискового кеша. Это 4 288 сравнений с сохранёнными ответами Ranger. В пакетах сверяется решение по каждому объекту и праву. [Как получены эталоны по объектам](../testdata/greenplum/object-rights-http/README.md) · [Пересечения](../testdata/greenplum/acceptance-interactions/README.md) · [Приоритеты](../testdata/greenplum/priority-exceptions/README.md)
+Быстрый прогон приёмки прав проверяет **4 448 публичных HTTP-входов**. В него входят 180 запросов для объектов и прав, 620 для одиночных и производных прав, 800 для пересечений политик, 544 для приоритетов и исключений и 2 304 для списков ресурсов на двух уровнях. Каждый вход проверяется на загруженном снимке и после восстановления дискового кеша. Это 8 896 сравнений с сохранёнными ответами Ranger. В пакетах сверяется решение по каждому объекту и праву. [Объекты и права](../testdata/greenplum/object-rights-http/README.md) · [Пересечения](../testdata/greenplum/acceptance-interactions/README.md) · [Приоритеты](../testdata/greenplum/priority-exceptions/README.md) · [Схемы и таблицы](../testdata/greenplum/resource-sets/README.md)
 
 ```sh
-docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/pdprest -run '^TestGreenplum(ObjectRightsHTTP|SingleObjectGrantsHTTP|AcceptanceInteractions|PriorityExceptions)$'
+docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/pdprest -run '^TestGreenplum(ObjectRightsHTTP|SingleObjectGrantsHTTP|AcceptanceInteractions|PriorityExceptions|ResourceSets)$'
 ```
 
 Чтобы заново получить эталоны из исходного Ranger и проверить остальные обязательные наборы Go, выполните
