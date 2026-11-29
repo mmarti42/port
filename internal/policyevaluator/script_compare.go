@@ -25,6 +25,7 @@ func compileRangerAST(program *ast.Program) (*goja.Program, error) {
 	}
 	program.GlobalBindings = true
 	program.RhinoGroupKeys = true
+	scriptcheck.AnnotateLocalNumbers(program)
 	prepareRangerAST(program)
 	return goja.CompileAST(program, false)
 }

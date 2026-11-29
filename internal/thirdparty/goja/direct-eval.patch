@@ -73,7 +73,7 @@
  	}
  
  	ForIntoExpression struct {
-@@ -630,7 +639,15 @@
+@@ -630,7 +639,18 @@
  // ==== //
  
  type Program struct {
@@ -83,6 +83,9 @@
 +	GlobalBindings bool
 +	// RhinoGroupKeys retains Java numeric provenance at boxed literal sites.
 +	RhinoGroupKeys bool
++	// RhinoLocalNumbers identifies local reads and numeric constants whose
++	// Java representation was established by the host's data-flow analysis.
++	RhinoLocalNumbers map[Expression]bool
 +	// PreserveStatementResult selects Rhino's last executed expression statement
 +	// as the script result, including expressions inside loops and finally blocks.
 +	PreserveStatementResult bool
@@ -661,21 +664,22 @@
  
  	funcName unistring.String
  	src      *file.File
-@@ -75,9 +77,10 @@
+@@ -75,9 +77,11 @@
  }
  
  type compiler struct {
 -	p     *Program
 -	scope *scope
 -	block *block
-+	rhinoGroupKeys bool
-+	p              *Program
-+	scope          *scope
-+	block          *block
++	rhinoGroupKeys    bool
++	rhinoLocalNumbers map[ast.Expression]bool
++	p                 *Program
++	scope             *scope
++	block             *block
  
  	classScope *classScope
  
-@@ -392,6 +395,9 @@
+@@ -392,6 +396,9 @@
  	}
  	internVal := c.stringCache[key]
  	if internVal == nil {
@@ -685,16 +689,17 @@
  		c.stringCache[key] = s
  		internVal = s
  	}
-@@ -909,6 +915,8 @@
+@@ -909,6 +916,9 @@
  
  func (c *compiler) compile(in *ast.Program, strict, inGlobal bool, evalVm *vm) {
  	c.ctxVM = evalVm
 +	c.rhinoGroupKeys = in.RhinoGroupKeys
++	c.rhinoLocalNumbers = in.RhinoLocalNumbers
 +	c.p.preserveStatementResult = in.PreserveStatementResult
  
  	eval := evalVm != nil
  	c.p.src = in.File
-@@ -935,6 +943,10 @@
+@@ -935,6 +945,10 @@
  			}
  		}
  	}
@@ -705,7 +710,7 @@
  	funcs := c.extractFunctions(in.Body)
  	c.createFunctionBindings(funcs)
  	numFuncs := len(scope.bindings)
-@@ -1007,6 +1019,56 @@
+@@ -1007,6 +1021,56 @@
  	for _, value := range v {
  		c.createVarBindings(value, inFunc)
  	}
@@ -776,7 +781,17 @@
  
  	isVariadic bool
  }
-@@ -207,6 +208,7 @@
+@@ -112,7 +113,8 @@
+ 
+ type compiledIdentifierExpr struct {
+ 	baseCompiledExpr
+-	name unistring.String
++	name             unistring.String
++	rhinoNumberLocal bool
+ }
+ 
+ type compiledAwaitExpression struct {
+@@ -207,6 +209,7 @@
  	baseCompiledExpr
  	left, right compiledExpr
  	operator    token.Token
@@ -784,7 +799,55 @@
  }
  
  type compiledEnumGetExpr struct {
-@@ -1191,6 +1193,16 @@
+@@ -241,6 +244,37 @@
+ }
+ 
+ func (c *compiler) compileExpression(v ast.Expression) compiledExpr {
++	expr := c.compileExpressionNode(v)
++	if c.rhinoGroupKeys && len(c.rhinoLocalNumbers) > 0 {
++		if double, ok := c.rhinoLocalNumbers[v]; ok {
++			if id, read := expr.(*compiledIdentifierExpr); read {
++				id.rhinoNumberLocal = double
++				return id
++			}
++			return c.boxNumericConstant(expr, double)
++		}
++	}
++	return expr
++}
++
++// The opt-in compiler annotates numeric constants after ordinary Goja
++// evaluation. JS strings and side effects never reach this path.
++func (c *compiler) boxNumericConstant(expr compiledExpr, double bool) compiledExpr {
++	if lit, ok := expr.(*compiledLiteral); ok {
++		lit.val = markGroupNumber(lit.val, double)
++		return lit
++	}
++	if unary, ok := expr.(*compiledUnaryExpr); ok && unary.constant() {
++		if v, err := c.evalConst(expr); err == nil {
++			lit := &compiledLiteral{val: markGroupNumber(v, double)}
++			lit.init(c, file.Idx(unary.offset+1))
++			return lit
++		}
++	}
++	return expr
++}
++
++func (c *compiler) compileExpressionNode(v ast.Expression) compiledExpr {
+ 	// log.Printf("compileExpression: %T", v)
+ 	switch v := v.(type) {
+ 	case nil:
+@@ -398,6 +432,9 @@
+ 			e.c.emit(pop)
+ 		}
+ 	}
++	if putOnStack && e.rhinoNumberLocal {
++		e.c.emit(markRhinoDouble{})
++	}
+ }
+ 
+ func (e *compiledIdentifierExpr) emitGetterOrRef() {
+@@ -1191,6 +1228,16 @@
  	}
  }
  
@@ -801,7 +864,7 @@
  func (e *compiledAssignExpr) emitGetter(putOnStack bool) {
  	switch e.operator {
  	case token.ASSIGN:
-@@ -1198,62 +1210,62 @@
+@@ -1198,62 +1245,62 @@
  	case token.PLUS:
  		e.left.emitUnary(nil, func() {
  			e.right.emitGetter(true)
@@ -876,7 +939,7 @@
  		}, false, putOnStack)
  	case token.LOGICAL_AND, token.LOGICAL_OR, token.COALESCE:
  		e.left.emitRef()
-@@ -1342,6 +1354,9 @@
+@@ -1342,6 +1389,9 @@
  				e.c.emit(concatStrings(stringCount))
  			}
  		}
@@ -886,7 +949,7 @@
  	} else {
  		cooked := make([]Value, len(e.elements))
  		raw := make([]Value, len(e.elements))
-@@ -2591,6 +2606,9 @@
+@@ -2591,6 +2641,9 @@
  	case token.PLUS:
  		e.c.emitExpr(e.operand, true)
  		e.c.emit(plus)
@@ -896,7 +959,7 @@
  		goto end
  	case token.INCREMENT:
  		prepare = toNumber
-@@ -2778,7 +2796,7 @@
+@@ -2778,7 +2831,7 @@
  }
  
  func (e *compiledBinaryExpr) constant() bool {
@@ -905,7 +968,7 @@
  }
  
  func (e *compiledBinaryExpr) emitGetter(putOnStack bool) {
-@@ -2805,6 +2823,9 @@
+@@ -2805,6 +2858,9 @@
  		e.c.emit(op_strict_neq)
  	case token.PLUS:
  		e.c.emit(add)
@@ -915,7 +978,7 @@
  	case token.MINUS:
  		e.c.emit(sub)
  	case token.MULTIPLY:
-@@ -2836,6 +2857,13 @@
+@@ -2836,6 +2892,13 @@
  		panic("unreachable")
  	}
  
@@ -929,7 +992,7 @@
  	if !putOnStack {
  		e.c.emit(pop)
  	}
-@@ -2857,9 +2885,10 @@
+@@ -2857,9 +2920,10 @@
  	}
  
  	r := &compiledBinaryExpr{
@@ -943,7 +1006,7 @@
  	}
  	r.init(c, v.Idx0())
  	return r
-@@ -2928,7 +2957,7 @@
+@@ -2928,7 +2992,7 @@
  		switch prop := prop.(type) {
  		case *ast.PropertyKeyed:
  			key, computed := e.c.processKey(prop.Key)
@@ -952,7 +1015,7 @@
  			var ne namedEmitter
  			if fn, ok := valueExpr.(*compiledFunctionLiteral); ok {
  				if fn.name == nil {
-@@ -3041,7 +3070,7 @@
+@@ -3041,7 +3105,7 @@
  			e.c.emit(pushArraySpread)
  		} else {
  			if v != nil {
@@ -961,7 +1024,7 @@
  			} else {
  				e.c.emit(loadNil)
  			}
-@@ -3168,7 +3197,9 @@
+@@ -3168,7 +3232,9 @@
  			sc.dynLookup = true
  		}
  
@@ -972,7 +1035,7 @@
  			if e.isVariadic {
  				e.c.emit(callEvalVariadicStrict)
  			} else {
-@@ -3239,9 +3270,10 @@
+@@ -3239,9 +3305,10 @@
  	}
  
  	r := &compiledCallExpr{
@@ -986,7 +1049,7 @@
  	}
  	r.init(c, v.LeftParenthesis)
  	return r
-@@ -3258,6 +3290,27 @@
+@@ -3258,6 +3325,35 @@
  	r.offset = int(v.Idx) - 1
  	r.init(c, v.Idx0())
  	return r
@@ -998,19 +1061,27 @@
 +func (c *compiler) compileBoxedExpression(v ast.Expression) compiledExpr {
 +	expr := c.compileExpression(v)
 +	if c.rhinoGroupKeys {
-+		markBoxedLiterals(expr)
++		expr = c.markBoxedLiterals(expr)
 +	}
 +	return expr
 +}
 +
-+func markBoxedLiterals(expr compiledExpr) {
++func (c *compiler) markBoxedLiterals(expr compiledExpr) compiledExpr {
 +	switch e := expr.(type) {
 +	case *compiledLiteral:
 +		e.val = markGroupNumber(e.val, false)
++	case *compiledUnaryExpr:
++		if lit, ok := e.operand.(*compiledLiteral); ok && (e.operator == token.MINUS || e.operator == token.PLUS) {
++			switch plainNumber(lit.val).(type) {
++			case valueInt, valueFloat:
++				return c.boxNumericConstant(e, e.operator == token.PLUS)
++			}
++		}
 +	case *compiledConditionalExpr:
-+		markBoxedLiterals(e.consequent)
-+		markBoxedLiterals(e.alternate)
++		e.consequent = c.markBoxedLiterals(e.consequent)
++		e.alternate = c.markBoxedLiterals(e.alternate)
 +	}
++	return expr
  }
  
  func (c *compiler) compileNumberLiteral(v *ast.NumberLiteral) compiledExpr {

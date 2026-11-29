@@ -51,9 +51,12 @@ runtime preserve the Java grouping class at verified numeric and string
 producers. A concatenation retains reference identity across assignments.
 The intermediate groups follow Java key equality and insertion order. The
 final map, ordinary ECMAScript equality and collections still use their JS
-semantics. The default Goja runtime does not tag keys. The port diagnoses
-unclassified duplicate keys, including locals whose class depends on Rhino's
-numeric optimizer. It also diagnoses a `String.raw` Java StringBuilder used
+semantics. The default Goja runtime does not tag keys. The host provides
+numeric read and constant sites for proven acyclic function locals. This
+models live-on-entry and forward definition flow in Rhino 1.9.1
+`org.mozilla.javascript.optimizer.Block` (source SHA-256
+`4d6984544c4958a7a0c7b0ca8b97fa9fe1d87a89f3f028c49560f3f144764761`).
+The port diagnoses duplicate keys of unknown class and a `String.raw` Java StringBuilder used
 as a group key. [Policy cases and remaining boundaries](../../../testdata/greenplum/requestscripts/group-key-origins.md)
 
 The Go module manifest, production dependencies inside the module, and the

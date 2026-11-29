@@ -113,7 +113,8 @@ type baseCompiledExpr struct {
 
 type compiledIdentifierExpr struct {
 	baseCompiledExpr
-	name unistring.String
+	name             unistring.String
+	rhinoNumberLocal bool
 }
 
 type compiledAwaitExpression struct {
@@ -243,6 +244,37 @@ func (e *defaultDeleteExpr) emitGetter(putOnStack bool) {
 }
 
 func (c *compiler) compileExpression(v ast.Expression) compiledExpr {
+	expr := c.compileExpressionNode(v)
+	if c.rhinoGroupKeys && len(c.rhinoLocalNumbers) > 0 {
+		if double, ok := c.rhinoLocalNumbers[v]; ok {
+			if id, read := expr.(*compiledIdentifierExpr); read {
+				id.rhinoNumberLocal = double
+				return id
+			}
+			return c.boxNumericConstant(expr, double)
+		}
+	}
+	return expr
+}
+
+// The opt-in compiler annotates numeric constants after ordinary Goja
+// evaluation. JS strings and side effects never reach this path.
+func (c *compiler) boxNumericConstant(expr compiledExpr, double bool) compiledExpr {
+	if lit, ok := expr.(*compiledLiteral); ok {
+		lit.val = markGroupNumber(lit.val, double)
+		return lit
+	}
+	if unary, ok := expr.(*compiledUnaryExpr); ok && unary.constant() {
+		if v, err := c.evalConst(expr); err == nil {
+			lit := &compiledLiteral{val: markGroupNumber(v, double)}
+			lit.init(c, file.Idx(unary.offset+1))
+			return lit
+		}
+	}
+	return expr
+}
+
+func (c *compiler) compileExpressionNode(v ast.Expression) compiledExpr {
 	// log.Printf("compileExpression: %T", v)
 	switch v := v.(type) {
 	case nil:
@@ -399,6 +431,9 @@ func (e *compiledIdentifierExpr) emitGetter(putOnStack bool) {
 		if !putOnStack {
 			e.c.emit(pop)
 		}
+	}
+	if putOnStack && e.rhinoNumberLocal {
+		e.c.emit(markRhinoDouble{})
 	}
 }
 
@@ -3298,19 +3333,27 @@ func (c *compiler) compileIdentifierExpression(v *ast.Identifier) compiledExpr {
 func (c *compiler) compileBoxedExpression(v ast.Expression) compiledExpr {
 	expr := c.compileExpression(v)
 	if c.rhinoGroupKeys {
-		markBoxedLiterals(expr)
+		expr = c.markBoxedLiterals(expr)
 	}
 	return expr
 }
 
-func markBoxedLiterals(expr compiledExpr) {
+func (c *compiler) markBoxedLiterals(expr compiledExpr) compiledExpr {
 	switch e := expr.(type) {
 	case *compiledLiteral:
 		e.val = markGroupNumber(e.val, false)
+	case *compiledUnaryExpr:
+		if lit, ok := e.operand.(*compiledLiteral); ok && (e.operator == token.MINUS || e.operator == token.PLUS) {
+			switch plainNumber(lit.val).(type) {
+			case valueInt, valueFloat:
+				return c.boxNumericConstant(e, e.operator == token.PLUS)
+			}
+		}
 	case *compiledConditionalExpr:
-		markBoxedLiterals(e.consequent)
-		markBoxedLiterals(e.alternate)
+		e.consequent = c.markBoxedLiterals(e.consequent)
+		e.alternate = c.markBoxedLiterals(e.alternate)
 	}
+	return expr
 }
 
 func (c *compiler) compileNumberLiteral(v *ast.NumberLiteral) compiledExpr {

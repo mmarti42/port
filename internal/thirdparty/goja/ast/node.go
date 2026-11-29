@@ -644,6 +644,9 @@ type Program struct {
 	GlobalBindings bool
 	// RhinoGroupKeys retains Java numeric provenance at boxed literal sites.
 	RhinoGroupKeys bool
+	// RhinoLocalNumbers identifies local reads and numeric constants whose
+	// Java representation was established by the host's data-flow analysis.
+	RhinoLocalNumbers map[Expression]bool
 	// PreserveStatementResult selects Rhino's last executed expression statement
 	// as the script result, including expressions inside loops and finally blocks.
 	PreserveStatementResult bool

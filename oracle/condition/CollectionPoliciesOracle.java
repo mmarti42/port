@@ -6,6 +6,8 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.apache.ranger.authz.embedded.RangerEmbeddedAuthorizer;
 import org.apache.ranger.authz.model.RangerAuthzRequest;
+import org.apache.ranger.plugin.util.ScriptEngineUtil;
+import org.mozilla.javascript.NativeArray;
 import org.junit.Test;
 
 import java.nio.file.Files;
@@ -20,6 +22,7 @@ public class CollectionPoliciesOracle {
         var cases = (ArrayNode) json.readTree(Path.of("/fixtures/requestscripts/collections.json").toFile());
         cases.addAll((ArrayNode) json.readTree(Path.of("/fixtures/requestscripts/group-key-origins.json").toFile()));
         cases.addAll((ArrayNode) json.readTree(Path.of("/fixtures/requestscripts/group-key-boundaries.json").toFile()));
+        appendLocalPolicies(cases, json);
         var snapshot = (ObjectNode) json.readTree(Path.of("/fixtures/greenplum_programs.json").toFile());
         ObjectNode policy = (ObjectNode) snapshot.path("policies").get(0);
         ArrayNode policies = snapshot.putArray("policies");
@@ -62,6 +65,30 @@ public class CollectionPoliciesOracle {
             }
         } finally {
             authorizer.close();
+        }
+    }
+
+    private static void appendLocalPolicies(ArrayNode cases, ObjectMapper json) throws Exception {
+        var reference = json.readTree(Path.of("/fixtures/requestscripts/group-key-locals.json").toFile());
+        var engine = ScriptEngineUtil.createScriptEngine(null);
+        for (var row : reference) {
+            String name = row.path("name").asText(), callback = row.path("callback").asText();
+            String expected = row.path("groups").toString();
+            var observed = (NativeArray) engine.eval("var cb=" + callback + ";var saved=[];"
+                    + "var g=Map.groupBy([0,1,2],function(i){var k=cb(i);saved.push(k);return k});"
+                    + "[saved,JSON.stringify(Array.from(g.values()))]");
+            var keys = (NativeArray) observed.get(0, observed);
+            assertEquals(name, 3L, keys.getLength());
+            for (int i = 0; i < 3; i++) {
+                assertEquals(name, row.path("classes").get(i).asText(), keys.get(i, keys).getClass().getSimpleName());
+            }
+            assertEquals(name, expected, observed.get(1, observed));
+            String grouped = "var g=Map.groupBy([0,1,2]," + callback + "); JSON.stringify(Array.from(g.values())).slice(1,-1)";
+            String elements = expected.substring(1, expected.length() - 1);
+            for (boolean matches : new boolean[]{true, false}) {
+                cases.addObject().put("name", name + " / " + (matches ? "matches" : "differs"))
+                        .put("script", grouped + (matches ? "===" : "!==") + "'" + elements + "'").put("allow", matches);
+            }
         }
     }
 }

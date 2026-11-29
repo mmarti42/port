@@ -31,9 +31,26 @@ func TestGreenplumCollectionPolicies(t *testing.T) {
 	read("requestscripts/collections.json", &rows)
 	read("requestscripts/group-key-origins.json", &origins)
 	rows = append(rows, origins...)
-	exact := len(rows)
+	boundaryStart := len(rows)
 	read("requestscripts/group-key-boundaries.json", &boundaries)
 	rows = append(rows, boundaries...)
+	var locals []struct {
+		Name, Callback, Diagnostic string
+		Groups                     [][]int
+	}
+	read("requestscripts/group-key-locals.json", &locals)
+	for _, local := range locals {
+		expected, err := json.Marshal(local.Groups)
+		if err != nil {
+			t.Fatal(err)
+		}
+		grouped := "var g=Map.groupBy([0,1,2]," + local.Callback + "); JSON.stringify(Array.from(g.values())).slice(1,-1)"
+		// Avoid Ranger's [[...]] request-expression delimiter in the source literal.
+		elements := string(expected[1 : len(expected)-1])
+		rows = append(rows,
+			collectionCase{Name: local.Name + " / matches", Script: grouped + "==='" + elements + "'", Allow: true, Diagnostic: local.Diagnostic},
+			collectionCase{Name: local.Name + " / differs", Script: grouped + "!=='" + elements + "'", Diagnostic: local.Diagnostic})
+	}
 	var snapshot map[string]json.RawMessage
 	read("greenplum_programs.json", &snapshot)
 	delete(snapshot, "tests")
@@ -72,7 +89,7 @@ func TestGreenplumCollectionPolicies(t *testing.T) {
 				t.Fatal(err)
 			}
 			result, err := authz.Authorize(store.View(), "gpdb_dev", req)
-			if i >= exact {
+			if i >= boundaryStart && row.Diagnostic != "" {
 				if err == nil || !strings.Contains(err.Error(), row.Diagnostic) || result.Decision == "ALLOW" {
 					t.Fatalf("expected %q, got %+v, %v", row.Diagnostic, result, err)
 				}

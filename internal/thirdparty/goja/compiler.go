@@ -77,10 +77,11 @@ type Program struct {
 }
 
 type compiler struct {
-	rhinoGroupKeys bool
-	p              *Program
-	scope          *scope
-	block          *block
+	rhinoGroupKeys    bool
+	rhinoLocalNumbers map[ast.Expression]bool
+	p                 *Program
+	scope             *scope
+	block             *block
 
 	classScope *classScope
 
@@ -916,6 +917,7 @@ found:
 func (c *compiler) compile(in *ast.Program, strict, inGlobal bool, evalVm *vm) {
 	c.ctxVM = evalVm
 	c.rhinoGroupKeys = in.RhinoGroupKeys
+	c.rhinoLocalNumbers = in.RhinoLocalNumbers
 	c.p.preserveStatementResult = in.PreserveStatementResult
 
 	eval := evalVm != nil
