@@ -55,3 +55,12 @@ func TestGreenplumDeterministicEmptyGroupHTTP(t *testing.T) {
 		})
 	}
 }
+
+func TestGreenplumGraphemeLoopCapturesHTTP(t *testing.T) {
+	const root = "../../testdata/greenplum/requestprocessor/grapheme_loop_captures"
+	for _, profile := range []string{"outer", "retained", "active", "ordinary"} {
+		t.Run(profile, func(t *testing.T) {
+			compareEmbeddedHTTP(t, root, profile+"-http.json", 16, false)
+		})
+	}
+}

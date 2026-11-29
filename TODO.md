@@ -15,7 +15,8 @@
 - [x] Воспроизведён поиск на `baba`, включая разные результаты при старте с позиций 0 и 1. На 144 публичных запросах совпали 70 ALLOW и 74 DENY. [Снимки и запуск](testdata/greenplum/requestprocessor/grapheme_loops/README.md)
 - [x] Жадный повтор с пустой итерацией на `abaab` воспроизведён. Проверено 192 публичных запроса на четырёх профилях. [Политики и решения](testdata/greenplum/requestprocessor/grapheme_empty_loops/README.md)
 - [x] Повторение детерминированной пустой группы проверено на 32 публичных ответах и 273 сочетаниях шаблона и имени. [Пример с двумя и нулём итераций](testdata/greenplum/requestprocessor/grapheme_deterministic_empty/README.md)
-- [ ] Проверить семейство недетерминированных повторов с вложенным захватом и границей графемы. [Строгая проверка](docs/agents/verification.md#команды)
+- [x] Вложенные захваты с возвратом по истории сопоставления проверены на 64 HTTP-ответах (32 ALLOW, 32 DENY) и 1 368 наблюдениях JDK/Ranger. [Условия и эталоны](testdata/greenplum/requestprocessor/grapheme_loop_captures/README.md)
+- [ ] Воспроизвести квантифицированный `\R` перед границей графемы, включая CRLF. [Наблюдаемая диагностика](testdata/greenplum/requestprocessor/grapheme_loop_captures/README.md)
 
 - [x] Приёмка отдельных прав покрывает 27 пар «объект × право» в тестовом определении Greenplum. Добавлены 580 запросов с единственным правом в политике и 40 для определения с производными правами. [Генератор и конкретный пример](testdata/greenplum/object-rights-http/README.md)
 

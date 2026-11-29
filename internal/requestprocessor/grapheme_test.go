@@ -182,10 +182,6 @@ func TestDeterministicEmptyGraphemeGroup(t *testing.T) {
 func TestGraphemeNestedSubmatchLimits(t *testing.T) {
 	const source = `.{3}x|(?:(a?)){2}x|ab\b{g}`
 	pattern, err := CompileJavaPattern(source, false)
-	if errors.Is(err, ErrUnsupportedRegex) && os.Getenv("GP6_STRICT_ACCEPTANCE") != "1" {
-		t.Log(err)
-		return
-	}
 	if err != nil {
 		t.Fatal(err)
 	}

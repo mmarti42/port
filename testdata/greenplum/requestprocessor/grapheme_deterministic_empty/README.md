@@ -15,4 +15,4 @@
 docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 ./internal/requestprocessor ./internal/pdprest -run '^Test(DeterministicEmptyGraphemeGroup|DeterministicEmptyGraphemeCorpus|GreenplumDeterministicEmptyGroupHTTP)$'
 ```
 
-`TestGraphemeNestedSubmatchLimits` проверяет отдельную границу — повтор недетерминированной группы с вложенным захватом. Для `.{3}x|(?:(a?)){2}x|ab\b{g}` на `abcde` первая замена `<$0/$1>` даёт `<ab/>cde` в JDK. Go пока возвращает диагностику компиляции.
+`TestGraphemeNestedSubmatchLimits` проверяет повтор недетерминированной группы с вложенным захватом. Для `.{3}x|(?:(a?)){2}x|ab\b{g}` JDK и Go преобразуют `abcde` в `<ab/>cde`. [Эталоны для захватов и результаты авторизации](../grapheme_loop_captures/README.md)

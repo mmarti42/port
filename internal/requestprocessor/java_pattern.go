@@ -40,6 +40,7 @@ type patternAtom struct {
 	literal              *rune
 	control, isSet       bool
 	assertion, capturing bool
+	backreference        bool
 	set                  runeSet
 	width                lookWidth
 }
@@ -227,8 +228,9 @@ func (p *patternParser) sequence() (string, error) {
 			switch {
 			case single && !possessive && (quantifier == "+" || quantifier == "*" || strings.HasSuffix(quantifier, ",}")):
 				// JDK CharPropertyGreedy consumes directly, without accept.
-			case single:
-				// Curly and Ques invoke the body as an independent submatch.
+			case single || atom.backreference:
+				// Curly and Ques invoke character and backreference bodies as
+				// independent submatches. A backreference may also match empty.
 				text = "(?:" + text + p.endGraphemeSubmatch(1, 0) + ")"
 			case atom.assertion:
 				// A quantifier around Pos, Neg, Behind or independent Ques
@@ -248,7 +250,10 @@ func (p *patternParser) sequence() (string, error) {
 					}
 					text = "(?>" + text + p.endGraphemeSubmatch(first, p.groups) + ")"
 				}
-			case atom.width.group && beforeGroups == p.groups:
+			case atom.width.group:
+				// In a nondeterministic group, GroupTail records an ordinary
+				// capture and restores it if the continuation fails. The VM
+				// already performs that rollback for both outer and inner captures.
 				if atom.width.min == 0 {
 					// Loop and LazyLoop continue to their suffix as soon as an
 					// iteration is empty, even before their written minimum.

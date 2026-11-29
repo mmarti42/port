@@ -13,9 +13,16 @@ import (
 	"github.com/dlclark/regexp2/syntax"
 )
 
+type committedCapture struct {
+	start, length int
+	// Number of captures still live from the time the Java submatch
+	// succeeded. A newer capture above this depth wins until it unwinds.
+	depth int
+}
+
 type runner struct {
 	javaLoops          []loopSearch
-	lookbehindCaptures map[int][2]int
+	lookbehindCaptures map[int]committedCapture
 	re                 *Regexp
 	code               *syntax.Code
 
@@ -111,7 +118,7 @@ func (r *runner) scan(rt []rune, textstart, anchorStart, initialLast int, quick 
 	}
 	if len(r.re.lookbehindEnds) > 0 {
 		if r.lookbehindCaptures == nil {
-			r.lookbehindCaptures = make(map[int][2]int)
+			r.lookbehindCaptures = make(map[int]committedCapture)
 		} else {
 			for group := range r.lookbehindCaptures {
 				delete(r.lookbehindCaptures, group)
@@ -734,8 +741,8 @@ func (r *runner) execute() error {
 
 			saved, retained := r.lookbehindCaptures[capnum]
 			if matched := r.runmatch.isMatched(capnum); matched || retained {
-				start, length := saved[0], saved[1]
-				if matched {
+				start, length := saved.start, saved.length
+				if matched && (!retained || r.runmatch.matchcount[capnum] > saved.depth) {
 					start, length = r.runmatch.matchIndex(capnum), r.runmatch.matchLength(capnum)
 				}
 				if budget := r.re.lookbehindWindows[capnum]; r.rightToLeft && budget > 0 {
@@ -747,9 +754,7 @@ func (r *runner) execute() error {
 						break
 					}
 					for _, g := range members {
-						if r.runmatch.isMatched(g) {
-							r.lookbehindCaptures[g] = [2]int{r.runmatch.matchIndex(g), r.runmatch.matchLength(g)}
-						}
+						r.commitJavaCapture(g)
 					}
 				} else if callback := r.re.CaseInsensitiveBackref; callback != nil && r.caseInsensitive && !r.rightToLeft {
 					name := ""
@@ -1543,7 +1548,9 @@ func (r *runner) tidyMatch(quick bool) *Match {
 	if !quick {
 		match := r.runmatch
 		for g, span := range r.lookbehindCaptures {
-			match.addMatch(g, span[0], span[1])
+			if match.matchcount[g] <= span.depth {
+				match.addMatch(g, span.start, span.length)
+			}
 		}
 
 		r.runmatch = nil
@@ -1569,6 +1576,16 @@ func (r *runner) capture(capnum, start, end int) {
 
 	r.crawl(capnum)
 	r.runmatch.addMatch(capnum, start, end-start)
+}
+
+// Java assertions and independent submatches keep their successful inner
+// captures on backtracking. An older capture exposed by an earlier rollback
+// must not overwrite the committed value when another assertion completes.
+func (r *runner) commitJavaCapture(group int) {
+	depth := r.runmatch.matchcount[group]
+	if depth > r.lookbehindCaptures[group].depth && r.runmatch.isMatched(group) {
+		r.lookbehindCaptures[group] = committedCapture{r.runmatch.matchIndex(group), r.runmatch.matchLength(group), depth}
+	}
 }
 
 // transferCapture captures a subexpression. Note that the
@@ -1617,6 +1634,11 @@ func (r *runner) transferCapture(capnum, uncapnum, start, end int) {
 func (r *runner) uncapture() {
 	capnum := r.popcrawl()
 	r.runmatch.removeMatch(capnum)
+	// A later capture may reuse this depth and should then take precedence.
+	if saved, ok := r.lookbehindCaptures[capnum]; ok && saved.depth > r.runmatch.matchcount[capnum] {
+		saved.depth = r.runmatch.matchcount[capnum]
+		r.lookbehindCaptures[capnum] = saved
+	}
 }
 
 //debug
