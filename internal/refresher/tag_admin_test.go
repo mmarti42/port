@@ -133,30 +133,44 @@ func TestExplicitTagAdminPolls(t *testing.T) {
 	for _, status := range []int{403, 500} {
 		// TagAdminRefreshOracle.conditionalTagDownloads starts each status
 		// with its own plugin and empty cache.
-		cold, err := policystore.NewWithOptions("gpdb_dev", policystore.Options{CacheFile: filepath.Join(t.TempDir(), "gp.json")})
+		options := policystore.Options{CacheFile: filepath.Join(t.TempDir(), "gp.json")}
+		cold, err := policystore.NewWithOptions("gpdb_dev", options)
 		if err != nil {
 			t.Fatal(err)
 		}
+		coldRefresh := New(client, cold)
+		active.Store(&poll{tagStatus: status, wantVersion: "-1"})
+		expectHTTP(coldRefresh.Refresh(t.Context()), status)
+		if _, err := cold.View().Evaluate(model.AccessRequest{}); !errors.Is(err, policystore.ErrNotReady) || cold.Ready() {
+			t.Fatalf("cold HTTP %d without a policy: ready=%v, err=%v", status, cold.Ready(), err)
+		}
 		before := tagPolls.Load()
 		active.Store(&poll{policy: packet(11), tagStatus: status, wantVersion: "-1"})
-		err = New(client, cold).Refresh(t.Context())
+		expectHTTP(coldRefresh.Refresh(t.Context()), status)
 		if tagPolls.Load() == before {
 			t.Fatalf("cold profile %d did not request tags", status)
 		}
-		if os.Getenv("GP6_STRICT_ACCEPTANCE") == "1" {
-			if err != nil {
-				expectHTTP(err, status)
-			}
-			compareColdTagAdmin(t, cold.View(), status)
-			continue
+		if v := cold.Versions(); v.Policies != 11 || v.Tags != -1 {
+			t.Fatalf("cold HTTP %d published versions %+v", status, v)
 		}
-		expectHTTP(err, status)
-		if cold.Ready() {
-			t.Fatal("first failed tag download unexpectedly published a generation")
+		compareColdTagAdmin(t, cold.View(), status)
+		restored, err := policystore.NewWithOptions("gpdb_dev", options)
+		if err != nil {
+			t.Fatal(err)
 		}
-		if _, err := cold.View().Evaluate(model.AccessRequest{}); !errors.Is(err, policystore.ErrNotReady) {
-			t.Fatalf("cold tag HTTP %d: %v", status, err)
+		if err := restored.RestoreCache(); err != nil || restored.Versions() != cold.Versions() {
+			t.Fatalf("restore after HTTP %d: versions %+v, err=%v", status, restored.Versions(), err)
 		}
+		compareColdTagAdmin(t, restored.View(), status)
+		active.Store(&poll{tagStatus: 200, wantVersion: "-1"})
+		if err := coldRefresh.Refresh(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if v := cold.Versions(); v.Policies != 11 || v.Tags != 7 {
+			t.Fatalf("recovered versions %+v", v)
+		}
+		decision(cold.View(), "held", 203, false)
+		decision(cold.View(), "published", 202, true)
 	}
 	for _, truncated := range []bool{false, true} {
 		err := pollAdmin(poll{policy: packet(11), tagStatus: 200, wantVersion: "-1", unreadable: true, truncated: truncated})

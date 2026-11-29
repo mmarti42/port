@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"sync"
 	"time"
 
@@ -208,11 +209,17 @@ func (r *Refresher) fetchTags(ctx context.Context, base policystore.View, polici
 	loadedCache = newRetriever && plan.CachedAdmin && *out == nil
 	var failure *adminclient.HTTPError
 	var syntax *json.SyntaxError
-	if plan.ExplicitAdmin && plan.CachedAdmin && ctx.Err() == nil &&
-		(errors.As(err, &failure) || errors.As(err, &syntax) || errors.Is(err, io.ErrUnexpectedEOF)) {
-		// RangerAdminTagRetriever retains its last ServiceTags; a full policy
-		// repository can use it even when the next response body is unreadable.
-		return loadedCache, err, nil
+	if plan.ExplicitAdmin && ctx.Err() == nil {
+		// A fresh RangerAdminTagRetriever serves the resource repository after
+		// Admin returns 403 or 500. It retries from -1 until it receives tags.
+		if errors.As(err, &failure) && (plan.CachedAdmin ||
+			failure.StatusCode == http.StatusForbidden || failure.StatusCode == http.StatusInternalServerError) {
+			return loadedCache, err, nil
+		}
+		// An existing tag document still applies if its replacement is unreadable.
+		if plan.CachedAdmin && (errors.As(err, &syntax) || errors.Is(err, io.ErrUnexpectedEOF)) {
+			return loadedCache, err, nil
+		}
 	}
 	return loadedCache && err == nil, nil, err
 }

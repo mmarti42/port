@@ -156,13 +156,23 @@ public class TagAdminRefreshOracle {
           assertEquals(101, policy(plugin, "held"));
           assertEquals(-1, policy(plugin, "published"));
           checkTagPoll(start, status, -1);
+          Path tagCache = freshCache.resolve("gpboot_gpdb_dev_tag.json");
+          assertEquals(11, plugin.getPlugin().getPoliciesVersion());
+          assertFalse(Files.exists(tagCache));
           System.out.println(
               "TAG-HTTP cold="
                   + status
                   + " policyVersion="
                   + plugin.getPlugin().getPoliciesVersion()
                   + " plain=101 held=101 published=-1 disk="
-                  + Files.exists(freshCache.resolve("gpboot_gpdb_dev_tag.json")));
+                  + Files.exists(tagCache));
+          status = 200;
+          start = tagPolls.size();
+          plugin.getPlugin().refreshPoliciesAndTags();
+          checkTagPoll(start, status, -1);
+          assertEquals(203, policy(plugin, "held"));
+          assertEquals(202, policy(plugin, "published"));
+          assertEquals(7, mapper.readTree(tagCache.toFile()).path("tagVersion").asInt());
         } finally {
           plugin.cleanup();
         }
