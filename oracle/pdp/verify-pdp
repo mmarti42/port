@@ -145,3 +145,6 @@ java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
 objects=/fixtures/object-rights-http
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" EmbeddedHttpOracle \
     "$objects/http.json" "$objects/policies.json" /results/java-object-rights-http.json
+
+java -Duser.timezone=UTC -cp "$cp" org.apache.ranger.authz.embedded.FourSnapshotLifecycleOracle \
+    /fixtures/four-snapshot-lifecycle /results/java-four-snapshot-lifecycle.json

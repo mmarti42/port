@@ -1,0 +1,168 @@
+{
+  "policies" : [ {
+    "id" : 5001,
+    "isAuditEnabled" : true,
+    "isEnabled" : true,
+    "name" : "reviewer clearance",
+    "policyItems" : [ {
+      "accesses" : [ {
+        "isAllowed" : true,
+        "type" : "select"
+      } ],
+      "conditions" : [ {
+        "type" : "script",
+        "values" : [ "USER.clearance == 'external'" ]
+      } ],
+      "roles" : [ "role-1" ]
+    } ],
+    "resources" : {
+      "database" : {
+        "values" : [ "warehouse" ]
+      },
+      "schema" : {
+        "values" : [ "checks" ]
+      },
+      "table" : {
+        "values" : [ "ledger", "mirror" ]
+      }
+    },
+    "version" : 2
+  }, {
+    "id" : 5003,
+    "isAuditEnabled" : true,
+    "isEnabled" : true,
+    "name" : "historical direct grant",
+    "policyItems" : [ {
+      "accesses" : [ {
+        "isAllowed" : true,
+        "type" : "select"
+      } ],
+      "delegateAdmin" : false,
+      "users" : [ "bob" ]
+    } ],
+    "resources" : {
+      "database" : {
+        "values" : [ "warehouse" ]
+      },
+      "schema" : {
+        "values" : [ "checks" ]
+      },
+      "table" : {
+        "values" : [ "history" ]
+      }
+    },
+    "version" : 1
+  } ],
+  "policyVersion" : 12,
+  "serviceDef" : {
+    "accessTypes" : [ {
+      "itemId" : 1,
+      "name" : "select"
+    }, {
+      "itemId" : 2,
+      "name" : "insert"
+    } ],
+    "contextEnrichers" : [ {
+      "enricher" : "org.apache.ranger.plugin.contextenricher.RangerUserStoreEnricher",
+      "enricherOptions" : {
+        "userStoreRetrieverClassName" : "org.apache.ranger.plugin.contextenricher.RangerAdminUserStoreRetriever",
+        "pollingIntervalMs" : "3600000"
+      },
+      "itemId" : 1,
+      "name" : "userStore"
+    }, {
+      "enricher" : "org.apache.ranger.plugin.contextenricher.RangerTagEnricher",
+      "enricherOptions" : {
+        "tagRetrieverClassName" : "org.apache.ranger.plugin.contextenricher.RangerAdminTagRetriever",
+        "pollingIntervalMs" : "3600000"
+      },
+      "itemId" : 2,
+      "name" : "tag"
+    } ],
+    "id" : 100,
+    "name" : "greenplum",
+    "options" : {
+      "enableDenyAndExceptionsInPolicies" : "true"
+    },
+    "policyConditions" : [ {
+      "evaluator" : "org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator",
+      "itemId" : 1,
+      "name" : "script"
+    } ],
+    "resources" : [ {
+      "isValidLeaf" : false,
+      "itemId" : 1,
+      "level" : 10,
+      "mandatory" : true,
+      "name" : "database",
+      "type" : "string"
+    }, {
+      "isValidLeaf" : false,
+      "itemId" : 2,
+      "level" : 20,
+      "mandatory" : true,
+      "name" : "schema",
+      "parent" : "database",
+      "type" : "string"
+    }, {
+      "isValidLeaf" : true,
+      "itemId" : 3,
+      "level" : 30,
+      "mandatory" : true,
+      "name" : "table",
+      "parent" : "schema",
+      "type" : "string"
+    } ],
+    "updateTime" : "2026-09-20T00:00:01Z"
+  },
+  "serviceId" : 100,
+  "serviceName" : "gpdb_dev",
+  "tagPolicies" : {
+    "policies" : [ {
+      "id" : 5002,
+      "isAuditEnabled" : true,
+      "isEnabled" : true,
+      "name" : "block tagged ledger",
+      "resources" : {
+        "tag" : {
+          "values" : [ "BLOCKED" ]
+        }
+      },
+      "version" : 4,
+      "policyPriority" : 1,
+      "denyPolicyItems" : [ {
+        "groups" : [ "public" ],
+        "accesses" : [ {
+          "type" : "greenplum:select",
+          "isAllowed" : true
+        } ]
+      } ]
+    } ],
+    "policyVersion" : 1,
+    "serviceDef" : {
+      "accessTypes" : [ {
+        "itemId" : 1,
+        "name" : "greenplum:select"
+      }, {
+        "itemId" : 2,
+        "name" : "greenplum:insert"
+      } ],
+      "id" : 200,
+      "name" : "tag",
+      "options" : {
+        "enableDenyAndExceptionsInPolicies" : "true"
+      },
+      "resources" : [ {
+        "isValidLeaf" : true,
+        "itemId" : 1,
+        "level" : 1,
+        "mandatory" : true,
+        "name" : "tag",
+        "type" : "string"
+      } ],
+      "updateTime" : "2026-09-20T00:00:01Z"
+    },
+    "serviceId" : 200,
+    "serviceName" : "gpdb_tag"
+  }
+}

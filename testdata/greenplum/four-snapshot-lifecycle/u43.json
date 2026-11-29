@@ -1,0 +1,17 @@
+{
+  "serviceName" : "gpdb_dev",
+  "userStoreVersion" : 43,
+  "userAttrMapping" : {
+    "alice" : {
+      "clearance" : "external"
+    },
+    "bob" : {
+      "clearance" : "external"
+    }
+  },
+  "groupAttrMapping" : {
+    "spare" : {
+      "clearance" : "none"
+    }
+  }
+}

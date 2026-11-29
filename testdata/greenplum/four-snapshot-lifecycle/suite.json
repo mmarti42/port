@@ -1,0 +1,109 @@
+{
+  "service": "gpdb_dev",
+  "accessTime": 1738368000000,
+  "queries": [
+    {
+      "id": "Q1-alice-ledger",
+      "user": "alice",
+      "resource": "table:warehouse/checks/ledger",
+      "permission": "select"
+    },
+    {
+      "id": "Q2-bob-ledger",
+      "user": "bob",
+      "resource": "table:warehouse/checks/ledger",
+      "permission": "select"
+    },
+    {
+      "id": "Q3-alice-mirror",
+      "user": "alice",
+      "resource": "table:warehouse/checks/mirror",
+      "permission": "select"
+    },
+    {
+      "id": "Q4-bob-mirror",
+      "user": "bob",
+      "resource": "table:warehouse/checks/mirror",
+      "permission": "select"
+    },
+    {
+      "id": "Q5-bob-archive",
+      "user": "bob",
+      "resource": "table:warehouse/checks/archive",
+      "permission": "select"
+    },
+    {
+      "id": "Q6-bob-history",
+      "user": "bob",
+      "resource": "table:warehouse/checks/history",
+      "permission": "select"
+    },
+    {
+      "id": "Q7-alice-unspecified",
+      "user": "alice",
+      "resource": "table:warehouse/checks/unspecified",
+      "permission": "select"
+    }
+  ],
+  "stages": [
+    {
+      "id": "S01-bootstrap",
+      "policies": 11,
+      "roles": 21,
+      "tags": 31,
+      "userStore": 41
+    },
+    {
+      "id": "S02-not-modified",
+      "policies": 11,
+      "roles": 21,
+      "tags": 31,
+      "userStore": 41
+    },
+    {
+      "id": "S03-change-roles",
+      "policies": 11,
+      "roles": 22,
+      "tags": 31,
+      "userStore": 41
+    },
+    {
+      "id": "S04-change-user-attribute",
+      "policies": 11,
+      "roles": 22,
+      "tags": 31,
+      "userStore": 42
+    },
+    {
+      "id": "S05-change-all-four",
+      "policies": 12,
+      "roles": 23,
+      "tags": 32,
+      "userStore": 43,
+      "captureHeld": "Q6-bob-history"
+    },
+    {
+      "id": "S06-policy-refresh-tag-unavailable",
+      "policies": 13,
+      "roles": 23,
+      "tags": 32,
+      "userStore": 43,
+      "tagError": 500
+    },
+    {
+      "id": "S07-tag-recovery",
+      "policies": 13,
+      "roles": 23,
+      "tags": 33,
+      "userStore": 43
+    },
+    {
+      "id": "S08-cache-restart",
+      "policies": 13,
+      "roles": 23,
+      "tags": 33,
+      "userStore": 43,
+      "restart": true
+    }
+  ]
+}

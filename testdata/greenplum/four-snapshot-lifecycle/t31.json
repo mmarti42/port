@@ -1,0 +1,35 @@
+{
+  "op" : "add_or_update",
+  "resourceToTagIds" : {
+    "1" : [ 1 ]
+  },
+  "serviceName" : "gpdb_dev",
+  "serviceResources" : [ {
+    "id" : 1,
+    "resourceElements" : {
+      "database" : {
+        "values" : [ "warehouse" ]
+      },
+      "schema" : {
+        "values" : [ "checks" ]
+      },
+      "table" : {
+        "values" : [ "reserved" ]
+      }
+    },
+    "serviceName" : "gpdb_dev"
+  } ],
+  "tagDefinitions" : {
+    "1" : {
+      "name" : "BLOCKED"
+    }
+  },
+  "tagModel" : "resource_private",
+  "tagVersion" : 31,
+  "tags" : {
+    "1" : {
+      "id" : 1,
+      "type" : "BLOCKED"
+    }
+  }
+}
