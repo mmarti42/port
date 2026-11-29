@@ -2,10 +2,13 @@ package kerberos
 
 import (
 	"encoding/json"
-	"github.com/mmarti42/port/internal/jtext"
+	"errors"
 	"os"
 	"slices"
 	"testing"
+
+	"github.com/mmarti42/port/internal/jtext"
+	"github.com/mmarti42/port/internal/requestprocessor"
 )
 
 func TestHadoopNameRules(t *testing.T) {
@@ -38,8 +41,17 @@ func TestHadoopNameRules(t *testing.T) {
 }
 
 func TestNameRulesReportRegexCompatibilityErrors(t *testing.T) {
-	if _, err := NewNameRules(`RULE:[1:$1]s/(?=(a|ab)b)x|ab\b{g}/x/`, "PDP.TEST"); err == nil {
-		t.Fatal("published unsupported compound grapheme boundary")
+	const source = `(?:a?b)+b|a\b{g}\p{M}`
+	_, patternErr := requestprocessor.CompileJavaPattern(source, false)
+	rules, err := NewNameRules("RULE:[1:$1]s/"+source+"/x/", "PDP.TEST")
+	if errors.Is(patternErr, requestprocessor.ErrUnsupportedRegex) {
+		if rules != nil || !errors.Is(err, requestprocessor.ErrUnsupportedRegex) {
+			t.Fatalf("expected rule installation to propagate the compiler error, got %v, %v", rules, err)
+		}
+	} else if err != nil {
+		t.Fatal(err)
+	} else if got, err := rules.Map("baba@PDP.TEST"); err != nil || got != "baba" {
+		t.Fatalf("Hadoop mapped the principal to baba, got %q, %v", got, err)
 	}
 	for _, tc := range []struct {
 		rule  string

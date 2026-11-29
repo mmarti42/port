@@ -14,6 +14,8 @@
 
 Обычный и строгий тесты `TestGraphemeNestedSubmatches` сверяют 553 482 наблюдения JDK Pattern и Ranger RegEx и ещё 125 проверок поиска и замены. HTTP-тест передаёт запросы после установки снимка и после восстановления кеша. [Низкоуровневые входы и результаты](../../../apache/requestprocessor/grapheme_nested.json)
 
+В правилах `auth_to_local` те же четыре шаблона отдельно проверяются на восьми Kerberos-именах каждый. Например, для `ab@PDP.TEST` замена `x$1` после отката захвата даёт короткое имя `xa`. Hadoop и Go сверяются на 32 сочетаниях. [Правила и короткие имена](../../kerberos/names.json)
+
 ```sh
 docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 ./internal/requestprocessor ./internal/pdprest -run '^Test(GraphemeNestedSubmatches|GreenplumNestedGraphemeGroupsHTTP)$'
 ```
