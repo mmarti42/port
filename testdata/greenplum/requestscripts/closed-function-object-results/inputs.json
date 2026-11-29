@@ -1,0 +1,42 @@
+{
+  "values": {
+    "absent": null,
+    "present": "selected"
+  },
+  "conditions": {
+    "typeof-empty": "typeof Function('return {}')()==='object'",
+    "typeof-empty-number": "typeof Function('return {}')()==='number'",
+    "typeof-new-filled": "typeof (new Function('return {v:1}'))()==='object'",
+    "typeof-new-filled-function": "typeof (new Function('return {v:1}'))()==='function'",
+    "filled-truth": "!!Function('return {key:false}')()",
+    "filled-negation": "!Function('return {key:false}')()",
+    "nested-literal-type": "typeof Function('return {outer:{inner:{v:null}}}')()==='object'",
+    "nested-literal-function": "typeof Function('return {outer:{inner:{v:null}}}')()==='function'",
+    "numeric-key-if": "var hit=false;if(Function('return {1:2}')()){hit=true};hit",
+    "numeric-key-if-else": "var hit=false;if(Function('return {1:2}')()){hit=false}else{hit=true};hit",
+    "escaped-key-ternary": "Function('return {\"field-name\":0}')()?true:false",
+    "escaped-key-reverse-ternary": "Function('return {\"field-name\":0}')()?false:true",
+    "scalar-properties-truth": "!!Function('a','b','return {sum:a+b,inner:{flag:a>b}}')(2,1)",
+    "scalar-properties-negation": "!Function('a','b','return {sum:a+b,inner:{flag:a>b}}')(2,1)",
+    "explicit-null-type": "typeof Function('x','return x?{ok:true}:null')(false)==='object'",
+    "explicit-null-truth": "!!Function('x','return x?{ok:true}:null')(false)",
+    "null-branch-record-truth": "!!Function('x','return x?{ok:true}:null')(true)",
+    "null-branch-record-negation": "!Function('x','return x?{ok:true}:null')(true)",
+    "zero-type": "typeof Function('x','return x?{count:x}:0')(0)==='number'",
+    "zero-type-object": "typeof Function('x','return x?{count:x}:0')(0)==='object'",
+    "empty-string-negation": "!Function('x','return x?{}:\"\"')(false)",
+    "empty-string-ternary": "Function('x','return x?{}:\"\"')(false)?true:false",
+    "omitted-argument": "typeof Function('x','return x?{}:undefined')()==='undefined'",
+    "omitted-argument-truth": "!!Function('x','return x?{}:undefined')()",
+    "scalar-expression-branch": "typeof Function('x','return x>0?{value:x*2}:x-1')(2)==='object'",
+    "scalar-expression-branch-number": "typeof Function('x','return x>0?{value:x*2}:x-1')(2)==='number'",
+    "two-distinct-sites": "typeof Function('return {a:1}')()==='object' && !!Function('return {b:2}')()",
+    "two-distinct-sites-negative": "typeof Function('return {a:1}')()==='object' && !Function('return {b:2}')()",
+    "request-type": "typeof Function('p','return p?{flag:p}:false')(ctx.getRequestContextAttribute('left')!=null)==='object'",
+    "request-negative-type": "typeof Function('p','return p?{flag:p}:false')(ctx.getRequestContextAttribute('left')!=null)==='boolean'",
+    "request-if": "var hit=false;if(Function('p','return p?{found:p}:null')(ctx.getRequestContextAttribute('left')!=null))hit=true;hit",
+    "request-ternary": "Function('p','return p?{n:3}:0')(ctx.getRequestContextAttribute('left')!=null)?false:true",
+    "local-shadow": "function check(Function){return typeof Function('return {}')()==='string'};check(function(){return function(){return 'local'}})",
+    "local-shadow-type": "function check(Function){return typeof Function('return {}')()==='object'};check(function(){return function(){return 'local'}})"
+  }
+}

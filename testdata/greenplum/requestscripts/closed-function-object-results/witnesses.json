@@ -1,0 +1,206 @@
+{
+  "typeof-empty/absent": {
+    "decision": "ALLOW"
+  },
+  "typeof-empty/present": {
+    "decision": "ALLOW"
+  },
+  "typeof-empty-number/absent": {
+    "decision": "DENY"
+  },
+  "typeof-empty-number/present": {
+    "decision": "DENY"
+  },
+  "typeof-new-filled/absent": {
+    "decision": "ALLOW"
+  },
+  "typeof-new-filled/present": {
+    "decision": "ALLOW"
+  },
+  "typeof-new-filled-function/absent": {
+    "decision": "DENY"
+  },
+  "typeof-new-filled-function/present": {
+    "decision": "DENY"
+  },
+  "filled-truth/absent": {
+    "decision": "ALLOW"
+  },
+  "filled-truth/present": {
+    "decision": "ALLOW"
+  },
+  "filled-negation/absent": {
+    "decision": "DENY"
+  },
+  "filled-negation/present": {
+    "decision": "DENY"
+  },
+  "nested-literal-type/absent": {
+    "decision": "ALLOW"
+  },
+  "nested-literal-type/present": {
+    "decision": "ALLOW"
+  },
+  "nested-literal-function/absent": {
+    "decision": "DENY"
+  },
+  "nested-literal-function/present": {
+    "decision": "DENY"
+  },
+  "numeric-key-if/absent": {
+    "decision": "ALLOW"
+  },
+  "numeric-key-if/present": {
+    "decision": "ALLOW"
+  },
+  "numeric-key-if-else/absent": {
+    "decision": "DENY"
+  },
+  "numeric-key-if-else/present": {
+    "decision": "DENY"
+  },
+  "escaped-key-ternary/absent": {
+    "decision": "ALLOW"
+  },
+  "escaped-key-ternary/present": {
+    "decision": "ALLOW"
+  },
+  "escaped-key-reverse-ternary/absent": {
+    "decision": "DENY"
+  },
+  "escaped-key-reverse-ternary/present": {
+    "decision": "DENY"
+  },
+  "scalar-properties-truth/absent": {
+    "decision": "ALLOW"
+  },
+  "scalar-properties-truth/present": {
+    "decision": "ALLOW"
+  },
+  "scalar-properties-negation/absent": {
+    "decision": "DENY"
+  },
+  "scalar-properties-negation/present": {
+    "decision": "DENY"
+  },
+  "explicit-null-type/absent": {
+    "decision": "ALLOW"
+  },
+  "explicit-null-type/present": {
+    "decision": "ALLOW"
+  },
+  "explicit-null-truth/absent": {
+    "decision": "DENY"
+  },
+  "explicit-null-truth/present": {
+    "decision": "DENY"
+  },
+  "null-branch-record-truth/absent": {
+    "decision": "ALLOW"
+  },
+  "null-branch-record-truth/present": {
+    "decision": "ALLOW"
+  },
+  "null-branch-record-negation/absent": {
+    "decision": "DENY"
+  },
+  "null-branch-record-negation/present": {
+    "decision": "DENY"
+  },
+  "zero-type/absent": {
+    "decision": "ALLOW"
+  },
+  "zero-type/present": {
+    "decision": "ALLOW"
+  },
+  "zero-type-object/absent": {
+    "decision": "DENY"
+  },
+  "zero-type-object/present": {
+    "decision": "DENY"
+  },
+  "empty-string-negation/absent": {
+    "decision": "ALLOW"
+  },
+  "empty-string-negation/present": {
+    "decision": "ALLOW"
+  },
+  "empty-string-ternary/absent": {
+    "decision": "DENY"
+  },
+  "empty-string-ternary/present": {
+    "decision": "DENY"
+  },
+  "omitted-argument/absent": {
+    "decision": "ALLOW"
+  },
+  "omitted-argument/present": {
+    "decision": "ALLOW"
+  },
+  "omitted-argument-truth/absent": {
+    "decision": "DENY"
+  },
+  "omitted-argument-truth/present": {
+    "decision": "DENY"
+  },
+  "scalar-expression-branch/absent": {
+    "decision": "ALLOW"
+  },
+  "scalar-expression-branch/present": {
+    "decision": "ALLOW"
+  },
+  "scalar-expression-branch-number/absent": {
+    "decision": "DENY"
+  },
+  "scalar-expression-branch-number/present": {
+    "decision": "DENY"
+  },
+  "two-distinct-sites/absent": {
+    "decision": "ALLOW"
+  },
+  "two-distinct-sites/present": {
+    "decision": "ALLOW"
+  },
+  "two-distinct-sites-negative/absent": {
+    "decision": "DENY"
+  },
+  "two-distinct-sites-negative/present": {
+    "decision": "DENY"
+  },
+  "request-type/absent": {
+    "decision": "DENY"
+  },
+  "request-type/present": {
+    "decision": "ALLOW"
+  },
+  "request-negative-type/absent": {
+    "decision": "ALLOW"
+  },
+  "request-negative-type/present": {
+    "decision": "DENY"
+  },
+  "request-if/absent": {
+    "decision": "DENY"
+  },
+  "request-if/present": {
+    "decision": "ALLOW"
+  },
+  "request-ternary/absent": {
+    "decision": "ALLOW"
+  },
+  "request-ternary/present": {
+    "decision": "DENY"
+  },
+  "local-shadow/absent": {
+    "decision": "ALLOW"
+  },
+  "local-shadow/present": {
+    "decision": "ALLOW"
+  },
+  "local-shadow-type/absent": {
+    "decision": "DENY"
+  },
+  "local-shadow-type/present": {
+    "decision": "DENY"
+  }
+}

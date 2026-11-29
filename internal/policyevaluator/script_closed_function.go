@@ -19,6 +19,7 @@ type compiledClosedFunction struct {
 	body        *goja.Program
 	factory     *goja.Program
 	syntaxError bool
+	resultUse   scriptcheck.ClosedResultUse
 }
 
 // Compile independently of the policy's bindings. Replace only the callee
@@ -30,14 +31,17 @@ func compileClosedFunctions(p *ast.Program, condition bool) ([]compiledClosedFun
 	}
 	var programs []compiledClosedFunction
 	var values map[ast.Expression]scriptcheck.ClosedValue
+	var observed map[*ast.CallExpression]scriptcheck.ObservedFunction
 	if condition {
 		values = scriptcheck.ClosedValueSites(p)
+		observed = scriptcheck.ObservedFunctionResults(p)
 	}
 	scopes, nodes := evalScopes(p)
 	for _, node := range nodes {
 		var slot *ast.Expression
 		var tree *ast.Program
 		var invalid bool
+		var use scriptcheck.ClosedResultUse
 		if expr, ok := node.(ast.Expression); ok {
 			if v, exists := values[expr]; exists {
 				slot, tree = v.Slot, v.Body
@@ -54,12 +58,16 @@ func compileClosedFunctions(p *ast.Program, condition bool) ([]compiledClosedFun
 			if _, exists := values[call.Callee]; exists {
 				continue
 			}
-			slot, tree = scriptcheck.ClosedFunction(call)
+			if site, ok := observed[call]; ok {
+				slot, tree, use = site.Slot, site.Body, site.Use
+			} else {
+				slot, tree = scriptcheck.ClosedFunction(call)
+			}
 		}
 		if slot == nil || scopes.binding("Function", (*slot).Idx0()) != nil {
 			continue
 		}
-		compiled := compiledClosedFunction{syntaxError: invalid}
+		compiled := compiledClosedFunction{syntaxError: invalid, resultUse: use}
 		if !invalid {
 			body, err := goja.CompileAST(tree, false)
 			if err != nil {
@@ -161,7 +169,26 @@ func (state *scriptRuntime) bindClosedConstructor(intrinsic goja.Value) {
 					fail()
 				}
 				result, err := run(isolated.GlobalObject(), args...)
-				if err != nil || !closedScalar(vm, result) {
+				if err != nil {
+					fail()
+				}
+				if record, ok := result.(*goja.Object); program.resultUse != 0 && ok {
+					// The original object and its prototype stay in the isolated
+					// VM. Return a scalar with the same observable type or truth
+					// value for the verified operation in the caller.
+					pristine := isolated.Get("Object").ToObject(isolated).Get("prototype")
+					if record.ClassName() != "Object" || record.Prototype() != pristine {
+						fail()
+					}
+					switch program.resultUse {
+					case scriptcheck.ClosedResultType:
+						// ECMAScript typeof null and typeof a plain object are "object".
+						return goja.Null()
+					case scriptcheck.ClosedResultTruth:
+						return vm.ToValue(true)
+					}
+				}
+				if !closedScalar(vm, result) {
 					fail()
 				}
 				return result

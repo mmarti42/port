@@ -20,6 +20,10 @@ func ClosedFunction(call *ast.CallExpression) (*ast.Expression, *ast.Program) {
 }
 
 func closedConstructor(expr ast.Expression) (*ast.Expression, *ast.Program) {
+	return closedConstructorWithReturn(expr, closedExpression)
+}
+
+func closedConstructorWithReturn(expr ast.Expression, validReturn func(ast.Expression, map[string]bool) bool) (*ast.Expression, *ast.Program) {
 	var callee *ast.Expression
 	var args []ast.Expression
 	switch ctor := expr.(type) {
@@ -51,7 +55,7 @@ func closedConstructor(expr ast.Expression) (*ast.Expression, *ast.Program) {
 				return nil, nil
 			}
 		case *ast.ReturnStatement:
-			if s.Argument != nil && !closedExpression(s.Argument, params) {
+			if s.Argument != nil && !validReturn(s.Argument, params) {
 				return nil, nil
 			}
 		default:
