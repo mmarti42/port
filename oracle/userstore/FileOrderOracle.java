@@ -55,7 +55,7 @@ public final class FileOrderOracle {
         System.out.println("FILE_ORDER_OBSERVATIONS " + rows.size());
     }
 
-    private static ObjectNode observation(RangerUserStore store) {
+    static ObjectNode observation(RangerUserStore store) {
         var node = JSON.createObjectNode();
         node.set("users", JSON.valueToTree(store.getUserAttrMapping().keySet()));
         var aliases = node.putObject("aliases");

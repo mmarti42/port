@@ -76,6 +76,7 @@ public final class Oracle {
         FileTagRetrieverOracle.check();
         runSuite(MultiSourceUserStoreOracle.class, "fileRoleAndHttpSources");
         runSuite(FileOrderOracle.class, "sourceAndCacheOrder");
+        runSuite(RoleOrderOracle.class, "sourceAndCacheOrder");
         runSuite(UserStoreDedupOracle.class, "publicDecisionsAcrossReadersAndCache");
         runSuite(CollectionPoliciesOracle.class, "greenplumCollectionPolicies");
         runSuite(DirectEvalOracle.class, "greenplumLiteralEvalPolicies");

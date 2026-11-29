@@ -1,17 +1,34 @@
 #!/bin/sh
 set -eu
+cp='/results/classes:/oracle/pdp/classes:/oracle/pdp/lib/*:/oracle/classes:/oracle/resources:/oracle/lib/*:/oracle/jupiter.jar'
+run_role_order() {
+    mkdir -p /results/product-classes
+    javac -encoding UTF-8 -proc:none -cp "$cp" -d /results/product-classes \
+        /email/EmailSourceHttpOracle.java /email/EmailSourceProfiles.java /product/RoleUserOrderHttp.java
+    java --add-opens java.base/java.lang=ALL-UNNAMED -Duser.timezone=UTC -Duser.language=en -Duser.country=US \
+        -cp "/results/product-classes:$cp" RoleUserOrderHttp /fixtures/role-user-order /fixtures/file-user-order \
+        /results/role-user-order.json "$@"
+}
+if [ "${1:-}" = role-user-order ]; then
+    case "${2:-verify}" in
+        record) run_role_order ;;
+        verify) run_role_order /fixtures/role-user-order/java-http.json ;;
+        *) echo 'expected role-user-order [record|verify]' >&2; exit 2 ;;
+    esac
+    exit 0
+fi
 sh /experiment/run.sh
 cp /results/decoder-origins.json /results/http-decoder-origins.json
 sh /email/run.sh
 cp /results/decoder-origins.json /results/userstore-decoder-origins.json
 cp /results/http-decoder-origins.json /results/decoder-origins.json
-cp='/results/classes:/oracle/pdp/classes:/oracle/pdp/lib/*:/oracle/classes:/oracle/resources:/oracle/lib/*:/oracle/jupiter.jar'
 mkdir -p /results/product-classes
 javac -encoding UTF-8 -proc:none -cp "$cp" -d /results/product-classes /product/ModelEmailOracle.java /product/EmailLifecycle.java /product/FileUserOrderHttp.java
 cp="/results/product-classes:$cp"
 java -cp "$cp" ModelEmailOracle /results/product-model.json
 cmp /fixtures/email-origins/model.json /results/product-model.json
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" FileUserOrderHttp /fixtures/file-user-order /results/file-user-order.json /fixtures/file-user-order/java-http.json
+run_role_order /fixtures/role-user-order/java-http.json
 for mode in false true; do
     mkdir -p "/results/lifecycle-$mode"
     log="/results/lifecycle-$mode/run.log"

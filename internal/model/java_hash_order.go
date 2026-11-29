@@ -2,8 +2,9 @@ package model
 
 import (
 	"cmp"
-	"github.com/mmarti42/port/internal/jtext"
 	"slices"
+
+	"github.com/mmarti42/port/internal/jtext"
 )
 
 // Ranger iterates Java HashMap option keys and HashSet role names. Traversal
@@ -31,12 +32,20 @@ func JavaHashMapOrder(names []string) {
 
 // JavaHashMapOrderWithCapacity follows new HashMap(initialSize), then put().
 func JavaHashMapOrderWithCapacity(names []string, initialSize int) {
-	javaHashMapOrder(names, initialSize, -1)
+	javaHashMapOrder(names, initialSize, -1, false)
+}
+
+// JavaRoleMemberMapOrder takes distinct names in first-seen order.
+// RangerRolesUtil uses computeIfAbsent, then visits the same role members
+// again. Even if the final insertion crosses the load threshold, that next
+// read grows the table before it is traversed.
+func JavaRoleMemberMapOrder(names []string) {
+	javaHashMapOrder(names, 16, -1, true)
 }
 
 // nullAt is the position of the single null key in a nullable set. Java uses
 // hash zero for both null and "", while keeping those two keys distinct.
-func javaHashMapOrder(names []string, initialSize, nullAt int) int {
+func javaHashMapOrder(names []string, initialSize, nullAt int, computeIfAbsent bool) int {
 	if len(names) < 2 {
 		return nullAt
 	}
@@ -54,8 +63,16 @@ func javaHashMapOrder(names []string, initialSize, nullAt int) int {
 			b.list = slices.Insert(b.list, at+1, node)
 			b.rootFirst()
 		} else {
-			b.list = append(b.list, node)
-			if len(b.list) > 8 {
+			// HashMap.putVal appends to a list. computeIfAbsent counts each
+			// existing node, prepends the new node and treeifies one entry earlier.
+			treeAt := 9
+			if computeIfAbsent {
+				b.list = slices.Insert(b.list, 0, node)
+				treeAt = 8
+			} else {
+				b.list = append(b.list, node)
+			}
+			if len(b.list) >= treeAt {
 				if len(table) < 64 {
 					table = resize(table)
 				} else {

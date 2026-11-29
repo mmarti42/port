@@ -14,11 +14,37 @@ import (
 	"github.com/mmarti42/port/internal/model"
 )
 
-func TestStockFileUserOrder(t *testing.T) {
-	type observation struct {
-		Users   []string
-		Aliases map[string]string
+type observation struct {
+	Users   []string
+	Aliases map[string]string
+}
+
+func cacheUserNames(t *testing.T, cache []byte) []string {
+	t.Helper()
+	var data struct{ UserAttrMapping json.RawMessage }
+	if err := json.Unmarshal(cache, &data); err != nil {
+		t.Fatal(err)
 	}
+	decoder := json.NewDecoder(bytes.NewReader(data.UserAttrMapping))
+	if _, err := decoder.Token(); err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for decoder.More() {
+		key, err := decoder.Token()
+		if err != nil {
+			t.Fatal(err)
+		}
+		names = append(names, key.(string))
+		var attrs json.RawMessage
+		if err = decoder.Decode(&attrs); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return names
+}
+
+func TestStockFileUserOrder(t *testing.T) {
 	type expected struct {
 		Name                                       string
 		FileUsers                                  [][]string
@@ -91,26 +117,7 @@ func TestStockFileUserOrder(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				var data struct{ UserAttrMapping json.RawMessage }
-				if err := json.Unmarshal(cache, &data); err != nil {
-					t.Fatal(err)
-				}
-				decoder := json.NewDecoder(bytes.NewReader(data.UserAttrMapping))
-				if _, err := decoder.Token(); err != nil {
-					t.Fatal(err)
-				}
-				var names []string
-				for decoder.More() {
-					key, err := decoder.Token()
-					if err != nil {
-						t.Fatal(err)
-					}
-					names = append(names, key.(string))
-					var attrs json.RawMessage
-					if err = decoder.Decode(&attrs); err != nil {
-						t.Fatal(err)
-					}
-				}
+				names := cacheUserNames(t, cache)
 				totalOrders++
 				if slices.Equal(names, expect.Users) {
 					orderMatches++

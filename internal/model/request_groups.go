@@ -68,7 +68,7 @@ func orderNullableGroups(names []string, nullAt, capacity int) ([]string, int) {
 			seen[names[i]] = true
 		}
 	}
-	nullKey = javaHashMapOrder(ordered, capacity, nullKey)
+	nullKey = javaHashMapOrder(ordered, capacity, nullKey, false)
 	copy(ordered[nullKey:], ordered[nullKey+1:])
 	return ordered[:len(ordered)-1], nullKey
 }

@@ -16,21 +16,55 @@ import (
 	"github.com/mmarti42/port/internal/refresher"
 )
 
+type emailOrderRequest struct{ Name, Path, Caller, Body string }
+
+type emailOrderPhase struct {
+	Name      string
+	Restore   bool
+	Responses []struct {
+		Name, ContentType string
+		Status            int
+		JSON              any
+	}
+}
+
+func (phase emailOrderPhase) compareHTTP(t *testing.T, store *policystore.Store, name string, restore bool, cases []emailOrderRequest) int {
+	t.Helper()
+	if phase.Name != name || phase.Restore != restore || len(phase.Responses) != len(cases) {
+		t.Fatalf("Java corpus mismatch for %s restore=%t", name, restore)
+	}
+	handler, err := New(store, "gpdb_dev", func(r *http.Request) string { return r.Header.Get("X-Probe-Caller") }, map[string][]string{"gpdb_dev": {"delegate"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	matches := 0
+	for n, row := range cases {
+		want := phase.Responses[n]
+		if row.Name != want.Name {
+			t.Fatalf("Java request mismatch: %q, want %q", row.Name, want.Name)
+		}
+		req := httptest.NewRequest(http.MethodPost, row.Path, strings.NewReader(row.Body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Probe-Caller", row.Caller)
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, req)
+		var got any
+		if err := json.Unmarshal(res.Body.Bytes(), &got); err != nil || res.Code != want.Status || res.Header().Get("Content-Type") != want.ContentType || !reflect.DeepEqual(got, want.JSON) {
+			t.Errorf("%s restore=%t %s: got %d %s %s, want %d %s %v", name, restore, row.Name, res.Code, res.Header().Get("Content-Type"), res.Body.Bytes(), want.Status, want.ContentType, want.JSON)
+			continue
+		}
+		matches++
+	}
+	return matches
+}
+
 func TestFileEmailOrderThroughEmbeddedHTTP(t *testing.T) {
 	const base = "../../testdata/greenplum/file-user-order/"
 	var inputs struct {
 		Profiles []struct{ Name, Properties string }
-		Cases    []struct{ Name, Path, Caller, Body string }
+		Cases    []emailOrderRequest
 	}
-	var java []struct {
-		Name      string
-		Restore   bool
-		Responses []struct {
-			Name, ContentType string
-			Status            int
-			JSON              any
-		}
-	}
+	var java []emailOrderPhase
 	read := func(name string) []byte {
 		t.Helper()
 		data, err := os.ReadFile(base + name)
@@ -58,10 +92,6 @@ func TestFileEmailOrderThroughEmbeddedHTTP(t *testing.T) {
 		}
 		opts := policystore.Options{ConvertEmailToUsername: true, CacheFile: filepath.Join(dir, "cache.json")}
 		for j, restore := range []bool{false, true} {
-			expect := java[2*i+j]
-			if expect.Name != profile.Name || expect.Restore != restore || len(expect.Responses) != len(inputs.Cases) {
-				t.Fatal("Java corpus profile mismatch")
-			}
 			store, err := policystore.NewWithOptions("gpdb_dev", opts)
 			if err != nil {
 				t.Fatal(err)
@@ -78,27 +108,8 @@ func TestFileEmailOrderThroughEmbeddedHTTP(t *testing.T) {
 			if err != nil || diag != nil {
 				t.Fatalf("loading: %v / %v", diag, err)
 			}
-			handler, err := New(store, "gpdb_dev", func(*http.Request) string { return "delegate" }, map[string][]string{"gpdb_dev": {"delegate"}})
-			if err != nil {
-				t.Fatal(err)
-			}
-			for n, row := range inputs.Cases {
-				want := expect.Responses[n]
-				if row.Name != want.Name {
-					t.Fatal("Java request mismatch")
-				}
-				req := httptest.NewRequest(http.MethodPost, row.Path, strings.NewReader(row.Body))
-				req.Header.Set("Content-Type", "application/json")
-				res := httptest.NewRecorder()
-				handler.ServeHTTP(res, req)
-				total++
-				var got any
-				if err := json.Unmarshal(res.Body.Bytes(), &got); err != nil || res.Code != want.Status || res.Header().Get("Content-Type") != want.ContentType || !reflect.DeepEqual(got, want.JSON) {
-					t.Errorf("%s restore=%t %s: got %d %s, want %d %v", profile.Name, restore, row.Name, res.Code, res.Body.Bytes(), want.Status, want.JSON)
-				} else {
-					matches++
-				}
-			}
+			matches += java[2*i+j].compareHTTP(t, store, profile.Name, restore, inputs.Cases)
+			total += len(inputs.Cases)
 		}
 	}
 	if total != 80 {

@@ -34,7 +34,7 @@ func (m *sourceMaps) merge(values attributes, incoming model.RetrievedReferences
 	if incoming.Users == nil {
 		incoming.Users = slices.SortedFunc(maps.Keys(values), model.CompareJavaStrings)
 		model.JavaHashMapOrder(incoming.Users)
-		// Materialized role memberships lack the original insertion order.
+		// The source could not establish the order within colliding buckets.
 		if len(values) > 1 {
 			m.proof.OrderKnown = false
 		}
@@ -66,6 +66,57 @@ func (m *sourceMaps) merge(values attributes, incoming model.RetrievedReferences
 			m.values[user][k] = attrs[k]
 		}
 	}
+}
+
+// The role retriever walks RangerRolesUtil.getUserRoleMapping(), keeps users
+// with a matching role and puts them into a new default HashMap.
+func roleSourceOrder(roles []model.Role, values attributes) []string {
+	var members []model.RoleMember
+	for _, role := range roles {
+		if !slices.ContainsFunc(role.Users, func(member model.RoleMember) bool { return member.Name != "" }) {
+			continue
+		}
+		if members != nil {
+			return independentRoleOrder(values)
+		}
+		members = role.Users
+	}
+	// Inherited roles can visit this list again. Repeated computeIfAbsent
+	// calls keep the original key and the established order of distinct keys.
+	var users []string
+	seen := make(map[string]bool)
+	for _, member := range members {
+		if member.Name != "" && !seen[member.Name] {
+			users = append(users, member.Name)
+			seen[member.Name] = true
+		}
+	}
+	model.JavaRoleMemberMapOrder(users)
+	users = slices.DeleteFunc(users, func(user string) bool { return values[user] == nil })
+	model.JavaHashMapOrder(users)
+	return users
+}
+
+// Different roles can be visited in a different order by the role decoder.
+// With one key per final bucket, every insertion sequence gives the same map
+// traversal. For tables up to size 64 this also rules out a list of nine in
+// the initial 16 buckets. Early collision-driven resizes stop at capacity 64.
+func independentRoleOrder(values attributes) []string {
+	capacity := 16
+	for len(values) > capacity*3/4 {
+		capacity *= 2
+	}
+	users := slices.Collect(maps.Keys(values))
+	occupied := make(map[uint32]bool, len(users))
+	for _, user := range users {
+		index := model.JavaSpreadHash(user) & uint32(capacity-1)
+		if occupied[index] {
+			return nil
+		}
+		occupied[index] = true
+	}
+	model.JavaHashMapOrder(users)
+	return users
 }
 
 // java.util.HashMap.putMapEntries on an empty, default HashMap computes

@@ -123,7 +123,7 @@ func (r *Retriever) Refresh(ctx context.Context, lastActivationMillis int64) (*m
 			}
 			values, err = r.fromAPI(ctx, src, &ordered)
 		case "role":
-			values, err = r.fromRoles(src)
+			values, err = r.fromRoles(src, &ordered)
 			if !r.env.DecodedRoleMembers {
 				origin = model.RetrievedUnknown
 			}
@@ -157,7 +157,7 @@ func (r *Retriever) fromAPI(ctx context.Context, s source, order *model.Retrieve
 	return nil, errors.New("expected userStoreURL or dataFile")
 }
 
-func (r *Retriever) fromRoles(s source) (attributes, error) {
+func (r *Retriever) fromRoles(s source, order *model.RetrievedReferences) (attributes, error) {
 	attr, exists := s.options["attrName"]
 	if !exists {
 		attr = "null"
@@ -209,5 +209,6 @@ func (r *Retriever) fromRoles(s source) (attributes, error) {
 			out[user] = map[string]string{attr: strings.Join(values, ",")}
 		}
 	}
+	order.Users = roleSourceOrder(roles.RangerRoles, out)
 	return out, nil
 }

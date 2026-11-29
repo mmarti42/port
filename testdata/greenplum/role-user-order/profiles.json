@@ -1,0 +1,166 @@
+{
+  "enricherOptions": {
+    "userStoreRetrieverClassName": "org.apache.ranger.plugin.contextenricher.externalretrievers.RangerMultiSourceUserStoreRetriever",
+    "retriever_01_role": "attrName=_emailAddress"
+  },
+  "profiles": [
+    {
+      "name": "Aa then BB",
+      "roles": {
+        "serviceName": "gpdb_dev",
+        "roleVersion": 4,
+        "rangerRoles": [
+          {
+            "name": "_emailAddress.shared@lab.test",
+            "users": [
+              {
+                "name": "Aa"
+              },
+              {
+                "name": "BB"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "BB then Aa",
+      "roles": {
+        "serviceName": "gpdb_dev",
+        "roleVersion": 4,
+        "rangerRoles": [
+          {
+            "name": "_emailAddress.shared@lab.test",
+            "users": [
+              {
+                "name": "BB"
+              },
+              {
+                "name": "Aa"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Aa then BB with repeated Aa",
+      "roles": {
+        "serviceName": "gpdb_dev",
+        "roleVersion": 4,
+        "rangerRoles": [
+          {
+            "name": "_emailAddress.shared@lab.test",
+            "users": [
+              {
+                "name": "Aa"
+              },
+              {
+                "name": "BB"
+              },
+              {
+                "name": "Aa"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "BB then Aa with repeated BB",
+      "roles": {
+        "serviceName": "gpdb_dev",
+        "roleVersion": 4,
+        "rangerRoles": [
+          {
+            "name": "_emailAddress.shared@lab.test",
+            "users": [
+              {
+                "name": "BB"
+              },
+              {
+                "name": "Aa"
+              },
+              {
+                "name": "BB"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "shared membership through two roles",
+      "roles": {
+        "serviceName": "gpdb_dev",
+        "roleVersion": 4,
+        "rangerRoles": [
+          {
+            "name": "green_readers",
+            "users": [
+              {
+                "name": "Aa"
+              }
+            ]
+          },
+          {
+            "name": "green_writers",
+            "users": [
+              {
+                "name": "other"
+              }
+            ]
+          },
+          {
+            "name": "_emailAddress.shared@lab.test",
+            "roles": [
+              {
+                "name": "green_readers"
+              },
+              {
+                "name": "green_writers"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "same roles in reverse order",
+      "roles": {
+        "serviceName": "gpdb_dev",
+        "roleVersion": 4,
+        "rangerRoles": [
+          {
+            "name": "_emailAddress.shared@lab.test",
+            "roles": [
+              {
+                "name": "green_writers"
+              },
+              {
+                "name": "green_readers"
+              }
+            ]
+          },
+          {
+            "name": "green_writers",
+            "users": [
+              {
+                "name": "other"
+              }
+            ]
+          },
+          {
+            "name": "green_readers",
+            "users": [
+              {
+                "name": "Aa"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -10,11 +10,18 @@ services:
         oracle-image: service:oracle-image
     network_mode: none
   verifier:
-    build:
+    build: &product-build
       context: ../../../..
       dockerfile: oracle/experiments/http-string-identity/product-email/Dockerfile
       additional_contexts:
         http-reference: service:http-reference
     network_mode: none
-    volumes:
+    volumes: &results
       - ../../../../out/email-product:/results
+  role-user-order:
+    build:
+      <<: *product-build
+      target: role-user-order
+    hostname: localhost
+    network_mode: none
+    volumes: *results
