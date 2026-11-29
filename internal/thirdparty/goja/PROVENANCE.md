@@ -28,6 +28,15 @@ available. Property inspection, coercion and invocation use the host's rejection
 callback. Other Java facades retain their existing guard. A standard runtime
 does not opt in. [Pinned Java controls](../../../oracle/experiments/group-enumeration/README.md)
 
+`EnableRhinoKeyEnumeration` separately grants for-in names to that same facade
+without reading member values. Ranger's checker identifies only its user-group
+container and annotates its for-in/for-of AST nodes with `RhinoSharedScope`.
+The compiler reuses the legacy for-each lexical scope for this checked source.
+Other loops and standard Goja keep their original scopes. A private for-of frame
+uses the group's already wrapped String/null elements. It never consults the
+facade's Array.prototype iterator or exposes a new script-visible protocol.
+[429 actual Ranger HTTP controls](../../../testdata/greenplum/requestscripts/group-ordinary/README.md)
+
 `NewRhinoGroupArray` supplies a fixed-length read-only array of boxed strings
 and nulls to the Ranger group binding. Its wrapper and script-scope binding
 use separate views for the observable Rhino JSR-223 operator behavior. It

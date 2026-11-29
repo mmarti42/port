@@ -1,0 +1,1128 @@
+{
+  "policies": [
+    {
+      "id": 67501,
+      "name": "keys-count",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var n=0;for(var k in ctx.getUserGroups())n++;n===26"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "keys-count"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67502,
+      "name": "keys-order",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var s='';for(var k in ctx.getUserGroups())s+=k+'|';s===String(ctx.getRequestContextAttribute('keys'))"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "keys-order"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67503,
+      "name": "keys-type",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var ok=true;for(var k in ctx.getUserGroups())if(typeof k!=='string')ok=false;ok"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "keys-type"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67504,
+      "name": "keys-first",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var s='';for(var k in ctx.getUserGroups()){s=k;break}s==='getClass'"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "keys-first"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67505,
+      "name": "keys-last",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var s='';for(var k in ctx.getUserGroups())s=k;s==='retainAll'"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "keys-last"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67506,
+      "name": "keys-class",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var n=0;for(var k in ctx.getUserGroups())if(k==='class')n++;n===1"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "keys-class"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67507,
+      "name": "keys-not-names",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var found=false;for(var k in ctx.getUserGroups())if(k==='staff')found=true;found"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "keys-not-names"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67508,
+      "name": "keys-alias",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var source=ctx.getUserGroups();var n=0;for(var k in source)n++;n===26"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "keys-alias"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67509,
+      "name": "keys-source-once",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var calls=0;var n=0;for(var k in (calls++,ctx.getUserGroups()))n++;calls===1\u0026\u0026n===26"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "keys-source-once"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67510,
+      "name": "keys-continue",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var n=0;for(var k in ctx.getUserGroups()){if(k==='class')continue;n++}n===25"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "keys-continue"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67511,
+      "name": "of-count",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var n=0;for(var g of ctx.getUserGroups())n++;n===ctx.getUserGroups().size()"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "of-count"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67512,
+      "name": "of-order",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var s='';for(var g of ctx.getUserGroups())s+=(g===null?'#NULL':String(g))+'|';s===String(ctx.getRequestContextAttribute('values'))"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "of-order"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67513,
+      "name": "of-membership",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var ok=true;for(var g of ctx.getUserGroups())if(!ctx.isInGroup(g))ok=false;ok"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "of-membership"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67514,
+      "name": "of-global-type",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var ok=true;for(var g of ctx.getUserGroups())if(g!==null\u0026\u0026typeof g!=='string')ok=false;ok"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "of-global-type"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67515,
+      "name": "of-let-object-type",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var ok=true;for(let g of ctx.getUserGroups())if(g!==null\u0026\u0026typeof g!=='object')ok=false;ok"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "of-let-object-type"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67516,
+      "name": "of-let-string-type",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var ok=true;for(let g of ctx.getUserGroups())if(g!==null\u0026\u0026typeof g!=='string')ok=false;ok"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "of-let-string-type"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67517,
+      "name": "of-function-type",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "function f(){var ok=true;for(var g of ctx.getUserGroups())if(g!==null\u0026\u0026typeof g!=='object')ok=false;return ok}f()"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "of-function-type"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67518,
+      "name": "of-global-strict",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var ok=false;for(var g of ctx.getUserGroups())if(g==='staff')ok=true;ok"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "of-global-strict"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67519,
+      "name": "of-function-strict",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "function f(){var ok=false;for(var g of ctx.getUserGroups())if(g==='staff')ok=true;return ok}f()"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "of-function-strict"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67520,
+      "name": "of-global-equals",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var ok=false;for(var g of ctx.getUserGroups())if(g!==null\u0026\u0026g.equals('staff'))ok=true;ok"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "of-global-equals"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67521,
+      "name": "of-function-equals",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "function f(){var ok=false;for(var g of ctx.getUserGroups())if(g!==null\u0026\u0026g.equals('staff'))ok=true;return ok}f()"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "of-function-equals"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67522,
+      "name": "of-break",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var n=0;for(var g of ctx.getUserGroups()){n++;break}n===(ctx.getUserGroups().isEmpty()?0:1)"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "of-break"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67523,
+      "name": "of-nested",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var n=0;for(var g of ctx.getUserGroups()){for(var h of ctx.getUserGroups())n++}n===ctx.getUserGroups().size()*ctx.getUserGroups().size()"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "of-nested"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67524,
+      "name": "of-continue",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var n=0;var first=true;for(var g of ctx.getUserGroups()){if(first){first=false;continue}n++}n===(ctx.getUserGroups().size()\u003e0?ctx.getUserGroups().size()-1:0)"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "of-continue"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67525,
+      "name": "of-repeat",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var a='';for(var g of ctx.getUserGroups())a+=String(g)+'|';var b='';for(var h of ctx.getUserGroups())b+=String(h)+'|';a===b"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "of-repeat"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67526,
+      "name": "of-null",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var n=0;for(var g of ctx.getUserGroups())if(g===null)n++;n===Number(ctx.getRequestContextAttribute('nullCount'))"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "of-null"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67527,
+      "name": "keys-let-closures",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var a=[];for(let k in ctx.getUserGroups())a.push(function(){return k});a.map(function(f){return f()}).join('|')===String(ctx.getRequestContextAttribute('keyClosure'))"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "keys-let-closures"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67528,
+      "name": "of-let-closures",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var a=[];for(let g of ctx.getUserGroups())a.push(function(){return String(g)});a.map(function(f){return f()}).join('|')===String(ctx.getRequestContextAttribute('valueClosure'))"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "of-let-closures"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67529,
+      "name": "keys-let-source-shadow",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var g=ctx.getUserGroups();var n=0;for(let g in g)n++;n===0"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "keys-let-source-shadow"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67530,
+      "name": "of-let-source-shadow",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "var g=ctx.getUserGroups();var ok=false;try{for(let g of g){}}catch(e){ok=e.name==='TypeError'}ok"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "of-let-source-shadow"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67531,
+      "name": "keys-const-syntax",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "ctx.setResult(true);var n=0;for(const k in ctx.getUserGroups())n++;n===26"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "keys-const-syntax"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67532,
+      "name": "of-const-syntax",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "ctx.setResult(true);var n=0;for(const g of ctx.getUserGroups())n++;n===ctx.getUserGroups().size()"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "of-const-syntax"
+          ]
+        }
+      },
+      "version": 1
+    },
+    {
+      "id": 67533,
+      "name": "of-array-prototype-isolation",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "Array.prototype[Symbol.iterator]=function(){return {next:function(){return {done:true}}}};var n=0;for(var g of ctx.getUserGroups())n++;n===ctx.getUserGroups().size()"
+              ]
+            }
+          ],
+          "groups": [
+            "public"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "of-array-prototype-isolation"
+          ]
+        }
+      },
+      "version": 1
+    }
+  ],
+  "policyVersion": 1,
+  "serviceDef": {
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      }
+    ],
+    "id": 100,
+    "name": "greenplum",
+    "options": {
+      "enableImplicitConditionExpression": "true"
+    },
+    "policyConditions": [
+      {
+        "evaluator": "org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator",
+        "evaluatorOptions": {
+          "enableJsonCtx": "false"
+        },
+        "itemId": 1,
+        "name": "_expression"
+      }
+    ],
+    "resources": [
+      {
+        "isValidLeaf": true,
+        "itemId": 1,
+        "level": 1,
+        "mandatory": true,
+        "name": "database",
+        "type": "string"
+      }
+    ]
+  },
+  "serviceName": "gpdb_dev"
+}

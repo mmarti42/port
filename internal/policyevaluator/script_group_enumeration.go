@@ -2,6 +2,7 @@ package policyevaluator
 
 import (
 	"fmt"
+	"strconv"
 
 	"github.com/dop251/goja"
 )
@@ -44,5 +45,13 @@ func markScriptGroupEnumeration(c *scriptContext, object *goja.Object, empty boo
 		}
 		return c.groupHostMembers[name]
 	})
+	object.EnableRhinoKeyEnumeration()
+	// JavaIterableIterator reads the immutable Set directly. Array.prototype
+	// mutations must not affect the facade's ordered element iteration.
+	values := make([]goja.Value, int(object.Get("length").ToInteger()))
+	for i := range values {
+		values[i] = object.Get(strconv.Itoa(i))
+	}
+	object.SetRhinoOrderedValues(values)
 	return object
 }

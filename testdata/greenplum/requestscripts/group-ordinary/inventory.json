@@ -1,0 +1,80 @@
+{
+  "omitted" : {
+    "keys" : "getClass|wait|notifyAll|notify|remove|empty|iterator|removeAll|stream|hashCode|toArray|parallelStream|class|add|spliterator|forEach|containsAll|isEmpty|clear|removeIf|contains|size|addAll|equals|toString|retainAll|",
+    "values" : [ ],
+    "keyClosure" : "retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll",
+    "valueClosure" : ""
+  },
+  "null-list" : {
+    "keys" : "getClass|wait|notifyAll|notify|remove|empty|iterator|removeAll|stream|hashCode|toArray|parallelStream|class|add|spliterator|forEach|containsAll|isEmpty|clear|removeIf|contains|size|addAll|equals|toString|retainAll|",
+    "values" : [ ],
+    "keyClosure" : "retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll",
+    "valueClosure" : ""
+  },
+  "empty" : {
+    "keys" : "getClass|wait|notifyAll|notify|remove|empty|iterator|removeAll|stream|hashCode|toArray|parallelStream|class|add|spliterator|forEach|containsAll|isEmpty|clear|removeIf|contains|size|addAll|equals|toString|retainAll|",
+    "values" : [ ],
+    "keyClosure" : "retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll",
+    "valueClosure" : ""
+  },
+  "staff" : {
+    "keys" : "getClass|wait|notifyAll|notify|remove|empty|iterator|removeAll|stream|hashCode|toArray|parallelStream|class|add|spliterator|forEach|containsAll|isEmpty|clear|removeIf|contains|size|addAll|equals|toString|retainAll|",
+    "values" : [ "staff" ],
+    "keyClosure" : "retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll",
+    "valueClosure" : "staff"
+  },
+  "many" : {
+    "keys" : "getClass|wait|notifyAll|notify|remove|empty|iterator|removeAll|stream|hashCode|toArray|parallelStream|class|add|spliterator|forEach|containsAll|isEmpty|clear|removeIf|contains|size|addAll|equals|toString|retainAll|",
+    "values" : [ "analysts", "dev", "staff" ],
+    "keyClosure" : "retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll",
+    "valueClosure" : "staff|staff|staff"
+  },
+  "method" : {
+    "keys" : "getClass|wait|notifyAll|notify|remove|empty|iterator|removeAll|stream|hashCode|toArray|parallelStream|class|add|spliterator|forEach|containsAll|isEmpty|clear|removeIf|contains|size|addAll|equals|toString|retainAll|",
+    "values" : [ "size" ],
+    "keyClosure" : "retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll",
+    "valueClosure" : "size"
+  },
+  "duplicate" : {
+    "keys" : "getClass|wait|notifyAll|notify|remove|empty|iterator|removeAll|stream|hashCode|toArray|parallelStream|class|add|spliterator|forEach|containsAll|isEmpty|clear|removeIf|contains|size|addAll|equals|toString|retainAll|",
+    "values" : [ "staff" ],
+    "keyClosure" : "retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll",
+    "valueClosure" : "staff"
+  },
+  "collision" : {
+    "keys" : "getClass|wait|notifyAll|notify|remove|empty|iterator|removeAll|stream|hashCode|toArray|parallelStream|class|add|spliterator|forEach|containsAll|isEmpty|clear|removeIf|contains|size|addAll|equals|toString|retainAll|",
+    "values" : [ "BB", "Aa" ],
+    "keyClosure" : "retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll",
+    "valueClosure" : "Aa|Aa"
+  },
+  "reversed" : {
+    "keys" : "getClass|wait|notifyAll|notify|remove|empty|iterator|removeAll|stream|hashCode|toArray|parallelStream|class|add|spliterator|forEach|containsAll|isEmpty|clear|removeIf|contains|size|addAll|equals|toString|retainAll|",
+    "values" : [ "Aa", "BB" ],
+    "keyClosure" : "retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll",
+    "valueClosure" : "BB|BB"
+  },
+  "blank" : {
+    "keys" : "getClass|wait|notifyAll|notify|remove|empty|iterator|removeAll|stream|hashCode|toArray|parallelStream|class|add|spliterator|forEach|containsAll|isEmpty|clear|removeIf|contains|size|addAll|equals|toString|retainAll|",
+    "values" : [ "", "x" ],
+    "keyClosure" : "retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll",
+    "valueClosure" : "x|x"
+  },
+  "unicode" : {
+    "keys" : "getClass|wait|notifyAll|notify|remove|empty|iterator|removeAll|stream|hashCode|toArray|parallelStream|class|add|spliterator|forEach|containsAll|isEmpty|clear|removeIf|contains|size|addAll|equals|toString|retainAll|",
+    "values" : [ "😀", "é" ],
+    "keyClosure" : "retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll",
+    "valueClosure" : "é|é"
+  },
+  "null-only" : {
+    "keys" : "getClass|wait|notifyAll|notify|remove|empty|iterator|removeAll|stream|hashCode|toArray|parallelStream|class|add|spliterator|forEach|containsAll|isEmpty|clear|removeIf|contains|size|addAll|equals|toString|retainAll|",
+    "values" : [ null ],
+    "keyClosure" : "retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll",
+    "valueClosure" : "null"
+  },
+  "mixed-null" : {
+    "keys" : "getClass|wait|notifyAll|notify|remove|empty|iterator|removeAll|stream|hashCode|toArray|parallelStream|class|add|spliterator|forEach|containsAll|isEmpty|clear|removeIf|contains|size|addAll|equals|toString|retainAll|",
+    "values" : [ null, "staff" ],
+    "keyClosure" : "retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll|retainAll",
+    "valueClosure" : "staff|staff"
+  }
+}

@@ -110,10 +110,11 @@ func (vm *vm) resume(ctx *execCtx) {
 }
 
 type iterStackItem struct {
-	val   Value
-	rhino *rhinoEnumeration
-	f     iterNextFunc
-	iter  *iteratorRecord
+	val     Value
+	rhino   *rhinoEnumeration
+	f       iterNextFunc
+	iter    *iteratorRecord
+	ordered *rhinoOrderedIteration
 }
 
 type ref interface {
@@ -5058,10 +5059,14 @@ func (_enumerate) exec(vm *vm) {
 		vm.iterStack = append(vm.iterStack, iterStackItem{f: emptyIter})
 	} else {
 		object := v.ToObject(vm.r)
-		if object.rhinoValueEnumerator != nil {
-			vm.r.checkRhinoEnumeration(object)
+		if provider := object.rhinoValueEnumerator; provider != nil && provider.keys {
+			vm.iterStack = append(vm.iterStack, iterStackItem{f: provider.keyIterator()})
+		} else {
+			if object.rhinoValueEnumerator != nil {
+				vm.r.checkRhinoEnumeration(object)
+			}
+			vm.iterStack = append(vm.iterStack, iterStackItem{f: enumerateRecursive(object)})
 		}
-		vm.iterStack = append(vm.iterStack, iterStackItem{f: enumerateRecursive(object)})
 	}
 	vm.sp--
 	vm.pc++
@@ -5241,8 +5246,13 @@ type _iterateP struct{}
 var iterateP _iterateP
 
 func (_iterateP) exec(vm *vm) {
-	iter := vm.r.getIterator(vm.stack[vm.sp-1], nil)
-	vm.iterStack = append(vm.iterStack, iterStackItem{iter: iter})
+	source := vm.stack[vm.sp-1]
+	if object, ok := source.(*Object); ok && object.rhinoValueEnumerator != nil && object.rhinoValueEnumerator.orderedValues != nil {
+		vm.iterStack = append(vm.iterStack, iterStackItem{ordered: &rhinoOrderedIteration{values: object.rhinoValueEnumerator.orderedValues}})
+	} else {
+		iter := vm.r.getIterator(source, nil)
+		vm.iterStack = append(vm.iterStack, iterStackItem{iter: iter})
+	}
 	vm.sp--
 	vm.pc++
 }
@@ -5261,6 +5271,16 @@ type iterNext int32
 
 func (jmp iterNext) exec(vm *vm) {
 	l := len(vm.iterStack) - 1
+	if ordered := vm.iterStack[l].ordered; ordered != nil {
+		if ordered.position == len(ordered.values) {
+			vm.pc += int(jmp)
+		} else {
+			vm.iterStack[l].val = ordered.values[ordered.position]
+			ordered.position++
+			vm.pc++
+		}
+		return
+	}
 	iter := vm.iterStack[l].iter
 	value, ex := iter.step()
 	if ex == nil {

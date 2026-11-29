@@ -482,9 +482,8 @@ func (c *compiler) compileLabeledForInOfStatement(into ast.ForInto, source ast.E
 	c.emit(enumPopClose)
 }
 
-func (c *compiler) compileLabeledForInStatement(v *ast.ForInStatement, needResult bool, label unistring.String) {
-	into := v.Into
-	if decl, ok := into.(*ast.ForDeclaration); v.Each && ok {
+func (c *compiler) compileRhinoLoopDeclaration(into ast.ForInto, source ast.Expression, body ast.Statement, iter, each, needResult bool, label unistring.String) bool {
+	if decl, ok := into.(*ast.ForDeclaration); ok {
 		// Rhino initializes one lexical binding before evaluating the source,
 		// and every iteration (including its closures) uses that binding.
 		c.block = &block{typ: blockScope, outer: c.block, needResult: needResult}
@@ -500,9 +499,17 @@ func (c *compiler) compileLabeledForInStatement(v *ast.ForInStatement, needResul
 			c.compileExpression(decl.Target).emitSetter(c.compileExpression(decl.Initializer), false)
 		}
 		into = &ast.ForIntoExpression{Expression: decl.Target}
-		c.compileLabeledForInOfStatement(into, v.Source, v.Body, false, true, needResult, label)
+		c.compileLabeledForInOfStatement(into, source, body, iter, each, needResult, label)
 		c.leaveScopeBlock(enter)
 		c.popScope()
+		return true
+	}
+	return false
+}
+
+func (c *compiler) compileLabeledForInStatement(v *ast.ForInStatement, needResult bool, label unistring.String) {
+	into := v.Into
+	if (v.Each || v.RhinoSharedScope) && c.compileRhinoLoopDeclaration(into, v.Source, v.Body, false, v.Each, needResult, label) {
 		return
 	}
 	if vr, ok := into.(*ast.ForIntoVar); v.Each && ok && vr.Binding.Initializer != nil {
@@ -517,6 +524,9 @@ func (c *compiler) compileForOfStatement(v *ast.ForOfStatement, needResult bool)
 }
 
 func (c *compiler) compileLabeledForOfStatement(v *ast.ForOfStatement, needResult bool, label unistring.String) {
+	if v.RhinoSharedScope && c.compileRhinoLoopDeclaration(v.Into, v.Source, v.Body, true, false, needResult, label) {
+		return
+	}
 	c.compileLabeledForInOfStatement(v.Into, v.Source, v.Body, true, false, needResult, label)
 }
 

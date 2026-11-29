@@ -1,0 +1,292 @@
+{
+  "baseline": {
+    "beforeSource": "3c7cb9b plus only the new frozen fixture and its HTTP test",
+    "conditions": 33,
+    "groupProfiles": 13,
+    "initialJavaCasesBeforeProductionChanges": 338,
+    "javaAllow": 340,
+    "javaDeny": 89,
+    "javaHTTP": 429,
+    "nativeBefore": "snapshot install rejected: zone empty policy67501 condition _expression expected an enumerable object"
+  },
+  "closedCases": [
+    {
+      "fixture": "group-host-controls.json",
+      "fixturePolicyId": 2025,
+      "java": "ALLOW",
+      "name": "ordinary group keys need explicit boundary",
+      "native": "ALLOW",
+      "version": 2
+    },
+    {
+      "fixture": "group-host-controls.json",
+      "fixturePolicyId": 2026,
+      "java": "ALLOW",
+      "name": "ordinary group of is not value enumeration",
+      "native": "ALLOW",
+      "version": 2
+    }
+  ],
+  "date": "2026-11-29",
+  "groupHostControls": {
+    "cases": 33,
+    "exact": 27,
+    "installDiagnostics": 0,
+    "requestDiagnostics": 6,
+    "strictExit": 1
+  },
+  "inputsSHA256": {
+    "testdata/greenplum/requestscripts/group-host-controls.json": "7bfbd68d97a08a5d840a705afc95f67a5e27dcd8558668d0890f9956dc95d570",
+    "testdata/greenplum/requestscripts/group-ordinary/http.json": "cf8d3b9635ad59afd4cb0b2413e4c586ef48a8cf207770477fa743cc1424977c",
+    "testdata/greenplum/requestscripts/group-ordinary/inventory.json": "1cee47e833028ec1fbd39e6df75255bf676a952b9a72cf891f1ace20ba902715",
+    "testdata/greenplum/requestscripts/group-ordinary/policies.json": "3ff98a4eef83af0f27c64d241a4ff25b8f31f5b3a98c5d8ae9f839c22add4a51",
+    "testdata/greenplum/requestscripts/group-ordinary/profiles.json": "8b1259321ad9bf16923fe2d33ef63b6c1eb09f63d9b901710f60de2873ed18f9"
+  },
+  "openScriptMismatches": [
+    {
+      "fixturePolicyId": 2017,
+      "goDiagnostic": "use of enumerated Java group member",
+      "goDiagnosticPhase": "request",
+      "javaDecision": "DENY",
+      "name": "native list source",
+      "suite": "foreach-controls.json",
+      "version": 2
+    },
+    {
+      "fixturePolicyId": 2041,
+      "goDiagnostic": "for each enumeration of a Java host object is unsupported",
+      "goDiagnosticPhase": "request",
+      "javaDecision": "DENY",
+      "name": "host string in loop",
+      "suite": "foreach-controls.json",
+      "version": 2
+    },
+    {
+      "fixturePolicyId": 2042,
+      "goDiagnostic": "convert Java host values before storing them in a JavaScript object",
+      "goDiagnosticPhase": "install",
+      "javaDecision": "ALLOW",
+      "name": "nested plain source from Java getter as value",
+      "suite": "foreach-controls.json",
+      "version": 2
+    },
+    {
+      "fixturePolicyId": 2055,
+      "goDiagnostic": "unknown Ranger script binding",
+      "goDiagnosticPhase": "install",
+      "javaDecision": "ALLOW",
+      "name": "host methods as source",
+      "suite": "foreach-controls.json",
+      "version": 2
+    },
+    {
+      "fixturePolicyId": 2056,
+      "goDiagnostic": "convert Java host values before passing them to a JavaScript function",
+      "goDiagnosticPhase": "install",
+      "javaDecision": "DENY",
+      "name": "host wrapper via plain prototype",
+      "suite": "foreach-controls.json",
+      "version": 2
+    },
+    {
+      "fixturePolicyId": 2055,
+      "goDiagnostic": "Unexpected token if",
+      "goDiagnosticPhase": "install",
+      "javaDecision": "DENY",
+      "name": "body has invalid if",
+      "suite": "legacy-loops.json",
+      "version": 2
+    },
+    {
+      "fixturePolicyId": 2026,
+      "goDiagnostic": "unknown Ranger script binding",
+      "goDiagnosticPhase": "install",
+      "javaDecision": "ALLOW",
+      "name": "Function constructor",
+      "suite": "direct-eval.json",
+      "version": 2
+    },
+    {
+      "fixturePolicyId": 2027,
+      "goDiagnostic": "unknown Ranger script binding",
+      "goDiagnosticPhase": "install",
+      "javaDecision": "ALLOW",
+      "name": "Function does not capture locals",
+      "suite": "direct-eval.json",
+      "version": 2
+    },
+    {
+      "fixturePolicyId": 2012,
+      "goDiagnostic": "unsupported ctx method",
+      "goDiagnosticPhase": "install",
+      "javaDecision": "DENY",
+      "name": "real ctx compatibility error",
+      "suite": "static-syntax.json",
+      "version": 2
+    },
+    {
+      "fixturePolicyId": 2017,
+      "goDiagnostic": "unsupported ctx method",
+      "goDiagnosticPhase": "install",
+      "javaDecision": "ALLOW",
+      "name": "together valid syntax and unknown host are not a parse error",
+      "suite": "static-syntax.json",
+      "version": 2
+    },
+    {
+      "fixturePolicyId": 2018,
+      "goDiagnostic": "Unexpected token ;",
+      "goDiagnosticPhase": "install",
+      "javaDecision": "DENY",
+      "name": "syntax failure beside an unsupported binding stays explicit",
+      "suite": "static-syntax.json",
+      "version": 2
+    },
+    {
+      "fixturePolicyId": 2049,
+      "goDiagnostic": "independent Java strings",
+      "goDiagnosticPhase": "request",
+      "javaDecision": "DENY",
+      "name": "compared strings from different Java fields have unknown reference identity",
+      "suite": "jsr223-policies.json",
+      "version": 2
+    },
+    {
+      "fixturePolicyId": 2027,
+      "goDiagnostic": "use of enumerated Java group member",
+      "goDiagnosticPhase": "request",
+      "javaDecision": "ALLOW",
+      "name": "unsafe member invocation stays diagnostic",
+      "suite": "group-host-controls.json",
+      "version": 2
+    },
+    {
+      "fixturePolicyId": 2028,
+      "goDiagnostic": "use of enumerated Java group member",
+      "goDiagnosticPhase": "request",
+      "javaDecision": "ALLOW",
+      "name": "method property stays diagnostic",
+      "suite": "group-host-controls.json",
+      "version": 2
+    },
+    {
+      "fixturePolicyId": 2029,
+      "goDiagnostic": "use of enumerated Java group member",
+      "goDiagnosticPhase": "request",
+      "javaDecision": "ALLOW",
+      "name": "method coercion stays diagnostic",
+      "suite": "group-host-controls.json",
+      "version": 2
+    },
+    {
+      "fixturePolicyId": 2030,
+      "goDiagnostic": "use of enumerated Java group member",
+      "goDiagnosticPhase": "request",
+      "javaDecision": "ALLOW",
+      "name": "class property cannot enable permit",
+      "suite": "group-host-controls.json",
+      "version": 2
+    },
+    {
+      "fixturePolicyId": 2031,
+      "goDiagnostic": "for each enumeration of a Java host object is unsupported",
+      "goDiagnosticPhase": "request",
+      "javaDecision": "ALLOW",
+      "name": "other Java sets retain guard",
+      "suite": "group-host-controls.json",
+      "version": 2
+    },
+    {
+      "fixturePolicyId": 2032,
+      "goDiagnostic": "for each enumeration of a Java host object is unsupported",
+      "goDiagnosticPhase": "request",
+      "javaDecision": "ALLOW",
+      "name": "other Java strings retain guard",
+      "suite": "group-host-controls.json",
+      "version": 2
+    }
+  ],
+  "reference": {
+    "jdk": "17.0.21",
+    "ranger": "2.9.0",
+    "rangerCommit": "0aad6958efb0bd40b1fcac28a7cab2837e80e20e",
+    "rhino": "1.9.1",
+    "sourcePins": "verification.json"
+  },
+  "runs": [
+    {
+      "actualRangerHTTP": 429,
+      "command": "docker compose --profile verification run --rm --build --entrypoint sh parity /fixtures/requestscripts/group-ordinary/verify-java.sh",
+      "exit": 0
+    },
+    {
+      "command": "docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/pdprest -run '^TestGreenplumOrdinaryGroupIteration$'",
+      "exit": 0,
+      "goOverrides": 0,
+      "installMatches": 429,
+      "restoreMatches": 429
+    },
+    {
+      "command": "docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/pdprest -run 'Test(GreenplumOrdinaryGroupIteration|GroupArray|GreenplumGroupEnumeration)'",
+      "exit": 0,
+      "matchesPerPhase": 636
+    },
+    {
+      "command": "docker compose run --rm dev go test -count=1 ./internal/policystore -run '^TestOrdinaryGroupLoopsKeepEvalPolicyDenial$'",
+      "exit": 0,
+      "productEvalDenials": 6
+    },
+    {
+      "command": "docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/policystore -run '^TestGreenplum(ForEachControls|LegacySyntax|LiteralEval|RuntimeEval|EvalArguments|StaticConditionSyntax|EvalDeclarations|GlobalScriptBindings|GroupHostControls)$'",
+      "exit": 1,
+      "strictMismatches": 18
+    },
+    {
+      "command": "docker compose run --rm dev go test ./cmd/... ./internal/...",
+      "exit": 0
+    },
+    {
+      "command": "docker compose run --rm dev go vet ./cmd/... ./internal/...",
+      "exit": 0
+    },
+    {
+      "command": "docker compose -p ranger-docs-i -f compose.yaml -f out/race.yaml run --rm --no-deps dev go test -race ./cmd/... ./internal/...",
+      "environment": "out/race.yaml overrides only dev.image with cached Go1.25.4/GCC14.2 port-verify-tools-race:latest",
+      "exit": 0,
+      "reproduceCommand": "docker compose run --rm dev sh -ec 'apk add --no-cache gcc musl-dev \u003e/dev/null \u0026\u0026 go test -race ./cmd/... ./internal/...'"
+    },
+    {
+      "acls": "41/41",
+      "calendar": "69360/69360",
+      "command": "docker compose --profile verification run --rm --build parity",
+      "decisions": "1954/1954",
+      "embedded": "321/321",
+      "exit": 0,
+      "heldTyped": 12,
+      "newJavaHTTP": 429,
+      "productEvalDenials": 4,
+      "tags": "10/10",
+      "typed": 48,
+      "unchangedEvalControls": 5
+    },
+    {
+      "command": "docker compose run --rm dev sh -ec 'go mod download github.com/dop251/goja@v0.0.0-20250630131328-58d95d85e994; sh scripts/verify-goja.sh /go/pkg/mod/github.com/dop251/goja@v0.0.0-20250630131328-58d95d85e994'",
+      "exit": 0
+    }
+  ],
+  "scope": "Policy-condition programs with statically recognized ctx.getUserGroups and aliases. One shared let binding is annotated for this source only. Group const loop headers are syntax-false for conditions. Multi-fragment request expressions with unknown source provenance are not established by this corpus. Other Java objects and their operations are not expanded.",
+  "scriptSuites": {
+    "cases": 409,
+    "installDiagnostics": 9,
+    "javaMatches": 196,
+    "notWholeProject": true,
+    "productEvalDenials": 195,
+    "requestDiagnostics": 9,
+    "strictExit": 1,
+    "strictMismatches": 18,
+    "suites": 9
+  },
+  "sourceBaseCommit": "3c7cb9be9052fc0795156208c2db8660aa6e89f3",
+  "sourceBaseTree": "c9487d8245dcef46034a05d5a97753213b88fc58",
+  "title": "Обычные for in и for of по группам пользователя"
+}

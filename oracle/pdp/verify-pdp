@@ -133,6 +133,10 @@ groups=/fixtures/requestscripts/group-enumeration
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" EmbeddedHttpOracle \
     "$groups/http.json" "$groups/policies.json" /results/java-http-group-enumeration.json
 
+ordinary_groups=/fixtures/requestscripts/group-ordinary
+java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" EmbeddedHttpOracle \
+    "$ordinary_groups/http.json" "$ordinary_groups/policies.json" /results/java-http-group-ordinary.json
+
 half=/fixtures/requestscripts/math-f16round
 java -cp "$cp" Float16Oracle "$half/numeric.sha256"
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" EmbeddedHttpOracle \

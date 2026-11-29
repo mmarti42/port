@@ -404,18 +404,20 @@ type (
 	}
 
 	ForInStatement struct {
-		For    file.Idx
-		Each   bool // Rhino for-each values, when the parser option is enabled.
-		Into   ForInto
-		Source Expression
-		Body   Statement
+		For              file.Idx
+		Each             bool // Rhino for-each values, when the parser option is enabled.
+		Into             ForInto
+		Source           Expression
+		Body             Statement
+		RhinoSharedScope bool // Set only by the Ranger host's validated group-loop checker.
 	}
 
 	ForOfStatement struct {
-		For    file.Idx
-		Into   ForInto
-		Source Expression
-		Body   Statement
+		For              file.Idx
+		Into             ForInto
+		Source           Expression
+		Body             Statement
+		RhinoSharedScope bool // The parser leaves standard JS lexical scopes unchanged.
 	}
 
 	ForStatement struct {

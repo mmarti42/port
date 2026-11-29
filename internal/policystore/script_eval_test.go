@@ -34,7 +34,7 @@ type evalFixtureProfile struct {
 
 var evalFixtureProfiles = map[string]evalFixtureProfile{
 	"foreach-controls.json":    {"1f8662aa7b39a777c2f9e3de2cb4fbb5e51ff4241599ec332841adc9fd9f2e28", false, []string{"eval loop source", "eval opt-in stays independent", "eval in variable initializer", "eval in let initializer"}},
-	"group-host-controls.json": {"80a3909ad1811905238ba89390e056d97e8bbf61c7c41d34b61c347b6f8254c7", false, nil},
+	"group-host-controls.json": {"7bfbd68d97a08a5d840a705afc95f67a5e27dcd8558668d0890f9956dc95d570", false, nil},
 	"legacy-loops.json":        {"b1378b315567661ea63470f01b4e3704b063746fa2d87b7dcc85d6cf5d2baa52", false, []string{"eval inside closure banned by Go", "eval inside for each banned by Go"}},
 	"direct-eval.json": {"02d10c3860c78c1db09c338d68a86d44bff565a2ad51d80edfad93745243fe1d", true,
 		[]string{"Function constructor", "Function does not capture locals", "local shadow eval function"}},

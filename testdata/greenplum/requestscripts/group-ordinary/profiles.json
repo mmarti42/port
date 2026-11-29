@@ -1,0 +1,81 @@
+[
+  {
+    "name": "omitted"
+  },
+  {
+    "name": "null-list",
+    "groups": null
+  },
+  {
+    "name": "empty",
+    "groups": []
+  },
+  {
+    "name": "staff",
+    "groups": [
+      "staff"
+    ]
+  },
+  {
+    "name": "many",
+    "groups": [
+      "staff",
+      "analysts",
+      "dev"
+    ]
+  },
+  {
+    "name": "method",
+    "groups": [
+      "size"
+    ]
+  },
+  {
+    "name": "duplicate",
+    "groups": [
+      "staff",
+      "staff"
+    ]
+  },
+  {
+    "name": "collision",
+    "groups": [
+      "BB",
+      "Aa"
+    ]
+  },
+  {
+    "name": "reversed",
+    "groups": [
+      "Aa",
+      "BB"
+    ]
+  },
+  {
+    "name": "blank",
+    "groups": [
+      "",
+      "x"
+    ]
+  },
+  {
+    "name": "unicode",
+    "groups": [
+      "😀",
+      "é"
+    ]
+  },
+  {
+    "name": "null-only",
+    "groups": [
+      null
+    ]
+  },
+  {
+    "name": "mixed-null",
+    "groups": [
+      "staff",
+      null
+    ]
+  }
+]

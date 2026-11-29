@@ -794,8 +794,47 @@ func (a *dynamicArray) keys(all bool, accum []Value) []Value {
 }
 
 type rhinoValueEnumerator struct {
-	names []Value
-	get   func(string) Value
+	names         []Value
+	get           func(string) Value
+	keys          bool
+	orderedValues []Value
+}
+
+// SetRhinoOrderedValues supplies only for-of's elements to this exact facade.
+// It does not invoke the facade's JS-array implementation or its prototype.
+func (o *Object) SetRhinoOrderedValues(values []Value) {
+	if o.rhinoValueEnumerator == nil {
+		panic("Rhino ordered iteration requires an explicit host enumerator")
+	}
+	o.rhinoValueEnumerator.orderedValues = append(make([]Value, 0, len(values)), values...)
+}
+
+type rhinoOrderedIteration struct {
+	values   []Value
+	position int
+}
+
+// EnableRhinoKeyEnumeration additionally permits for-in on this explicit
+// facade. Other host facades retain their guard. It never reads member values.
+func (o *Object) EnableRhinoKeyEnumeration() {
+	if o.rhinoValueEnumerator == nil {
+		panic("Rhino key enumeration requires an explicit value enumerator")
+	}
+	o.rhinoValueEnumerator.keys = true
+}
+
+func (e *rhinoValueEnumerator) keyIterator() iterNextFunc {
+	index := 0
+	var next iterNextFunc
+	next = func() (propIterItem, iterNextFunc) {
+		if index == len(e.names) {
+			return propIterItem{}, nil
+		}
+		key := e.names[index]
+		index++
+		return propIterItem{name: key, enumerable: _ENUM_TRUE}, next
+	}
+	return next
 }
 
 // NewRhinoInternalError uses the Error prototype, not TypeError's. Rhino's

@@ -1,6 +1,7 @@
 package scriptcheck
 
 import (
+	"errors"
 	"sort"
 	"strings"
 
@@ -42,7 +43,11 @@ func (c *Checker) ValidateStatic(name, source string, condition bool) error {
 	if err != nil || p == nil {
 		return err
 	}
-	return c.Validate(p, condition)
+	err = c.Validate(p, condition)
+	if condition && errors.Is(err, ErrGroupConstLoop) {
+		return nil
+	}
+	return err
 }
 
 // Recognize the two Rhino-specific invalid loop forms, a missing operand, a misplaced

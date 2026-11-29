@@ -20,6 +20,9 @@ const localReceiverBinding = "\x00RangerLocalReceiver"
 // reference in both cases. Adapt only loose comparison AST nodes, preserving
 // evaluation order and avoiding edits inside strings, comments and regexps.
 func compileRangerAST(program *ast.Program) (*goja.Program, error) {
+	if err := scriptcheck.AnnotateGroupLoops(program); err != nil {
+		return nil, err
+	}
 	program.GlobalBindings = true
 	program.RhinoGroupKeys = true
 	prepareRangerAST(program)

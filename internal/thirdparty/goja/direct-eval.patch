@@ -30,15 +30,36 @@
  	}
  
  	ConditionalExpression struct {
-@@ -400,6 +405,7 @@
+@@ -399,17 +404,20 @@
+ 	}
  
  	ForInStatement struct {
- 		For    file.Idx
-+		Each   bool // Rhino for-each values, when the parser option is enabled.
- 		Into   ForInto
- 		Source Expression
- 		Body   Statement
-@@ -586,9 +592,10 @@
+-		For    file.Idx
+-		Into   ForInto
+-		Source Expression
+-		Body   Statement
++		For              file.Idx
++		Each             bool // Rhino for-each values, when the parser option is enabled.
++		Into             ForInto
++		Source           Expression
++		Body             Statement
++		RhinoSharedScope bool // Set only by the Ranger host's validated group-loop checker.
+ 	}
+ 
+ 	ForOfStatement struct {
+-		For    file.Idx
+-		Into   ForInto
+-		Source Expression
+-		Body   Statement
++		For              file.Idx
++		Into             ForInto
++		Source           Expression
++		Body             Statement
++		RhinoSharedScope bool // The parser leaves standard JS lexical scopes unchanged.
+ 	}
+ 
+ 	ForStatement struct {
+@@ -586,9 +594,10 @@
  	}
  
  	ForDeclaration struct {
@@ -52,7 +73,7 @@
  	}
  
  	ForIntoExpression struct {
-@@ -630,7 +637,15 @@
+@@ -630,7 +639,15 @@
  // ==== //
  
  type Program struct {
@@ -1022,13 +1043,12 @@
  	} else {
  		c.emit(enumerate)
  	}
-@@ -481,7 +483,33 @@
+@@ -480,8 +482,41 @@
+ 	c.emit(enumPopClose)
  }
  
- func (c *compiler) compileLabeledForInStatement(v *ast.ForInStatement, needResult bool, label unistring.String) {
--	c.compileLabeledForInOfStatement(v.Into, v.Source, v.Body, false, needResult, label)
-+	into := v.Into
-+	if decl, ok := into.(*ast.ForDeclaration); v.Each && ok {
++func (c *compiler) compileRhinoLoopDeclaration(into ast.ForInto, source ast.Expression, body ast.Statement, iter, each, needResult bool, label unistring.String) bool {
++	if decl, ok := into.(*ast.ForDeclaration); ok {
 +		// Rhino initializes one lexical binding before evaluating the source,
 +		// and every iteration (including its closures) uses that binding.
 +		c.block = &block{typ: blockScope, outer: c.block, needResult: needResult}
@@ -1044,9 +1064,18 @@
 +			c.compileExpression(decl.Target).emitSetter(c.compileExpression(decl.Initializer), false)
 +		}
 +		into = &ast.ForIntoExpression{Expression: decl.Target}
-+		c.compileLabeledForInOfStatement(into, v.Source, v.Body, false, true, needResult, label)
++		c.compileLabeledForInOfStatement(into, source, body, iter, each, needResult, label)
 +		c.leaveScopeBlock(enter)
 +		c.popScope()
++		return true
++	}
++	return false
++}
++
+ func (c *compiler) compileLabeledForInStatement(v *ast.ForInStatement, needResult bool, label unistring.String) {
+-	c.compileLabeledForInOfStatement(v.Into, v.Source, v.Body, false, needResult, label)
++	into := v.Into
++	if (v.Each || v.RhinoSharedScope) && c.compileRhinoLoopDeclaration(into, v.Source, v.Body, false, v.Each, needResult, label) {
 +		return
 +	}
 +	if vr, ok := into.(*ast.ForIntoVar); v.Each && ok && vr.Binding.Initializer != nil {
@@ -1057,16 +1086,19 @@
  }
  
  func (c *compiler) compileForOfStatement(v *ast.ForOfStatement, needResult bool) {
-@@ -489,7 +517,7 @@
+@@ -489,7 +524,10 @@
  }
  
  func (c *compiler) compileLabeledForOfStatement(v *ast.ForOfStatement, needResult bool, label unistring.String) {
 -	c.compileLabeledForInOfStatement(v.Into, v.Source, v.Body, true, needResult, label)
++	if v.RhinoSharedScope && c.compileRhinoLoopDeclaration(v.Into, v.Source, v.Body, true, false, needResult, label) {
++		return
++	}
 +	c.compileLabeledForInOfStatement(v.Into, v.Source, v.Body, true, false, needResult, label)
  }
  
  func (c *compiler) compileWhileStatement(v *ast.WhileStatement, needResult bool) {
-@@ -732,7 +760,7 @@
+@@ -732,7 +770,7 @@
  		c.throwSyntaxError(int(v.Return)-1, "Illegal return statement")
  	}
  	if v.Argument != nil {
@@ -1075,7 +1107,7 @@
  	} else {
  		c.emit(loadUndef)
  	}
-@@ -804,6 +832,16 @@
+@@ -804,6 +842,16 @@
  		}
  		c.emit(loadUndef)
  	}
@@ -1092,7 +1124,7 @@
  	b.emitInitP()
  }
  
-@@ -984,6 +1022,7 @@
+@@ -984,6 +1032,7 @@
  }
  
  func (c *compiler) compileExpressionStatement(v *ast.ExpressionStatement, needResult bool) {
@@ -1226,14 +1258,53 @@
  
 --- a/object_dynamic.go
 +++ b/object_dynamic.go
-@@ -792,3 +792,115 @@
+@@ -792,3 +792,154 @@
  func (a *dynamicArray) keys(all bool, accum []Value) []Value {
  	return a.stringKeys(all, accum)
  }
 +
 +type rhinoValueEnumerator struct {
-+	names []Value
-+	get   func(string) Value
++	names         []Value
++	get           func(string) Value
++	keys          bool
++	orderedValues []Value
++}
++
++// SetRhinoOrderedValues supplies only for-of's elements to this exact facade.
++// It does not invoke the facade's JS-array implementation or its prototype.
++func (o *Object) SetRhinoOrderedValues(values []Value) {
++	if o.rhinoValueEnumerator == nil {
++		panic("Rhino ordered iteration requires an explicit host enumerator")
++	}
++	o.rhinoValueEnumerator.orderedValues = append(make([]Value, 0, len(values)), values...)
++}
++
++type rhinoOrderedIteration struct {
++	values   []Value
++	position int
++}
++
++// EnableRhinoKeyEnumeration additionally permits for-in on this explicit
++// facade. Other host facades retain their guard. It never reads member values.
++func (o *Object) EnableRhinoKeyEnumeration() {
++	if o.rhinoValueEnumerator == nil {
++		panic("Rhino key enumeration requires an explicit value enumerator")
++	}
++	o.rhinoValueEnumerator.keys = true
++}
++
++func (e *rhinoValueEnumerator) keyIterator() iterNextFunc {
++	index := 0
++	var next iterNextFunc
++	next = func() (propIterItem, iterNextFunc) {
++		if index == len(e.names) {
++			return propIterItem{}, nil
++		}
++		key := e.names[index]
++		index++
++		return propIterItem{name: key, enumerable: _ENUM_TRUE}, next
++	}
++	return next
 +}
 +
 +// NewRhinoInternalError uses the Error prototype, not TypeError's. Rhino's
@@ -2172,21 +2243,22 @@
  	"github.com/dop251/goja/unistring"
  )
  
-@@ -109,9 +110,10 @@
+@@ -109,9 +110,11 @@
  }
  
  type iterStackItem struct {
 -	val  Value
 -	f    iterNextFunc
 -	iter *iteratorRecord
-+	val   Value
-+	rhino *rhinoEnumeration
-+	f     iterNextFunc
-+	iter  *iteratorRecord
++	val     Value
++	rhino   *rhinoEnumeration
++	f       iterNextFunc
++	iter    *iteratorRecord
++	ordered *rhinoOrderedIteration
  }
  
  type ref interface {
-@@ -801,6 +803,9 @@
+@@ -801,6 +804,9 @@
  	ex := vm.exceptionFromValue(arg)
  	for len(vm.tryStack) > 0 {
  		tf := &vm.tryStack[len(vm.tryStack)-1]
@@ -2196,7 +2268,7 @@
  		if tf.catchPos == -1 && tf.finallyPos == -1 || ex == nil && tf.catchPos != tryPanicMarker {
  			tf.exception = nil
  			vm.popTryFrame()
-@@ -1001,7 +1006,9 @@
+@@ -1001,7 +1007,9 @@
  var clearResult _clearResult
  
  func (_clearResult) exec(vm *vm) {
@@ -2207,7 +2279,7 @@
  	vm.pc++
  }
  
-@@ -1310,6 +1317,24 @@
+@@ -1310,6 +1318,24 @@
  	vm.pc++
  }
  
@@ -2232,7 +2304,7 @@
  type _sub struct{}
  
  var sub _sub
-@@ -3504,6 +3529,12 @@
+@@ -3504,6 +3530,12 @@
  	if val == nil {
  		val = vm.r.globalObject.self.getStr(name, nil)
  		if val == nil {
@@ -2245,7 +2317,7 @@
  			val = valueUnresolved{r: vm.r, ref: name}
  		}
  	}
-@@ -3526,11 +3557,25 @@
+@@ -3526,11 +3558,25 @@
  }
  
  func (vm *vm) callEval(n int, strict bool) {
@@ -2272,7 +2344,7 @@
  				vm.stack[vm.sp-n-2] = ret
  			} else {
  				vm.stack[vm.sp-n-2] = srcVal
-@@ -4282,13 +4327,23 @@
+@@ -4282,13 +4328,23 @@
  	vm.checkBindLexGlobal(b.lets)
  	vm.checkBindLexGlobal(b.consts)
  	vm.checkBindVarsGlobal(b.vars)
@@ -2298,7 +2370,7 @@
  	}
  	vm.createGlobalFuncBindings(b.funcs, b.deletable)
  	vm.createGlobalVarBindings(b.vars, b.deletable)
-@@ -4692,6 +4747,9 @@
+@@ -4692,6 +4748,9 @@
  func (_op_in) exec(vm *vm) {
  	left := vm.stack[vm.sp-2]
  	right := vm.r.toObject(vm.stack[vm.sp-1])
@@ -2308,7 +2380,7 @@
  
  	if right.hasProperty(left) {
  		vm.stack[vm.sp-2] = valueTrue
-@@ -4768,6 +4826,14 @@
+@@ -4768,6 +4827,14 @@
  
  type _throw struct{}
  
@@ -2323,7 +2395,7 @@
  var throw _throw
  
  func (_throw) exec(vm *vm) {
-@@ -4880,7 +4946,7 @@
+@@ -4880,7 +4947,7 @@
  		r = stringBoolean
  	case String:
  		r = stringString
@@ -2332,20 +2404,24 @@
  		r = stringNumber
  	case *valueBigInt:
  		r = stringBigInt
-@@ -4991,7 +5057,11 @@
+@@ -4991,7 +5058,15 @@
  	if v == _undefined || v == _null {
  		vm.iterStack = append(vm.iterStack, iterStackItem{f: emptyIter})
  	} else {
 -		vm.iterStack = append(vm.iterStack, iterStackItem{f: enumerateRecursive(v.ToObject(vm.r))})
 +		object := v.ToObject(vm.r)
-+		if object.rhinoValueEnumerator != nil {
-+			vm.r.checkRhinoEnumeration(object)
++		if provider := object.rhinoValueEnumerator; provider != nil && provider.keys {
++			vm.iterStack = append(vm.iterStack, iterStackItem{f: provider.keyIterator()})
++		} else {
++			if object.rhinoValueEnumerator != nil {
++				vm.r.checkRhinoEnumeration(object)
++			}
++			vm.iterStack = append(vm.iterStack, iterStackItem{f: enumerateRecursive(object)})
 +		}
-+		vm.iterStack = append(vm.iterStack, iterStackItem{f: enumerateRecursive(object)})
  	}
  	vm.sp--
  	vm.pc++
-@@ -4999,8 +5069,118 @@
+@@ -4999,8 +5074,118 @@
  
  type enumNext int32
  
@@ -2464,7 +2540,7 @@
  	item, n := vm.iterStack[l].f()
  	if n != nil {
  		vm.iterStack[l].val = item.name
-@@ -5017,7 +5197,16 @@
+@@ -5017,7 +5202,16 @@
  
  func (_enumGet) exec(vm *vm) {
  	l := len(vm.iterStack) - 1
@@ -2482,3 +2558,36 @@
  	vm.pc++
  }
  
+@@ -5052,8 +5246,13 @@
+ var iterateP _iterateP
+ 
+ func (_iterateP) exec(vm *vm) {
+-	iter := vm.r.getIterator(vm.stack[vm.sp-1], nil)
+-	vm.iterStack = append(vm.iterStack, iterStackItem{iter: iter})
++	source := vm.stack[vm.sp-1]
++	if object, ok := source.(*Object); ok && object.rhinoValueEnumerator != nil && object.rhinoValueEnumerator.orderedValues != nil {
++		vm.iterStack = append(vm.iterStack, iterStackItem{ordered: &rhinoOrderedIteration{values: object.rhinoValueEnumerator.orderedValues}})
++	} else {
++		iter := vm.r.getIterator(source, nil)
++		vm.iterStack = append(vm.iterStack, iterStackItem{iter: iter})
++	}
+ 	vm.sp--
+ 	vm.pc++
+ }
+@@ -5072,6 +5271,16 @@
+ 
+ func (jmp iterNext) exec(vm *vm) {
+ 	l := len(vm.iterStack) - 1
++	if ordered := vm.iterStack[l].ordered; ordered != nil {
++		if ordered.position == len(ordered.values) {
++			vm.pc += int(jmp)
++		} else {
++			vm.iterStack[l].val = ordered.values[ordered.position]
++			ordered.position++
++			vm.pc++
++		}
++		return
++	}
+ 	iter := vm.iterStack[l].iter
+ 	value, ex := iter.step()
+ 	if ex == nil {

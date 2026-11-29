@@ -82,6 +82,7 @@ const (
 	javaTagsList
 	javaList
 	javaSet
+	javaGroupSet
 	javaDate
 	javaTag
 	scalar
@@ -534,7 +535,7 @@ func (c scriptCheck) call(call *ast.CallExpression) (valueKind, error) {
 				_, err := c.expressions(args)
 				return boolean, err
 			}
-		case javaMap, javaList, javaTagsList, javaSet, javaDate, javaTag:
+		case javaMap, javaList, javaTagsList, javaSet, javaGroupSet, javaDate, javaTag:
 			return c.javaCall(receiver, key, args)
 		case hostText:
 			if key == "length" && len(args) == 0 {
@@ -674,7 +675,7 @@ func (c scriptCheck) directEval(call *ast.CallExpression) (valueKind, error) {
 func (c scriptCheck) javaCall(kind valueKind, method string, args []ast.Expression) (valueKind, error) {
 	if len(args) == 0 {
 		switch kind {
-		case javaList, javaTagsList, javaMap, javaSet:
+		case javaList, javaTagsList, javaMap, javaSet, javaGroupSet:
 			switch method {
 			case "size":
 				return number, nil
@@ -713,7 +714,7 @@ func (c scriptCheck) javaCall(kind valueKind, method string, args []ast.Expressi
 			case "compareTo":
 				return number, c.expect(arg, javaDate)
 			}
-		case javaList, javaSet:
+		case javaList, javaSet, javaGroupSet:
 			if method == "contains" {
 				return boolean, c.expect(arg, text, null)
 			}
@@ -753,8 +754,10 @@ func (c scriptCheck) hostCall(method string, args []ast.Expression) (valueKind, 
 	case "hasAnyTag", "isInAnyGroup", "isInAnyRole", "isAccessTypeAny", "isAccessTypeDelegatedAdmin", "getResult":
 	case "getUser", "getClientIPAddress", "getClientType", "getAction", "getSessionId", "getRequestData", "getCurrentTagType", "getResource", "getResourceZone":
 		result = hostText
-	case "getUserRoles", "getUserGroups", "getResourceZones", "getAllTagTypes":
+	case "getUserRoles", "getResourceZones", "getAllTagTypes":
 		result = javaSet
+	case "getUserGroups":
+		result = javaGroupSet
 	case "getAccessTime":
 		result = javaDate
 	case "getAsDate":

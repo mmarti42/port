@@ -113,6 +113,9 @@ func compileScript(name, source string) (*compiledScript, error) {
 		}
 	}
 	code, err := compileRangerAST(p)
+	if errors.Is(err, scriptcheck.ErrGroupConstLoop) {
+		return &compiledScript{}, nil
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -39,6 +39,19 @@ func TestGroupHostEnumerationCapabilityIsLazyAndLocal(t *testing.T) {
 	if _, err := run("for(var k in host){} true"); err == nil || !strings.Contains(err.Error(), "host enumeration is unsupported") {
 		t.Fatalf("ordinary key enumeration crossed the host boundary: %v", err)
 	}
+	host.EnableRhinoKeyEnumeration()
+	reads = nil
+	value, err = run("var keys='';for(var k in host)keys+=k;keys==='onetwo'")
+	if err != nil || !value.ToBoolean() || len(reads) != 0 {
+		t.Fatalf("key enumeration must not inspect method/class values: %v, %v, reads=%v", value, err, reads)
+	}
+	values := []goja.Value{vm.ToValue("group-one"), goja.Null()}
+	host.SetRhinoOrderedValues(values)
+	values[0] = vm.ToValue("caller-mutated")
+	value, err = run("var n=0;var first='';for(var v of host){if(n++===0)first=v}n===2&&first==='group-one'")
+	if err != nil || !value.ToBoolean() {
+		t.Fatalf("ordered elements must be private and copied: %v, %v", value, err)
+	}
 	other := vm.NewObject().MarkRhinoHost()
 	_ = vm.Set("other", other)
 	if _, err := run("for each(var k in other){} true"); err == nil || !strings.Contains(err.Error(), "host enumeration is unsupported") {

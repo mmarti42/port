@@ -27,7 +27,7 @@ docker compose -f oracle/experiments/http-string-identity/product-email/compose.
 
 На базе `ece846f` для `ctx.getUserGroups().toArray()` совпали все 70 ранее зафиксированных ответов и 59 дополнительных. Новые запросы проверяют форму массива в Rhino и порядок групп после преобразования имён и обновления групп из UserStore. Для прямого `for each` по `ctx.getUserGroups()` совпали все 78 ответов. Каждый запрос повторён после восстановления кеша. Все 93 исходных расхождения этих двух наборов закрыты. [Массив и строгий запуск](../testdata/greenplum/requestscripts/group-array-acceptance/README.md) · [Прямой обход и реальные команды Java](../oracle/experiments/group-enumeration/README.md)
 
-Отдельные 33 условия для членов Java-множества дают 25 совпадений и восемь явных диагностик Go. Это две неподдерживаемые формы обычной итерации и шесть случаев использования непрозрачного метода, `Class` либо другого Java-объекта. Эти входы не объявлены совпадающими. Данные результаты не снимают остальные открытые расхождения корпуса.
+После переноса обычных циклов на базе `3c7cb9b` отдельные 33 условия дают 27 совпадений и шесть явных диагностик Go. Два install-диагноза для `for in` и `for of` закрыты. Оставшиеся случаи использования непрозрачного метода, `Class` либо другого Java-объекта не объявлены совпадающими. Новый независимый корпус из 429 HTTP-запросов проверяет обе формы цикла и совпадает после установки и восстановления кеша. [Входы, области переменной и границы](../testdata/greenplum/requestscripts/group-ordinary/README.md)
 
 ```sh
 docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/pdprest -run 'Test(GroupArray|GreenplumGroupEnumeration)'
@@ -46,9 +46,9 @@ docker compose run --rm dev go test -count=1 ./internal/policystore -run '^TestG
 | `eval-declarations.json` | 31 | 0 | 31 | 0 | 0 |
 | `static-syntax.json` | 19 | 15 | 1 | 3 | 0 |
 | `jsr223-policies.json` | 50 | 47 | 2 | 0 | 1 |
-| `group-host-controls.json` | 33 | 25 | 0 | 2 | 6 |
+| `group-host-controls.json` | 33 | 27 | 0 | 0 | 6 |
 
-Этот запуск завершается кодом 1. Он печатает 20 именованных `STRICT_MISMATCH` с ID и версией исходной политики. Из них 12 относятся к прежним наборам, восемь к новым контролям. Полный список и первичные команды находятся в [протоколе](../oracle/experiments/group-enumeration/verification.json). Обычный режим тех же тестов остаётся зелёным при точном сохранении зарегистрированной диагностики.
+Этот запуск на данном срезе завершается кодом 1. Он печатает 18 именованных `STRICT_MISMATCH` с ID и версией исходной политики. Из них 12 относятся к остальным восьми наборам, шесть к контролям Java-членов. Полный список и первичные команды находятся в [протоколе шага](../oracle/experiments/group-enumeration/verification-ordinary.json). Прежний [протокол 20 несовпадений](../oracle/experiments/group-enumeration/verification.json) сохраняет исходный срез. Обычный режим тех же тестов остаётся зелёным при точном сохранении зарегистрированной диагностики.
 
 ```sh
 docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/policystore -run '^TestGreenplum(ForEachControls|LegacySyntax|LiteralEval|RuntimeEval|EvalArguments|StaticConditionSyntax|EvalDeclarations|GlobalScriptBindings|GroupHostControls)$'

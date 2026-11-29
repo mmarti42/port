@@ -433,7 +433,7 @@ func (c scriptCheck) loop(test ast.Expression, body ast.Statement) (valueKind, e
 	return c.statement(body)
 }
 
-func (c scriptCheck) rangeLoop(into ast.ForInto, source ast.Expression, body ast.Statement, keys, each bool) (valueKind, error) {
+func (c scriptCheck) rangeLoop(into ast.ForInto, source ast.Expression, body ast.Statement, keys, each bool, rhinoSharedScope *bool) (valueKind, error) {
 	if each {
 		var init ast.Expression
 		switch decl := into.(type) {
@@ -452,12 +452,18 @@ func (c scriptCheck) rangeLoop(into ast.ForInto, source ast.Expression, body ast
 	if err != nil {
 		return void, err
 	}
+	*rhinoSharedScope = kind == javaGroupSet
+	if kind == javaGroupSet {
+		if decl, ok := into.(*ast.ForDeclaration); ok && decl.IsConst {
+			return void, ErrGroupConstLoop
+		}
+	}
 	value := text
 	if each {
 		value = jsValue
 	} else if keys {
 		switch kind {
-		case textList, scalarList, attributeMap, groupMap, multiValueMap, jsObject, jsValue:
+		case textList, scalarList, attributeMap, groupMap, multiValueMap, jsObject, jsValue, javaGroupSet:
 		default:
 			return void, errors.New("expected an enumerable object")
 		}
@@ -466,6 +472,8 @@ func (c scriptCheck) rangeLoop(into ast.ForInto, source ast.Expression, body ast
 		case textList, text:
 		case scalarList, jsValue:
 			value = jsValue
+		case javaGroupSet:
+			value = hostText
 		default:
 			return void, errors.New("expected an iterable scalar collection")
 		}
@@ -576,14 +584,14 @@ func (c scriptCheck) statement(s ast.Statement) (valueKind, error) {
 		}
 		return child.loop(n.Test, n.Body)
 	case *ast.ForInStatement:
-		return c.rangeLoop(n.Into, n.Source, n.Body, true, n.Each)
+		return c.rangeLoop(n.Into, n.Source, n.Body, true, n.Each, &n.RhinoSharedScope)
 	case *ast.LabelledStatement:
 		if loop, ok := n.Statement.(*ast.ForInStatement); ok && loop.Each {
 			return c.statement(loop)
 		}
 		return void, fmt.Errorf("unsupported statement %T", s)
 	case *ast.ForOfStatement:
-		return c.rangeLoop(n.Into, n.Source, n.Body, false, false)
+		return c.rangeLoop(n.Into, n.Source, n.Body, false, false, &n.RhinoSharedScope)
 	case *ast.WhileStatement:
 		return c.loop(n.Test, n.Body)
 	case *ast.DoWhileStatement:
