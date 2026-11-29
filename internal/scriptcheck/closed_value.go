@@ -11,9 +11,10 @@ import (
 
 // ClosedValue describes a verified constructor used as a first-class function.
 type ClosedValue struct {
-	Slot        *ast.Expression
-	Body        *ast.Program
-	SyntaxError bool
+	Slot           *ast.Expression
+	Body           *ast.Program
+	SyntaxError    bool
+	OrdinaryObject bool
 }
 
 // A stored function can be observed through calls, strict identity and length.
@@ -22,6 +23,9 @@ type ClosedValue struct {
 func ClosedValueSites(p *ast.Program) map[ast.Expression]ClosedValue {
 	if !strings.Contains(p.File.Source(), "Function") && !strings.Contains(p.File.Source(), "\\u") {
 		return nil
+	}
+	if sites := pureFunctionObjects(p); len(sites) != 0 {
+		return sites
 	}
 	s := closedValueScope{names: map[string]closedUse{}, sites: map[ast.Expression]ClosedValue{}}
 	for _, stmt := range p.Body {

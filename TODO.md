@@ -5,7 +5,7 @@
 ## Где остановились
 
 - [x] Все 26 исходных политик `Function` прошли строгую проверку. Для немедленного вызова и хранения функций сверены дополнительные наборы на 114 и 37 HTTP-запросах. [Решения и команды](testdata/greenplum/requestscripts/closed-function-values/README.md)
-- [ ] Закрыть 12 расхождений с Ranger для остальных проверенных вариантов `Function`, включая параметры, хранение в массиве, передачу функции и обработку ошибок. [Условия и ожидаемые решения](testdata/greenplum/requestscripts/closed-function-values/outside-profile.json)
+- [ ] Закрыть пять оставшихся из 12 дополнительных политик `Function`. Речь о вычисляемом тексте, двух синтаксических ошибках, объектном результате и повторяющихся параметрах. Остальные семь воспроизводят Ranger. [Точные условия](testdata/greenplum/requestscripts/closed-function-values/outside-profile.json) · [Проверенные операции с функциями](testdata/greenplum/requestscripts/closed-function-objects/README.md)
 
 - [x] Закреплены 30 ответов с 64-битными ID и версиями и 2 176 ответов для `String.equals(Object)`. Подмена ID на соседнее число за пределами точности `double` теперь обнаруживается. [Числа в HTTP](testdata/greenplum/resource-sets/README.md#точность-id-и-версии-политики) · [Строки в условиях](testdata/greenplum/requestscripts/host-string-equals/README.md)
 

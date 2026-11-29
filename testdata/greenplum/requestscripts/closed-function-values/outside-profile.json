@@ -1,14 +1,14 @@
 [
-  {"name":"function-name","script":"var f=Function('return true');f.name==='anonymous'","allow":true,"diagnostic":"unknown Ranger script binding \"Function\""},
-  {"name":"function-text","script":"var f=Function('return true');typeof f.toString()==='string'","allow":true,"diagnostic":"unknown Ranger script binding \"Function\""},
-  {"name":"array-storage","script":"var f=Function('return true');[f][0]()","allow":true,"diagnostic":"unknown Ranger script binding \"Function\""},
-  {"name":"mutable-property","script":"var f=Function('return true');f.extra=2;f.extra===3","allow":false,"diagnostic":"unknown Ranger script binding \"Function\""},
-  {"name":"callback","script":"function apply(f){return f()};apply(Function('return true'))","allow":true,"diagnostic":"unknown Ranger script binding \"Function\""},
+  {"name":"function-name","script":"var f=Function('return true');f.name==='anonymous'","allow":true},
+  {"name":"function-text","script":"var f=Function('return true');typeof f.toString()==='string'","allow":true},
+  {"name":"array-storage","script":"var f=Function('return true');[f][0]()","allow":true},
+  {"name":"mutable-property","script":"var f=Function('return true');f.extra=2;f.extra===3","allow":false},
+  {"name":"callback","script":"function apply(f){return f()};apply(Function('return true'))","allow":true},
   {"name":"dynamic-source","script":"var src='return false';Function(src)()","allow":false,"diagnostic":"unknown Ranger script binding \"Function\""},
   {"name":"syntax-message","script":"try {Function('return )');false} catch(e){typeof e.message==='string'}","allow":true,"diagnostic":"unknown Ranger script binding \"Function\""},
   {"name":"other-syntax","script":"try {Function('return ; )');false} catch(e){e.name==='SyntaxError'}","allow":true,"diagnostic":"unknown Ranger script binding \"Function\""},
-  {"name":"explicit-receiver","script":"var f=Function('return true');f.call(null)","allow":true,"diagnostic":"unknown Ranger script binding \"Function\""},
+  {"name":"explicit-receiver","script":"var f=Function('return true');f.call(null)","allow":true},
   {"name":"object-result","script":"typeof Function('return {}')()==='object'","allow":true,"diagnostic":"unknown Ranger script binding \"Function\""},
   {"name":"duplicate-parameter","script":"Function('x','x','return x')(1,2)===2","allow":true,"diagnostic":"unknown Ranger script binding \"Function\""},
-  {"name":"general-control-flow","script":"var f=Function('return true');if(true){f()}else{false}","allow":true,"diagnostic":"unknown Ranger script binding \"Function\""}
+  {"name":"general-control-flow","script":"var f=Function('return true');if(true){f()}else{false}","allow":true}
 ]

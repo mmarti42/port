@@ -107,7 +107,10 @@ const (
 )
 
 func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
-	if _, ok := c.closedValues[expr]; ok {
+	if v, ok := c.closedValues[expr]; ok {
+		if v.OrdinaryObject {
+			return jsValue, nil
+		}
 		return localFunction, nil
 	}
 	switch node := expr.(type) {

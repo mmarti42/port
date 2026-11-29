@@ -1,0 +1,50 @@
+{
+  "name/absent": {
+    "decision": "ALLOW"
+  },
+  "wrong-name/absent": {
+    "decision": "DENY"
+  },
+  "source/absent": {
+    "decision": "ALLOW"
+  },
+  "empty-source/absent": {
+    "decision": "ALLOW"
+  },
+  "preserve-spacing/absent": {
+    "decision": "ALLOW"
+  },
+  "wrong-spacing/absent": {
+    "decision": "DENY"
+  },
+  "callback/absent": {
+    "decision": "ALLOW"
+  },
+  "callback-deny/absent": {
+    "decision": "DENY"
+  },
+  "select-branch/absent": {
+    "decision": "DENY"
+  },
+  "select-other/absent": {
+    "decision": "ALLOW"
+  },
+  "loop/absent": {
+    "decision": "ALLOW"
+  },
+  "custom-property/absent": {
+    "decision": "ALLOW"
+  },
+  "custom-property-deny/absent": {
+    "decision": "DENY"
+  },
+  "construct/absent": {
+    "decision": "ALLOW"
+  },
+  "construct-different/absent": {
+    "decision": "DENY"
+  },
+  "rename-actual-parameters/absent": {
+    "decision": "DENY"
+  }
+}

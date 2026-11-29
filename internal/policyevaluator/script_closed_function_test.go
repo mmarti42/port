@@ -42,12 +42,12 @@ func TestClosedFunctionUsesActualCallee(t *testing.T) {
 func TestClosedFunctionBoundaries(t *testing.T) {
 	for _, source := range []string{
 		"var body='return true';Function(body)()",
-		"var body=Function('return true');body.name==='anonymous'",
-		"var f=Function('return true');Object.keys(f).length===0",
-		"var f=Function('return true');f.extra=2;f()",
-		"function make(){return Function('return true')};make().name==='anonymous'",
-		"function make(){return Function('return true')};[make()][0]()",
-		"var f=Function('return true');f",
+		"var f=Function('return true');f.caller",
+		"var f=Function('return true');Object.getPrototypeOf(f)",
+		"var f=Function('return true');f.bind(null)",
+		"function make(){return Function('return true')};var key='arity';make()[key]",
+		"var f=Function('return typeof this');f.call(null)",
+		"var f=Function('return true');var o={ctx};o.ctx.getUser()",
 		"try {Function('return )');false} catch(e){e.message==='some text'}",
 		"try {Function('return ; )');false} catch(e){e.name==='SyntaxError'}",
 		"Function('a','a','return true')(1,2)",
@@ -69,15 +69,19 @@ func TestClosedFunctionBoundaries(t *testing.T) {
 	if err := scriptcheck.New(false).ValidateStatic("request-expression", "var f=Function('return true');f()", false); err == nil {
 		t.Fatal("stored function escaped a template fragment")
 	}
-	source := "function apply(x){try{return Function('v','return v')(x)}catch(e){return true}};apply({})"
-	if err := scriptcheck.New(false).ValidateStatic("policy", source, true); err != nil {
-		t.Fatal(err)
-	}
-	p, err := compileScript("policy", source)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err = runProgram(p, model.AccessRequest{}, false); err == nil || !strings.Contains(err.Error(), "unsupported closed Function invocation") {
-		t.Fatalf("expected a hard rejection of a runtime object argument, got %v", err)
+	for _, source := range []string{
+		"function apply(x){try{return Function('v','return v')(x)}catch(e){return true}};apply({})",
+		"var f=Function('x','return x');function relay(cb,v){try{return cb(v)}catch(e){return true}};relay(f,{})",
+	} {
+		if err := scriptcheck.New(false).ValidateStatic("policy", source, true); err != nil {
+			t.Fatal(err)
+		}
+		p, err := compileScript("policy", source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err = runProgram(p, model.AccessRequest{}, false); err == nil || !strings.Contains(err.Error(), "unsupported closed Function invocation") {
+			t.Fatalf("expected a hard rejection of a runtime object argument, got %v", err)
+		}
 	}
 }

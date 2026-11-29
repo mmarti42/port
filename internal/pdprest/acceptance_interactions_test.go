@@ -38,6 +38,10 @@ func TestClosedFunctionValuesHTTP(t *testing.T) {
 	compareEmbeddedHTTP(t, "../../testdata/greenplum/requestscripts/closed-function-values", "http.json.gz", 37, false)
 }
 
+func TestClosedFunctionObjectsHTTP(t *testing.T) {
+	compareEmbeddedHTTP(t, "../../testdata/greenplum/requestscripts/closed-function-objects", "http.json.gz", 46, false)
+}
+
 func TestSupplementaryPrincipalMapping(t *testing.T) {
 	compareEmbeddedHTTP(t, "../../testdata/greenplum/requestprocessor/supplementary", "http.json", 36, false)
 }

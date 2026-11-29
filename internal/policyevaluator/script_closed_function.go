@@ -2,10 +2,13 @@ package policyevaluator
 
 import (
 	"errors"
+	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/dop251/goja"
 	"github.com/dop251/goja/ast"
+	"github.com/dop251/goja/parser"
 	"github.com/dop251/goja/unistring"
 	"github.com/mmarti42/port/internal/scriptcheck"
 )
@@ -14,7 +17,7 @@ const closedConstructorBinding = "\x00RangerClosedConstructor"
 
 type compiledClosedFunction struct {
 	body        *goja.Program
-	arity       int
+	factory     *goja.Program
 	syntaxError bool
 }
 
@@ -63,8 +66,10 @@ func compileClosedFunctions(p *ast.Program, condition bool) ([]compiledClosedFun
 				return nil, err
 			}
 			compiled.body = body
-			fn := tree.Body[0].(*ast.ExpressionStatement).Expression.(*ast.FunctionLiteral)
-			compiled.arity = len(fn.ParameterList.List)
+			compiled.factory, err = compileFunctionFacade(tree)
+			if err != nil {
+				return nil, err
+			}
 		}
 		original := *slot
 		index := len(programs)
@@ -76,6 +81,28 @@ func compileClosedFunctions(p *ast.Program, condition bool) ([]compiledClosedFun
 		}
 	}
 	return programs, nil
+}
+
+// Compile an ordinary ECMAScript function with a lexical host callback.
+// Its bytecode delegates only to the supplied checked body. Rhino exposes the
+// original constructor source through Function.prototype.toString.
+func compileFunctionFacade(tree *ast.Program) (*goja.Program, error) {
+	fn := tree.Body[0].(*ast.ExpressionStatement).Expression.(*ast.FunctionLiteral)
+	var actual, formal []string
+	for i, param := range fn.ParameterList.List {
+		actual = append(actual, param.Target.(*ast.Identifier).Name.String())
+		formal = append(formal, fmt.Sprintf("p%d", i))
+	}
+	src := "(function(invoke){return function anonymous(" + strings.Join(formal, ",") + "){return invoke(arguments)}})"
+	wrapper, err := parser.ParseFile(nil, "closed Function facade", src, 0, parser.WithDisableSourceMaps)
+	if err != nil {
+		return nil, err
+	}
+	outer := wrapper.Body[0].(*ast.ExpressionStatement).Expression.(*ast.FunctionLiteral)
+	value := outer.Body.List[0].(*ast.ReturnStatement).Argument.(*ast.FunctionLiteral)
+	body := tree.File.Source()[int(fn.Body.LeftBrace)+1 : int(fn.Body.RightBrace)-2]
+	value.Source = "function anonymous(" + strings.Join(actual, ",") + ") {" + body + "\n}"
+	return goja.CompileAST(wrapper, false)
 }
 
 func (state *scriptRuntime) bindClosedConstructor(intrinsic goja.Value) {
@@ -107,11 +134,16 @@ func (state *scriptRuntime) bindClosedConstructor(intrinsic goja.Value) {
 				}
 				panic(exception)
 			}
-			function := vm.ToValue(func(args goja.FunctionCall) goja.Value {
-				for _, value := range args.Arguments {
+			invoke := vm.ToValue(func(frame goja.FunctionCall) goja.Value {
+				argsObject := frame.Argument(0).ToObject(vm)
+				count := int(argsObject.Get("length").ToInteger())
+				args := make([]goja.Value, count)
+				for i := range args {
+					value := argsObject.Get(strconv.Itoa(i))
 					if !closedScalar(vm, value) {
 						fail()
 					}
+					args[i] = value
 				}
 				// No Ranger bindings, shared objects or caller globals enter this
 				// realm. Only the checked scalar AST can execute in it.
@@ -128,16 +160,25 @@ func (state *scriptRuntime) bindClosedConstructor(intrinsic goja.Value) {
 				if !ok {
 					fail()
 				}
-				result, err := run(isolated.GlobalObject(), args.Arguments...)
+				result, err := run(isolated.GlobalObject(), args...)
 				if err != nil || !closedScalar(vm, result) {
 					fail()
 				}
 				return result
-			}).ToObject(vm)
-			if err := function.DefineDataProperty("length", vm.ToValue(program.arity), goja.FLAG_FALSE, goja.FLAG_TRUE, goja.FLAG_FALSE); err != nil {
+			})
+			factory, err := vm.RunProgram(program.factory)
+			if err != nil {
 				fail()
 			}
-			return function
+			bind, ok := goja.AssertFunction(factory)
+			if !ok {
+				fail()
+			}
+			function, err := bind(goja.Undefined(), invoke)
+			if err != nil {
+				fail()
+			}
+			return function.ToObject(vm)
 		})
 	})
 	_ = vm.GlobalObject().DefineDataProperty(closedConstructorBinding, selectConstructor, goja.FLAG_FALSE, goja.FLAG_FALSE, goja.FLAG_FALSE)
