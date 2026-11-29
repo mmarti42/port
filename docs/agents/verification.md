@@ -6,6 +6,8 @@
 
 ## Команды
 
+Составную границу графемы проверяют `TestGraphemeOffsetsAndRangerResults`, `TestCompoundGraphemeBoundaries` и `TestGreenplumGraphemeBoundaryStateHTTP`. В Java-профиле `parity` метод `CompoundUTF16Oracle.compoundGraphemeBoundaries` заново получает хеши для 136 шаблонов на 642 входах. Для четырёх дополнительных сочетаний с группами запустите `TestGraphemeSubmatchState` в строгом режиме. Числовые и строковые ключи коллекций проверяйте через `TestGreenplumCollectionPolicies` и Java-класс `CollectionPoliciesOracle`. [Низкоуровневый корпус](../../testdata/apache/requestprocessor/grapheme_boundaries.json) · [Политики и команды](../../testdata/greenplum/requestscripts/group-key-origins.md)
+
 Для изменений приоритета политики, исключений и `isDenyAllElse` запускайте `TestGreenplumPriorityExceptions`. В профиль `parity` входит повторный запуск на тех же 544 запросах через HTTP Ranger. [Поля и именованные примеры](../../testdata/greenplum/priority-exceptions/README.md)
 
 При изменении загрузчика документов или фиксации версии движка запускайте `TestFourSnapshotLifecycle` и `FourSnapshotLifecycleOracle`. Этап S06 сочетает новую политику с отказом источника тегов, S08 восстанавливает кеш с четырьмя условными ответами. [Ожидания на каждом этапе](../../testdata/greenplum/four-snapshot-lifecycle/README.md)

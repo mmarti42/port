@@ -169,6 +169,7 @@ public final class Oracle {
         runSuite(CompoundUTF16Oracle.class, "compoundUnpairedInput");
         runSuite(CompoundUTF16Oracle.class, "supplementaryLiterals");
         runSuite(CompoundUTF16Oracle.class, "graphemeAtoms");
+        runSuite(CompoundUTF16Oracle.class, "compoundGraphemeBoundaries");
         runSuite(CompoundUTF16Oracle.class, "canonicalAtoms");
         runSuite(CompoundUTF16Oracle.class, "graphemeLookbehind");
         runSuite(CompoundUTF16Oracle.class, "wrappedLookbehindWidths");

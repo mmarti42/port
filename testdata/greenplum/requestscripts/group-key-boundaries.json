@@ -12,7 +12,6 @@
   {
     "name": "String.raw builder differs from a plain key in the final NativeMap",
     "script": "var t='ba',k=String.raw`ba`;var g=Map.groupBy([t,k],x=>x);g.size===2",
-    "allow": true,
-    "diagnostic": "String.raw key uses Rhino Java StringBuilder identity"
+    "allow": true
   }
 ]

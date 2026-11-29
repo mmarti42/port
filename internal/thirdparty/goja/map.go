@@ -2,6 +2,7 @@ package goja
 
 import (
 	"hash/maphash"
+	"reflect"
 )
 
 type mapEntry struct {
@@ -13,6 +14,7 @@ type mapEntry struct {
 
 type orderedMap struct {
 	hash                *maphash.Hash
+	rhinoGroupKeys      bool
 	hashTable           map[uint64]*mapEntry
 	iterFirst, iterLast *mapEntry
 	size                int
@@ -27,10 +29,34 @@ func (m *orderedMap) lookup(key Value) (h uint64, entry, hPrev *mapEntry) {
 	if key == _negativeZero {
 		key = intToValue(0)
 	}
-	h = key.hash(m.hash)
-	for entry = m.hashTable[h]; entry != nil && !entry.key.SameAs(key); hPrev, entry = entry, entry.hNext {
+	var raw *importedString
+	if m.rhinoGroupKeys {
+		raw = rawMapKey(key)
+	}
+	if raw != nil {
+		// Rhino Hashtable indexes StringBuilder by object identity; plain
+		// strings and flattened ConsString keys retain their value hash.
+		h = uint64(reflect.ValueOf(raw).Pointer())
+	} else {
+		h = key.hash(m.hash)
+	}
+	for entry = m.hashTable[h]; entry != nil; hPrev, entry = entry, entry.hNext {
+		if m.rhinoGroupKeys && (raw != nil || rawMapKey(entry.key) != nil) {
+			if raw != nil && entry.key == raw {
+				break
+			}
+		} else if entry.key.SameAs(key) {
+			break
+		}
 	}
 	return
+}
+
+func rawMapKey(v Value) *importedString {
+	if s, ok := v.(*importedString); ok && s.groupClass == rhinoRawText {
+		return s
+	}
+	return nil
 }
 
 func (m *orderedMap) set(key, value Value) {

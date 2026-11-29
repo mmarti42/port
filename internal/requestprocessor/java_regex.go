@@ -41,6 +41,7 @@ func compileRuleWithUnitInput(pattern string, whole, wantUnits bool) (replacemen
 	re.MatchTimeout = time.Second
 	re.CaseInsensitiveBackref = compareJavaBackreference
 	re.JavaPreviousMatchEnd = true
+	configureGraphemeBoundary(re, parser, whole)
 	re.SetLookbehindEnds(parser.lookbehindEnds)
 	var utf16Regex *regexp2.Regexp
 	needUnits := parser.utf16Lookbehind || parser.isolatedSurrogates
@@ -48,11 +49,11 @@ func compileRuleWithUnitInput(pattern string, whole, wantUnits bool) (replacemen
 	// Search for a grapheme may retry at a low surrogate after the previous
 	// candidate failed. The unit parser also preserves JDK StartS for patterns
 	// whose other nodes advance failed searches by code point.
-	needUnits = needUnits || canUseUnits && (parser.previousMatchEnd || parser.graphemeVersion > 0)
+	needUnits = needUnits || canUseUnits && (parser.previousMatchEnd || parser.graphemeVersion > 0 || parser.compoundBoundary)
 	canonicalSearch := !whole && parser.canonicalSurrogates && leaf == nil
 	needUnits = needUnits || canonicalSearch && canUseUnits
 	if (needUnits || wantUnits) && canUseUnits {
-		unitsParser := &patternParser{input: parser.input, names: make(map[string]int), unicodeBackrefs: parser.unicodeBackrefs, utf16Mode: true}
+		unitsParser := &patternParser{input: parser.input, names: make(map[string]int), unicodeBackrefs: parser.unicodeBackrefs, utf16Mode: true, trackGraphemeState: parser.compoundBoundary}
 		unitExpr, parseErr := unitsParser.expression(false)
 		if parseErr != nil {
 			return replacementRule{}, parseErr
@@ -72,6 +73,7 @@ func compileRuleWithUnitInput(pattern string, whole, wantUnits bool) (replacemen
 		utf16Regex.MatchTimeout = time.Second
 		utf16Regex.CaseInsensitiveBackref = compareJavaUnitBackreference
 		utf16Regex.JavaPreviousMatchEnd = true
+		configureGraphemeBoundary(utf16Regex, unitsParser, whole)
 		utf16Regex.SetLookbehindEnds(unitsParser.lookbehindEnds)
 	}
 	var zeroWidth *javaZeroWidth

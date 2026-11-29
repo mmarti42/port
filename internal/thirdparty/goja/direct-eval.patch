@@ -330,6 +330,16 @@
  		ctx.buf.WriteString(value.String())
  	case valueFloat:
  		if !math.IsNaN(float64(value1)) && !math.IsInf(float64(value1), 0) {
+--- a/builtin_map.go
++++ b/builtin_map.go
+@@ -44,6 +44,7 @@
+ func (mo *mapObject) init() {
+ 	mo.baseObject.init()
+ 	mo.m = newOrderedMap(mo.val.runtime.getHash())
++	mo.m.rhinoGroupKeys = mo.val.runtime.rhinoGroupKeys
+ }
+ 
+ func (mo *mapObject) exportType() reflect.Type {
 --- a/builtin_math.go
 +++ b/builtin_math.go
 @@ -70,7 +70,7 @@
@@ -466,6 +476,16 @@
  	return r.newArrayValues(obj.self.symbols(true, nil))
  }
  
+--- a/builtin_set.go
++++ b/builtin_set.go
+@@ -43,6 +43,7 @@
+ func (so *setObject) init() {
+ 	so.baseObject.init()
+ 	so.m = newOrderedMap(so.val.runtime.getHash())
++	so.m.rhinoGroupKeys = so.val.runtime.rhinoGroupKeys
+ }
+ 
+ func (so *setObject) exportType() reflect.Type {
 --- a/builtin_string.go
 +++ b/builtin_string.go
 @@ -36,7 +36,11 @@
@@ -505,6 +525,15 @@
  func (r *Runtime) stringproto_toString(call FunctionCall) Value {
  	return r.stringproto_toStringValueOf(call.This, "toString")
  }
+@@ -152,7 +173,7 @@
+ 	raw := nilSafe(cooked.self.getStr("raw", nil)).ToObject(r)
+ 	literalSegments := toLength(raw.self.getStr("length", nil))
+ 	if literalSegments <= 0 {
+-		return stringEmpty
++		return r.groupPlainString(stringEmpty)
+ 	}
+ 	var stringElements StringBuilder
+ 	nextIndex := int64(0)
 @@ -161,7 +182,11 @@
  		nextSeg := nilSafe(raw.self.getIdx(valueInt(nextIndex), nil)).toString()
  		stringElements.WriteString(nextSeg)
@@ -1215,6 +1244,61 @@
  		o := val.self.getStr("prototype", nil)
  		if o1, ok := o.(*Object); ok {
  			for {
+--- a/map.go
++++ b/map.go
+@@ -2,6 +2,7 @@
+ 
+ import (
+ 	"hash/maphash"
++	"reflect"
+ )
+ 
+ type mapEntry struct {
+@@ -13,6 +14,7 @@
+ 
+ type orderedMap struct {
+ 	hash                *maphash.Hash
++	rhinoGroupKeys      bool
+ 	hashTable           map[uint64]*mapEntry
+ 	iterFirst, iterLast *mapEntry
+ 	size                int
+@@ -27,10 +29,34 @@
+ 	if key == _negativeZero {
+ 		key = intToValue(0)
+ 	}
+-	h = key.hash(m.hash)
+-	for entry = m.hashTable[h]; entry != nil && !entry.key.SameAs(key); hPrev, entry = entry, entry.hNext {
++	var raw *importedString
++	if m.rhinoGroupKeys {
++		raw = rawMapKey(key)
+ 	}
++	if raw != nil {
++		// Rhino Hashtable indexes StringBuilder by object identity; plain
++		// strings and flattened ConsString keys retain their value hash.
++		h = uint64(reflect.ValueOf(raw).Pointer())
++	} else {
++		h = key.hash(m.hash)
++	}
++	for entry = m.hashTable[h]; entry != nil; hPrev, entry = entry, entry.hNext {
++		if m.rhinoGroupKeys && (raw != nil || rawMapKey(entry.key) != nil) {
++			if raw != nil && entry.key == raw {
++				break
++			}
++		} else if entry.key.SameAs(key) {
++			break
++		}
++	}
+ 	return
++}
++
++func rawMapKey(v Value) *importedString {
++	if s, ok := v.(*importedString); ok && s.groupClass == rhinoRawText {
++		return s
++	}
++	return nil
+ }
+ 
+ func (m *orderedMap) set(key, value Value) {
 --- a/object.go
 +++ b/object.go
 @@ -50,9 +50,98 @@
@@ -2018,7 +2102,7 @@
 +		case rhinoConsText:
 +			return "cons", s
 +		case rhinoRawText:
-+			return "builder", nil
++			return "builder", s
 +		}
 +	}
 +	return "", nil

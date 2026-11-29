@@ -101,6 +101,14 @@ public final class CompoundUTF16Oracle {
         verify("grapheme_units.json");
     }
 
+    @Test public void compoundGraphemeBoundaries() throws Exception {
+        verify("grapheme_boundaries.json");
+        for (String source : List.of("a(?=b)b\\b{g}", "(?<=a)b\\b{g}",
+                                     "(?>a)b\\b{g}", "(?:ab)+\\b{g}")) {
+            assertEquals(source, true, Pattern.compile(source).matcher("ab").find());
+        }
+    }
+
     @Test public void canonicalAtoms() throws Exception {
         verify("canonical_units.json");
     }

@@ -18,7 +18,8 @@ type runner struct {
 	re                 *Regexp
 	code               *syntax.Code
 
-	runtextstart int // starting point for search
+	runtextstart             int // starting point for search
+	javaLast, javaClusterEnd int
 
 	runtext    []rune // text to search
 	runtextpos int    // current position in text
@@ -115,6 +116,7 @@ func (r *runner) scan(rt []rune, textstart, anchorStart int, quick bool, timeout
 	r.timeout = timeout
 	r.ignoreTimeout = (time.Duration(math.MaxInt64) == timeout)
 	r.runtextstart = anchorStart
+	r.javaLast, r.javaClusterEnd = anchorStart, -1
 	r.runtext = rt
 	r.runtextend = len(rt)
 
@@ -131,13 +133,16 @@ func (r *runner) scan(rt []rune, textstart, anchorStart int, quick bool, timeout
 
 	r.startTimeoutWatch()
 	for {
+		if r.re.JavaMinSearch > 0 && r.runtextpos > r.runtextend-r.re.JavaMinSearch {
+			return nil, nil
+		}
 		if r.re.Debug() {
 			//fmt.Printf("\nSearch content: %v\n", string(r.runtext))
 			fmt.Printf("\nSearch range: from 0 to %v\n", r.runtextend)
 			fmt.Printf("Firstchar search starting at %v stopping at %v\n", r.runtextpos, stoppos)
 		}
 
-		if r.re.UTF16SurrogateBase != 0 || len(r.re.lookbehindEnds) > 0 || r.findFirstChar() {
+		if r.re.UTF16SurrogateBase != 0 || len(r.re.lookbehindEnds) > 0 || r.re.JavaGraphemeEnd != nil || r.findFirstChar() {
 			if err := r.checkTimeout(); err != nil {
 				return nil, err
 			}
@@ -540,14 +545,35 @@ func (r *runner) execute() error {
 			continue
 
 		case syntax.Boundary:
-			if !r.isBoundary(r.textPos(), 0, r.runtextend) {
+			if r.re.JavaGraphemeEnd != nil {
+				pos := r.textPos()
+				if pos != 0 && pos != r.runtextend {
+					base := r.re.JavaGraphemeUnitBase
+					if base != 0 && r.runtext[pos-1] >= base && r.runtext[pos-1] < base+0x400 &&
+						r.runtext[pos] >= base+0x400 && r.runtext[pos] < base+0x800 {
+						break
+					}
+					if r.javaClusterEnd < 0 {
+						end, err := r.re.JavaGraphemeEnd(r.runtext, r.javaLast)
+						if err != nil {
+							return err
+						}
+						r.javaClusterEnd = end
+					}
+					if pos < r.javaClusterEnd {
+						break
+					}
+				}
+			} else if !r.isBoundary(r.textPos(), 0, r.runtextend) {
 				break
 			}
 			r.advance(0)
 			continue
 
 		case syntax.Nonboundary:
-			if r.isBoundary(r.textPos(), 0, r.runtextend) {
+			if r.re.JavaGraphemeEnd != nil {
+				r.javaLast, r.javaClusterEnd = r.textPos(), -1
+			} else if r.isBoundary(r.textPos(), 0, r.runtextend) {
 				break
 			}
 			r.advance(0)

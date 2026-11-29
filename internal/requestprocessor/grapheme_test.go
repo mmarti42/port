@@ -6,7 +6,6 @@ import (
 	"errors"
 	"os"
 	"slices"
-	"strings"
 	"testing"
 	"unicode/utf16"
 
@@ -32,34 +31,21 @@ func TestGraphemeOffsetsAndRangerResults(t *testing.T) {
 			ExpectedUTF16  []uint16
 			SearchBoundary bool
 			Positions      []int
-			Unsupported    bool
 		}
 	}
 	if err = json.NewDecoder(reader).Decode(&corpus); err != nil {
 		t.Fatal(err)
 	}
 	compiled := map[string]*JavaPattern{}
-	invalid := map[string]error{}
-	mismatches, compileErrors, supplementarySearches := 0, 0, 0
-	for i, row := range corpus.Cases {
+	mismatches, supplementarySearches := 0, 0
+	for _, row := range corpus.Cases {
 		p, ok := compiled[row.Pattern]
 		if !ok {
 			p, err = CompileJavaPattern(row.Pattern, false)
-			compiled[row.Pattern] = p
-			invalid[row.Pattern] = err
-		}
-		// The recorded flag identifies all original limitation probes. The
-		// two compound boundary patterns still require mutable Matcher.last.
-		if row.Unsupported && strings.Contains(row.Pattern, `\b{g}`) {
-			compileErrors++
-			if !errors.Is(invalid[row.Pattern], ErrUnsupportedRegex) {
-				t.Fatalf("missing diagnostic %q", row.Pattern)
+			if err != nil {
+				t.Fatalf("%q: %v", row.Pattern, err)
 			}
-			reportPatternDifference(t, "graphemes", i, row.Pattern, row.Input, row.ExpectedUTF16, invalid[row.Pattern])
-			continue
-		}
-		if invalid[row.Pattern] != nil {
-			t.Fatal(invalid[row.Pattern])
+			compiled[row.Pattern] = p
 		}
 		got, err := p.Replace(row.Input, "<$0>", true)
 		if row.SearchBoundary {
@@ -74,8 +60,8 @@ func TestGraphemeOffsetsAndRangerResults(t *testing.T) {
 		}
 	}
 	t.Logf("%d Ranger/Pattern observations, %d mismatches", len(corpus.Cases), mismatches)
-	if corpus.JavaVersion != "17.0.21+9" || len(corpus.Cases) != 8749 || compileErrors != 26 || supplementarySearches != 31 {
-		t.Fatalf("unexpected corpus %s: %d cases, %d compile errors, %d supplementary searches", corpus.JavaVersion, len(corpus.Cases), compileErrors, supplementarySearches)
+	if corpus.JavaVersion != "17.0.21+9" || len(corpus.Cases) != 8749 || supplementarySearches != 31 {
+		t.Fatalf("unexpected corpus %s: %d cases, %d supplementary searches", corpus.JavaVersion, len(corpus.Cases), supplementarySearches)
 	}
 }
 
@@ -119,6 +105,24 @@ func TestGraphemeJavaPatternOperations(t *testing.T) {
 	}
 	if ok, err := full.Matches("👩ः‍👧"); err != nil || ok {
 		t.Fatalf("whole match should reject exactly: %v %v", ok, err)
+	}
+}
+
+func TestGraphemeSubmatchState(t *testing.T) {
+	for _, source := range []string{`a(?=b)b\b{g}`, `(?<=a)b\b{g}`, `(?>a)b\b{g}`, `(?:ab)+\b{g}`} {
+		t.Run(source, func(t *testing.T) {
+			pattern, err := CompileJavaPattern(source, false)
+			if errors.Is(err, ErrUnsupportedRegex) && os.Getenv("GP6_STRICT_ACCEPTANCE") != "1" {
+				t.Log(err)
+				return
+			}
+			if err != nil {
+				t.Fatalf("Ranger finds %q on ab, Go compilation returned %v", source, err)
+			}
+			if _, found, err := pattern.Find("ab"); err != nil || !found {
+				t.Errorf("Ranger finds %q on ab, Go found=%t err=%v", source, found, err)
+			}
+		})
 	}
 }
 

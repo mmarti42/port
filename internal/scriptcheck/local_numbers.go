@@ -12,10 +12,19 @@ import (
 // Rhino's optimizer.Block assigns a primitive double register to a local if
 // all definitions produce numbers and it is not live on function entry.
 // The Java box is observable through Map.groupBy's intermediate map. Prove
-// the class for ordinary function locals with straight-line or branching
-// definitions. Leave other functions and nonliteral value producers alone.
+// supported local definitions, activation objects and counted loops. Leave
+// unproven classes to the VM's existing grouping diagnostic.
 func AnnotateLocalNumbers(program *ast.Program) {
 	sites := make(map[ast.Expression]bool)
+	topLevel := map[ast.Node]bool{}
+	walkNodes(program.Body, func(n ast.Node) bool {
+		switch n.(type) {
+		case *ast.FunctionLiteral, *ast.ArrowFunctionLiteral:
+			topLevel[n] = true
+			return false
+		}
+		return true
+	})
 	Walk(program, func(node ast.Node) {
 		var params *ast.ParameterList
 		var body *ast.BlockStatement
@@ -32,11 +41,93 @@ func AnnotateLocalNumbers(program *ast.Program) {
 			params = fn.ParameterList
 			body, _ = fn.Body.(*ast.BlockStatement)
 		}
-		if body != nil && len(body.List) > 1 {
-			numberFunction(params, body, sites)
+		if body != nil && len(body.List) > 0 {
+			_, arrow := node.(*ast.ArrowFunctionLiteral)
+			if !topLevel[node] || requiresNumberActivation(body, arrow) {
+				boxLocalLiterals(body, sites)
+			} else {
+				numberFunction(params, body, sites)
+			}
 		}
 	})
 	program.RhinoLocalNumbers = sites
+}
+
+// Rhino Optimizer.optimize visits the direct functions of the script. Its
+// optimizeFunction skips functions with an activation object. A nested
+// function requires that object even if it never captures or executes.
+func requiresNumberActivation(body *ast.BlockStatement, arrow bool) bool {
+	for _, stmt := range body.List {
+		expr, ok := stmt.(*ast.ExpressionStatement)
+		if !ok {
+			break
+		}
+		lit, ok := expr.Expression.(*ast.StringLiteral)
+		if !ok {
+			break
+		}
+		if lit.Value == "use strict" {
+			return true
+		}
+	}
+	activation := false
+	walkNodes(body.List, func(n ast.Node) bool {
+		if activation {
+			return false
+		}
+		switch v := n.(type) {
+		case *ast.FunctionLiteral, *ast.ArrowFunctionLiteral, *ast.WithStatement:
+			activation = true
+		case *ast.Identifier:
+			if !arrow && v.Name == "arguments" {
+				activation = true
+			}
+		case *ast.DotExpression:
+			activation = !arrow && v.Identifier.Name == "arguments"
+		case *ast.PropertyShort:
+			activation = !arrow && v.Name.Name == "arguments"
+		case *ast.PropertyKeyed:
+			key, ok := v.Key.(*ast.StringLiteral)
+			activation = !arrow && !v.Computed && ok && key.Value == "arguments"
+		}
+		return !activation
+	})
+	return activation
+}
+
+// A boxed slot retains the producer's class. Only annotate literal writes
+// owned by this function; captured variables are assigned by ordinary JS.
+func boxLocalLiterals(body *ast.BlockStatement, sites map[ast.Expression]bool) {
+	locals := map[unistring.String]bool{}
+	for _, stmt := range body.List {
+		var list []*ast.Binding
+		switch d := stmt.(type) {
+		case *ast.LexicalDeclaration:
+			list = d.List
+		case *ast.VariableStatement:
+			list = d.List
+		}
+		for _, binding := range list {
+			if id, ok := binding.Target.(*ast.Identifier); ok {
+				locals[id.Name] = true
+			}
+		}
+	}
+	walkNodes(body.List, func(n ast.Node) bool {
+		switch v := n.(type) {
+		case *ast.FunctionLiteral, *ast.ArrowFunctionLiteral:
+			return false
+		case *ast.Binding:
+			if _, ok := v.Target.(*ast.Identifier); ok {
+				recordNumberSites(v.Initializer, false, sites)
+			}
+		case *ast.AssignExpression:
+			if id, ok := v.Left.(*ast.Identifier); ok && v.Operator == token.ASSIGN && locals[id.Name] {
+				recordNumberSites(v.Right, false, sites)
+			}
+		}
+		return true
+	})
 }
 
 type numberLocal struct {
@@ -89,6 +180,25 @@ func numberFunction(params *ast.ParameterList, body *ast.BlockStatement, sites m
 			}
 			flow.locals[id.Name] = &numberLocal{constant: constant}
 		}
+	}
+	// var declarations in for headers belong to this function. Accept unique
+	// names only; lexical headers may have a separate cell per iteration.
+	valid := true
+	walkNodes(body.List, func(node ast.Node) bool {
+		if header, ok := node.(*ast.ForLoopInitializerVarDeclList); ok {
+			for _, b := range header.List {
+				id, ok := b.Target.(*ast.Identifier)
+				if !ok || id.Name == "arguments" || arguments[id.Name] || flow.locals[id.Name] != nil {
+					valid = false
+					return false
+				}
+				flow.locals[id.Name] = &numberLocal{}
+			}
+		}
+		return true
+	})
+	if !valid {
+		return
 	}
 	if len(flow.locals) == 0 {
 		return
@@ -158,6 +268,9 @@ func (f *localFlow) statement(statement ast.Statement, defined definedLocals) bo
 	case nil, *ast.EmptyStatement:
 		return true
 	case *ast.ExpressionStatement:
+		if inc, ok := s.Expression.(*ast.UnaryExpression); ok {
+			return f.increment(inc, defined)
+		}
 		write, ok := s.Expression.(*ast.AssignExpression)
 		if !ok || write.Operator != token.ASSIGN {
 			return false
@@ -172,6 +285,12 @@ func (f *localFlow) statement(statement ast.Statement, defined definedLocals) bo
 		}
 		return true
 	case *ast.IfStatement:
+		if truth, known := constantNumberTest(s.Test); known {
+			if truth {
+				return f.statement(s.Consequent, defined)
+			}
+			return f.statement(s.Alternate, defined)
+		}
 		if !dynamicNumberTest(s.Test) || !f.read(s.Test, defined) {
 			return false
 		}
@@ -185,8 +304,82 @@ func (f *localFlow) statement(statement ast.Statement, defined definedLocals) bo
 			}
 		}
 		return true
+	case *ast.ForStatement:
+		switch h := s.Initializer.(type) {
+		case nil:
+		case *ast.ForLoopInitializerVarDeclList:
+			if !f.bind(h.List, defined) {
+				return false
+			}
+		case *ast.ForLoopInitializerExpression:
+			if !f.statement(&ast.ExpressionStatement{Expression: h.Expression}, defined) {
+				return false
+			}
+		default:
+			return false
+		}
+		return f.loop(s.Test, s.Body, s.Update, defined)
+	case *ast.WhileStatement:
+		return f.loop(s.Test, s.Body, nil, defined)
 	}
 	return false
+}
+
+func (f *localFlow) increment(v *ast.UnaryExpression, defined definedLocals) bool {
+	id, ok := v.Operand.(*ast.Identifier)
+	if !ok || (v.Operator != token.INCREMENT && v.Operator != token.DECREMENT) {
+		return false
+	}
+	local := f.locals[id.Name]
+	if local == nil || local.constant || !f.read(id, defined) {
+		return false
+	}
+	f.writes = append(f.writes, numberWrite{local, v})
+	return true
+}
+
+// A loop body can run zero times. IRFactory places the condition after the
+// body and update. Block.typeFlow only revisits earlier blocks when the
+// condition widens a variable's type. Reading the condition or incrementing
+// an already initialized counter leaves that type unchanged.
+func (f *localFlow) loop(test ast.Expression, body ast.Statement, update ast.Expression, defined definedLocals) bool {
+	inside := maps.Clone(defined)
+	if cmp, ok := test.(*ast.BinaryExpression); ok && cmp.Comparison {
+		for _, side := range []ast.Expression{cmp.Left, cmp.Right} {
+			if inc, ok := side.(*ast.UnaryExpression); ok && (inc.Operator == token.INCREMENT || inc.Operator == token.DECREMENT) {
+				id, simple := inc.Operand.(*ast.Identifier)
+				if !simple || !defined[id.Name] || !f.increment(inc, inside) {
+					return false
+				}
+			} else if !f.read(side, inside) {
+				return false
+			}
+		}
+	} else if !dynamicNumberTest(test) || !f.read(test, inside) {
+		return false
+	}
+	if !f.statement(body, inside) {
+		return false
+	}
+	return update == nil || f.statement(&ast.ExpressionStatement{Expression: update}, inside)
+}
+
+// IRFactory.isAlwaysDefinedBoolean folds boolean, null and number literals.
+func constantNumberTest(e ast.Expression) (truth, known bool) {
+	switch v := e.(type) {
+	case *ast.BooleanLiteral:
+		return v.Value, true
+	case *ast.NullLiteral:
+		return false, true
+	case *ast.NumberLiteral:
+		switch n := v.Value.(type) {
+		case int64:
+			return n != 0, true
+		case float64:
+			return n != 0, true
+		}
+	}
+	return false, false
 }
 
 // Restrict the split to dynamic tests: Rhino can fold a constant condition
@@ -268,7 +461,7 @@ func (f localFlow) numeric(e ast.Expression) bool {
 	case *ast.ConditionalExpression:
 		return f.numeric(v.Consequent) && f.numeric(v.Alternate)
 	case *ast.UnaryExpression:
-		return v.Operator == token.PLUS || v.Operator == token.MINUS || v.Operator == token.BITWISE_NOT
+		return v.Operator == token.PLUS || v.Operator == token.MINUS || v.Operator == token.BITWISE_NOT || v.Operator == token.INCREMENT || v.Operator == token.DECREMENT
 	case *ast.BinaryExpression:
 		switch v.Operator {
 		case token.PLUS, token.LOGICAL_AND, token.LOGICAL_OR:

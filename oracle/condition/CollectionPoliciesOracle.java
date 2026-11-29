@@ -23,6 +23,7 @@ public class CollectionPoliciesOracle {
         cases.addAll((ArrayNode) json.readTree(Path.of("/fixtures/requestscripts/group-key-origins.json").toFile()));
         cases.addAll((ArrayNode) json.readTree(Path.of("/fixtures/requestscripts/group-key-boundaries.json").toFile()));
         appendLocalPolicies(cases, json);
+        cases.addAll((ArrayNode) json.readTree(Path.of("/fixtures/requestscripts/group-key-raw.json").toFile()));
         var snapshot = (ObjectNode) json.readTree(Path.of("/fixtures/greenplum_programs.json").toFile());
         ObjectNode policy = (ObjectNode) snapshot.path("policies").get(0);
         ArrayNode policies = snapshot.putArray("policies");

@@ -50,14 +50,23 @@ source JAR is `3878a1e1b8a64881c2f48a6bb598ea7c7df18ff433899f0cec7664c9cb929174`
 runtime preserve the Java grouping class at verified numeric and string
 producers. A concatenation retains reference identity across assignments.
 The intermediate groups follow Java key equality and insertion order. The
-final map, ordinary ECMAScript equality and collections still use their JS
-semantics. The default Goja runtime does not tag keys. The host provides
-numeric read and constant sites for proven acyclic function locals. This
-models live-on-entry and forward definition flow in Rhino 1.9.1
-`org.mozilla.javascript.optimizer.Block` (source SHA-256
-`4d6984544c4958a7a0c7b0ca8b97fa9fe1d87a89f3f028c49560f3f144764761`).
-The port diagnoses duplicate keys of unknown class and a `String.raw` Java StringBuilder used
-as a group key. [Policy cases and remaining boundaries](../../../testdata/greenplum/requestscripts/group-key-origins.md)
+final Map and Set retain the identity of a String.raw builder key. The
+default Goja runtime keeps its original key comparison. JS scalar equality
+still compares string contents in both modes. The host supplies proven numeric
+read and literal sites, taking account of Rhino activation, constant branches
+and the order of definitions in straight-line code and counted loops.
+Unclassified repeated numeric keys retain their diagnostic.
+
+The reference is Rhino 1.9.1. Its optimizer/Block.java SHA-256 is
+`4d6984544c4958a7a0c7b0ca8b97fa9fe1d87a89f3f028c49560f3f144764761`.
+optimizer/Optimizer.java checks activation before allocating numeric locals
+(`e18b33f730d22e56df0a8d922dd86e81ed560327ff76bec1234692967362a0f7`).
+IRFactory.java lowers branches and loops
+(`ac76eda9a7ad1de928a4a380fd3af0e191dc8ff5ae3bbb7a8c1c31f92074958d`).
+NativeString.java and Hashtable.java supply the builder and its key behavior
+(`62790f9a1269a4db9b7ca579a45ffe973940250598e42cac0dab01863b273755`
+and `bcaeefe43a094c87c1c221ff70c491bcfb6d30a324e9ac5ff769b2401b55a531`).
+[Policy cases and remaining boundaries](../../../testdata/greenplum/requestscripts/group-key-origins.md)
 
 The Go module manifest, production dependencies inside the module, and the
 upstream copyright notices in the Go sources are included. The distribution

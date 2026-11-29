@@ -8,6 +8,11 @@ import (
 
 // Walk visits the parsed script nodes once, without following runtime objects.
 func Walk(p *ast.Program, visit func(ast.Node)) {
+	walkNodes(p.Body, func(n ast.Node) bool { visit(n); return true })
+}
+
+// A false result skips a subtree, for example another function's local scope.
+func walkNodes(root any, visit func(ast.Node) bool) {
 	seen := map[ast.Node]bool{}
 	var walk func(reflect.Value)
 	walk = func(v reflect.Value) {
@@ -22,7 +27,9 @@ func Walk(p *ast.Program, visit func(ast.Node)) {
 					return
 				}
 				seen[n] = true
-				visit(n)
+				if !visit(n) {
+					return
+				}
 			}
 			walk(v.Elem())
 		case reflect.Slice:
@@ -40,5 +47,5 @@ func Walk(p *ast.Program, visit func(ast.Node)) {
 			}
 		}
 	}
-	walk(reflect.ValueOf(p.Body))
+	walk(reflect.ValueOf(root))
 }

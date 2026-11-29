@@ -47,11 +47,7 @@ func (c *scriptContext) installCollectionMethods() {
 		return goja.Undefined()
 	}
 	unsupported := func(kind string) {
-		if kind == "builder" {
-			c.err = fmt.Errorf("Map.groupBy: String.raw key uses Rhino Java StringBuilder identity")
-		} else {
-			c.err = fmt.Errorf("Map.groupBy: repeated %s key has ambiguous Rhino Java representation", kind)
-		}
+		c.err = fmt.Errorf("Map.groupBy: repeated %s key has ambiguous Rhino Java representation", kind)
 		panic(vm.NewTypeError(c.err.Error()))
 	}
 	equalFold := func(call goja.FunctionCall) goja.Value {

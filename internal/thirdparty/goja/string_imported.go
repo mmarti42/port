@@ -47,7 +47,7 @@ func RhinoGroupText(value Value) (class string, identity interface{}) {
 		case rhinoConsText:
 			return "cons", s
 		case rhinoRawText:
-			return "builder", nil
+			return "builder", s
 		}
 	}
 	return "", nil

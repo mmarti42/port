@@ -22,7 +22,7 @@ func (m *mapper) transformTracked(value string, identity *model.JavaStringIdenti
 		} else {
 			updated, err = rule.replaceTracked(value, true, &matched)
 		}
-		if errors.Is(err, errReplacement) || errors.Is(err, errJavaRefBounds) {
+		if errors.Is(err, errReplacement) || javaStringBoundsError(err) {
 			break
 		}
 		if err != nil {

@@ -112,6 +112,11 @@ java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
 behind=/fixtures/requestprocessor/grapheme_behind
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     EmbeddedHttpOracle "$behind/http.json" "$behind/policies.json" /results/java-http-grapheme-behind.json
+boundary_state=/fixtures/requestprocessor/grapheme_state
+for profile in literal counted; do
+    java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+        EmbeddedHttpOracle "$boundary_state/$profile-http.json" "$boundary_state/$profile-policies.json" "/results/java-http-grapheme-state-$profile.json"
+done
 overflow=/fixtures/requestprocessor/lookbehind_overflow
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     EmbeddedHttpOracle "$overflow/http.json" "$overflow/policies.json" /results/java-http-lookbehind-overflow.json

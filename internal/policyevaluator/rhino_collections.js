@@ -232,7 +232,6 @@
                 if (kind === "double") table = doubles;
             } else if (typeof key === "string") {
                 const id = classify(key);
-                if (id === "builder") unsupported("builder");
                 if (typeof id === "symbol") lookup = id;
                 else {
                     const previous = apply(get, stringClasses, [key]);

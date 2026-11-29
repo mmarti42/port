@@ -44,6 +44,7 @@ func (o *mapIterObject) next() Value {
 func (mo *mapObject) init() {
 	mo.baseObject.init()
 	mo.m = newOrderedMap(mo.val.runtime.getHash())
+	mo.m.rhinoGroupKeys = mo.val.runtime.rhinoGroupKeys
 }
 
 func (mo *mapObject) exportType() reflect.Type {

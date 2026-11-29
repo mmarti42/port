@@ -173,7 +173,7 @@ func (r *Runtime) string_raw(call FunctionCall) Value {
 	raw := nilSafe(cooked.self.getStr("raw", nil)).ToObject(r)
 	literalSegments := toLength(raw.self.getStr("length", nil))
 	if literalSegments <= 0 {
-		return stringEmpty
+		return r.groupPlainString(stringEmpty)
 	}
 	var stringElements StringBuilder
 	nextIndex := int64(0)

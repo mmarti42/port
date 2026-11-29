@@ -51,6 +51,9 @@ func TestGreenplumCollectionPolicies(t *testing.T) {
 			collectionCase{Name: local.Name + " / matches", Script: grouped + "==='" + elements + "'", Allow: true, Diagnostic: local.Diagnostic},
 			collectionCase{Name: local.Name + " / differs", Script: grouped + "!=='" + elements + "'", Diagnostic: local.Diagnostic})
 	}
+	var rawKeys []collectionCase
+	read("requestscripts/group-key-raw.json", &rawKeys)
+	rows = append(rows, rawKeys...)
 	var snapshot map[string]json.RawMessage
 	read("greenplum_programs.json", &snapshot)
 	delete(snapshot, "tests")

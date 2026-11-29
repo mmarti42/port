@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -54,14 +53,14 @@ func compoundObservation(t *testing.T, find, whole JavaPattern, value string) st
 		m, err = re.FindNextMatch(m)
 	}
 	if err != nil {
-		if !errors.Is(err, errJavaRefBounds) {
+		if !javaStringBoundsError(err) {
 			t.Fatal(err)
 		}
 		observed.WriteByte('!')
 	}
 	yes, err := whole.Matches(value)
 	switch {
-	case errors.Is(err, errJavaRefBounds):
+	case javaStringBoundsError(err):
 		observed.WriteString("|!")
 	case err != nil:
 		t.Fatal(err)
@@ -72,7 +71,7 @@ func compoundObservation(t *testing.T, find, whole JavaPattern, value string) st
 		text, err := find.Replace(value, find.rule.replacement, all)
 		observed.WriteByte('|')
 		switch {
-		case errors.Is(err, errJavaRefBounds):
+		case javaStringBoundsError(err):
 			observed.WriteByte('!')
 		case err != nil:
 			t.Fatal(err)
@@ -91,30 +90,34 @@ func compoundObservation(t *testing.T, find, whole JavaPattern, value string) st
 }
 
 func TestCompoundUTF16Input(t *testing.T) {
-	checkCompoundUTF16(t, "compound_utf16.json", 72, 266, 7)
+	checkCompoundUTF16(t, "compound_utf16.json", 72, 266, 0, 7)
 }
 
 func TestSupplementaryLiteralsOnUnpairedInput(t *testing.T) {
-	checkCompoundUTF16(t, "supplementary_utf16.json", 70, 491, 8)
+	checkCompoundUTF16(t, "supplementary_utf16.json", 70, 491, 0, 8)
 }
 
 func TestGraphemeAtomsOnUnpairedInput(t *testing.T) {
-	checkCompoundUTF16(t, "grapheme_units.json", 20, 529, 4)
+	checkCompoundUTF16(t, "grapheme_units.json", 20, 529, 0, 4)
+}
+
+func TestCompoundGraphemeBoundaries(t *testing.T) {
+	checkCompoundUTF16(t, "grapheme_boundaries.json", 136, 517, 125, 253)
 }
 
 func TestCanonicalAtomsOnUnpairedInput(t *testing.T) {
-	checkCompoundUTF16(t, "canonical_units.json", 41, 380, 31)
+	checkCompoundUTF16(t, "canonical_units.json", 41, 380, 0, 31)
 }
 
 func TestGraphemeLookbehindUTF16(t *testing.T) {
-	checkCompoundUTF16(t, "grapheme_behind.json", 43, 420, 212)
+	checkCompoundUTF16(t, "grapheme_behind.json", 43, 420, 0, 212)
 }
 
 func TestWrappedLookbehindUTF16(t *testing.T) {
-	checkCompoundUTF16(t, "lookbehind_overflow.json", 26, 532, 249)
+	checkCompoundUTF16(t, "lookbehind_overflow.json", 26, 532, 0, 249)
 }
 
-func checkCompoundUTF16(t *testing.T, filename string, patterns, values, controls int) {
+func checkCompoundUTF16(t *testing.T, filename string, patterns, unpaired, scalarInputs, controls int) {
 	t.Helper()
 	raw, err := os.ReadFile("../../testdata/apache/requestprocessor/" + filename)
 	if err != nil {
@@ -132,13 +135,14 @@ func checkCompoundUTF16(t *testing.T, filename string, patterns, values, control
 		t.Fatal(err)
 	}
 	inputs := make([]string, len(f.Inputs))
+	isolated := 0
 	for i, s := range f.Inputs {
 		inputs[i] = fromHexUnits(t, s)
-		if !jtext.HasUnpaired(inputs[i]) {
-			t.Fatalf("expected unpaired input %q", s)
+		if jtext.HasUnpaired(inputs[i]) {
+			isolated++
 		}
 	}
-	if len(f.Patterns) != patterns || len(inputs) != values || len(f.ScalarControls) != controls {
+	if len(f.Patterns) != patterns || isolated != unpaired || len(inputs)-isolated != scalarInputs || len(f.ScalarControls) != controls {
 		t.Fatal("review Java corpus coverage")
 	}
 	for _, row := range f.Patterns {

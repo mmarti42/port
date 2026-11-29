@@ -51,6 +51,14 @@ type Regexp struct {
 	CaseInsensitiveBackref func(group string, text []rune, start, length, position int) (next int, matched bool, err error)
 	lookbehindEnds         map[int][]int
 
+	// For translated JDK compound grapheme boundaries the parser reserves
+	// the Boundary and Nonboundary instructions. The first tests the end
+	// of the cluster at Matcher.last, the second records a successful Java
+	// submatch. Java word boundaries use explicit lookarounds in this mode.
+	JavaGraphemeEnd      func(text []rune, start int) (int, error)
+	JavaGraphemeUnitBase rune
+	JavaMinSearch        int
+
 	// read-only after Compile
 	pattern string       // as passed to Compile
 	options RegexOptions // options

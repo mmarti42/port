@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -15,6 +16,12 @@ import (
 
 //go:embed grapheme17.json.gz
 var graphemeTable []byte
+
+var errJavaGraphemeBounds = errors.New("Java grapheme boundary read beyond the UTF-16 input")
+
+func javaStringBoundsError(err error) bool {
+	return errors.Is(err, errJavaGraphemeBounds) || errors.Is(err, errJavaRefBounds)
+}
 
 var graphemeSets = sync.OnceValue(func() map[string]runeSet {
 	reader, err := gzip.NewReader(bytes.NewReader(graphemeTable))
@@ -68,6 +75,41 @@ var clusterMatcher = sync.OnceValue(func() *regexp2.Regexp {
 	re.MatchTimeout = time.Second
 	return re
 })
+
+var unitClusterMatcher = sync.OnceValue(func() *regexp2.Regexp {
+	re := regexp2.MustCompile(graphemeUnitAtom(), regexp2.None)
+	re.MatchTimeout = time.Second
+	return re
+})
+
+func configureGraphemeBoundary(re *regexp2.Regexp, p *patternParser, whole bool) {
+	if !p.compoundBoundary {
+		return
+	}
+	if !whole && len(p.input) > 0 && p.input[0] != '^' && !strings.HasPrefix(string(p.input), `\A`) {
+		// JDK Start and StartS stop before a candidate whose remaining
+		// UTF-16 length is shorter than Pattern.TreeInfo.minLength.
+		re.JavaMinSearch = int(int32(p.lastWidth.min))
+	}
+	matcher := clusterMatcher
+	if p.utf16Mode {
+		re.JavaGraphemeUnitBase = surrogateBase
+		matcher = unitClusterMatcher
+	}
+	re.JavaGraphemeEnd = func(input []rune, start int) (int, error) {
+		if start >= len(input) {
+			return 0, errJavaGraphemeBounds
+		}
+		match, err := matcher().FindRunesMatchStartingAt(input, start)
+		if err != nil {
+			return 0, err
+		}
+		if match == nil || match.Index != start {
+			return 0, fmt.Errorf("missing grapheme at offset %d", start)
+		}
+		return start + match.Length, nil
+	}
+}
 
 // When part of a compound pattern requires the scalar runner, guard search
 // positions inside a surrogate pair. The scalar runner has no such offsets.
