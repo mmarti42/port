@@ -56,6 +56,12 @@ docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./int
 
 ## Что покрывает корпус
 
+В трёх низкоуровневых корпусах Java Pattern строгий режим проверяет и известные расхождения. Он выводит имя корпуса, номер записи, шаблон, исходное имя, результат замены Ranger в UTF-16 и ошибку Go. На срезе `d95e674` зафиксировано 608 входов с двумя шаблонами просмотра назад, 83 входа с графемами и 25 входов с канонической эквивалентностью. Это 716 входов сопоставителя имён. Они учитываются отдельно от HTTP-решений по политикам. [Корпуса и границы](../testdata/apache/requestprocessor/README.md)
+
+```sh
+docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 ./internal/requestprocessor -run 'Test(GraphemeOffsetsAndRangerResults|CanonicalOracle|JavaLookbehind)$'
+```
+
 В тесте строковых ссылок Ranger отвечает HTTP 200 на 32 запроса. Совпадают 25 ответов, для семи Go отклоняет установку политики. После исправления повторного чтения атрибута дополнительный набор даёт 108 совпадений на 36 значениях JSON. На сравнение двух полей запроса добавлены ещё 122 ответа, в том числе восемь пакетных. Строгий режим выводит имя каждой политики с расхождением. [Строковые ссылки](../testdata/greenplum/requestscripts/string-identities/README.md) · [Типизированные атрибуты](../testdata/greenplum/requestscripts/context-attribute-values/README.md) · [Сравнение полей](../testdata/greenplum/requestscripts/cross-field-identity/README.md)
 
 В отдельном наборе для двух условий `Map.groupBy` Ranger разрешает SELECT, а Go сообщает о неоднозначном типе ключа. [Условия с коллекциями](../testdata/greenplum/requestscripts/collections.json)

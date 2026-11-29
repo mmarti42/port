@@ -12,8 +12,7 @@ import (
 )
 
 // Expected values are UTF-16 code units emitted by the actual Ranger RegEx,
-// preserving Java results which contain an unpaired surrogate after an empty
-// match splits a supplementary character. Such results must fail explicitly.
+// including unpaired surrogates left by a replacement inside a pair.
 func TestGeneratedJavaPatternCorpus(t *testing.T) {
 	data, err := os.ReadFile("../../testdata/apache/requestprocessor/patterns_generated.json.gz")
 	if err != nil {
@@ -96,5 +95,14 @@ func TestUnicodeDataProvenance(t *testing.T) {
 	}
 	if len(unicode17().Sets) != 661 || len(unicode17().Aliases) != 865 {
 		t.Fatal("incomplete generated Java property data")
+	}
+}
+
+// In acceptance mode a recorded diagnostic still differs from a JDK result.
+// The one-based fixture row lets a reviewer reproduce an individual case.
+func reportPatternDifference(t *testing.T, suite string, row int, pattern, input string, mapped []uint16, err error) {
+	t.Helper()
+	if os.Getenv("GP6_STRICT_ACCEPTANCE") == "1" {
+		t.Errorf("STRICT_MISMATCH %s/%d pattern=%q input=%q RangerUTF16=%04x Go=%v", suite, row+1, pattern, input, mapped, err)
 	}
 }

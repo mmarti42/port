@@ -41,7 +41,7 @@ func TestJavaLookbehind(t *testing.T) {
 	var compileErr error
 	bad := map[string]int{}
 	invalid, bounds, exact, widthBoundaries := 0, 0, 0, 0
-	for _, row := range rows {
+	for i, row := range rows {
 		if name != row.Pattern {
 			name = row.Pattern
 			find, compileErr = CompileJavaPattern(name, false)
@@ -66,6 +66,7 @@ func TestJavaLookbehind(t *testing.T) {
 				t.Fatalf("%s: expected explicitly diagnosed JDK width overflow, valid=%v error=%v", name, row.Valid, compileErr)
 			}
 			widthBoundaries++
+			reportPatternDifference(t, "lookbehind_cases", i, name, row.Input, row.Mapped, compileErr)
 			continue
 		}
 		if (compileErr == nil) != row.Valid || errors.Is(compileErr, ErrUnsupportedRegex) || chain == nil {

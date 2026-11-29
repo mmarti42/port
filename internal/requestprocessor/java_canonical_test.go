@@ -75,7 +75,7 @@ func TestCanonicalOracle(t *testing.T) {
 	var name string
 	var find, whole *JavaPattern
 	var compileErr error
-	for _, tc := range corpus.Cases {
+	for i, tc := range corpus.Cases {
 		if tc.Pattern != name {
 			name = tc.Pattern
 			find, compileErr = CompileJavaPattern(name, false)
@@ -91,6 +91,7 @@ func TestCanonicalOracle(t *testing.T) {
 				t.Fatalf("%s: %v", name, compileErr)
 			}
 			compileBoundaries++
+			reportPatternDifference(t, "canonical_cases", i, name, tc.Input, tc.Mapped, compileErr)
 			continue
 		}
 		matched, wholeErr := whole.Matches(tc.Input)
@@ -127,6 +128,7 @@ func TestCanonicalOracle(t *testing.T) {
 		if mappedBoundary {
 			searchBoundaries++
 			mappingOK = errors.Is(mapErr, ErrUnsupportedRegex)
+			reportPatternDifference(t, "canonical_cases", i, name, tc.Input, tc.Mapped, mapErr)
 		}
 		findOK := findErr == nil && found == (len(tc.Positions) > 0)
 		if firstBoundary {

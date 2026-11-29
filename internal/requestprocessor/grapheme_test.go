@@ -39,7 +39,7 @@ func TestGraphemeOffsetsAndRangerResults(t *testing.T) {
 	compiled := map[string]*JavaPattern{}
 	invalid := map[string]error{}
 	mismatches, compileErrors, searchErrors := 0, 0, 0
-	for _, row := range corpus.Cases {
+	for i, row := range corpus.Cases {
 		p, ok := compiled[row.Pattern]
 		if !ok {
 			p, err = CompileJavaPattern(row.Pattern, false)
@@ -51,6 +51,7 @@ func TestGraphemeOffsetsAndRangerResults(t *testing.T) {
 			if !errors.Is(invalid[row.Pattern], ErrUnsupportedRegex) {
 				t.Fatalf("missing diagnostic %q", row.Pattern)
 			}
+			reportPatternDifference(t, "graphemes", i, row.Pattern, row.Input, row.ExpectedUTF16, invalid[row.Pattern])
 			continue
 		}
 		if invalid[row.Pattern] != nil {
@@ -62,6 +63,7 @@ func TestGraphemeOffsetsAndRangerResults(t *testing.T) {
 			if !errors.Is(err, ErrUnsupportedRegex) {
 				t.Fatalf("missing UTF-16 search error for %q/%U", row.Pattern, []rune(row.Input))
 			}
+			reportPatternDifference(t, "graphemes", i, row.Pattern, row.Input, row.ExpectedUTF16, err)
 			continue
 		}
 		positions := graphemeMatchPositions(t, p.rule, row.Input)
