@@ -42,6 +42,13 @@ func scriptCalendarDate(text, layout string, limit int, lenient bool) (time.Time
 	if oversized {
 		return time.Time{}, calendarOutsideLimit
 	}
+	if !lenient && fields[0] <= 1900 {
+		at, valid := historicalTagDate(fields, time.Local)
+		if !valid {
+			return time.Time{}, calendarMismatch
+		}
+		return at, calendarParsed
+	}
 	at, valid := validityschedule.LocalCalendarTime(fields[0], fields[1], fields[2], fields[3], fields[4], fields[5], fields[6], time.Local)
 	if !lenient && !valid {
 		return time.Time{}, calendarMismatch

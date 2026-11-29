@@ -6,6 +6,8 @@
 
 ## Команды
 
+Изменения разбора дат в тегах проверяйте по 13 068 результатам `HistoricalTagDateOracle` и 50 публичным ответам для UTC и Asia/Kolkata. В общий `parity` входит сверка базовых смещений JDK для 594 имён часовых поясов. [Команды и исходные данные](../../testdata/greenplum/tag-dates/README.md)
+
 Изменения строковых методов и поля `access.action` проверяйте на исходном JSON через `TestGreenplumWellFormedStrings` и `TestActionJSONRoundTrip`. В `parity` те же 107 тел запроса проходят через Jersey и штатный RangerEmbeddedAuthorizer. [Тестовые данные и команды](../../testdata/greenplum/requestscripts/well-formed/README.md)
 
 Для `Math.f16round` сверяйте биты результата с `Float16Oracle`, а полный HTTP-ответ — с `EmbeddedHttpOracle`. Исходный Rhino учитывает знак нуля и особенности округления небольших чисел. [Тесты и команды](../../testdata/greenplum/requestscripts/math-f16round/README.md)

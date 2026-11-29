@@ -293,4 +293,6 @@ docker compose run --rm dev go test ./internal/authz -run TestNullableGroupScrip
 
 ### Порядок имён и значений тегов в JavaScript
 
+Для проверки даты из атрибута тега доступны `ctx.getTagAttributeAsDate()` и `ctx.getAsDate()`. Штатный Greenplum PDP принимает `yyyy/MM/dd` и `yyyy-MM-dd'T'HH:mm:ss.SSS'Z'`. Буква `Z` во втором формате буквальная, поэтому при сравнении таких дат имеет значение часовой пояс процесса PDP. Для исторических дат календарь Ranger переходит с 4 на 15 октября 1582 года. [Примеры политик, часовых поясов и конфигурации](../../testdata/greenplum/tag-dates/README.md)
+
 При нескольких назначенных тегах одного типа `ctx.getAttributeValueForAllMatchingTags` и `GET_TAG_ATTR_CSV` возвращают значения в порядке сравнения Java-строк по UTF-16. Тот же порядок используется для `TAG_NAMES_CSV` и `TAG_ATTR_NAMES_CSV`. Это важно, если условие сравнивает весь список с ожидаемой строкой. Например, U+10000 идёт перед U+E000. [Политики и 20 запросов Greenplum](../../testdata/greenplum/greenplum_tag_scripts.json)

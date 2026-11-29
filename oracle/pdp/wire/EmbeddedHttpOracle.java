@@ -63,6 +63,11 @@ public final class EmbeddedHttpOracle {
         props.setProperty("ranger.authz.default." + option.getValue(), fixture.get(option.getKey()).getAsString());
       }
     }
+    if (args.length == 4) {
+      try (var stream = Files.newInputStream(Path.of(args[3]))) {
+        props.load(stream);
+      }
+    }
     RangerEmbeddedAuthorizer authorizer = new RangerEmbeddedAuthorizer(props);
     System.setProperty("ranger.pdp.service.gpdb_dev.delegation.users", "delegate");
     RangerPdpStats stats = new RangerPdpStats();

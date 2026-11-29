@@ -18,6 +18,16 @@ java -cp "$api_cp" org.junit.platform.console.ConsoleLauncher execute \
 # Run with the PDP's Jersey 2 and Tomcat ahead of the Ranger Admin libraries.
 cp='/oracle/pdp/classes:/oracle/pdp/lib/*:/oracle/classes:/oracle/resources:/oracle/lib/*:/oracle/jupiter.jar'
 calendar=/fixtures/requestscripts/date-calendar
+tag_dates=/fixtures/tag-dates
+for profile in plugin embedded; do
+    java -Duser.timezone=UTC -cp "$cp" org.apache.ranger.plugin.policyengine.HistoricalTagDateOracle "$tag_dates" "$profile"
+done
+for profile in utc kolkata; do
+    zone=UTC
+    if [ "$profile" = kolkata ]; then zone=Asia/Kolkata; fi
+    java -Duser.timezone="$zone" --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+        EmbeddedHttpOracle "$tag_dates/http-$profile.json" "$tag_dates/policies.json" "/results/java-http-tag-dates-$profile.json" "$tag_dates/embedded.properties"
+done
 for profile in utc vancouver; do
     zone=UTC
     if [ "$profile" = vancouver ]; then zone=America/Vancouver; fi

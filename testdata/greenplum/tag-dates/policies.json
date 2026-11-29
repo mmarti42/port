@@ -1,0 +1,44 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 4,
+  "serviceDef": {
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      }
+    ],
+    "contextEnrichers": [
+      {
+        "enricher": "org.apache.ranger.plugin.contextenricher.RangerTagEnricher",
+        "enricherOptions": {
+          "tagRetrieverClassName": "org.apache.ranger.plugin.contextenricher.RangerAdminTagRetriever"
+        },
+        "itemId": 1,
+        "name": "tags"
+      }
+    ],
+    "id": 100,
+    "name": "greenplum",
+    "options": {
+      "enableImplicitConditionExpression": "true"
+    },
+    "policyConditions": [
+      {
+        "evaluator": "org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator",
+        "itemId": 1,
+        "name": "_expression"
+      }
+    ],
+    "resources": [
+      {
+        "isValidLeaf": true,
+        "itemId": 1,
+        "level": 1,
+        "name": "database",
+        "type": "string"
+      }
+    ]
+  },
+  "policies": [{"id":64201,"isAuditEnabled":true,"isEnabled":true,"name":"tag date equality","policyItems":[{"accesses":[{"isAllowed":true,"type":"select"}],"conditions":[{"type":"_expression","values":["var d=ctx.getTagAttributeAsDate('WINDOW','until'); var direct=ctx.getAsDate(ctx.getTagAttributes('WINDOW').get('until')); d != null \u0026\u0026 direct != null \u0026\u0026 d.getTime() == direct.getTime() \u0026\u0026 d.getTime() == Number(ctx.getRequestContextAttribute('millis'));"]}],"users":["reader"]},{"accesses":[{"isAllowed":true,"type":"select"}],"conditions":[{"type":"_expression","values":["ctx.getTagAttributeAsDate('WINDOW','until') == null;"]}],"users":["missing_reader"]}],"resources":{"database":{"values":["*"]}},"version":4}]
+}
