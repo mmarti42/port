@@ -1,0 +1,149 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 5,
+  "serviceDef": {
+    "name": "greenplum",
+    "id": 100,
+    "options": {
+      "enableImplicitConditionExpression": "true"
+    },
+    "resources": [
+      {
+        "itemId": 1,
+        "name": "database",
+        "type": "string",
+        "level": 1,
+        "mandatory": true,
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      }
+    ],
+    "policyConditions": [
+      {
+        "itemId": 1,
+        "name": "_expression",
+        "evaluator": "org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator",
+        "evaluatorOptions": {}
+      }
+    ],
+    "updateTime": "2026-11-28T18:00:01Z",
+    "contextEnrichers": [
+      {
+        "itemId": 1,
+        "name": "file-users",
+        "enricher": "org.apache.ranger.plugin.contextenricher.RangerUserStoreEnricher",
+        "enricherOptions": {
+          "userStoreRetrieverClassName": "org.apache.ranger.plugin.contextenricher.externalretrievers.RangerMultiSourceUserStoreRetriever",
+          "retriever_1_api": "attrName=_emailAddress,dataFile={FILE}"
+        }
+      }
+    ]
+  },
+  "policies": [
+    {
+      "name": "Aa only",
+      "id": 78132,
+      "version": 1,
+      "resources": {
+        "database": {
+          "values": [
+            "Aadb"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "Aa"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "BB only",
+      "id": 78133,
+      "version": 1,
+      "resources": {
+        "database": {
+          "values": [
+            "BBdb"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "BB"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "other only",
+      "id": 78134,
+      "version": 1,
+      "resources": {
+        "database": {
+          "values": [
+            "otherdb"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "other"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "shared only",
+      "id": 78135,
+      "version": 1,
+      "resources": {
+        "database": {
+          "values": [
+            "shareddb"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "shared"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

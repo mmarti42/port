@@ -1,0 +1,134 @@
+{
+  "profiles": [
+    {
+      "name": "Aa first",
+      "properties": "Aa=shared@lab.test\nBB=shared@lab.test\nother=single@lab.test\n"
+    },
+    {
+      "name": "BB first / repeat",
+      "properties": "BB=before@lab.test\nAa=shared@lab.test\nBB=shared@lab.test\nother=single@lab.test\n"
+    }
+  ],
+  "cases": [
+    {
+      "name": "shared@lab.test/Aadb",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"shared@lab.test\"},\"access\":{\"resource\":{\"name\":\"database:Aadb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "shared@lab.test/BBdb",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"shared@lab.test\"},\"access\":{\"resource\":{\"name\":\"database:BBdb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "shared@lab.test/otherdb",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"shared@lab.test\"},\"access\":{\"resource\":{\"name\":\"database:otherdb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "shared@lab.test/shareddb",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"shared@lab.test\"},\"access\":{\"resource\":{\"name\":\"database:shareddb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "single@lab.test/Aadb",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"single@lab.test\"},\"access\":{\"resource\":{\"name\":\"database:Aadb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "single@lab.test/BBdb",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"single@lab.test\"},\"access\":{\"resource\":{\"name\":\"database:BBdb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "single@lab.test/otherdb",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"single@lab.test\"},\"access\":{\"resource\":{\"name\":\"database:otherdb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "single@lab.test/shareddb",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"single@lab.test\"},\"access\":{\"resource\":{\"name\":\"database:shareddb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "before@lab.test/Aadb",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"before@lab.test\"},\"access\":{\"resource\":{\"name\":\"database:Aadb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "before@lab.test/BBdb",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"before@lab.test\"},\"access\":{\"resource\":{\"name\":\"database:BBdb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "before@lab.test/otherdb",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"before@lab.test\"},\"access\":{\"resource\":{\"name\":\"database:otherdb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "before@lab.test/shareddb",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"before@lab.test\"},\"access\":{\"resource\":{\"name\":\"database:shareddb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "Aa/Aadb",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"Aa\"},\"access\":{\"resource\":{\"name\":\"database:Aadb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "Aa/BBdb",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"Aa\"},\"access\":{\"resource\":{\"name\":\"database:BBdb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "Aa/otherdb",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"Aa\"},\"access\":{\"resource\":{\"name\":\"database:otherdb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "Aa/shareddb",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"Aa\"},\"access\":{\"resource\":{\"name\":\"database:shareddb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "BB/Aadb",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"BB\"},\"access\":{\"resource\":{\"name\":\"database:Aadb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "BB/BBdb",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"BB\"},\"access\":{\"resource\":{\"name\":\"database:BBdb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "BB/otherdb",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"BB\"},\"access\":{\"resource\":{\"name\":\"database:otherdb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    },
+    {
+      "name": "BB/shareddb",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"BB\"},\"access\":{\"resource\":{\"name\":\"database:shareddb\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}"
+    }
+  ]
+}

@@ -3,6 +3,7 @@ package userstoreretriever
 import (
 	"fmt"
 	"github.com/mmarti42/port/internal/jtext"
+	"github.com/mmarti42/port/internal/model"
 	"io/fs"
 	"os"
 	"path"
@@ -12,7 +13,7 @@ import (
 	"unicode/utf16"
 )
 
-func fromFile(filename, resourceDir, attr string) (attributes, error) {
+func fromFile(filename, resourceDir, attr string, ordered *model.RetrievedReferences) (attributes, error) {
 	rows := make(attributes)
 	data, err := readDataFile(filename, resourceDir)
 	if err != nil {
@@ -25,12 +26,24 @@ func fromFile(filename, resourceDir, attr string) (attributes, error) {
 	}
 	// readProperties publishes its temporary Properties only after load()
 	// succeeds. A malformed Unicode escape discards the whole file.
-	props, err := properties(text.String())
+	var order *propertyOrder
+	if ordered != nil {
+		order = &propertyOrder{}
+	}
+	props, err := loadProperties(text.String(), order)
 	if err != nil {
 		return rows, nil
 	}
 	for user, value := range props {
 		rows[user] = map[string]string{attr: value}
+	}
+	if ordered != nil {
+		names := order.names()
+		// Properties.stringPropertyNames() enumerates into a HashMap. Ranger
+		// iterates that map to fill GetFromDataFile's own default HashMap.
+		model.JavaHashMapOrder(names)
+		model.JavaHashMapOrder(names)
+		ordered.Users = names
 	}
 	return rows, nil
 }
@@ -68,6 +81,10 @@ func readDataFile(filename, resourceDir string) ([]byte, error) {
 }
 
 func properties(text string) (map[string]string, error) {
+	return loadProperties(text, nil)
+}
+
+func loadProperties(text string, order *propertyOrder) (map[string]string, error) {
 	values := make(map[string]string)
 	text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
 	lines := strings.Split(text, "\n")
@@ -110,6 +127,10 @@ func properties(text string) (map[string]string, error) {
 		value, err := unescapeProperty(strings.TrimLeft(raw, " \t\f"))
 		if err != nil {
 			return values, err
+		}
+		if order != nil {
+			_, exists := values[key]
+			order.put(key, exists)
 		}
 		values[key] = value
 	}

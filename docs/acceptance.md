@@ -15,6 +15,8 @@ docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 ./cmd/..
 
 Для приёмки источников UserStore выполните также отдельное сравнение с работающим Ranger. Оно включает 315 запросов в 15 профилях, в том числе 147 с чтением групп и атрибутов через штатные источники MultiSource. На тех же входах отдельно проверяется ручная передача уже собранного JSON. Для неё строгий профиль показывает 32 случая, где отсутствие сведений об исходных строках меняет результат. [Источники, обновления и контрольные входы](../oracle/experiments/http-string-identity/product-email/README.md)
 
+Когда несколько пользователей из файла имеют одинаковый email, порядок обхода определяет, чьи права получит запрос. Сверяются 39 файлов, 144 состояния карты и 596 выборов владельца email. В публичном сценарии изменение порядка двух записей меняет базу, в которой разрешён SELECT. Получены 80 полных ответов Ranger. [Файловый источник, порядок, кеш и примеры решений](../testdata/greenplum/file-user-order/README.md)
+
 ```sh
 docker compose -f oracle/experiments/http-string-identity/product-email/compose.yaml run --rm --build -e GP6_STRICT_ACCEPTANCE=1 verifier
 ```

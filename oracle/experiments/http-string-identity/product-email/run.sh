@@ -7,10 +7,11 @@ cp /results/decoder-origins.json /results/userstore-decoder-origins.json
 cp /results/http-decoder-origins.json /results/decoder-origins.json
 cp='/results/classes:/oracle/pdp/classes:/oracle/pdp/lib/*:/oracle/classes:/oracle/resources:/oracle/lib/*:/oracle/jupiter.jar'
 mkdir -p /results/product-classes
-javac -encoding UTF-8 -proc:none -cp "$cp" -d /results/product-classes /product/ModelEmailOracle.java /product/EmailLifecycle.java
+javac -encoding UTF-8 -proc:none -cp "$cp" -d /results/product-classes /product/ModelEmailOracle.java /product/EmailLifecycle.java /product/FileUserOrderHttp.java
 cp="/results/product-classes:$cp"
 java -cp "$cp" ModelEmailOracle /results/product-model.json
 cmp /fixtures/email-origins/model.json /results/product-model.json
+java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" FileUserOrderHttp /fixtures/file-user-order /results/file-user-order.json /fixtures/file-user-order/java-http.json
 for mode in false true; do
     mkdir -p "/results/lifecycle-$mode"
     log="/results/lifecycle-$mode/run.log"

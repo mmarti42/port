@@ -152,7 +152,7 @@ func (r *Retriever) fromAPI(ctx context.Context, s source, order *model.Retrieve
 		return r.fromURL(ctx, endpoint, conf, order)
 	}
 	if path, ok := s.options["dataFile"]; ok {
-		return fromFile(path, r.env.ResourceDir, attr)
+		return fromFile(path, r.env.ResourceDir, attr, order)
 	}
 	return nil, errors.New("expected userStoreURL or dataFile")
 }

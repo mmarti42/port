@@ -2,6 +2,7 @@ package userstoreretriever
 
 import (
 	"maps"
+	"math/bits"
 	"slices"
 
 	"github.com/mmarti42/port/internal/model"
@@ -28,14 +29,12 @@ func (m *sourceMaps) merge(values attributes, incoming model.RetrievedReferences
 		return
 	}
 	if len(m.values) == 0 {
-		// new HashMap().putAll(source) pre-sizes from the bulk count.
-		m.capacity = len(values)*4/3 + 1
+		m.capacity = firstPutAllCapacity(len(values))
 	}
 	if incoming.Users == nil {
 		incoming.Users = slices.SortedFunc(maps.Keys(values), model.CompareJavaStrings)
 		model.JavaHashMapOrder(incoming.Users)
-		// File Properties and role membership maps have already gone through
-		// other JDK collections. Their tied buckets are not ordered by JSON.
+		// Materialized role memberships lack the original insertion order.
 		if len(values) > 1 {
 			m.proof.OrderKnown = false
 		}
@@ -67,6 +66,22 @@ func (m *sourceMaps) merge(values attributes, incoming model.RetrievedReferences
 			m.values[user][k] = attrs[k]
 		}
 	}
+}
+
+// java.util.HashMap.putMapEntries on an empty, default HashMap computes
+// (float) size / loadFactor + 1.0f, truncates to int, then calls tableSizeFor.
+// Keep the two single-precision rounding steps before the power-of-two step.
+func firstPutAllCapacity(size int) int {
+	if size == 0 {
+		return 0
+	}
+	const maximumCapacity = 1 << 30
+	scaled := float32(float32(size) / 0.75)
+	target := float32(scaled + 1)
+	if target >= maximumCapacity {
+		return maximumCapacity
+	}
+	return 1 << bits.Len32(uint32(target)-1)
 }
 
 func (m *sourceMaps) references() model.RetrievedReferences {

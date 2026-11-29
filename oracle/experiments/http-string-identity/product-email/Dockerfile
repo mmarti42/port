@@ -16,4 +16,5 @@ COPY oracle/experiments/http-string-identity/email-sources/ /email/
 COPY oracle/experiments/http-string-identity/data/ /data/
 COPY oracle/experiments/http-string-identity/product-email/ /product/
 COPY testdata/greenplum/requestscripts/email-origins/ /fixtures/email-origins/
+COPY testdata/greenplum/file-user-order/ /fixtures/file-user-order/
 ENTRYPOINT ["sh", "/product/run.sh"]

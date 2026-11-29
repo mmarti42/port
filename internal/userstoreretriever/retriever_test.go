@@ -186,7 +186,7 @@ func TestPropertiesClasspathAndDirectFile(t *testing.T) {
 	}
 	expected := attributes{" user:1": {"v": "é\nend"}, "multi": {"v": "onetwo"}, "raw": {"v": "é"}, "before": {"v": "yes"}}
 	for _, file := range []string{"/folder/users.properties", "folder/users.properties", path} {
-		row, err := fromFile(file, classpath, "v")
+		row, err := fromFile(file, classpath, "v", nil)
 		if err != nil || !reflect.DeepEqual(row, expected) {
 			t.Fatalf("%s: %+v %v", file, row, err)
 		}
@@ -194,7 +194,7 @@ func TestPropertiesClasspathAndDirectFile(t *testing.T) {
 	if err := os.WriteFile(path, append(data, []byte("malformed=\\u123X\nafter=no\n")...), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if row, err := fromFile(path, classpath, "v"); err != nil || len(row) != 0 {
+	if row, err := fromFile(path, classpath, "v", nil); err != nil || len(row) != 0 {
 		t.Fatalf("malformed file: %+v %v", row, err)
 	}
 }

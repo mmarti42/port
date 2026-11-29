@@ -1,0 +1,223 @@
+{
+  "cases": [
+    {
+      "name": "distinct",
+      "files": [
+        "emma=emma@lab.test\njules=jules@lab.test\n"
+      ]
+    },
+    {
+      "name": "ordinary shared",
+      "files": [
+        "alice=shared@lab.test\nbob=shared@lab.test\nclaire=shared@lab.test\n"
+      ]
+    },
+    {
+      "name": "equal hash Aa then BB",
+      "files": [
+        "Aa=shared@lab.test\nBB=shared@lab.test\n"
+      ]
+    },
+    {
+      "name": "equal hash BB then Aa",
+      "files": [
+        "BB=shared@lab.test\nAa=shared@lab.test\n"
+      ]
+    },
+    {
+      "name": "last value keeps original key",
+      "files": [
+        "BB=old@lab.test\nAa=shared@lab.test\nBB=shared@lab.test\n"
+      ]
+    },
+    {
+      "name": "escaped duplicate",
+      "files": [
+        "\\u0041a=old@lab.test\nBB=shared@lab.test\nAa=shared@lab.test\n"
+      ]
+    },
+    {
+      "name": "escaped entries",
+      "files": [
+        "data\\ owner=shared@lab.test\nag\\u00e9nt=shared@lab.test\nLine\\\n Two=u@lab.test\n"
+      ]
+    },
+    {
+      "name": "between files",
+      "files": [
+        "Aa=shared@lab.test\nBB=other@lab.test\n",
+        "BB=shared@lab.test\nAa=last@lab.test\nnew=shared@lab.test\n"
+      ]
+    },
+    {
+      "name": "second file overlaps",
+      "files": [
+        "BB=old@lab.test\nAa=shared@lab.test\n",
+        "Aa=shared@lab.test\nBB=shared@lab.test\n"
+      ]
+    },
+    {
+      "name": "identities",
+      "files": [
+        "true=shared@lab.test\nfalse=shared@lab.test\none=other@lab.test\n"
+      ]
+    },
+    {
+      "name": "ordinary 9",
+      "files": [
+        "team-1=shared@lab.test\nteam-5=a1@lab.test\nteam-3=a2@lab.test\nteam-2=shared@lab.test\nteam-4=a4@lab.test\nteam-0=a0@lab.test\nteam-8=shared@lab.test\nteam-6=a2@lab.test\nteam-7=a3@lab.test\n"
+      ]
+    },
+    {
+      "name": "ordinary 11",
+      "files": [
+        "team-1=shared@lab.test\nteam-8=a1@lab.test\nteam-5=a2@lab.test\nteam-7=shared@lab.test\nteam-3=a4@lab.test\nteam-6=a0@lab.test\nteam-4=shared@lab.test\nteam-0=a2@lab.test\nteam-9=a3@lab.test\nteam-10=shared@lab.test\nteam-2=a0@lab.test\n"
+      ]
+    },
+    {
+      "name": "ordinary 12",
+      "files": [
+        "team-2=shared@lab.test\nteam-4=a1@lab.test\nteam-0=a2@lab.test\nteam-5=shared@lab.test\nteam-3=a4@lab.test\nteam-8=a0@lab.test\nteam-10=shared@lab.test\nteam-11=a2@lab.test\nteam-6=a3@lab.test\nteam-1=shared@lab.test\nteam-7=a0@lab.test\nteam-9=a1@lab.test\n"
+      ]
+    },
+    {
+      "name": "ordinary 13",
+      "files": [
+        "team-4=shared@lab.test\nteam-2=a1@lab.test\nteam-9=a2@lab.test\nteam-10=shared@lab.test\nteam-0=a4@lab.test\nteam-7=a0@lab.test\nteam-6=shared@lab.test\nteam-11=a2@lab.test\nteam-8=a3@lab.test\nteam-3=shared@lab.test\nteam-1=a0@lab.test\nteam-5=a1@lab.test\nteam-12=shared@lab.test\n"
+      ]
+    },
+    {
+      "name": "ordinary 19",
+      "files": [
+        "team-6=shared@lab.test\nteam-16=a1@lab.test\nteam-0=a2@lab.test\nteam-8=shared@lab.test\nteam-5=a4@lab.test\nteam-9=a0@lab.test\nteam-12=shared@lab.test\nteam-11=a2@lab.test\nteam-10=a3@lab.test\nteam-14=shared@lab.test\nteam-4=a0@lab.test\nteam-7=a1@lab.test\nteam-2=shared@lab.test\nteam-1=a3@lab.test\nteam-18=a4@lab.test\nteam-15=shared@lab.test\nteam-13=a1@lab.test\nteam-17=a2@lab.test\nteam-3=shared@lab.test\n"
+      ]
+    },
+    {
+      "name": "ordinary 23",
+      "files": [
+        "team-14=shared@lab.test\nteam-22=a1@lab.test\nteam-2=a2@lab.test\nteam-1=shared@lab.test\nteam-0=a4@lab.test\nteam-17=a0@lab.test\nteam-3=shared@lab.test\nteam-8=a2@lab.test\nteam-5=a3@lab.test\nteam-11=shared@lab.test\nteam-6=a0@lab.test\nteam-19=a1@lab.test\nteam-4=shared@lab.test\nteam-15=a3@lab.test\nteam-12=a4@lab.test\nteam-18=shared@lab.test\nteam-16=a1@lab.test\nteam-20=a2@lab.test\nteam-21=shared@lab.test\nteam-9=a4@lab.test\nteam-7=a0@lab.test\nteam-13=shared@lab.test\nteam-10=a2@lab.test\n"
+      ]
+    },
+    {
+      "name": "ordinary 24",
+      "files": [
+        "team-18=shared@lab.test\nteam-12=a1@lab.test\nteam-20=a2@lab.test\nteam-2=shared@lab.test\nteam-8=a4@lab.test\nteam-15=a0@lab.test\nteam-9=shared@lab.test\nteam-22=a2@lab.test\nteam-7=a3@lab.test\nteam-0=shared@lab.test\nteam-11=a0@lab.test\nteam-17=a1@lab.test\nteam-5=shared@lab.test\nteam-10=a3@lab.test\nteam-21=a4@lab.test\nteam-19=shared@lab.test\nteam-13=a1@lab.test\nteam-16=a2@lab.test\nteam-3=shared@lab.test\nteam-14=a4@lab.test\nteam-1=a0@lab.test\nteam-4=shared@lab.test\nteam-23=a2@lab.test\nteam-6=a3@lab.test\n"
+      ]
+    },
+    {
+      "name": "ordinary 25",
+      "files": [
+        "team-1=shared@lab.test\nteam-9=a1@lab.test\nteam-18=a2@lab.test\nteam-14=shared@lab.test\nteam-0=a4@lab.test\nteam-13=a0@lab.test\nteam-3=shared@lab.test\nteam-11=a2@lab.test\nteam-21=a3@lab.test\nteam-17=shared@lab.test\nteam-8=a0@lab.test\nteam-15=a1@lab.test\nteam-10=shared@lab.test\nteam-12=a3@lab.test\nteam-5=a4@lab.test\nteam-19=shared@lab.test\nteam-23=a1@lab.test\nteam-4=a2@lab.test\nteam-7=shared@lab.test\nteam-6=a4@lab.test\nteam-16=a0@lab.test\nteam-20=shared@lab.test\nteam-24=a2@lab.test\nteam-22=a3@lab.test\nteam-2=shared@lab.test\n"
+      ]
+    },
+    {
+      "name": "ordinary 35",
+      "files": [
+        "team-5=shared@lab.test\nteam-26=a1@lab.test\nteam-16=a2@lab.test\nteam-7=shared@lab.test\nteam-9=a4@lab.test\nteam-15=a0@lab.test\nteam-6=shared@lab.test\nteam-22=a2@lab.test\nteam-24=a3@lab.test\nteam-27=shared@lab.test\nteam-1=a0@lab.test\nteam-13=a1@lab.test\nteam-18=shared@lab.test\nteam-28=a3@lab.test\nteam-10=a4@lab.test\nteam-17=shared@lab.test\nteam-14=a1@lab.test\nteam-32=a2@lab.test\nteam-33=shared@lab.test\nteam-12=a4@lab.test\nteam-11=a0@lab.test\nteam-4=shared@lab.test\nteam-23=a2@lab.test\nteam-25=a3@lab.test\nteam-19=shared@lab.test\nteam-0=a0@lab.test\nteam-3=a1@lab.test\nteam-30=shared@lab.test\nteam-21=a3@lab.test\nteam-31=a4@lab.test\nteam-20=shared@lab.test\nteam-34=a1@lab.test\nteam-29=a2@lab.test\nteam-2=shared@lab.test\nteam-8=a4@lab.test\n"
+      ]
+    },
+    {
+      "name": "ordinary 47",
+      "files": [
+        "team-3=shared@lab.test\nteam-5=a1@lab.test\nteam-40=a2@lab.test\nteam-44=shared@lab.test\nteam-26=a4@lab.test\nteam-13=a0@lab.test\nteam-19=shared@lab.test\nteam-11=a2@lab.test\nteam-17=a3@lab.test\nteam-4=shared@lab.test\nteam-15=a0@lab.test\nteam-35=a1@lab.test\nteam-21=shared@lab.test\nteam-24=a3@lab.test\nteam-12=a4@lab.test\nteam-23=shared@lab.test\nteam-9=a1@lab.test\nteam-28=a2@lab.test\nteam-20=shared@lab.test\nteam-37=a4@lab.test\nteam-38=a0@lab.test\nteam-43=shared@lab.test\nteam-32=a2@lab.test\nteam-29=a3@lab.test\nteam-25=shared@lab.test\nteam-8=a0@lab.test\nteam-27=a1@lab.test\nteam-46=shared@lab.test\nteam-0=a3@lab.test\nteam-6=a4@lab.test\nteam-42=shared@lab.test\nteam-41=a1@lab.test\nteam-16=a2@lab.test\nteam-36=shared@lab.test\nteam-39=a4@lab.test\nteam-10=a0@lab.test\nteam-18=shared@lab.test\nteam-2=a2@lab.test\nteam-31=a3@lab.test\nteam-45=shared@lab.test\nteam-1=a0@lab.test\nteam-22=a1@lab.test\nteam-34=shared@lab.test\nteam-14=a3@lab.test\nteam-7=a4@lab.test\nteam-30=shared@lab.test\nteam-33=a1@lab.test\n"
+      ]
+    },
+    {
+      "name": "ordinary 48",
+      "files": [
+        "team-0=shared@lab.test\nteam-18=a1@lab.test\nteam-34=a2@lab.test\nteam-6=shared@lab.test\nteam-1=a4@lab.test\nteam-5=a0@lab.test\nteam-24=shared@lab.test\nteam-27=a2@lab.test\nteam-28=a3@lab.test\nteam-40=shared@lab.test\nteam-4=a0@lab.test\nteam-14=a1@lab.test\nteam-10=shared@lab.test\nteam-36=a3@lab.test\nteam-30=a4@lab.test\nteam-31=shared@lab.test\nteam-9=a1@lab.test\nteam-29=a2@lab.test\nteam-2=shared@lab.test\nteam-26=a4@lab.test\nteam-7=a0@lab.test\nteam-33=shared@lab.test\nteam-20=a2@lab.test\nteam-25=a3@lab.test\nteam-22=shared@lab.test\nteam-37=a0@lab.test\nteam-41=a1@lab.test\nteam-42=shared@lab.test\nteam-8=a3@lab.test\nteam-19=a4@lab.test\nteam-13=shared@lab.test\nteam-39=a1@lab.test\nteam-35=a2@lab.test\nteam-46=shared@lab.test\nteam-38=a4@lab.test\nteam-15=a0@lab.test\nteam-17=shared@lab.test\nteam-45=a2@lab.test\nteam-12=a3@lab.test\nteam-47=shared@lab.test\nteam-16=a0@lab.test\nteam-44=a1@lab.test\nteam-32=shared@lab.test\nteam-11=a3@lab.test\nteam-23=a4@lab.test\nteam-43=shared@lab.test\nteam-21=a1@lab.test\nteam-3=a2@lab.test\n"
+      ]
+    },
+    {
+      "name": "ordinary 49",
+      "files": [
+        "team-14=shared@lab.test\nteam-44=a1@lab.test\nteam-2=a2@lab.test\nteam-34=shared@lab.test\nteam-40=a4@lab.test\nteam-10=a0@lab.test\nteam-36=shared@lab.test\nteam-25=a2@lab.test\nteam-4=a3@lab.test\nteam-26=shared@lab.test\nteam-29=a0@lab.test\nteam-18=a1@lab.test\nteam-31=shared@lab.test\nteam-41=a3@lab.test\nteam-0=a4@lab.test\nteam-24=shared@lab.test\nteam-38=a1@lab.test\nteam-23=a2@lab.test\nteam-15=shared@lab.test\nteam-30=a4@lab.test\nteam-20=a0@lab.test\nteam-33=shared@lab.test\nteam-16=a2@lab.test\nteam-37=a3@lab.test\nteam-27=shared@lab.test\nteam-32=a0@lab.test\nteam-17=a1@lab.test\nteam-43=shared@lab.test\nteam-6=a3@lab.test\nteam-13=a4@lab.test\nteam-21=shared@lab.test\nteam-19=a1@lab.test\nteam-9=a2@lab.test\nteam-42=shared@lab.test\nteam-12=a4@lab.test\nteam-7=a0@lab.test\nteam-22=shared@lab.test\nteam-11=a2@lab.test\nteam-8=a3@lab.test\nteam-47=shared@lab.test\nteam-46=a0@lab.test\nteam-45=a1@lab.test\nteam-35=shared@lab.test\nteam-48=a3@lab.test\nteam-5=a4@lab.test\nteam-1=shared@lab.test\nteam-28=a1@lab.test\nteam-3=a2@lab.test\nteam-39=shared@lab.test\n"
+      ]
+    },
+    {
+      "name": "ordinary 67",
+      "files": [
+        "team-4=shared@lab.test\nteam-40=a1@lab.test\nteam-14=a2@lab.test\nteam-20=shared@lab.test\nteam-0=a4@lab.test\nteam-32=a0@lab.test\nteam-10=shared@lab.test\nteam-8=a2@lab.test\nteam-46=a3@lab.test\nteam-44=shared@lab.test\nteam-1=a0@lab.test\nteam-48=a1@lab.test\nteam-23=shared@lab.test\nteam-11=a3@lab.test\nteam-56=a4@lab.test\nteam-60=shared@lab.test\nteam-7=a1@lab.test\nteam-5=a2@lab.test\nteam-50=shared@lab.test\nteam-28=a4@lab.test\nteam-38=a0@lab.test\nteam-63=shared@lab.test\nteam-64=a2@lab.test\nteam-41=a3@lab.test\nteam-51=shared@lab.test\nteam-58=a0@lab.test\nteam-65=a1@lab.test\nteam-59=shared@lab.test\nteam-66=a3@lab.test\nteam-42=a4@lab.test\nteam-18=shared@lab.test\nteam-39=a1@lab.test\nteam-26=a2@lab.test\nteam-25=shared@lab.test\nteam-53=a4@lab.test\nteam-47=a0@lab.test\nteam-24=shared@lab.test\nteam-52=a2@lab.test\nteam-6=a3@lab.test\nteam-55=shared@lab.test\nteam-2=a0@lab.test\nteam-62=a1@lab.test\nteam-34=shared@lab.test\nteam-17=a3@lab.test\nteam-16=a4@lab.test\nteam-43=shared@lab.test\nteam-36=a1@lab.test\nteam-13=a2@lab.test\nteam-57=shared@lab.test\nteam-45=a4@lab.test\nteam-22=a0@lab.test\nteam-49=shared@lab.test\nteam-33=a2@lab.test\nteam-31=a3@lab.test\nteam-30=shared@lab.test\nteam-29=a0@lab.test\nteam-12=a1@lab.test\nteam-27=shared@lab.test\nteam-3=a3@lab.test\nteam-9=a4@lab.test\nteam-19=shared@lab.test\nteam-37=a1@lab.test\nteam-21=a2@lab.test\nteam-61=shared@lab.test\nteam-54=a4@lab.test\nteam-15=a0@lab.test\nteam-35=shared@lab.test\n"
+      ]
+    },
+    {
+      "name": "hash family 7",
+      "files": [
+        "AaBBBBAa=shared@lab.test\nAaAaAaBB=a1@lab.test\nAaAaBBAa=a2@lab.test\nAaBBAaAa=shared@lab.test\nAaBBAaBB=a4@lab.test\nAaAaBBBB=a0@lab.test\nAaAaAaAa=shared@lab.test\n"
+      ]
+    },
+    {
+      "name": "hash family 8",
+      "files": [
+        "AaAaBBAa=shared@lab.test\nAaAaBBBB=a1@lab.test\nAaAaAaBB=a2@lab.test\nAaBBBBAa=shared@lab.test\nAaBBAaBB=a4@lab.test\nAaAaAaAa=a0@lab.test\nAaBBBBBB=shared@lab.test\nAaBBAaAa=a2@lab.test\n"
+      ]
+    },
+    {
+      "name": "hash family 9",
+      "files": [
+        "AaAaAaBB=shared@lab.test\nAaBBAaBB=a1@lab.test\nAaAaBBBB=a2@lab.test\nAaAaAaAa=shared@lab.test\nAaBBBBBB=a4@lab.test\nAaAaBBAa=a0@lab.test\nAaBBBBAa=shared@lab.test\nBBAaAaAa=a2@lab.test\nAaBBAaAa=a3@lab.test\n"
+      ]
+    },
+    {
+      "name": "hash family 10",
+      "files": [
+        "AaBBBBAa=shared@lab.test\nAaBBAaBB=a1@lab.test\nAaAaAaAa=a2@lab.test\nAaBBAaAa=shared@lab.test\nBBAaAaBB=a4@lab.test\nAaAaAaBB=a0@lab.test\nAaAaBBAa=shared@lab.test\nAaAaBBBB=a2@lab.test\nBBAaAaAa=a3@lab.test\nAaBBBBBB=shared@lab.test\n"
+      ]
+    },
+    {
+      "name": "hash family 12",
+      "files": [
+        "AaAaAaBB=shared@lab.test\nBBAaAaAa=a1@lab.test\nAaAaBBBB=a2@lab.test\nBBAaAaBB=shared@lab.test\nAaBBAaBB=a4@lab.test\nBBAaBBAa=a0@lab.test\nAaBBBBBB=shared@lab.test\nAaAaAaAa=a2@lab.test\nAaAaBBAa=a3@lab.test\nAaBBBBAa=shared@lab.test\nBBAaBBBB=a0@lab.test\nAaBBAaAa=a1@lab.test\n"
+      ]
+    },
+    {
+      "name": "hash family 16",
+      "files": [
+        "AaAaAaAa=shared@lab.test\nBBAaBBAa=a1@lab.test\nAaBBAaAa=a2@lab.test\nBBAaAaBB=shared@lab.test\nAaAaBBAa=a4@lab.test\nBBBBBBAa=a0@lab.test\nAaBBBBAa=shared@lab.test\nBBBBAaAa=a2@lab.test\nBBBBBBBB=a3@lab.test\nBBAaBBBB=shared@lab.test\nAaBBBBBB=a0@lab.test\nBBBBAaBB=a1@lab.test\nBBAaAaAa=shared@lab.test\nAaAaAaBB=a3@lab.test\nAaAaBBBB=a4@lab.test\nAaBBAaBB=shared@lab.test\n"
+      ]
+    },
+    {
+      "name": "collision repeated keys",
+      "files": [
+        "AaAaAaAa=shared@lab.test\nAaAaAaBB=a1@lab.test\nAaAaBBAa=a2@lab.test\nAaAaBBBB=shared@lab.test\nAaBBAaAa=a4@lab.test\nAaBBAaBB=a0@lab.test\nAaBBBBAa=shared@lab.test\nAaBBBBBB=a2@lab.test\nBBAaAaAa=a3@lab.test\nBBAaAaBB=shared@lab.test\nBBAaBBAa=a0@lab.test\nBBAaBBBB=a1@lab.test\nBBAaBBBB=shared@lab.test\nBBAaBBAa=a3@lab.test\nBBAaAaBB=a4@lab.test\nBBAaAaAa=shared@lab.test\nAaBBBBBB=a1@lab.test\nAaBBBBAa=a2@lab.test\nAaBBAaBB=shared@lab.test\nAaBBAaAa=a4@lab.test\nAaAaBBBB=a0@lab.test\nAaAaBBAa=shared@lab.test\nAaAaAaBB=a2@lab.test\nAaAaAaAa=a3@lab.test\n"
+      ]
+    },
+    {
+      "name": "two files 30 new names",
+      "files": [
+        "reader-8=shared@lab.test\nreader-9=a1@lab.test\nreader-6=a2@lab.test\nreader-14=shared@lab.test\nreader-13=a4@lab.test\nreader-11=a0@lab.test\nreader-18=shared@lab.test\nreader-7=a2@lab.test\nreader-0=a3@lab.test\nreader-1=shared@lab.test\nreader-2=a0@lab.test\nreader-3=a1@lab.test\nreader-4=shared@lab.test\nreader-5=a3@lab.test\nreader-12=a4@lab.test\nreader-15=shared@lab.test\nreader-10=a1@lab.test\nreader-17=a2@lab.test\nreader-16=shared@lab.test\n",
+        "reader-30=shared@lab.test\nreader-19=a1@lab.test\nreader-37=a2@lab.test\nreader-20=shared@lab.test\nreader-16=a4@lab.test\nreader-33=a0@lab.test\nreader-12=shared@lab.test\nreader-39=a2@lab.test\nreader-27=a3@lab.test\nreader-23=shared@lab.test\nreader-28=a0@lab.test\nreader-13=a1@lab.test\nreader-31=shared@lab.test\nreader-35=a3@lab.test\nreader-38=a4@lab.test\nreader-40=shared@lab.test\nreader-26=a1@lab.test\nreader-21=a2@lab.test\nreader-15=shared@lab.test\nreader-36=a4@lab.test\nreader-14=a0@lab.test\nreader-29=shared@lab.test\nreader-22=a2@lab.test\nreader-34=a3@lab.test\nreader-18=shared@lab.test\nreader-25=a0@lab.test\nreader-24=a1@lab.test\nreader-17=shared@lab.test\nreader-10=a3@lab.test\nreader-11=a4@lab.test\nreader-32=shared@lab.test\nreader-9=a1@lab.test\n"
+      ]
+    },
+    {
+      "name": "split prefix and final run",
+      "files": [
+        "employee-70=office@lab.test\nemployee-81=team@lab.test\nemployee-92=office@lab.test\nemployee-108=team@lab.test\nemployee-119=office@lab.test\nemployee-180=team@lab.test\nemployee-191=office@lab.test\nemployee-0=team@lab.test\nemployee-1=office@lab.test\nemployee-2=team@lab.test\nemployee-3=office@lab.test\nemployee-4=team@lab.test\nemployee-5=office@lab.test\nemployee-6=team@lab.test\nemployee-7=office@lab.test\nemployee-8=team@lab.test\nemployee-9=office@lab.test\nemployee-10=team@lab.test\nemployee-11=office@lab.test\nemployee-12=team@lab.test\nemployee-13=office@lab.test\nemployee-14=team@lab.test\nemployee-15=office@lab.test\nemployee-16=team@lab.test\nemployee-17=office@lab.test\nemployee-18=team@lab.test\nemployee-19=office@lab.test\n"
+      ]
+    },
+    {
+      "name": "resize after update of eighth key",
+      "files": [
+        "employee-70=office@lab.test\nemployee-81=team@lab.test\nemployee-92=office@lab.test\nemployee-108=team@lab.test\nemployee-119=office@lab.test\nemployee-180=team@lab.test\nemployee-191=office@lab.test\nemployee-207=team@lab.test\nemployee-207=office@lab.test\nemployee-0=team@lab.test\nemployee-1=office@lab.test\nemployee-2=team@lab.test\nemployee-3=office@lab.test\nemployee-4=team@lab.test\nemployee-5=office@lab.test\nemployee-6=team@lab.test\nemployee-7=office@lab.test\nemployee-8=team@lab.test\nemployee-9=office@lab.test\nemployee-10=team@lab.test\nemployee-11=office@lab.test\nemployee-12=team@lab.test\nemployee-13=office@lab.test\nemployee-14=team@lab.test\nemployee-15=office@lab.test\nemployee-16=team@lab.test\nemployee-17=office@lab.test\nemployee-18=team@lab.test\nemployee-19=office@lab.test\nemployee-20=team@lab.test\nemployee-21=office@lab.test\nemployee-22=team@lab.test\nemployee-23=office@lab.test\nemployee-24=team@lab.test\n"
+      ]
+    },
+    {
+      "name": "resize after updating middle of chain",
+      "files": [
+        "employee-70=office@lab.test\nemployee-81=team@lab.test\nemployee-92=office@lab.test\nemployee-108=team@lab.test\nemployee-119=office@lab.test\nemployee-180=team@lab.test\nemployee-191=office@lab.test\nemployee-207=team@lab.test\nemployee-108=office@lab.test\nemployee-0=team@lab.test\nemployee-1=office@lab.test\nemployee-2=team@lab.test\nemployee-3=office@lab.test\nemployee-4=team@lab.test\nemployee-5=office@lab.test\nemployee-6=team@lab.test\nemployee-7=office@lab.test\nemployee-8=team@lab.test\nemployee-9=office@lab.test\nemployee-10=team@lab.test\nemployee-11=office@lab.test\nemployee-12=team@lab.test\nemployee-13=office@lab.test\nemployee-14=team@lab.test\nemployee-15=office@lab.test\nemployee-16=team@lab.test\nemployee-17=office@lab.test\nemployee-18=team@lab.test\nemployee-19=office@lab.test\nemployee-20=team@lab.test\nemployee-21=office@lab.test\nemployee-22=team@lab.test\nemployee-23=office@lab.test\nemployee-24=team@lab.test\n"
+      ]
+    },
+    {
+      "name": "later-bin-split",
+      "files": [
+        "employee-0=office@lab.test\nemployee-1=team@lab.test\nemployee-2=office@lab.test\nemployee-3=team@lab.test\nemployee-4=office@lab.test\nemployee-5=team@lab.test\nemployee-6=office@lab.test\nemployee-7=team@lab.test\nemployee-8=office@lab.test\nemployee-9=team@lab.test\nemployee-10=office@lab.test\nemployee-11=team@lab.test\nemployee-12=office@lab.test\nemployee-13=team@lab.test\nemployee-14=office@lab.test\nemployee-15=team@lab.test\nemployee-70=office@lab.test\nemployee-81=team@lab.test\nemployee-92=office@lab.test\nemployee-108=team@lab.test\nemployee-119=office@lab.test\nemployee-180=team@lab.test\nemployee-191=office@lab.test\nemployee-207=team@lab.test\nemployee-218=office@lab.test\nemployee-229=team@lab.test\nemployee-290=office@lab.test\nemployee-306=team@lab.test\nemployee-317=office@lab.test\nemployee-328=team@lab.test\nemployee-339=office@lab.test\nemployee-405=team@lab.test\nemployee-416=office@lab.test\nemployee-427=team@lab.test\nemployee-438=office@lab.test\nemployee-449=team@lab.test\nemployee-22=office@lab.test\nemployee-23=team@lab.test\nemployee-24=office@lab.test\nemployee-25=team@lab.test\nemployee-26=office@lab.test\nemployee-27=team@lab.test\nemployee-28=office@lab.test\nemployee-29=team@lab.test\nemployee-30=office@lab.test\nemployee-31=team@lab.test\nemployee-32=office@lab.test\nemployee-33=team@lab.test\nemployee-34=office@lab.test\nemployee-35=team@lab.test\nemployee-36=office@lab.test\nemployee-37=team@lab.test\nemployee-38=office@lab.test\nemployee-39=team@lab.test\nemployee-40=office@lab.test\nemployee-41=team@lab.test\nemployee-42=office@lab.test\nemployee-43=team@lab.test\nemployee-44=office@lab.test\nemployee-45=team@lab.test\nemployee-46=office@lab.test\nemployee-47=team@lab.test\nemployee-48=office@lab.test\nemployee-49=team@lab.test\nemployee-50=office@lab.test\nemployee-51=team@lab.test\nemployee-52=office@lab.test\nemployee-53=team@lab.test\nemployee-54=office@lab.test\nemployee-55=team@lab.test\nemployee-56=office@lab.test\nemployee-57=team@lab.test\nemployee-58=office@lab.test\nemployee-59=team@lab.test\nemployee-60=office@lab.test\nemployee-61=team@lab.test\nemployee-62=office@lab.test\nemployee-63=team@lab.test\nemployee-64=office@lab.test\nemployee-65=team@lab.test\nemployee-66=office@lab.test\nemployee-67=team@lab.test\nemployee-68=office@lab.test\nemployee-69=team@lab.test\nemployee-71=office@lab.test\nemployee-72=team@lab.test\nemployee-73=office@lab.test\nemployee-74=team@lab.test\nemployee-75=office@lab.test\nemployee-76=team@lab.test\nemployee-77=office@lab.test\nemployee-78=team@lab.test\nemployee-79=office@lab.test\nemployee-80=team@lab.test\nemployee-82=office@lab.test\nemployee-83=team@lab.test\nemployee-84=office@lab.test\nemployee-85=team@lab.test\nemployee-86=office@lab.test\nemployee-87=team@lab.test\nemployee-88=office@lab.test\nemployee-89=team@lab.test\n"
+      ]
+    },
+    {
+      "name": "normal employee list",
+      "files": [
+        "employee-184=office@lab.test\nemployee-183=team@lab.test\nemployee-182=office@lab.test\nemployee-181=team@lab.test\nemployee-180=office@lab.test\nemployee-179=team@lab.test\nemployee-178=office@lab.test\nemployee-177=team@lab.test\nemployee-176=office@lab.test\nemployee-175=team@lab.test\nemployee-174=office@lab.test\nemployee-173=team@lab.test\nemployee-172=office@lab.test\nemployee-171=team@lab.test\nemployee-170=office@lab.test\nemployee-169=team@lab.test\nemployee-168=office@lab.test\nemployee-167=team@lab.test\nemployee-166=office@lab.test\nemployee-165=team@lab.test\nemployee-164=office@lab.test\nemployee-163=team@lab.test\nemployee-162=office@lab.test\nemployee-161=team@lab.test\nemployee-160=office@lab.test\nemployee-159=team@lab.test\nemployee-158=office@lab.test\nemployee-157=team@lab.test\nemployee-156=office@lab.test\nemployee-155=team@lab.test\nemployee-154=office@lab.test\nemployee-153=team@lab.test\nemployee-152=office@lab.test\nemployee-151=team@lab.test\nemployee-150=office@lab.test\nemployee-149=team@lab.test\nemployee-148=office@lab.test\nemployee-147=team@lab.test\nemployee-146=office@lab.test\nemployee-145=team@lab.test\nemployee-144=office@lab.test\nemployee-143=team@lab.test\nemployee-142=office@lab.test\nemployee-141=team@lab.test\nemployee-140=office@lab.test\nemployee-139=team@lab.test\nemployee-138=office@lab.test\nemployee-137=team@lab.test\nemployee-136=office@lab.test\nemployee-135=team@lab.test\nemployee-134=office@lab.test\nemployee-133=team@lab.test\nemployee-132=office@lab.test\nemployee-131=team@lab.test\nemployee-130=office@lab.test\nemployee-129=team@lab.test\nemployee-128=office@lab.test\nemployee-127=team@lab.test\nemployee-126=office@lab.test\nemployee-125=team@lab.test\nemployee-124=office@lab.test\nemployee-123=team@lab.test\nemployee-122=office@lab.test\nemployee-121=team@lab.test\nemployee-120=office@lab.test\nemployee-119=team@lab.test\nemployee-118=office@lab.test\nemployee-117=team@lab.test\nemployee-116=office@lab.test\nemployee-115=team@lab.test\nemployee-114=office@lab.test\nemployee-113=team@lab.test\nemployee-112=office@lab.test\nemployee-111=team@lab.test\nemployee-110=office@lab.test\nemployee-109=team@lab.test\nemployee-108=office@lab.test\nemployee-107=team@lab.test\nemployee-106=office@lab.test\nemployee-105=team@lab.test\nemployee-104=office@lab.test\nemployee-103=team@lab.test\nemployee-102=office@lab.test\nemployee-101=team@lab.test\nemployee-100=office@lab.test\nemployee-99=team@lab.test\nemployee-98=office@lab.test\nemployee-97=team@lab.test\nemployee-96=office@lab.test\nemployee-95=team@lab.test\nemployee-94=office@lab.test\nemployee-93=team@lab.test\nemployee-92=office@lab.test\nemployee-91=team@lab.test\nemployee-90=office@lab.test\nemployee-89=team@lab.test\nemployee-88=office@lab.test\nemployee-87=team@lab.test\nemployee-86=office@lab.test\nemployee-85=team@lab.test\nemployee-84=office@lab.test\nemployee-83=team@lab.test\nemployee-82=office@lab.test\nemployee-81=team@lab.test\nemployee-80=office@lab.test\nemployee-79=team@lab.test\nemployee-78=office@lab.test\nemployee-77=team@lab.test\nemployee-76=office@lab.test\nemployee-75=team@lab.test\nemployee-74=office@lab.test\nemployee-73=team@lab.test\nemployee-72=office@lab.test\nemployee-71=team@lab.test\nemployee-70=office@lab.test\nemployee-69=team@lab.test\nemployee-68=office@lab.test\nemployee-67=team@lab.test\nemployee-66=office@lab.test\nemployee-65=team@lab.test\nemployee-64=office@lab.test\nemployee-63=team@lab.test\nemployee-62=office@lab.test\nemployee-61=team@lab.test\nemployee-60=office@lab.test\nemployee-59=team@lab.test\nemployee-58=office@lab.test\nemployee-57=team@lab.test\nemployee-56=office@lab.test\nemployee-55=team@lab.test\nemployee-54=office@lab.test\nemployee-53=team@lab.test\nemployee-52=office@lab.test\nemployee-51=team@lab.test\nemployee-50=office@lab.test\nemployee-49=team@lab.test\nemployee-48=office@lab.test\nemployee-47=team@lab.test\nemployee-46=office@lab.test\nemployee-45=team@lab.test\nemployee-44=office@lab.test\nemployee-43=team@lab.test\nemployee-42=office@lab.test\nemployee-41=team@lab.test\nemployee-40=office@lab.test\nemployee-39=team@lab.test\nemployee-38=office@lab.test\nemployee-37=team@lab.test\nemployee-36=office@lab.test\nemployee-35=team@lab.test\nemployee-34=office@lab.test\nemployee-33=team@lab.test\nemployee-32=office@lab.test\nemployee-31=team@lab.test\nemployee-30=office@lab.test\nemployee-29=team@lab.test\nemployee-28=office@lab.test\nemployee-27=team@lab.test\nemployee-26=office@lab.test\nemployee-25=team@lab.test\nemployee-24=office@lab.test\nemployee-23=team@lab.test\nemployee-22=office@lab.test\nemployee-21=team@lab.test\nemployee-20=office@lab.test\n"
+      ]
+    }
+  ]
+}

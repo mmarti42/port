@@ -1,6 +1,8 @@
 #!/bin/sh
 set -e
 (cd /fixtures && sha256sum -c /oracle/upstream-fixtures.sha256)
+java --add-opens java.base/java.util=ALL-UNNAMED -cp /oracle/classes \
+    org.apache.ranger.plugin.policyengine.BulkCapacityOracle /fixtures/userstore/file-bulk-capacity.tsv
 verify-pdp
 cp='/oracle/classes:/oracle/resources:/oracle/extra:/oracle/delta-resources:/oracle/lib/*:/oracle/jupiter.jar'
 # Some policies inspect the detail message of a caught NullPointerException.

@@ -275,6 +275,20 @@ docker compose --profile verification run --build --rm parity
 
 Равный текст из общего native-входа и материализованного MultiSource не доказывает ссылочную идентичность. Admin и JSON-кэш Admin/Embedded получают закрытые метаданные декодера, включая inner key order и выбор первой ссылки при dedup. Новый [полный verifier Admin/cache](../../oracle/experiments/http-string-identity/product-email/README.md) повторяет 621+8 исходных HTTP, 315 профилей источников, 112 lifecycle и 108 model/cache наблюдений. Регрессии `TestStringOriginsCannotBeSuppliedByJSON`, `TestHTTPIdentityUsesBoundDTOOnly` и `TestEmailStringOriginFollowsAcceptedGeneration` защищают эти границы. JVM и новые возможности скрипта не добавляются.
 
+### Порядок источников MultiSource и выбор владельца email
+
+Штатный refresher передаёт `Environment.OptionOrder` из исходного JSON. При вызове внутреннего `userstoreretriever.New` напрямую сохраните порядок опций из декодера. Если передать только Go map, реализация сортирует оставшиеся имена и обходит их корзины. При коллизии названий источников это не доказывает, какой источник последним записал атрибут в Java. Отдельной диагностики у этого низкоуровневого вызова нет.
+
+Для исходного файла проверяйте порядок `GetFromDataFile`, порядок опубликованной карты, email lookup и ответ публичного PDP. Начальную ёмкость для первого непустого `putAll` вычисляет `java.util.HashMap.putMapEntries` с округлением Java `float`. `TestFirstPutAllCapacity` проверяет пограничные размеры без создания пользователей или таблиц этих размеров. [Файлы, восстановление и HTTP-проверка](../../testdata/greenplum/file-user-order/README.md)
+
+Java и Go читают [общую таблицу из 22 размеров](../../testdata/greenplum/userstore/file-bulk-capacity.tsv). В отдельном тестовом процессе JDK исходная карта сообщает заданный размер и возвращает пустое множество записей. После `putAll` проверяются порог и отсутствие выделенной таблицы. Эту часть общего профиля можно запустить отдельно:
+
+```sh
+docker compose --profile verification run --rm --build --entrypoint java parity --add-opens java.base/java.util=ALL-UNNAMED -cp /oracle/classes org.apache.ranger.plugin.policyengine.BulkCapacityOracle /fixtures/userstore/file-bulk-capacity.tsv
+```
+
+Источник ролей с несколькими пользователями без истории вставок помечает порядок всей объединённой карты как неизвестный. Та же защита действует при слиянии атрибутов уже существующего пользователя, если у него было не менее восьми ключей или поступило больше двенадцати ключей за один раз. Общий email двух владельцев в такой карте даёт диагностику при преобразовании имени. Дедупликация при совпадении имени со значением атрибута также сохраняет неизвестное происхождение ссылки. Для таких входов проверяйте диагностику и остальные однозначные имена отдельно.
+
 ## Скрипты запроса и экземпляры тегов
 
 JUnit Vintage запускает шесть методов `RangerRequestScriptEvaluatorTest` из Ranger 2.9.0. В проект включены их исходные тела и используемые ими вспомогательные методы. Проверяются атрибуты запроса, отсутствующие значения, операции с коллекциями, время, несколько экземпляров одного типа тега и множество типов. Отдельно прогоняются 279 выражений из первых четырёх наборов. [Состав выборки и сверка с выпуском Apache](../../oracle/request-scripts/README.md)

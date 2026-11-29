@@ -46,11 +46,7 @@ func javaHashMapOrder(names []string, initialSize, nullAt int) int {
 	}
 	table := make([]bucket, capacity)
 	for i, name := range names {
-		var h uint32
-		for _, unit := range jtext.Units(name) {
-			h = h*31 + uint32(unit)
-		}
-		node := &entry{name: name, hash: int32(h ^ (h >> 16)), null: i == nullAt}
+		node := &entry{name: name, hash: int32(JavaSpreadHash(name)), null: i == nullAt}
 		b := &table[uint32(node.hash)&uint32(len(table)-1)]
 		if b.root != nil {
 			parent := b.insertTree(node)
@@ -82,6 +78,15 @@ func javaHashMapOrder(names []string, initialSize, nullAt int) int {
 		}
 	}
 	return nullAt
+}
+
+// JavaSpreadHash mixes String.hashCode() for the JDK's power-of-two hash tables.
+func JavaSpreadHash(name string) uint32 {
+	var h uint32
+	for _, unit := range jtext.Units(name) {
+		h = h*31 + uint32(unit)
+	}
+	return h ^ (h >> 16)
 }
 
 func resize(old []bucket) []bucket {
