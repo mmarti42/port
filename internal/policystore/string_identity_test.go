@@ -110,7 +110,7 @@ func TestJavaStringReferenceIdentity(t *testing.T) {
 			t.Fatal("lost real Java reference counterexample")
 		}
 	}
-	exact, install, runtime, httpExact, httpRuntime := 0, 0, 0, 0, 0
+	exact, install, runtime, httpExact := 0, 0, 0, 0
 	strict := os.Getenv("GP6_STRICT_ACCEPTANCE") == "1"
 	for i, row := range cases {
 		t.Run(row.Name, func(t *testing.T) {
@@ -180,16 +180,6 @@ func TestJavaStringReferenceIdentity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if row.RuntimeDiagnostic != "" && !strings.Contains(row.Name, "user action") {
-				httpRuntime++
-				if response.StatusCode != 500 {
-					t.Fatalf("want HTTP diagnostic, got %d %s", response.StatusCode, body)
-				}
-				if strict {
-					t.Errorf("STRICT_MISMATCH %s: Ranger returned HTTP %d %s; Go returned HTTP %d %s", row.Name, wire.Status, wire.JSON, response.StatusCode, body)
-				}
-				return
-			}
 			if response.StatusCode != wire.Status {
 				t.Fatalf("HTTP mismatch %d %s", response.StatusCode, body)
 			}
@@ -201,8 +191,8 @@ func TestJavaStringReferenceIdentity(t *testing.T) {
 			httpExact++
 		})
 	}
-	if exact != 17 || install != 12 || runtime != 3 || httpExact != 20 || httpRuntime != 0 {
-		t.Fatalf("want native 17 exact + 12 install + 3 runtime and HTTP 20 exact + 0 runtime, got %d/%d/%d/%d/%d", exact, install, runtime, httpExact, httpRuntime)
+	if exact != 19 || install != 7 || runtime != 6 || httpExact != 25 {
+		t.Fatalf("want native 19 exact + 7 install + 6 runtime and HTTP 25 exact, got %d/%d/%d/%d", exact, install, runtime, httpExact)
 	}
 	t.Logf("String references: %d complete native/HTTP pairs, %d install and %d runtime diagnostics", exact, install, runtime)
 }

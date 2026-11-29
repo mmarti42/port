@@ -1,0 +1,290 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 5,
+  "serviceDef": {
+    "name": "greenplum",
+    "id": 100,
+    "options": {
+      "enableImplicitConditionExpression": "true"
+    },
+    "resources": [
+      {
+        "itemId": 1,
+        "name": "database",
+        "type": "string",
+        "level": 1,
+        "mandatory": true,
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      }
+    ],
+    "policyConditions": [
+      {
+        "itemId": 1,
+        "name": "_expression",
+        "evaluator": "org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator",
+        "evaluatorOptions": {}
+      }
+    ],
+    "updateTime": "2026-11-28T18:00:01Z",
+    "contextEnrichers": [
+      {
+        "itemId": 1,
+        "name": "geo",
+        "enricher": "org.apache.ranger.plugin.contextenricher.RangerFileBasedGeolocationProvider",
+        "enricherOptions": {
+          "FilePath": "/etc/ranger/geo/geo.txt",
+          "ForceRead": "false",
+          "IPInDotFormat": "true",
+          "geolocation.meta.prefix": "FORMAT_DOT_"
+        }
+      }
+    ]
+  },
+  "policies": [
+    {
+      "name": "different user client type",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getUser() === ctx.getClientType()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61010,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_10"
+          ]
+        }
+      }
+    },
+    {
+      "name": "different client type request data",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getClientType() === ctx.getRequestData()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61011,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_11"
+          ]
+        }
+      }
+    },
+    {
+      "name": "different context attributes",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getRequestContextAttribute('left') === ctx.getRequestContextAttribute('right')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61014,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_14"
+          ]
+        }
+      }
+    },
+    {
+      "name": "request data versus context attribute",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getRequestData() === ctx.getRequestContextAttribute('requestData')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61015,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_15"
+          ]
+        }
+      }
+    },
+    {
+      "name": "client type versus context attribute",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getClientType() === ctx.getRequestContextAttribute('clientType')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61016,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_16"
+          ]
+        }
+      }
+    },
+    {
+      "name": "ordinary_fields",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "ctx.getRequestContextAttribute('office.code') === ctx.getRequestContextAttribute('команда')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61101,
+      "resources": {
+        "database": {
+          "values": [
+            "ordinary_fields"
+          ]
+        }
+      }
+    },
+    {
+      "name": "geolocation_fields",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "String(ctx.getRequestContextAttribute('LOCATION_FORMAT_DOT_COUNTRY_CODE')) === 'US' && String(ctx.getRequestContextAttribute('token:USER')) === 'alice' && ctx.getRequestContextAttribute('команда') !== ctx.getRequestContextAttribute('office.code')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61102,
+      "resources": {
+        "database": {
+          "values": [
+            "geolocation_fields"
+          ]
+        }
+      }
+    }
+  ]
+}
+

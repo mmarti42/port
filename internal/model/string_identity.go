@@ -24,6 +24,9 @@ func (id JavaStringIdentity) Same(other JavaStringIdentity) (same, known bool) {
 	if id.token == other.token {
 		return true, true
 	}
+	if id.token.marker == 6 || other.token.marker == 6 {
+		return false, false
+	}
 	a, ak := id.internedValue()
 	b, bk := other.internedValue()
 	return ak && bk && a == b, true
@@ -71,6 +74,19 @@ func FreshJavaString(value string) JavaStringIdentity {
 
 func freshJavaStringReference() JavaStringIdentity {
 	return JavaStringIdentity{&javaStringToken{marker: 4}}
+}
+
+// SharedJavaString labels repeated uses of one native String. Its allocation
+// and interning are unknown; two different labels cannot prove inequality.
+func SharedJavaString() JavaStringIdentity {
+	return JavaStringIdentity{&javaStringToken{marker: 6}}
+}
+
+// ContextStringOrigins describes RangerAuthzPlugin's projections of additionalInfo.
+// Requests supplied directly to the lower-level engine have no such evidence.
+type ContextStringOrigins struct {
+	ClientType, RequestData JavaStringIdentity
+	Attributes              map[string]JavaStringIdentity
 }
 
 // JSONBooleanString records Jackson's JsonToken.VALUE_TRUE/FALSE text.

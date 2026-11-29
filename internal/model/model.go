@@ -178,6 +178,8 @@ type AccessRequest struct {
 	Preprocessed            bool               `json:"-"`
 	UserStringIdentity      JavaStringIdentity `json:"-"`
 	ActionStringIdentity    JavaStringIdentity `json:"-"`
+
+	ContextStringOrigins *ContextStringOrigins `json:"-"`
 }
 
 // AccessTime accepts Ranger's TestPolicyEngine Gson timestamp and RFC3339.

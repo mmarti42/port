@@ -165,6 +165,7 @@ type Context struct {
 	ForwardedIPAddresses []string       `json:"forwardedIpAddresses,omitempty"`
 	AdditionalInfo       map[string]any `json:"additionalInfo,omitempty"`
 	clientIPSpecified    bool
+	httpContextStrings   bool
 }
 
 // Ranger distinguishes an explicitly empty IP address from a missing one
@@ -485,6 +486,7 @@ func (ctx *Context) request(resource model.AccessResource, at time.Time) model.A
 		ClusterNameSpecified: ctx.AdditionalInfo["clusterName"] != nil, ClusterTypeSpecified: ctx.AdditionalInfo["clusterType"] != nil,
 		ClientTypeSpecified: ctx.AdditionalInfo["clientType"] != nil, RequestDataSpecified: ctx.AdditionalInfo["requestData"] != nil,
 		RequestData: text("requestData"), Context: ctx.AdditionalInfo,
+		ContextStringOrigins: ctx.contextStringOrigins(),
 	}
 }
 

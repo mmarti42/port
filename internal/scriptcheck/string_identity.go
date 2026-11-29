@@ -1,6 +1,13 @@
 package scriptcheck
 
-import "github.com/dop251/goja/ast"
+import (
+	"strings"
+
+	"github.com/dop251/goja/ast"
+	"github.com/mmarti42/port/internal/model"
+)
+
+const contextAttributeGetter = "getRequestContextAttribute\x00"
 
 // RuntimeStringIdentity identifies comparisons that can involve a local alias.
 // The VM can distinguish one returned wrapper from two different values. Two
@@ -13,7 +20,29 @@ func RuntimeStringIdentity(expr *ast.BinaryExpression) bool {
 	}
 	a, aok := stableStringRead(expr.Left)
 	b, bok := stableStringRead(expr.Right)
-	return aok && bok && (a == b || a == "getUser" && b == "getAction" || a == "getAction" && b == "getUser")
+	if !aok || !bok {
+		return false
+	}
+	if a == b {
+		return true
+	}
+	ak, attrA := strings.CutPrefix(a, contextAttributeGetter)
+	bk, attrB := strings.CutPrefix(b, contextAttributeGetter)
+	if attrA && attrB {
+		return model.CallerContextAttribute(ak) && model.CallerContextAttribute(bk)
+	}
+	if a > b {
+		a, b = b, a
+	}
+	switch a {
+	case "getAction":
+		return b == "getUser"
+	case "getClientType":
+		return b == "getUser" || b == "getRequestData" || b == "getRequestContextAttribute\x00clientType"
+	case "getRequestContextAttribute\x00requestData":
+		return b == "getRequestData"
+	}
+	return false
 }
 
 // The same request field retains its Java String reference. This does not infer
@@ -43,7 +72,7 @@ func stableStringRead(expr ast.Expression) (string, bool) {
 		if !ok {
 			return "", false
 		}
-		return name + "\x00" + key.Value.String(), true
+		return contextAttributeGetter + key.Value.String(), true
 	}
 	return "", false
 }

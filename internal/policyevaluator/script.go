@@ -144,6 +144,7 @@ type scriptContext struct {
 	err                          error
 	result                       bool
 	userIdentity, actionIdentity model.JavaStringIdentity
+	contextStringOrigins         *model.ContextStringOrigins
 }
 
 func (c *scriptContext) Get(key string) goja.Value {
@@ -162,6 +163,15 @@ func (c *scriptContext) Get(key string) goja.Value {
 				panic(err)
 			}
 			if _, ok := v.(goja.String); !ok {
+				if key == "getRequestContextAttribute" && c.contextStringOrigins != nil {
+					obj, boxed := v.(*goja.Object)
+					name, literal := args.Argument(0).(goja.String)
+					if boxed && literal && obj.HostBindingReference() == nil {
+						if id := c.contextStringOrigins.Attributes[name.String()]; id.Known() {
+							obj.SetHostBindingReference(id)
+						}
+					}
+				}
 				return v
 			}
 			switch key {
@@ -172,6 +182,13 @@ func (c *scriptContext) Get(key string) goja.Value {
 						id = c.userIdentity
 					} else if key == "getAction" {
 						id = c.actionIdentity
+					} else if c.contextStringOrigins != nil {
+						switch key {
+						case "getClientType":
+							id = c.contextStringOrigins.ClientType
+						case "getRequestData":
+							id = c.contextStringOrigins.RequestData
+						}
 					}
 					stable = c.scriptStringWithIdentity(scriptText(v), id)
 				}
@@ -254,7 +271,7 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 		}
 		return vm.ToValue(left.Equals(right))
 	})
-	ctx := &scriptContext{vm: vm, wrapped: map[string]goja.Value{}, userIdentity: request.UserStringIdentity, actionIdentity: request.ActionStringIdentity}
+	ctx := &scriptContext{vm: vm, wrapped: map[string]goja.Value{}, userIdentity: request.UserStringIdentity, actionIdentity: request.ActionStringIdentity, contextStringOrigins: request.ContextStringOrigins}
 	vm.EnableRhinoIteration(func() {
 		ctx.err = fmt.Errorf("for each enumeration of a Java host object is unsupported")
 		panic(vm.NewTypeError("%s", ctx.err))

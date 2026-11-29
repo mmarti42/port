@@ -342,7 +342,7 @@
         }
       }
     },
-    "installDiagnostic": "comparing identities of two Java string objects is unsupported; use equals"
+    "runtimeDiagnostic": "independent Java strings have indistinguishable reference identities"
   },
   {
     "name": "different client type request data",
@@ -374,7 +374,7 @@
         }
       }
     },
-    "installDiagnostic": "comparing identities of two Java string objects is unsupported; use equals"
+    "runtimeDiagnostic": "independent Java strings have indistinguishable reference identities"
   },
   {
     "name": "same request data getter",
@@ -468,7 +468,7 @@
         }
       }
     },
-    "installDiagnostic": "comparing identities of two Java string objects is unsupported; use equals"
+    "runtimeDiagnostic": "independent Java strings have indistinguishable reference identities"
   },
   {
     "name": "request data versus context attribute",
@@ -499,8 +499,7 @@
           "name": "database:identity_15"
         }
       }
-    },
-    "installDiagnostic": "comparing identities of two Java string objects is unsupported; use equals"
+    }
   },
   {
     "name": "client type versus context attribute",
@@ -531,8 +530,7 @@
           "name": "database:identity_16"
         }
       }
-    },
-    "installDiagnostic": "comparing identities of two Java string objects is unsupported; use equals"
+    }
   },
   {
     "name": "context attr equals",
