@@ -190,6 +190,20 @@ func TestGraphemeNestedSubmatchLimits(t *testing.T) {
 	}
 }
 
+func TestQuantifiedJavaLineEndingAtGraphemeBoundary(t *testing.T) {
+	pattern, err := CompileJavaPattern(`\R+\b{g}`, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ input, expected string }{
+		{"\r\n", "<\r\n>"}, {"alice\r\n", "alice<\r\n>"}, {"alice\r\nZ", "alice\r\nZ"},
+	} {
+		if got, err := pattern.Replace(tc.input, "<$0>", true); err != nil || got != tc.expected {
+			t.Errorf("replace %q: got %q, %v; JDK %q", tc.input, got, err, tc.expected)
+		}
+	}
+}
+
 func TestGraphemeRepeatedLookbehindCompile(t *testing.T) {
 	for _, source := range []string{`(?<=(?:\X|ab){2})a`, `(?<=(?:\X){2})a`, `(?<!(?<g>\X){2})a`} {
 		if _, err := CompileJavaPattern(source, false); err == nil || errors.Is(err, ErrUnsupportedRegex) {

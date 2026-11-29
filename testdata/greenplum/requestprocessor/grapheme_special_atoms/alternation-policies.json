@@ -1,0 +1,115 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 1,
+  "serviceDef": {
+    "name": "greenplum",
+    "resources": [
+      {
+        "itemId": 1,
+        "name": "database",
+        "type": "string",
+        "level": 1,
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      },
+      {
+        "itemId": 2,
+        "name": "update"
+      }
+    ]
+  },
+  "serviceConfig": {
+    "ranger.plugins.conf.mapping.regex.separator": "~",
+    "ranger.plugins.conf.mapping.username.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+    "ranger.plugins.conf.mapping.username.regex": "s~(?:\\r\\n|[\\r\\n])+\\n\\b{g}~END~g",
+    "ranger.plugins.conf.mapping.groupname.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+    "ranger.plugins.conf.mapping.groupname.regex": "s~(?:\\r\\n|[\\r\\n])+\\n\\b{g}~END~g"
+  },
+  "policies": [
+    {
+      "id": 58671,
+      "version": 1,
+      "name": "mapped",
+      "resources": {
+        "database": {
+          "values": [
+            "mapped"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "aliceEND",
+            "aliceENDZ"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "aliceEND",
+            "aliceENDZ"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58672,
+      "version": 1,
+      "name": "original",
+      "resources": {
+        "database": {
+          "values": [
+            "original"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "alice\r\n",
+            "alice\r\nZ",
+            "alice ",
+            "bob"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "alice\r\n",
+            "alice\r\nZ",
+            "alice ",
+            "bob"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

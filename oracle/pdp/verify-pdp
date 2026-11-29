@@ -161,6 +161,11 @@ for profile in outer retained active ordinary; do
     java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
         EmbeddedHttpOracle "$captures/$profile-http.json" "$captures/$profile-policies.json" "/results/java-http-loop-captures-$profile.json"
 done
+special=/fixtures/requestprocessor/grapheme_special_atoms
+for profile in line atomic alternation; do
+    java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+        EmbeddedHttpOracle "$special/$profile-http.json" "$special/$profile-policies.json" "/results/java-http-special-atoms-$profile.json"
+done
 overflow=/fixtures/requestprocessor/lookbehind_overflow
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     EmbeddedHttpOracle "$overflow/http.json" "$overflow/policies.json" /results/java-http-lookbehind-overflow.json

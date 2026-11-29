@@ -21,7 +21,7 @@ func (p *patternParser) backreference(number int) patternAtom {
 		}
 		ref = "(?i:" + ref + ")"
 	}
-	return patternAtom{regex: ref, width: lookWidth{invalid: true}, backreference: true}
+	return patternAtom{regex: ref, width: lookWidth{invalid: true}}
 }
 
 // A raw Pattern operation raises StringIndexOutOfBoundsException. Ranger

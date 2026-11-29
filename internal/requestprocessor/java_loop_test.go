@@ -27,6 +27,10 @@ func TestGraphemeLoopCaptureCorpus(t *testing.T) {
 	checkCompoundUTF16(t, "grapheme_loop_captures.json", 36, 2, 36, 3)
 }
 
+func TestGraphemeSpecialAtomCorpus(t *testing.T) {
+	checkCompoundUTF16(t, "grapheme_special_atoms.json", 134, 2, 38, 8)
+}
+
 func TestGraphemeLoopSearchStarts(t *testing.T) {
 	checkLoopSearchStarts(t, "grapheme_loop_state.tsv", 949)
 }

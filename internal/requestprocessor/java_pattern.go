@@ -9,38 +9,37 @@ import (
 
 type javaFlags struct{ insensitive, unicodeCase, unicodeClass, dotAll, multiline, unix, comments, canonical bool }
 type patternParser struct {
-	input                                                        []rune
-	index, groups                                                int
-	names                                                        map[string]int
-	flags                                                        javaFlags
-	bmpBoundary                                                  bool
-	unicodeBackrefs                                              map[int]bool
-	graphemeVersion                                              int
-	compoundBoundary, trackGraphemeState, untrackedGraphemeState bool
-	graphemeLoops                                                []javaLoop
-	emptyLoopEnds                                                []string
-	graphemeLoopCount                                            int
-	groupReference                                               bool
-	canonicalVersion                                             int
-	canonicalSurrogates                                          bool
-	lastCanonicalAtom                                            string
-	lastCanonicalSet                                             runeSet
-	lastCanonicalStart, lastCanonicalEnd                         int
-	negativeProperty                                             bool
-	lastWidth                                                    lookWidth
-	lookbehindEnds                                               map[string][]string
-	lookbehindWindows                                            map[string]int
-	utf16Lookbehind, utf16Mode                                   bool
-	isolatedSurrogates, codePointSearch                          bool
-	previousMatchEnd                                             bool
-	unitUnsupported                                              bool
+	input                                []rune
+	index, groups                        int
+	names                                map[string]int
+	flags                                javaFlags
+	bmpBoundary                          bool
+	unicodeBackrefs                      map[int]bool
+	graphemeVersion                      int
+	compoundBoundary, trackGraphemeState bool
+	graphemeLoops                        []javaLoop
+	emptyLoopEnds                        []string
+	graphemeLoopCount                    int
+	groupReference                       bool
+	canonicalVersion                     int
+	canonicalSurrogates                  bool
+	lastCanonicalAtom                    string
+	lastCanonicalSet                     runeSet
+	lastCanonicalStart, lastCanonicalEnd int
+	negativeProperty                     bool
+	lastWidth                            lookWidth
+	lookbehindEnds                       map[string][]string
+	lookbehindWindows                    map[string]int
+	utf16Lookbehind, utf16Mode           bool
+	isolatedSurrogates, codePointSearch  bool
+	previousMatchEnd                     bool
+	unitUnsupported                      bool
 }
 type patternAtom struct {
 	regex                string
 	literal              *rune
 	control, isSet       bool
 	assertion, capturing bool
-	backreference        bool
 	set                  runeSet
 	width                lookWidth
 }
@@ -55,9 +54,6 @@ func javaPattern(pattern string) (string, *patternParser, error) {
 		// once the first pass has identified those features.
 		p = &patternParser{input: input, names: make(map[string]int), unicodeBackrefs: p.unicodeBackrefs, trackGraphemeState: p.compoundBoundary}
 		result, err = p.expression(false)
-	}
-	if err == nil && p.compoundBoundary && p.untrackedGraphemeState {
-		err = fmt.Errorf("%w: grapheme boundary with mutable Java submatch state", ErrUnsupportedRegex)
 	}
 	return result, p, err
 }
@@ -228,15 +224,15 @@ func (p *patternParser) sequence() (string, error) {
 			switch {
 			case single && !possessive && (quantifier == "+" || quantifier == "*" || strings.HasSuffix(quantifier, ",}")):
 				// JDK CharPropertyGreedy consumes directly, without accept.
-			case single || atom.backreference:
-				// Curly and Ques invoke character and backreference bodies as
-				// independent submatches. A backreference may also match empty.
+			case single:
+				// Curly and Ques invoke the character as an independent submatch.
 				text = "(?:" + text + p.endGraphemeSubmatch(1, 0) + ")"
-			case atom.assertion:
-				// A quantifier around Pos, Neg, Behind or independent Ques
-				// writes Matcher.last at the end of the assertion itself.
+			case atom.assertion || !atom.width.group:
+				// Curly and Ques run an assertion or special atom up to Pattern.accept
+				// before the suffix. A successful CRLF body cannot later be shortened
+				// to CR to rescue a failing suffix.
 				text = "(?>" + text + p.endGraphemeSubmatch(1, 0) + ")"
-			case atom.width.group && (possessive || !atom.width.nondeterministic):
+			case possessive || !atom.width.nondeterministic:
 				// A deterministic group becomes GroupCurly even when its body is
 				// empty. GroupTail records the end of each successful iteration.
 				// Greedy and lazy optional groups instead use Branch.
@@ -250,7 +246,7 @@ func (p *patternParser) sequence() (string, error) {
 					}
 					text = "(?>" + text + p.endGraphemeSubmatch(first, p.groups) + ")"
 				}
-			case atom.width.group:
+			default:
 				// In a nondeterministic group, GroupTail records an ordinary
 				// capture and restores it if the continuation fails. The VM
 				// already performs that rollback for both outer and inner captures.
@@ -269,8 +265,6 @@ func (p *patternParser) sequence() (string, error) {
 					result.WriteString(loopMarker(loop.init))
 					text = loopMarker(loop.body) + text
 				}
-			default:
-				p.untrackedGraphemeState = true
 			}
 		}
 		if possessive {
@@ -696,13 +690,10 @@ func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 		case 'R':
 			return patternAtom{regex: `(?:\r\n|[\n\v\f\r\x85\u2028\u2029])`, width: lookWidth{min: 1, max: 2, nondeterministic: true}}, nil
 		case 'b', 'B':
-			if p.peek() == '{' {
-				if cp == 'b' && p.index+3 <= len(p.input) && string(p.input[p.index:p.index+3]) == "{g}" {
-					p.index += 3
-					p.compoundBoundary = true
-					return patternAtom{regex: `\b`}, nil
-				}
-				return patternAtom{}, fmt.Errorf("invalid Java grapheme boundary")
+			if cp == 'b' && p.peek() == '{' && p.index+3 <= len(p.input) && string(p.input[p.index:p.index+3]) == "{g}" {
+				p.index += 3
+				p.compoundBoundary = true
+				return patternAtom{regex: `\b`}, nil
 			}
 			return patternAtom{regex: p.wordBoundary(cp == 'B')}, nil
 		case 'X':

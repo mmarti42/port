@@ -17,4 +17,4 @@
 docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 ./internal/requestprocessor ./internal/pdprest -run '^Test(GraphemeNestedSubmatchLimits|GraphemeLoopCaptureCorpus|GreenplumGraphemeLoopCapturesHTTP)$'
 ```
 
-Ограничение для отдельного типа узла сохраняется. Для `\R+\b{g}` JDK сопоставляет перевод строки CRLF целиком, а Go сообщает об отсутствии поддержки составной границы с повтором `\R`. Эту диагностику проверяет `TestRejectUnsupportedRegex`.
+Для `\R+\b{g}` JDK и Go сопоставляют конечный перевод строки CRLF целиком. Этот допустимый случай проверяет отдельный положительный тест `TestQuantifiedJavaLineEndingAtGraphemeBoundary`. [Запросы, политики и общий корпус специальных атомов](../grapheme_special_atoms/README.md)

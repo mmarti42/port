@@ -64,3 +64,12 @@ func TestGreenplumGraphemeLoopCapturesHTTP(t *testing.T) {
 		})
 	}
 }
+
+func TestGreenplumGraphemeSpecialAtomsHTTP(t *testing.T) {
+	const root = "../../testdata/greenplum/requestprocessor/grapheme_special_atoms"
+	for _, profile := range []string{"line", "atomic", "alternation"} {
+		t.Run(profile, func(t *testing.T) {
+			compareEmbeddedHTTP(t, root, profile+"-http.json", 16, false)
+		})
+	}
+}
