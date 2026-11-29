@@ -11,7 +11,7 @@
 Быстрый прогон приёмки прав проверяет **7 364 публичных HTTP-входа**. В него входят 180 запросов для объектов и прав, 620 для одиночных и производных прав, 800 для пересечений политик, 544 для приоритетов и исключений, 2 304 для списков ресурсов и 2 916 для пакетной авторизации пар объектов. Каждый вход проверяется на загруженном снимке и после восстановления дискового кеша. Это **14 728 сравнений** с сохранёнными ответами Ranger. В пакетах сверяется решение по каждому объекту и праву, включая позицию в ответе и версию выбранной политики. [Объекты и права](../testdata/greenplum/object-rights-http/README.md) · [Пересечения](../testdata/greenplum/acceptance-interactions/README.md) · [Приоритеты](../testdata/greenplum/priority-exceptions/README.md) · [Схемы и таблицы](../testdata/greenplum/resource-sets/README.md) · [Пакетные проверки](../testdata/greenplum/batch-grants/README.md)
 
 ```sh
-docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/pdprest -run '^TestGreenplum(ObjectRightsHTTP|SingleObjectGrantsHTTP|AcceptanceInteractions|PriorityExceptions|ResourceSets|BatchGrants)$'
+docker compose run --rm acceptance-rights
 ```
 
 Чтобы заново получить эталоны из исходного Ranger и проверить остальные обязательные наборы Go, выполните

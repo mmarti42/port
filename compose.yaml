@@ -7,6 +7,10 @@ services:
       - go-build:/root/.cache/go-build
       - go-mod:/go/pkg/mod
     command: ["go", "test", "./cmd/...", "./internal/..."]
+  acceptance-rights:
+    extends: dev
+    profiles: ["verification"]
+    command: ["sh", "scripts/test-greenplum-rights.sh"]
   check-access:
     profiles: ["tools"]
     build:

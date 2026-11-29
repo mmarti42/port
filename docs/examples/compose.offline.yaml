@@ -1,8 +1,9 @@
 services:
-  dev:
+  dev: &offline-go
     network_mode: none
     environment:
       GOPROXY: "off"
+  acceptance-rights: *offline-go
   parity:
     network_mode: none
     hostname: pdp-standalone
