@@ -116,7 +116,7 @@ func (r *Refresher) fetchUsers(ctx context.Context, base policystore.View, docs 
 		if s == nil {
 			s = new(multiUserSource)
 			s.retriever, err = userstoreretriever.New(source.Options, userstoreretriever.Environment{
-				ResourceDir: r.userResources, OptionOrder: source.OptionOrder, GetRolesIfUpdated: s.rolesIfUpdated,
+				ResourceDir: r.userResources, OptionOrder: source.OptionOrder, GetRolesIfUpdated: s.rolesIfUpdated, DecodedRoleMembers: true,
 				HTTPClient: &http.Client{Timeout: adminclient.DefaultTimeout},
 			})
 			if err != nil {
@@ -132,10 +132,12 @@ func (r *Refresher) fetchUsers(ctx context.Context, base policystore.View, docs 
 		previous := base.MultiUserDocument(source.Key)
 		raw := previous
 		if store != nil && (fetchErr == nil || store != s.last) {
-			raw, err = json.Marshal(store)
+			raw, err = docs.RetrievedUser(source.Key, store)
 			if err != nil {
 				return nil, fmt.Errorf("encode multi-source user store: %w", err)
 			}
+		} else {
+			docs.RetainRetrievedUser(source.Key)
 		}
 		s.last = store
 		diagnostic = errors.Join(diagnostic, componentError("multi-source user store", fetchErr))

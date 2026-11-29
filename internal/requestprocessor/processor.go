@@ -5,6 +5,7 @@
 package requestprocessor
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -60,6 +61,7 @@ type Processor struct {
 	userCase, groupCase     string
 	userMapper, groupMapper *mapper
 	emailToUser             map[string]string
+	ambiguousEmail          map[string]bool
 	userGroups              map[string][]string
 	userNameIdentities      map[string]model.JavaStringIdentity
 }
@@ -95,6 +97,7 @@ func New(options Options, config map[string]*string, environment Environment) (*
 		}
 		if options.ConvertEmailToUsername {
 			p.emailToUser = environment.UserStore.UsersByEmail()
+			p.ambiguousEmail = environment.UserStore.AmbiguousRetrievedEmails()
 			p.userNameIdentities = environment.UserStore.UserNameStringIdentities()
 		}
 	}
@@ -171,6 +174,9 @@ func (p *Processor) PreProcess(request model.AccessRequest) (model.AccessRequest
 	}
 	if p.options.ConvertEmailToUsername {
 		if at := strings.IndexByte(request.User, '@'); at > 0 {
+			if p.ambiguousEmail[request.User] {
+				return model.AccessRequest{}, errors.New("multiple retrieved users share this email and their Java iteration order is unknown")
+			}
 			user := p.emailToUser[request.User]
 			if model.JavaBlank(user) {
 				user = request.User[:at]

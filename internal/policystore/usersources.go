@@ -202,6 +202,35 @@ func (v View) RolesDocument() *model.RangerRoles {
 func emptyUserDocument(raw []byte) bool {
 	return len(bytes.TrimSpace(raw)) == 0 || bytes.Equal(bytes.TrimSpace(raw), []byte("null"))
 }
+
+type retrievedPublication struct {
+	digest [sha256.Size]byte
+	users  *model.RangerUserStore
+}
+
+// RetrievedUser keeps the stock retriever's typed result alongside the raw
+// packet used for versioning/cache. Neither marker can be supplied in JSON.
+func (d *Documents) RetrievedUser(key string, store *model.RangerUserStore) ([]byte, error) {
+	if !store.HasRetrievedReferences() {
+		return nil, errors.New("retrieved user store is missing its source evidence")
+	}
+	data, err := json.Marshal(store)
+	if err != nil {
+		return nil, err
+	}
+	if d.retrievedUsers == nil {
+		d.retrievedUsers = make(map[string]retrievedPublication)
+	}
+	d.retrievedUsers[key] = retrievedPublication{digest: sha256.Sum256(data), users: store}
+	return data, nil
+}
+
+func (d *Documents) RetainRetrievedUser(key string) {
+	if d.retainedUsers == nil {
+		d.retainedUsers = make(map[string]bool)
+	}
+	d.retainedUsers[key] = true
+}
 func cloneUserDocuments(documents map[string]json.RawMessage) map[string]json.RawMessage {
 	if documents == nil {
 		return nil
@@ -224,6 +253,7 @@ func (g *generation) installUserStores(doc *snapshot.ServicePolicies, previous *
 		g.userStoreFromAdmin, g.manualUserStore = previous.userStoreFromAdmin, previous.manualUserStore
 		g.multiUserStores = previous.multiUserStores
 		g.userSource, g.normalizationRaw, g.normalizationKey = previous.userSource, previous.normalizationRaw, previous.normalizationKey
+		g.normalizationCacheOrder = previous.normalizationCacheOrder
 	}
 	if input.MultiUserStores != nil {
 		g.multiUserStores = cloneUserDocuments(input.MultiUserStores)
@@ -272,9 +302,13 @@ func (g *generation) installUserStores(doc *snapshot.ServicePolicies, previous *
 		}
 	}
 	g.multiUserSources = make(map[string]*model.RangerUserStore, len(g.multiUserStores))
+	g.multiCacheOrder = make(map[string]bool)
 	for key, raw := range g.multiUserStores {
-		if previous != nil && input.MultiUserStores == nil {
+		if previous != nil && (input.MultiUserStores == nil || input.retainedUsers[key] && bytes.Equal(previous.multiUserStores[key], raw)) {
 			g.multiUserSources[key] = previous.multiUserSources[key]
+			if order, found := previous.multiCacheOrder[key]; found {
+				g.multiCacheOrder[key] = order
+			}
 			continue
 		}
 		if key == "" {
@@ -295,7 +329,18 @@ func (g *generation) installUserStores(doc *snapshot.ServicePolicies, previous *
 				}
 			}
 		}
-		g.multiUserSources[key] = g.prepareUserStore(users, model.UserStoreOpaque, install)
+		reader := model.UserStoreOpaque
+		if live, ok := input.retrievedUsers[key]; ok {
+			if live.digest != sha256.Sum256(raw) {
+				return fmt.Errorf("retrieved user store %q does not match its encoded document", key)
+			}
+			users, reader = live.users, model.UserStoreRetrieved
+			g.multiCacheOrder[key] = users.RetrievedOrderKnown()
+		} else if order, found := install.savedMultiCacheOrder[key]; install.restoring && install.publishedUserStores && found {
+			reader = multiCacheReader(order)
+			g.multiCacheOrder[key] = order
+		}
+		g.multiUserSources[key] = g.prepareUserStore(users, reader, install)
 	}
 	sources, err := g.userStoreSources(doc)
 	if err != nil {
@@ -314,6 +359,11 @@ func (g *generation) installUserStores(doc *snapshot.ServicePolicies, previous *
 			return fmt.Errorf("normalization user store cache: %w", err)
 		}
 		reader := normalizationUserStoreReader(install.savedNormalizationKey)
+		g.normalizationCacheOrder = nil
+		if order := install.savedNormalizationCacheOrder; install.publishedUserStores && order != nil {
+			g.normalizationCacheOrder = order
+			reader = multiCacheReader(*order)
+		}
 		if install.savedNormalizationKey == "" && install.savedOpaqueAdminReferences {
 			reader = model.UserStoreOpaque
 		}
@@ -350,9 +400,18 @@ func (g *generation) installUserStores(doc *snapshot.ServicePolicies, previous *
 				old = previous.multiUserStores[source.Key]
 			}
 			changed = changed || !bytes.Equal(raw, old)
+			if !changed && previous != nil {
+				order, proved := g.multiCacheOrder[key]
+				oldOrder, oldProved := previous.multiCacheOrder[key]
+				changed = proved != oldProved || order != oldOrder || users.HasRetrievedReferences() != previous.multiUserSources[key].HasRetrievedReferences()
+			}
 		}
 		if changed {
 			g.userSource, g.normalizationRaw, g.normalizationKey = users, bytes.Clone(raw), key
+			g.normalizationCacheOrder = nil
+			if order, found := g.multiCacheOrder[key]; found {
+				g.normalizationCacheOrder = &order
+			}
 		}
 	}
 	return nil
@@ -376,6 +435,12 @@ func userStoreJSONReader(embedded bool) model.UserStoreReader {
 	}
 	return model.UserStoreJackson
 }
+func multiCacheReader(ordered bool) model.UserStoreReader {
+	if ordered {
+		return model.UserStoreJackson
+	}
+	return model.UserStoreCachedUnordered
+}
 func normalizationUserStoreReader(key string) model.UserStoreReader {
 	switch key {
 	case "materialized":
@@ -396,7 +461,7 @@ func (g *generation) prepareUserStore(users *model.RangerUserStore, reader model
 			// history. Keep collection compatibility without claiming aliases.
 			reader = model.UserStoreOpaque
 		}
-		if reader != model.UserStoreOpaque {
+		if reader != model.UserStoreOpaque && reader != model.UserStoreCachedUnordered {
 			reader = model.UserStoreJackson
 		}
 	}

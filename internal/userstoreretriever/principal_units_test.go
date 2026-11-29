@@ -33,7 +33,7 @@ func TestSourceJavaPrincipalUnits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	attrs, err := src.fromURL(context.Background(), server.URL+"/data", cfg)
+	attrs, err := src.fromURL(context.Background(), server.URL+"/data", cfg, nil)
 	if err != nil || len(attrs) != 3 || attrs[a]["x"] != "A" || attrs["u�"]["x"] != "B" || attrs[c]["x"] != "C" {
 		t.Fatalf("HTTP attribute response: %q, %v", attrs, err)
 	}

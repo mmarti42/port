@@ -36,6 +36,7 @@ func main() {
 	sources := flag.String("source-manifest", "", "source-profile manifest")
 	fixtures := flag.String("fixtures", "", "optional lifecycle golden fixtures")
 	gapsFile := flag.String("known-differences", "/product/known-differences.json", "named opaque cases from the reference comparison")
+	materialized := flag.Bool("materialized-controls", false, "separately verify raw native documents with no source identity")
 	flag.Parse()
 	var reference struct{ Profiles map[string]profile }
 	if *sources == "" {
@@ -46,46 +47,14 @@ func main() {
 	read(*gapsFile, &known)
 	matched, opaque, total := 0, 0, 0
 	for name, p := range reference.Profiles {
-		var document map[string]any
-		read(filepath.Join(*data, "policies.json"), &document)
-		retriever := "org.apache.ranger.plugin.contextenricher.RangerAdminUserStoreRetriever"
-		if strings.HasPrefix(p.Mode, "multi-") {
-			retriever = "org.apache.ranger.plugin.contextenricher.externalretrievers.RangerMultiSourceUserStoreRetriever"
-		}
-		document["serviceDef"].(map[string]any)["contextEnrichers"] = []any{map[string]any{"name": "users", "enricher": "org.apache.ranger.plugin.contextenricher.RangerUserStoreEnricher", "enricherOptions": map[string]any{"userStoreRetrieverClassName": retriever}}}
-		policies, err := json.Marshal(document)
-		must(err)
 		cache, err := os.MkdirTemp("", "email-native-")
 		must(err)
 		defer os.RemoveAll(cache)
-		opts := policystore.Options{ConvertEmailToUsername: true, DisableUserStoreStringDedup: !p.Dedup, CacheFile: filepath.Join(cache, "cache.json"), UserStoreFromAdmin: p.Mode == "admin"}
-		store, err := policystore.NewWithOptions("gpdb_dev", opts)
-		must(err)
-		docs := policystore.Documents{Policies: policies}
-		users := userDocument(p)
-		if strings.HasPrefix(p.Mode, "multi-") {
-			sources, err := store.View().UserStoreSources(policies)
-			must(err)
-			if len(sources) != 1 || sources[0].Key == "" {
-				panic("missing opaque source")
-			}
-			docs.MultiUserStores = map[string]json.RawMessage{sources[0].Key: users}
+		var store *policystore.Store
+		if strings.HasPrefix(p.Mode, "multi-") && !*materialized {
+			store = actualMultiSource(*data, p, cache)
 		} else {
-			docs.UserStore = users
-			docs.MaterializedUserStore = p.Mode == "embedded"
-		}
-		must(store.InstallDocuments(docs))
-		if p.Restore {
-			if p.Mode == "multi-file" {
-				for key := range docs.MultiUserStores {
-					docs.MultiUserStores[key] = []byte(`{"userStoreVersion":8,"userAttrMapping":{}}`)
-				}
-				must(store.InstallDocuments(policystore.Documents{MultiUserStores: docs.MultiUserStores}))
-			} else {
-				store, err = policystore.NewWithOptions("gpdb_dev", opts)
-				must(err)
-				must(store.RestoreCache())
-			}
+			store = materializedStore(*data, p, cache)
 		}
 		h, err := pdprest.New(store, "gpdb_dev", func(*http.Request) string { return "delegate" }, map[string][]string{"gpdb_dev": {"delegate"}})
 		must(err)
@@ -120,7 +89,7 @@ func main() {
 			}
 			if ref.Status == row.Status && reflect.DeepEqual(ref.JSON, row.JSON) {
 				profileExact++
-			} else if slices.Contains(known[name], test.Name) && strings.HasPrefix(p.Mode, "multi-") && row.Status == 500 &&
+			} else if *materialized && slices.Contains(known[name], test.Name) && strings.HasPrefix(p.Mode, "multi-") && row.Status == 500 &&
 				reflect.DeepEqual(row.JSON, map[string]any{"code": "INTERNAL_SERVER_ERROR", "message": "Internal Server Error"}) &&
 				strings.Contains(nativeError(store, test), "independent Java strings have indistinguishable reference identities") {
 				profileOpaque++
@@ -130,16 +99,27 @@ func main() {
 			}
 		}
 		server.Close()
-		write(filepath.Join(*results, name, "go.json"), rows)
+		output := "go.json"
+		if *materialized {
+			output = "go-materialized-controls.json"
+		}
+		write(filepath.Join(*results, name, output), rows)
 		fmt.Printf("EMAIL_PRODUCT %-48s %d exact +%d opaque\n", name, profileExact, profileOpaque)
 		matched += profileExact
 		opaque += profileOpaque
 		total += len(java)
 	}
+	if *materialized && opaque != 32 {
+		panic(fmt.Sprintf("expected 32 unnamed-transport diagnostics, got %d", opaque))
+	}
 	if total != 315 || matched+opaque != total {
 		panic(fmt.Sprintf("coverage changed %d/%d/%d", total, matched, opaque))
 	}
-	fmt.Printf("EMAIL_PRODUCT_TOTAL %d complete matches and %d explicit opaque transport diagnostics /%d\n", matched, opaque, total)
+	if *materialized {
+		fmt.Printf("EMAIL_MATERIALIZED_CONTROL %d complete matches and %d verified unknown-origin diagnostics /%d\n", matched, opaque, total)
+	} else {
+		fmt.Printf("EMAIL_PRODUCT_TOTAL %d complete matches /%d, including 147 live MultiSource cases\n", matched, total)
+	}
 	if *fixtures != "" {
 		for _, mode := range []string{"false", "true"} {
 			var java []struct {
@@ -225,4 +205,46 @@ func write(path string, value any) {
 	e.SetIndent("", "  ")
 	must(e.Encode(value))
 	must(os.WriteFile(path, b.Bytes(), 0644))
+}
+
+func materializedStore(data string, p profile, cache string) *policystore.Store {
+	var document map[string]any
+	read(filepath.Join(data, "policies.json"), &document)
+	retriever := "org.apache.ranger.plugin.contextenricher.RangerAdminUserStoreRetriever"
+	if strings.HasPrefix(p.Mode, "multi-") {
+		retriever = "org.apache.ranger.plugin.contextenricher.externalretrievers.RangerMultiSourceUserStoreRetriever"
+	}
+	document["serviceDef"].(map[string]any)["contextEnrichers"] = []any{map[string]any{"name": "users", "enricher": "org.apache.ranger.plugin.contextenricher.RangerUserStoreEnricher", "enricherOptions": map[string]any{"userStoreRetrieverClassName": retriever}}}
+	policies, err := json.Marshal(document)
+	must(err)
+	opts := policystore.Options{ConvertEmailToUsername: true, DisableUserStoreStringDedup: !p.Dedup, CacheFile: filepath.Join(cache, "cache.json"), UserStoreFromAdmin: p.Mode == "admin"}
+	store, err := policystore.NewWithOptions("gpdb_dev", opts)
+	must(err)
+	docs := policystore.Documents{Policies: policies}
+	users := userDocument(p)
+	if strings.HasPrefix(p.Mode, "multi-") {
+		sources, err := store.View().UserStoreSources(policies)
+		must(err)
+		if len(sources) != 1 || sources[0].Key == "" {
+			panic("missing opaque source")
+		}
+		docs.MultiUserStores = map[string]json.RawMessage{sources[0].Key: users}
+	} else {
+		docs.UserStore = users
+		docs.MaterializedUserStore = p.Mode == "embedded"
+	}
+	must(store.InstallDocuments(docs))
+	if p.Restore {
+		if p.Mode == "multi-file" {
+			for key := range docs.MultiUserStores {
+				docs.MultiUserStores[key] = []byte(`{"userStoreVersion":8,"userAttrMapping":{}}`)
+			}
+			must(store.InstallDocuments(policystore.Documents{MultiUserStores: docs.MultiUserStores}))
+		} else {
+			store, err = policystore.NewWithOptions("gpdb_dev", opts)
+			must(err)
+			must(store.RestoreCache())
+		}
+	}
+	return store
 }

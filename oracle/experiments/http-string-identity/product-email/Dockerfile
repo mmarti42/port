@@ -6,8 +6,9 @@ RUN go mod download
 COPY internal/ internal/
 COPY testdata/ testdata/
 COPY oracle/experiments/http-string-identity/product-email/native.go product.go
+COPY oracle/experiments/http-string-identity/product-email/sources.go sources.go
 RUN go test ./internal/model ./internal/policystore ./internal/pdprest ./internal/requestprocessor -count=1 \
-    && CGO_ENABLED=0 go build -trimpath -o /verify-product product.go
+    && CGO_ENABLED=0 go build -trimpath -o /verify-product product.go sources.go
 
 FROM http-reference
 COPY --from=native /verify-product /verify-product

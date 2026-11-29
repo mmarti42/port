@@ -96,7 +96,7 @@ func TestJavaHTTPAndHashOrder(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			attr, err := r.fromURL(context.Background(), server.URL+"/data", cfg)
+			attr, err := r.fromURL(context.Background(), server.URL+"/data", cfg, nil)
 			server.Close()
 			close(events)
 			got := map[string]any{"valid": err == nil}

@@ -11,4 +11,4 @@ docker compose run --rm dev go test ./internal/model ./internal/policystore -run
 docker compose -f oracle/experiments/http-string-identity/product-email/compose.yaml run --rm --build verifier
 ```
 
-[Описание производственной границы](../../../../oracle/experiments/http-string-identity/product-email/README.md) различает доказанные Admin/cache ссылки и неизвестный MultiSource/native-вход.
+Семь профилей настоящего MultiSource воспроизводят 147 полных ответов. Для вручную поданного JSON и прежнего кеша без источника действует отдельная проверка неизвестного происхождения. [Публичные ответы, ограничения и команда запуска](../../../../oracle/experiments/http-string-identity/product-email/README.md)

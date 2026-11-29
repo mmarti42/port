@@ -24,7 +24,7 @@ type field struct {
 	isNull      bool
 }
 
-func (r *Retriever) fromURL(ctx context.Context, endpoint, confPath string) (attributes, error) {
+func (r *Retriever) fromURL(ctx context.Context, endpoint, confPath string, order *model.RetrievedReferences) (attributes, error) {
 	cfg, err := os.ReadFile(confPath)
 	if err != nil {
 		return nil, fmt.Errorf("read token config: %w", err)
@@ -109,6 +109,8 @@ func (r *Retriever) fromURL(ctx context.Context, endpoint, confPath string) (att
 		return nil, err
 	} else if err := json.Unmarshal(safe, &body); err != nil {
 		return nil, fmt.Errorf("invalid attribute body: %w", err)
+	} else if order != nil {
+		order.ObserveURLFields(safe)
 	}
 	rows := make(attributes, len(body))
 	for key, attrs := range body {

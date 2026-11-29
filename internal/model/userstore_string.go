@@ -210,6 +210,8 @@ const (
 	// UserStoreOpaque retains Jackson-style collection order without claiming
 	// the original references of a materialized non-JSON transport.
 	UserStoreOpaque
+	UserStoreRetrieved
+	UserStoreCachedUnordered
 )
 
 // ForEnricher produces the collections seen after setRangerUserStore. It

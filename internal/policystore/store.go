@@ -36,41 +36,43 @@ type Store struct {
 }
 
 type generation struct {
-	processor             *requestprocessor.Processor
-	resourceTemplates     map[string][]string
-	rawTags               []byte
-	tagsFromAdmin         bool
-	fileTags              map[string]json.RawMessage
-	usesAdminTags         bool
-	suppressImplicitTags  bool
-	addedUserEnricher     bool
-	localTagVersion       *int64
-	superPrincipals       model.SuperPrincipals
-	cached                cachedDocuments
-	options               Options
-	zones                 *zoneRepositories
-	policyVersion         *int64
-	roles                 *model.RoleIndex
-	roleVersion           *int64
-	policySource          *snapshot.ServicePolicies
-	tagSource             *model.ServiceTags
-	userSource            *model.RangerUserStore
-	userStoreDigest       [sha256.Size]byte
-	adminUserSource       *model.RangerUserStore
-	opaqueAdminReferences bool
-	adminUserRaw          json.RawMessage
-	userStoreFromAdmin    bool
-	manualUserStore       bool
-	usesAdminUserStore    bool
-	multiUserStores       map[string]json.RawMessage
-	multiUserSources      map[string]*model.RangerUserStore
-	normalizationRaw      json.RawMessage
-	normalizationKey      string
-	rolesSource           *model.RangerRoles
-	enricher              *tagenricher.Enricher
-	geolocation           *geolocation.Providers
-	audit, tagAudit       auditfilter.Filters
-	auditExclusions       audit.Exclusions
+	processor               *requestprocessor.Processor
+	resourceTemplates       map[string][]string
+	rawTags                 []byte
+	tagsFromAdmin           bool
+	fileTags                map[string]json.RawMessage
+	usesAdminTags           bool
+	suppressImplicitTags    bool
+	addedUserEnricher       bool
+	localTagVersion         *int64
+	superPrincipals         model.SuperPrincipals
+	cached                  cachedDocuments
+	options                 Options
+	zones                   *zoneRepositories
+	policyVersion           *int64
+	roles                   *model.RoleIndex
+	roleVersion             *int64
+	policySource            *snapshot.ServicePolicies
+	tagSource               *model.ServiceTags
+	userSource              *model.RangerUserStore
+	userStoreDigest         [sha256.Size]byte
+	adminUserSource         *model.RangerUserStore
+	adminUserRaw            json.RawMessage
+	userStoreFromAdmin      bool
+	manualUserStore         bool
+	usesAdminUserStore      bool
+	multiUserStores         map[string]json.RawMessage
+	multiUserSources        map[string]*model.RangerUserStore
+	multiCacheOrder         map[string]bool
+	normalizationCacheOrder *bool
+	normalizationRaw        json.RawMessage
+	normalizationKey        string
+	rolesSource             *model.RangerRoles
+	enricher                *tagenricher.Enricher
+	geolocation             *geolocation.Providers
+	audit, tagAudit         auditfilter.Filters
+	auditExclusions         audit.Exclusions
+	opaqueAdminReferences   bool
 }
 
 func New(serviceName string) (*Store, error) {
@@ -127,6 +129,8 @@ func (s *Store) Install(policiesJSON, rolesJSON []byte) error {
 type Documents struct {
 	Policies, Roles, Tags, UserStore []byte
 	MultiUserStores                  map[string]json.RawMessage
+	retrievedUsers                   map[string]retrievedPublication
+	retainedUsers                    map[string]bool
 	MaterializedUserStore            bool
 	opaqueAdminCache                 bool
 }
@@ -141,18 +145,20 @@ func (d *Documents) normalizeOptionalUpdates() {
 }
 
 type installation struct {
-	preparedUserEnricher       *bool
-	fromAdmin                  bool
-	delta                      bool
-	policyChanges              *snapshot.PolicyChanges
-	restoring                  bool
-	savedTagFiles              map[string]json.RawMessage
-	savedUserStoreOrigin       string
-	savedOpaqueAdminReferences bool
-	publishedUserStores        bool
-	savedUserStoreDigest       []byte
-	savedNormalizationRaw      json.RawMessage
-	savedNormalizationKey      string
+	preparedUserEnricher         *bool
+	fromAdmin                    bool
+	delta                        bool
+	policyChanges                *snapshot.PolicyChanges
+	restoring                    bool
+	savedTagFiles                map[string]json.RawMessage
+	savedUserStoreOrigin         string
+	publishedUserStores          bool
+	savedMultiCacheOrder         map[string]bool
+	savedNormalizationCacheOrder *bool
+	savedUserStoreDigest         []byte
+	savedNormalizationRaw        json.RawMessage
+	savedNormalizationKey        string
+	savedOpaqueAdminReferences   bool
 }
 
 func (s *Store) InstallDocuments(input Documents) error {

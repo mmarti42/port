@@ -20,10 +20,11 @@ import (
 const ClassName = "org.apache.ranger.plugin.contextenricher.externalretrievers.RangerMultiSourceUserStoreRetriever"
 
 type Environment struct {
-	HTTPClient        *http.Client
-	ResourceDir       string
-	GetRolesIfUpdated func(ctx context.Context, lastVersion, lastActivationMillis int64) (*model.RangerRoles, error)
-	Now               func() time.Time
+	HTTPClient         *http.Client
+	ResourceDir        string
+	GetRolesIfUpdated  func(ctx context.Context, lastVersion, lastActivationMillis int64) (*model.RangerRoles, error)
+	DecodedRoleMembers bool // role member names came from deserialized JSON String values
+	Now                func() time.Time
 	// Source option names in the order they were decoded from JSON. HashMap
 	// uses insertion order within a bucket when different names collide.
 	OptionOrder []string
@@ -109,34 +110,36 @@ func (r *Retriever) Refresh(ctx context.Context, lastActivationMillis int64) (*m
 			r.roles = roles
 		}
 	}
-	rows := make(attributes)
+	rows := newSourceMaps()
 	for _, src := range r.sources {
 		var values attributes
 		var err error
+		var ordered model.RetrievedReferences
+		origin := model.RetrievedFresh
 		switch src.kind {
 		case "api":
-			values, err = r.fromAPI(ctx, src)
+			if _, ok := src.options["userStoreURL"]; ok {
+				origin = model.RetrievedFieldName
+			}
+			values, err = r.fromAPI(ctx, src, &ordered)
 		case "role":
 			values, err = r.fromRoles(src)
+			if !r.env.DecodedRoleMembers {
+				origin = model.RetrievedUnknown
+			}
 		default:
 			err = fmt.Errorf("unrecognized source kind %q", src.kind)
 		}
 		if err != nil {
 			return r.store, errors.Join(roleErr, fmt.Errorf("retriever %s: %w", src.name, err))
 		}
-		for user, attrs := range values {
-			if rows[user] == nil {
-				rows[user] = attrs
-			} else {
-				maps.Copy(rows[user], attrs)
-			}
-		}
+		rows.merge(values, ordered, origin)
 	}
-	r.store = model.NewRetrievedUserStore(r.env.Now(), rows)
+	r.store = model.NewRetrievedUserStore(r.env.Now(), rows.values).WithRetrievedReferences(rows.references())
 	return r.store, roleErr
 }
 
-func (r *Retriever) fromAPI(ctx context.Context, s source) (attributes, error) {
+func (r *Retriever) fromAPI(ctx context.Context, s source, order *model.RetrievedReferences) (attributes, error) {
 	attr, ok := s.options["attrName"]
 	if !ok {
 		return nil, errors.New("missing attrName")
@@ -146,7 +149,7 @@ func (r *Retriever) fromAPI(ctx context.Context, s source) (attributes, error) {
 		if !ok {
 			conf = "/var/ranger/security/" + attr + ".conf"
 		}
-		return r.fromURL(ctx, endpoint, conf)
+		return r.fromURL(ctx, endpoint, conf, order)
 	}
 	if path, ok := s.options["dataFile"]; ok {
 		return fromFile(path, r.env.ResourceDir, attr)

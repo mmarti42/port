@@ -21,4 +21,5 @@ for mode in false true; do
     fi
     grep '^REAL_EMBEDDED_HTTP ' "$log"
 done
-exec /verify-product -data /data -results /results -source-manifest /email/expected.json -fixtures /fixtures/email-origins
+/verify-product -data /data -results /results -source-manifest /email/expected.json -fixtures /fixtures/email-origins
+exec /verify-product -materialized-controls -data /data -results /results -source-manifest /email/expected.json

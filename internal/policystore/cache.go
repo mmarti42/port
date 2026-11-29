@@ -13,19 +13,21 @@ import (
 )
 
 type cachedDocuments struct {
-	Policies               json.RawMessage            `json:"policies,omitempty"`
-	Roles                  json.RawMessage            `json:"roles,omitempty"`
-	Tags                   json.RawMessage            `json:"tags,omitempty"`
-	UserStore              json.RawMessage            `json:"userStore,omitempty"`
-	MultiUserStores        map[string]json.RawMessage `json:"multiUserStores"`
-	UserStoreOrigin        string                     `json:"userStoreOrigin,omitempty"`
-	PublishedUserStores    bool                       `json:"publishedUserStores,omitempty"`
-	OpaqueAdminReferences  bool                       `json:"opaqueAdminReferences,omitempty"`
-	UserStoreDigest        []byte                     `json:"userStoreDigest,omitempty"`
-	NormalizationUserStore json.RawMessage            `json:"normalizationUserStore,omitempty"`
-	NormalizationSource    string                     `json:"normalizationSource"`
-	TagFiles               map[string]json.RawMessage `json:"tagFiles,omitempty"`
-	TagsFromAdmin          bool                       `json:"tagsFromAdmin,omitempty"`
+	Policies                json.RawMessage            `json:"policies,omitempty"`
+	Roles                   json.RawMessage            `json:"roles,omitempty"`
+	Tags                    json.RawMessage            `json:"tags,omitempty"`
+	UserStore               json.RawMessage            `json:"userStore,omitempty"`
+	MultiUserStores         map[string]json.RawMessage `json:"multiUserStores"`
+	UserStoreOrigin         string                     `json:"userStoreOrigin,omitempty"`
+	PublishedUserStores     bool                       `json:"publishedUserStores,omitempty"`
+	MultiCacheOrder         map[string]bool            `json:"retrievedSourceOrder,omitempty"`
+	NormalizationCacheOrder *bool                      `json:"retrievedNormalizationOrder,omitempty"`
+	UserStoreDigest         []byte                     `json:"userStoreDigest,omitempty"`
+	NormalizationUserStore  json.RawMessage            `json:"normalizationUserStore,omitempty"`
+	NormalizationSource     string                     `json:"normalizationSource"`
+	TagFiles                map[string]json.RawMessage `json:"tagFiles,omitempty"`
+	TagsFromAdmin           bool                       `json:"tagsFromAdmin,omitempty"`
+	OpaqueAdminReferences   bool                       `json:"opaqueAdminReferences,omitempty"`
 }
 type cacheFile struct {
 	Format    int             `json:"format"`
@@ -74,7 +76,7 @@ func (s *Store) RestoreCache() error {
 	if d.Policies == nil && d.Roles == nil && d.Tags == nil && d.UserStore == nil {
 		return nil
 	}
-	return s.installLocked(Documents{Policies: d.Policies, Roles: d.Roles, Tags: d.Tags, UserStore: d.UserStore, MultiUserStores: d.MultiUserStores}, installation{restoring: true, fromAdmin: d.TagsFromAdmin, savedTagFiles: d.TagFiles, savedUserStoreOrigin: d.UserStoreOrigin, publishedUserStores: d.PublishedUserStores, savedOpaqueAdminReferences: d.OpaqueAdminReferences, savedUserStoreDigest: d.UserStoreDigest, savedNormalizationRaw: d.NormalizationUserStore, savedNormalizationKey: d.NormalizationSource})
+	return s.installLocked(Documents{Policies: d.Policies, Roles: d.Roles, Tags: d.Tags, UserStore: d.UserStore, MultiUserStores: d.MultiUserStores}, installation{restoring: true, fromAdmin: d.TagsFromAdmin, savedTagFiles: d.TagFiles, savedUserStoreOrigin: d.UserStoreOrigin, publishedUserStores: d.PublishedUserStores, savedUserStoreDigest: d.UserStoreDigest, savedNormalizationRaw: d.NormalizationUserStore, savedNormalizationKey: d.NormalizationSource, savedOpaqueAdminReferences: d.OpaqueAdminReferences, savedMultiCacheOrder: d.MultiCacheOrder, savedNormalizationCacheOrder: d.NormalizationCacheOrder})
 }
 
 // RangerUserStoreRefresher supplies transient publications to its receiver
@@ -89,6 +91,8 @@ func (g *generation) cacheUserStores(previous *generation, restoring bool) error
 	var err error
 	d := &g.cached
 	d.PublishedUserStores = true
+	d.MultiCacheOrder = g.multiCacheOrder
+	d.NormalizationCacheOrder = g.normalizationCacheOrder
 	if (previous == nil || g.adminUserSource != previous.adminUserSource) && (restoring || !transientUserStore(g.adminUserSource)) {
 		d.OpaqueAdminReferences = g.userStoreFromAdmin && g.opaqueAdminReferences
 		d.UserStoreOrigin = "packet"

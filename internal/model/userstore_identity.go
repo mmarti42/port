@@ -9,9 +9,11 @@ import (
 // Private decoder metadata. Client JSON cannot provide identities, reader kind
 // or this marker. Order is observed while decoding the actual document.
 type userStoreReferences struct {
-	attributes map[string][]string
-	nulls      map[string]map[string]bool
-	names      map[string]JavaStringIdentity
+	uncertainOrder bool
+	retrieved      *RetrievedReferences
+	attributes     map[string][]string
+	nulls          map[string]map[string]bool
+	names          map[string]JavaStringIdentity
 }
 
 func decodeUserStoreReferences(raw json.RawMessage) *userStoreReferences {
@@ -50,23 +52,29 @@ func (s RangerUserStore) prepareReferences(reader UserStoreReader, dedup bool, u
 		return nil
 	}
 	source := s.display.references
-	refs := &userStoreReferences{attributes: maps.Clone(source.attributes), nulls: source.nulls}
+	refs := &userStoreReferences{attributes: maps.Clone(source.attributes), nulls: source.nulls, retrieved: source.retrieved}
+	refs.uncertainOrder = reader == UserStoreCachedUnordered || reader == UserStoreRetrieved && source.retrieved != nil && !source.retrieved.OrderKnown
 	if reader != UserStoreOpaque {
 		refs.names = map[string]JavaStringIdentity{}
 	}
 	table := map[string]JavaStringIdentity{}
+	var repeated map[string]bool
+	if refs.uncertainOrder {
+		repeated = make(map[string]bool)
+	}
 	register := func(value string, id JavaStringIdentity) JavaStringIdentity {
 		if !dedup {
 			return id
 		}
 		if first, found := table[value]; found {
+			if repeated != nil { repeated[value] = true }
 			return first
 		}
 		table[value] = id
 		return id
 	}
 	keyID := func(value string) JavaStringIdentity {
-		if reader == UserStoreJackson {
+		if reader == UserStoreJackson || reader == UserStoreCachedUnordered {
 			return javaInternedString(value)
 		}
 		if reader == UserStoreGson && value != "" {
@@ -78,12 +86,20 @@ func (s RangerUserStore) prepareReferences(reader UserStoreReader, dedup bool, u
 	// user map is the first field processed by RangerUserStore.dedupStrings.
 	for _, user := range users {
 		if refs.names != nil {
-			refs.names[user] = register(user, keyID(user))
+			id := keyID(user)
+			if reader == UserStoreRetrieved && source.retrieved != nil {
+				id = source.retrieved.UserOrigins[user].identity(user)
+			}
+			refs.names[user] = register(user, id)
 		}
 		order := mapOrder(s.UserAttrMapping[user], source.attributes[user])
 		for _, key := range order {
 			if refs.names != nil {
-				register(key, keyID(key))
+				id := keyID(key)
+				if reader == UserStoreRetrieved && source.retrieved != nil {
+					id = source.retrieved.AttributeOrigins[user][key].identity(key)
+				}
+				register(key, id)
 				if !source.nulls[user][key] {
 					value := s.UserAttrMapping[user][key]
 					var id JavaStringIdentity
@@ -98,6 +114,13 @@ func (s RangerUserStore) prepareReferences(reader UserStoreReader, dedup bool, u
 			JavaHashMapOrderWithCapacity(order, len(order))
 		}
 		refs.attributes[user] = order
+	}
+	if refs.uncertainOrder {
+		// A shared String table picks its first occurrence. A missing order
+		// witness must never manufacture the winner of a dedup collision.
+		for user := range repeated {
+			delete(refs.names, user)
+		}
 	}
 	return refs
 }
