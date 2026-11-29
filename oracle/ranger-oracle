@@ -13,5 +13,10 @@ java -XX:-OmitStackTraceInFastThrow -Duser.timezone=UTC -Duser.language=en -Duse
     --select-method 'org.apache.ranger.plugin.policyengine.PrincipalMappingOracle#nullableGroupScripts'
 java -Duser.timezone=UTC -Duser.language=en -Duser.country=US \
     -cp "$cp" org.apache.ranger.plugin.policyengine.Oracle
-exec java -cp "$cp" org.apache.ranger.plugin.policyengine.ObjectRightsHttpCorpus check \
-    /results/generated/greenplum_generated_object_rights.json /fixtures/object-rights-http
+projector=org.apache.ranger.plugin.policyengine.ObjectRightsHttpCorpus
+source=/results/generated/greenplum_generated_object_rights.json
+objects=/fixtures/object-rights-http
+java -cp "$cp" "$projector" check "$source" "$objects"
+for profile in isolated implied; do
+    java -cp "$cp" "$projector" check "$source" "$objects/$profile" "$profile"
+done

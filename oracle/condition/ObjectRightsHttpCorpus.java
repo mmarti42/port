@@ -46,8 +46,8 @@ public final class ObjectRightsHttpCorpus {
     Family() { this(new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashSet<>()); }
   }
 
-  private static void add(JsonArray cases, String operation, String label, JsonObject body) {
-    String name = String.format(Locale.ROOT, "ORH-%03d-%s-%s", cases.size() + 1, operation, label);
+  private static void add(JsonArray cases, String prefix, String operation, String label, JsonObject body) {
+    String name = String.format(Locale.ROOT, "%s-%03d-%s-%s", prefix, cases.size() + 1, operation, label);
     body.addProperty("requestId", name);
     cases.add(object("name", name, "path", "/authz/v1/" + operation, "caller", "delegate",
                      "body", JSON.toJson(body), "expected", new JsonObject()));
@@ -57,12 +57,96 @@ public final class ObjectRightsHttpCorpus {
     return object("resource", resource, "permissions", rights);
   }
 
-  private static JsonObject project(JsonObject source) {
+  private static Map<String, Integer> levels(JsonObject source) {
     Map<String, Integer> levels = new HashMap<>();
     for (JsonElement entry : source.getAsJsonObject("serviceDef").getAsJsonArray("resources")) {
       JsonObject def = entry.getAsJsonObject();
       levels.put(def.get("name").getAsString(), def.get("level").getAsInt());
     }
+    return levels;
+  }
+
+  private static List<String> path(JsonObject elements, Map<String, Integer> levels) {
+    var path = new ArrayList<>(elements.keySet());
+    path.sort(Comparator.comparingInt(levels::get));
+    return path;
+  }
+
+  /** Expand GeneratedCorpus inputs into one explicit grant per resource while
+   * preserving its subjects, context, resource parents and permitted operations. */
+  private static JsonObject isolated(JsonObject source, boolean implied) {
+    JsonObject result = source.deepCopy();
+    JsonArray policies = new JsonArray(), tests = new JsonArray();
+    Map<String, Integer> levels = levels(source);
+    List<String> example = List.of("example_manage", "example_read", "example_other");
+    if (implied) {
+      JsonArray types = new JsonArray();
+      for (String name : example) {
+        JsonObject def = object("name", name, "itemId", types.size() + 1);
+        if (types.isEmpty()) def.add("impliedGrants", JSON.toJsonTree(List.of(example.get(1))));
+        types.add(def);
+      }
+      result.getAsJsonObject("serviceDef").add("accessTypes", types);
+    }
+    for (JsonElement entry : source.getAsJsonArray("policies")) {
+      JsonObject base = entry.getAsJsonObject(), resources = base.getAsJsonObject("resources");
+      var keys = path(resources, levels);
+      String type = keys.get(keys.size() - 1);
+      if (implied && !type.equals("table")) continue;
+      String originalLeaf = resources.getAsJsonObject(type).getAsJsonArray("values").get(0).getAsString();
+      var originalRights = new ArrayList<String>();
+      var item = base.getAsJsonArray("policyItems").get(0).getAsJsonObject();
+      for (var access : item.getAsJsonArray("accesses")) {
+        originalRights.add(access.getAsJsonObject().get("type").getAsString());
+      }
+      // A single original right supplies both users and both resource paths.
+      var seeds = new ArrayList<JsonObject>();
+      for (var row : source.getAsJsonArray("tests")) {
+        var req = row.getAsJsonObject().getAsJsonObject("request");
+        var elements = req.getAsJsonObject("resource").getAsJsonObject("elements");
+        if (elements.keySet().equals(resources.keySet()) && req.get("accessType").getAsString().equals(originalRights.get(0))) {
+          seeds.add(req);
+        }
+      }
+      List<String> tested = implied ? example : originalRights;
+      List<String> grants = implied ? example.subList(0, 2) : originalRights;
+      for (int grantIndex = 0; grantIndex < grants.size(); grantIndex++) {
+        String grant = grants.get(grantIndex);
+        String group = type + "-grant-" + grant;
+        String allowed = "only_" + type + "_" + grant, neighbour = "adjacent_" + type + "_" + grant;
+        if (!implied && grants.size() > 1) {
+          // The sibling has its own policy. Crossing this resource boundary
+          // changes both the allowed permission and the winning policy ID.
+          neighbour = "only_" + type + "_" + grants.get((grantIndex + 1) % grants.size());
+        }
+        int id = (implied ? 7400 : 7300) + policies.size();
+        var policy = base.deepCopy();
+        policy.addProperty("id", id);
+        policy.addProperty("version", id + 3);
+        policy.addProperty("name", group);
+        policy.getAsJsonObject("resources").getAsJsonObject(type).add("values", JSON.toJsonTree(List.of(allowed)));
+        policy.getAsJsonArray("policyItems").get(0).getAsJsonObject().add("accesses", JSON.toJsonTree(List.of(object("type", grant))));
+        policies.add(policy);
+        for (String right : tested) {
+          for (var seed : seeds) {
+            var req = seed.deepCopy();
+            var elements = req.getAsJsonObject("resource").getAsJsonObject("elements");
+            elements.addProperty(type, elements.get(type).getAsString().equals(originalLeaf) ? allowed : neighbour);
+            req.addProperty("accessType", right);
+            tests.add(object("request", req, "caseGroup", group));
+          }
+        }
+      }
+    }
+    result.add("policies", policies);
+    result.add("tests", tests);
+    result.addProperty("casePrefix", implied ? "IGR" : "SGR");
+    return result;
+  }
+
+  private static JsonObject project(JsonObject source) {
+    Map<String, Integer> levels = levels(source);
+    String prefix = source.has("casePrefix") ? source.get("casePrefix").getAsString() : "ORH";
     Map<String, Family> families = new LinkedHashMap<>();
     JsonArray cases = new JsonArray();
     JsonObject context = null;
@@ -73,8 +157,7 @@ public final class ObjectRightsHttpCorpus {
       }
       JsonObject r = req.getAsJsonObject("resource");
       JsonObject elements = r.getAsJsonObject("elements");
-      List<String> path = new ArrayList<>(elements.keySet());
-      path.sort(Comparator.comparingInt(levels::get));
+      List<String> path = path(elements, levels);
       String type = path.get(path.size() - 1);
       String leaf = elements.get(type).getAsString();
       String rrn = type + ":" + String.join("/", path.stream().map(k -> elements.get(k).getAsString()).toList());
@@ -87,11 +170,12 @@ public final class ObjectRightsHttpCorpus {
         throw new AssertionError("batched object-rights inputs must share a request context");
       }
       context = nextContext;
-      Family family = families.computeIfAbsent(type, k -> new Family());
+      String group = entry.getAsJsonObject().has("caseGroup") ? entry.getAsJsonObject().get("caseGroup").getAsString() : type;
+      Family family = families.computeIfAbsent(group, k -> new Family());
       family.users.put(username, user);
       family.resources.put(leaf, resource);
       family.rights.add(right);
-      add(cases, "authorize", String.join("-", type, right, username, leaf),
+      add(cases, prefix, "authorize", String.join("-", group, right, username, leaf),
           object("user", user, "access", access(resource, List.of(right)), "context", context));
     }
     for (var item : families.entrySet()) {
@@ -103,15 +187,15 @@ public final class ObjectRightsHttpCorpus {
           JsonObject access = access(target.getValue(), family.rights);
           accesses.add(access);
           if (family.rights.size() > 1) {
-            add(cases, "authorize", type + "-all-" + subject.getKey() + "-" + target.getKey(),
+            add(cases, prefix, "authorize", type + "-all-" + subject.getKey() + "-" + target.getKey(),
                 object("user", subject.getValue(), "access", access, "context", context));
           }
         }
-        add(cases, "authorizeMulti", type + "-all-" + subject.getKey(),
+        add(cases, prefix, "authorizeMulti", type + "-all-" + subject.getKey(),
             object("user", subject.getValue(), "accesses", accesses, "context", context));
       }
       for (var target : family.resources.entrySet()) {
-        add(cases, "permissions", type + "-" + target.getKey(),
+        add(cases, prefix, "permissions", type + "-" + target.getKey(),
             object("resource", target.getValue(), "context", context));
       }
     }
@@ -120,7 +204,7 @@ public final class ObjectRightsHttpCorpus {
 
   private static JsonObject policies(JsonObject source) {
     JsonObject policies = source.deepCopy();
-    for (String key : List.of("tests", "oracleOnly", "roles")) policies.remove(key);
+    for (String key : List.of("tests", "oracleOnly", "roles", "casePrefix")) policies.remove(key);
     return policies;
   }
 
@@ -153,8 +237,16 @@ public final class ObjectRightsHttpCorpus {
   }
 
   public static void main(String[] args) throws Exception {
-    if (args.length < 3) throw new IllegalArgumentException("render|freeze|check SOURCE DIRECTORY [JAVA_OBSERVATIONS]");
+    if (args.length < 3) throw new IllegalArgumentException("render|freeze|check SOURCE DIRECTORY [JAVA_OBSERVATIONS] [isolated|implied]");
     JsonObject source = read(Path.of(args[1]));
+    int profileArg = "freeze".equals(args[0]) ? 4 : 3;
+    if (args.length > profileArg) {
+      source = switch (args[profileArg]) {
+        case "isolated" -> isolated(source, false);
+        case "implied" -> isolated(source, true);
+        default -> throw new IllegalArgumentException("unknown profile: " + args[profileArg]);
+      };
+    }
     Path dir = Path.of(args[2]);
     if ("check".equals(args[0])) { verify(source, dir); return; }
     JsonObject suite = project(source);

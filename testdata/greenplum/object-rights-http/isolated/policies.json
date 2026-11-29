@@ -1,0 +1,1090 @@
+{
+  "policies": [
+    {
+      "id": 7300,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "database-grant-connect",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "connect"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "only_database_connect"
+          ]
+        }
+      },
+      "version": 7303
+    },
+    {
+      "id": 7301,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "database-grant-create",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "create"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "only_database_create"
+          ]
+        }
+      },
+      "version": 7304
+    },
+    {
+      "id": 7302,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "database-grant-temporary",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "temporary"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "only_database_temporary"
+          ]
+        }
+      },
+      "version": 7305
+    },
+    {
+      "id": 7303,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "schema-grant-usage",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "usage"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "only_schema_usage"
+          ]
+        }
+      },
+      "version": 7306
+    },
+    {
+      "id": 7304,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "schema-grant-create",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "create"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "only_schema_create"
+          ]
+        }
+      },
+      "version": 7307
+    },
+    {
+      "id": 7305,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "table-grant-select",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "select"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        },
+        "table": {
+          "values": [
+            "only_table_select"
+          ]
+        }
+      },
+      "version": 7308
+    },
+    {
+      "id": 7306,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "table-grant-insert",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "insert"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        },
+        "table": {
+          "values": [
+            "only_table_insert"
+          ]
+        }
+      },
+      "version": 7309
+    },
+    {
+      "id": 7307,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "table-grant-update",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "update"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        },
+        "table": {
+          "values": [
+            "only_table_update"
+          ]
+        }
+      },
+      "version": 7310
+    },
+    {
+      "id": 7308,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "table-grant-delete",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "delete"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        },
+        "table": {
+          "values": [
+            "only_table_delete"
+          ]
+        }
+      },
+      "version": 7311
+    },
+    {
+      "id": 7309,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "table-grant-truncate",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "truncate"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        },
+        "table": {
+          "values": [
+            "only_table_truncate"
+          ]
+        }
+      },
+      "version": 7312
+    },
+    {
+      "id": 7310,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "table-grant-references",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "references"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        },
+        "table": {
+          "values": [
+            "only_table_references"
+          ]
+        }
+      },
+      "version": 7313
+    },
+    {
+      "id": 7311,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "table-grant-trigger",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "trigger"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        },
+        "table": {
+          "values": [
+            "only_table_trigger"
+          ]
+        }
+      },
+      "version": 7314
+    },
+    {
+      "id": 7312,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "column-grant-select",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "select"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "column": {
+          "values": [
+            "only_column_select"
+          ]
+        },
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        },
+        "table": {
+          "values": [
+            "orders"
+          ]
+        }
+      },
+      "version": 7315
+    },
+    {
+      "id": 7313,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "column-grant-insert",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "insert"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "column": {
+          "values": [
+            "only_column_insert"
+          ]
+        },
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        },
+        "table": {
+          "values": [
+            "orders"
+          ]
+        }
+      },
+      "version": 7316
+    },
+    {
+      "id": 7314,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "column-grant-update",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "update"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "column": {
+          "values": [
+            "only_column_update"
+          ]
+        },
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        },
+        "table": {
+          "values": [
+            "orders"
+          ]
+        }
+      },
+      "version": 7317
+    },
+    {
+      "id": 7315,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "column-grant-references",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "references"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "column": {
+          "values": [
+            "only_column_references"
+          ]
+        },
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        },
+        "table": {
+          "values": [
+            "orders"
+          ]
+        }
+      },
+      "version": 7318
+    },
+    {
+      "id": 7316,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "sequence-grant-select",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "select"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        },
+        "sequence": {
+          "values": [
+            "only_sequence_select"
+          ]
+        }
+      },
+      "version": 7319
+    },
+    {
+      "id": 7317,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "sequence-grant-update",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "update"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        },
+        "sequence": {
+          "values": [
+            "only_sequence_update"
+          ]
+        }
+      },
+      "version": 7320
+    },
+    {
+      "id": 7318,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "sequence-grant-usage",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "usage"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        },
+        "sequence": {
+          "values": [
+            "only_sequence_usage"
+          ]
+        }
+      },
+      "version": 7321
+    },
+    {
+      "id": 7319,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "function-grant-execute",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "execute"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "function": {
+          "values": [
+            "only_function_execute"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        }
+      },
+      "version": 7322
+    },
+    {
+      "id": 7320,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "type-grant-usage",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "usage"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        },
+        "type": {
+          "values": [
+            "only_type_usage"
+          ]
+        }
+      },
+      "version": 7323
+    },
+    {
+      "id": 7321,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "language-grant-usage",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "usage"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "language": {
+          "values": [
+            "only_language_usage"
+          ]
+        }
+      },
+      "version": 7324
+    },
+    {
+      "id": 7322,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "protocol-grant-select",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "select"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "protocol": {
+          "values": [
+            "only_protocol_select"
+          ]
+        }
+      },
+      "version": 7325
+    },
+    {
+      "id": 7323,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "protocol-grant-insert",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "insert"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "protocol": {
+          "values": [
+            "only_protocol_insert"
+          ]
+        }
+      },
+      "version": 7326
+    },
+    {
+      "id": 7324,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "tablespace-grant-create",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "create"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "tablespace": {
+          "values": [
+            "only_tablespace_create"
+          ]
+        }
+      },
+      "version": 7327
+    },
+    {
+      "id": 7325,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "foreignserver-grant-usage",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "usage"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "foreignserver": {
+          "values": [
+            "only_foreignserver_usage"
+          ]
+        }
+      },
+      "version": 7328
+    },
+    {
+      "id": 7326,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "foreigndatawrapper-grant-usage",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "usage"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "foreigndatawrapper": {
+          "values": [
+            "only_foreigndatawrapper_usage"
+          ]
+        }
+      },
+      "version": 7329
+    }
+  ],
+  "policyVersion": 42,
+  "serviceDef": {
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "connect"
+      },
+      {
+        "itemId": 2,
+        "name": "create"
+      },
+      {
+        "itemId": 3,
+        "name": "temporary"
+      },
+      {
+        "itemId": 4,
+        "name": "usage"
+      },
+      {
+        "itemId": 5,
+        "name": "select"
+      },
+      {
+        "itemId": 6,
+        "name": "insert"
+      },
+      {
+        "itemId": 7,
+        "name": "update"
+      },
+      {
+        "itemId": 8,
+        "name": "delete"
+      },
+      {
+        "itemId": 9,
+        "name": "truncate"
+      },
+      {
+        "itemId": 10,
+        "name": "references"
+      },
+      {
+        "itemId": 11,
+        "name": "trigger"
+      },
+      {
+        "itemId": 12,
+        "name": "execute"
+      }
+    ],
+    "id": 100,
+    "name": "greenplum",
+    "options": {
+      "enableDenyAndExceptionsInPolicies": "true"
+    },
+    "resources": [
+      {
+        "isValidLeaf": true,
+        "itemId": 1,
+        "level": 10,
+        "mandatory": true,
+        "name": "database",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 2,
+        "level": 20,
+        "mandatory": true,
+        "name": "schema",
+        "parent": "database",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 3,
+        "level": 30,
+        "mandatory": true,
+        "name": "table",
+        "parent": "schema",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 4,
+        "level": 40,
+        "mandatory": true,
+        "name": "column",
+        "parent": "table",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 5,
+        "level": 30,
+        "mandatory": true,
+        "name": "sequence",
+        "parent": "schema",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 6,
+        "level": 30,
+        "mandatory": true,
+        "name": "function",
+        "parent": "schema",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 7,
+        "level": 30,
+        "mandatory": true,
+        "name": "type",
+        "parent": "schema",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 8,
+        "level": 20,
+        "mandatory": true,
+        "name": "language",
+        "parent": "database",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 9,
+        "level": 20,
+        "mandatory": true,
+        "name": "protocol",
+        "parent": "database",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 10,
+        "level": 10,
+        "mandatory": true,
+        "name": "tablespace",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 11,
+        "level": 20,
+        "mandatory": true,
+        "name": "foreignserver",
+        "parent": "database",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 12,
+        "level": 20,
+        "mandatory": true,
+        "name": "foreigndatawrapper",
+        "parent": "database",
+        "type": "string"
+      }
+    ],
+    "updateTime": "2025-05-01T00:00:00Z"
+  },
+  "serviceId": 100,
+  "serviceName": "gpdb_dev"
+}

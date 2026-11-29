@@ -64,6 +64,12 @@ docker compose --profile verification run --rm --entrypoint sh parity -ec 'java 
 
 Go [cmd/parity](../../cmd/parity/main.go) читает наблюдения и повторяет общие запросы. Есть самостоятельные сравнения тегов, ACL и embedded JSON. Дополнительные JUnit могут проверять свою матрицу непосредственно. Не складывайте эти независимые счётчики как число уникальных политик или полное доказательство совместимости.
 
+Счётчик `decisions match` в `cmd/parity` учитывает отдельно ACCESS, DATAMASK и ROWFILTER. Счётчик embedded учитывает результаты прямого вызова API и ожидаемые исключения. В HTTP-корпусах отмечайте совпавший HTTP 500 как ответ об ошибке. Решения ALLOW и DENY считайте отдельно.
+
+Повтор входа после restore или на held View подтверждает жизненный цикл и не увеличивает число различных входов. Общий helper `compareEmbeddedHTTP` вызывает Handler через httptest Recorder. Настоящие Go loopback HTTP-запросы создают тесты с `httptest.NewServer`. Java-ответы в этих корпусах получены через HTTP.
+
+В verifier источников 315 пар сравниваются со свежей Java непосредственно. Ещё 112 свежих Java lifecycle-ответов сверяются с закреплёнными JSON. Независимый Go lifecycle-тест делает 112 HTTP-запросов по тем же JSON. Materialized-контроль даёт 283 равных ответа и 32 зарегистрированные диагностики. Строгая команда отклоняет все 32. [Код сопоставления](../../oracle/experiments/http-string-identity/product-email/native.go) · [Go lifecycle](../../internal/policystore/email_lifecycle_test.go)
+
 Происхождение данных.
 
 - [upstream-fixtures.sha256](../../oracle/upstream-fixtures.sha256) — неизменённые Apache fixtures.

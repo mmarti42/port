@@ -1,0 +1,212 @@
+{
+  "policies": [
+    {
+      "id": 7400,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "table-grant-example_manage",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "example_manage"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        },
+        "table": {
+          "values": [
+            "only_table_example_manage"
+          ]
+        }
+      },
+      "version": 7403
+    },
+    {
+      "id": 7401,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "table-grant-example_read",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "example_read"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        },
+        "table": {
+          "values": [
+            "only_table_example_read"
+          ]
+        }
+      },
+      "version": 7404
+    }
+  ],
+  "policyVersion": 42,
+  "serviceDef": {
+    "accessTypes": [
+      {
+        "impliedGrants": [
+          "example_read"
+        ],
+        "itemId": 1,
+        "name": "example_manage"
+      },
+      {
+        "itemId": 2,
+        "name": "example_read"
+      },
+      {
+        "itemId": 3,
+        "name": "example_other"
+      }
+    ],
+    "id": 100,
+    "name": "greenplum",
+    "options": {
+      "enableDenyAndExceptionsInPolicies": "true"
+    },
+    "resources": [
+      {
+        "isValidLeaf": true,
+        "itemId": 1,
+        "level": 10,
+        "mandatory": true,
+        "name": "database",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 2,
+        "level": 20,
+        "mandatory": true,
+        "name": "schema",
+        "parent": "database",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 3,
+        "level": 30,
+        "mandatory": true,
+        "name": "table",
+        "parent": "schema",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 4,
+        "level": 40,
+        "mandatory": true,
+        "name": "column",
+        "parent": "table",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 5,
+        "level": 30,
+        "mandatory": true,
+        "name": "sequence",
+        "parent": "schema",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 6,
+        "level": 30,
+        "mandatory": true,
+        "name": "function",
+        "parent": "schema",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 7,
+        "level": 30,
+        "mandatory": true,
+        "name": "type",
+        "parent": "schema",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 8,
+        "level": 20,
+        "mandatory": true,
+        "name": "language",
+        "parent": "database",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 9,
+        "level": 20,
+        "mandatory": true,
+        "name": "protocol",
+        "parent": "database",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 10,
+        "level": 10,
+        "mandatory": true,
+        "name": "tablespace",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 11,
+        "level": 20,
+        "mandatory": true,
+        "name": "foreignserver",
+        "parent": "database",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 12,
+        "level": 20,
+        "mandatory": true,
+        "name": "foreigndatawrapper",
+        "parent": "database",
+        "type": "string"
+      }
+    ],
+    "updateTime": "2025-05-01T00:00:00Z"
+  },
+  "serviceId": 100,
+  "serviceName": "gpdb_dev"
+}

@@ -1,0 +1,22 @@
+{
+  "rangerRoles": [
+    {
+      "name": "analyst",
+      "roles": [
+        {
+          "name": "team"
+        }
+      ]
+    },
+    {
+      "groups": [
+        {
+          "name": "team_group"
+        }
+      ],
+      "name": "team"
+    }
+  ],
+  "roleVersion": 1,
+  "serviceName": "gpdb_dev"
+}
