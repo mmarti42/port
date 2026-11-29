@@ -62,7 +62,7 @@ docker compose run --rm dev go test -count=1 ./internal/policystore -run '^TestG
 |---|---:|---:|---:|---:|---:|
 | `foreach-controls.json` | 61 | 57 | 4 | 0 | 0 |
 | `legacy-loops.json` | 57 | 55 | 2 | 0 | 0 |
-| `direct-eval.json` | 62 | 1 | 59 | 2 | 0 |
+| `direct-eval.json` | 62 | 3 | 59 | 0 | 0 |
 | `runtime-eval.json` | 55 | 0 | 55 | 0 | 0 |
 | `eval-arguments.json` | 41 | 0 | 41 | 0 | 0 |
 | `eval-declarations.json` | 31 | 0 | 31 | 0 | 0 |
@@ -70,7 +70,7 @@ docker compose run --rm dev go test -count=1 ./internal/policystore -run '^TestG
 | `jsr223-policies.json` | 50 | 48 | 2 | 0 | 0 |
 | `group-host-controls.json` | 33 | 33 | 0 | 0 | 0 |
 
-В девяти наборах остаются два именованных `STRICT_MISMATCH`. В обеих политиках `direct-eval.json` встречается конструктор `Function`, и Go выдаёт диагностику установки. Для 44 дополнительных политик подсчёта в локальных объектах, 154 политик перечисления строк и ролей и 88 групповых политик совпали решения, ID и версии. Сравнение `ctx.getUser() === ctx.getAction()` даёт DENY при двух независимых строках из JSON и ALLOW при общей ссылке. [Локальные объекты](../testdata/greenplum/requestscripts/local-string-counts.json) · [Строки и роли](../testdata/greenplum/requestscripts/string-role-enumeration.json) · [Происхождение строк](../testdata/greenplum/requestscripts/string-identities/README.md) · [Значения групп](../testdata/greenplum/requestscripts/group-host-values.json)
+В девяти исторических наборах все 409 входов прошли строгую проверку. Для 214 входов совпало решение Java, ещё 195 получили договорный DENY с причиной запрета `eval`. Отдельные наборы подтверждают решения для 44 политик подсчёта в локальных объектах, 154 политик перечисления строк и ролей и 88 групповых политик. [Локальные объекты](../testdata/greenplum/requestscripts/local-string-counts.json) · [Строки и роли](../testdata/greenplum/requestscripts/string-role-enumeration.json) · [Группы](../testdata/greenplum/requestscripts/group-host-values.json)
 
 ```sh
 docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/policystore -run '^TestGreenplum(ForEachControls|LegacySyntax|LiteralEval|RuntimeEval|EvalArguments|StaticConditionSyntax|EvalDeclarations|GlobalScriptBindings|GroupHostControls)$'
@@ -110,7 +110,7 @@ docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 ./intern
 
 ## Следующее расширение
 
-Для JavaScript-конструктора `Function` есть отдельный набор из 26 политик. Исходный Ranger разрешил 20 запросов и запретил шесть. На базе `3409881` Go совпал в трёх контрольных случаях и отклонил 23 политики при установке. Среди этих 23 есть как разрешающие, так и запрещающие условия. Строгий тест показывает каждое расхождение, в том числе если Ranger вернул DENY, а Go отклонил весь снимок. Встроенный `eval` здесь не вызывается. [Именованные случаи с текстами политик](../testdata/greenplum/requestscripts/function-literals.json)
+Для JavaScript-конструктора `Function` исходный Ranger разрешил 20 запросов и запретил шесть в наборе из 26 политик. Go теперь воспроизводит 21 решение, включая 18 ранее отклонённых при установке политик. Остальные пять случаев проверяют сохранение функции, идентичность объектов, `length`, повторный вызов и перехват синтаксической ошибки. В отдельном HTTP-корпусе 38 условий и три запроса на каждое дают 114 совпадений в каждой фазе. [26 политик](../testdata/greenplum/requestscripts/function-literals.json) · [114 HTTP-входов](../testdata/greenplum/requestscripts/closed-function-literals/README.md)
 
 Для локального объекта `ctx` и определённого в политике метода `equals` совпали все 72 публичных HTTP-ответа как на установленном снимке, так и после восстановления кеша. Например, при одном и том же тексте два вызова, возвращающие общий JS-объект строки, дают ALLOW, а два новых объекта дают DENY. [18 политик и полные ответы](../testdata/greenplum/requestscripts/local-js-methods/README.md)
 

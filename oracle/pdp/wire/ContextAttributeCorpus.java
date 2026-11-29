@@ -47,8 +47,9 @@ public final class ContextAttributeCorpus {
   public static void main(String[] args) throws Exception {
     boolean equalsSuite = args.length == 4 && args[3].equals("host-string-equals");
     boolean localMethods = args.length == 4 && args[3].equals("local-js-methods");
-    if ((args.length != 3 && !equalsSuite && !localMethods) || !List.of("record", "verify").contains(args[0]))
-      throw new IllegalArgumentException("record|verify <greenplum-fixtures> <output-directory> [host-string-equals|local-js-methods]");
+    boolean closedFunctions = args.length == 4 && args[3].equals("closed-function-literals");
+    if ((args.length != 3 && !equalsSuite && !localMethods && !closedFunctions) || !List.of("record", "verify").contains(args[0]))
+      throw new IllegalArgumentException("record|verify <greenplum-fixtures> <output-directory> [host-string-equals|local-js-methods|closed-function-literals]");
     checkCanonicalReferences();
     String suiteName = args.length == 4 ? args[3] : "context-attribute-values";
     Path root = Path.of(args[1]), suite = root.resolve("requestscripts").resolve(suiteName);

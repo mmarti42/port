@@ -535,6 +535,20 @@ func (c scriptCheck) call(call *ast.CallExpression) (valueKind, error) {
 	if hasSpreadArgument(args) {
 		return void, ErrCallSpread
 	}
+	if c.scope.owner("Function") == nil {
+		if _, body := ClosedFunction(call); body != nil {
+			for _, arg := range args {
+				kind, err := c.expression(arg)
+				if err != nil {
+					return void, err
+				}
+				if !portableScalar(kind) && kind != void && kind != jsValue {
+					return void, errors.New("a closed Function argument must be a JavaScript scalar")
+				}
+			}
+			return jsValue, nil
+		}
+	}
 	if member, ok := call.Callee.(*ast.DotExpression); ok {
 		key := member.Identifier.Name.String()
 		if root, ok := member.Left.(*ast.Identifier); ok && root.Name.String() == "ctx" && c.scope.owner("ctx") == nil {

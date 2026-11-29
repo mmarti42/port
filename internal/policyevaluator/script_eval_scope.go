@@ -24,13 +24,26 @@ func referencesEval(p *ast.Program) bool {
 		return false
 	}
 	source := p.File.Source()
-	if !strings.Contains(source, "eval") && !strings.Contains(source, "this") && !strings.Contains(source, "globalThis") && !strings.Contains(source, "\\u") {
+	if !strings.Contains(source, "eval") && !strings.Contains(source, "this") && !strings.Contains(source, "globalThis") && !strings.Contains(source, "\\") && !strings.Contains(source, "Function") {
 		return false
 	}
 	a, nodes := evalScopes(p)
 	for _, node := range nodes {
 		if !a.ignored[node] && a.isEvalReference(node) {
 			return true
+		}
+		var target ast.Expression
+		var args []ast.Expression
+		switch n := node.(type) {
+		case *ast.CallExpression:
+			target, args = n.Callee, n.ArgumentList
+		case *ast.NewExpression:
+			target, args = n.Callee, n.ArgumentList
+		}
+		if id, ok := target.(*ast.Identifier); ok && id.Name == "Function" && a.binding("Function", id.Idx) == nil {
+			if body := scriptcheck.LiteralFunctionBody(args); body != nil && referencesEval(body) {
+				return true
+			}
 		}
 	}
 	return false

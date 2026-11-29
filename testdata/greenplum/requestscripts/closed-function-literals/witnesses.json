@@ -1,0 +1,62 @@
+{
+  "standard-object/absent": {"decision":"ALLOW"},
+  "standard-function/alice": {"decision":"ALLOW"},
+  "standard-json/other": {"decision":"DENY"},
+  "primitive-operators/other": {"decision":"ALLOW"},
+  "unicode-value/alice": {"decision":"ALLOW"},
+  "not-normalized/alice": {"decision":"DENY"},
+  "allow/alice": {
+    "decision": "ALLOW"
+  },
+  "deny/other": {
+    "decision": "DENY"
+  },
+  "scalar-arg/alice": {
+    "decision": "ALLOW"
+  },
+  "scalar-arg/other": {
+    "decision": "DENY"
+  },
+  "two-args/alice": {
+    "decision": "ALLOW"
+  },
+  "two-args/other": {
+    "decision": "DENY"
+  },
+  "new-scalar/other": {
+    "decision": "ALLOW"
+  },
+  "order/absent": {
+    "decision": "ALLOW"
+  },
+  "extra-argument/absent": {
+    "decision": "ALLOW"
+  },
+  "global-isolation/absent": {
+    "decision": "ALLOW"
+  },
+  "ctx-isolation/absent": {
+    "decision": "ALLOW"
+  },
+  "strict-this-undefined/alice": {
+    "decision": "DENY"
+  },
+  "strict-this-type/other": {
+    "decision": "ALLOW"
+  },
+  "shadow-deny/other": {
+    "decision": "DENY"
+  },
+  "shadow-allow/other": {
+    "decision": "ALLOW"
+  },
+  "shadow-ctor/other": {
+    "decision": "DENY"
+  },
+  "shadow-body-argument/other": {
+    "decision": "ALLOW"
+  },
+  "non-callable/other": {
+    "decision": "ALLOW"
+  }
+}

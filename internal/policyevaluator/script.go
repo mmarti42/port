@@ -82,6 +82,7 @@ func compileConditions(raw []model.Condition, s *ServiceSchema) (conditions, err
 // Java installs its array extension only when the script uses the method.
 type compiledScript struct {
 	code              *goja.Program
+	closedFunctions   []*goja.Program
 	inspectIntrinsics bool
 	evalDisabled      bool
 }
@@ -116,6 +117,10 @@ func compileScopedScript(name, source string, condition bool) (*compiledScript, 
 			return &compiledScript{}, nil
 		}
 	}
+	closed, err := compileClosedFunctions(p)
+	if err != nil {
+		return nil, err
+	}
 	code, err := compileRangerAST(p, condition)
 	if errors.Is(err, scriptcheck.ErrGroupConstLoop) {
 		return &compiledScript{}, nil
@@ -123,7 +128,7 @@ func compileScopedScript(name, source string, condition bool) (*compiledScript, 
 	if err != nil {
 		return nil, err
 	}
-	return &compiledScript{code: code, inspectIntrinsics: mayInspectIntrinsics(source)}, nil
+	return &compiledScript{code: code, closedFunctions: closed, inspectIntrinsics: mayInspectIntrinsics(source)}, nil
 }
 
 func (c conditions) match(r model.AccessRequest) (bool, error) {
@@ -245,6 +250,7 @@ func runScript(script scriptCondition, request model.AccessRequest) (bool, error
 
 type scriptRuntime struct {
 	vm                  *goja.Runtime
+	closedFunctions     []*goja.Program
 	ctx                 *scriptContext
 	needsJSON           bool
 	objectPrototype     *goja.Object
@@ -346,6 +352,7 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 		return nil, err
 	}
 	_ = vm.Set("Function", blockDynamic)
+	state.bindClosedConstructor(blockDynamic)
 	users := request.UserStore
 	mixedNullGroup := request.NullUserGroup && len(request.UserGroups) > 0
 	badUsers := users != nil && (users.UserAttrMapping == nil || (len(request.UserGroups) > 0 || request.NullUserGroup) && users.GroupAttrMapping == nil)
@@ -442,6 +449,8 @@ func (state *scriptRuntime) run(program *compiledScript) (goja.Value, bool, erro
 	}
 	timer := time.AfterFunc(time.Second, func() { vm.Interrupt("policy script exceeded execution time") })
 	defer timer.Stop()
+	state.closedFunctions = program.closedFunctions
+	defer func() { state.closedFunctions = nil }()
 	value, err := vm.RunProgram(program.code)
 	if state.evalDisabled {
 		return nil, false, ErrEvalDisabled

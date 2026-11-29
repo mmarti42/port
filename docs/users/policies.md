@@ -138,7 +138,7 @@ Ranger раскрывает макрос `IS_IN_GROUP` по границам с�
 |---|---|---|
 | Внутри функции `ctx.getUser() === ctx.getAction()`, оба поля получены из HTTP JSON и содержат строку `alice` | DENY | DENY. Сохраняется происхождение двух объектов декодера |
 | `var c=0; for each(var x in ctx.getUserGroups()) c++; c>0` для пользователя с группой `staff` | ALLOW | ALLOW. Цикл получает 26 членов Java-множества, включая методы и признак пустоты |
-| `Function('return true')()` | ALLOW | Ошибка при установке снимка. Конструктор функций из текста недоступен |
+| `Function('return true')()` | ALLOW | ALLOW. Тело компилируется при загрузке снимка и исполняется изолированно. [Допустимые аргументы, примеры и ограничения](../../testdata/greenplum/requestscripts/closed-function-literals/README.md) |
 
 Повторное чтение того же строкового поля, например `ctx.getUser() === ctx.getUser()`, сохраняет идентичность. У двух разных полей с одинаковым текстом результат в Java зависит от того, передал ли вызывающий один объект `String` или два. Для проверки содержимого используйте `ctx.getUser().equals(ctx.getAction())` или `String(ctx.getUser()) === String(ctx.getAction())`. [Нативные и HTTP-примеры Apache](../../testdata/greenplum/requestscripts/string-identities/README.md)
 

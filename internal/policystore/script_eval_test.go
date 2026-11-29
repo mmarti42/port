@@ -46,7 +46,7 @@ type evalFixtureProfile struct {
 var evalFixtureProfiles = map[string]evalFixtureProfile{
 	"local-string-counts.json":     {"567ccc73a5372d6e41728ecae1f17747629638be290ea9856ca342edf8bd83b5", false, nil},
 	"string-role-enumeration.json": {"9877e12141b633be585688a5d9ba2510484dd9eb6a36409078f480afc1488c15", false, nil},
-	"function-literals.json":       {"f0734ef15b108bd4143cd4ed6a491a9d064d1e84bcff2fc07cb9004af349b0aa", false, nil},
+	"function-literals.json":       {"429b3d9119368d288fda9a2de16592552ff30e88790917e7c76b34e040196832", false, nil},
 	"foreach-controls.json":        {"1f8662aa7b39a777c2f9e3de2cb4fbb5e51ff4241599ec332841adc9fd9f2e28", false, []string{"eval loop source", "eval opt-in stays independent", "eval in variable initializer", "eval in let initializer"}},
 	"group-host-controls.json":     {"7bfbd68d97a08a5d840a705afc95f67a5e27dcd8558668d0890f9956dc95d570", false, nil},
 	"group-host-values.json":       {"5b5da4daa9c0b7fedbecb628f0f96d9ff37080f443a378b9ba5f285e2569c516", false, nil},
@@ -54,7 +54,7 @@ var evalFixtureProfiles = map[string]evalFixtureProfile{
 	"legacy-closure-if.json":       {"d0f99a71c24558a10a01b6c8b04fd91cf0eedc9f5ba3d32680295d6a8f8726ae", false, []string{"eval in invalid body"}},
 	"ctx-missing.json": {"fed92ed79b1507ff019f9f0bade05b02aeef1dea0e2b53d2a9724983df201edb", false,
 		[]string{"disabled eval in missing call argument", "disabled eval before short circuit"}},
-	"direct-eval.json": {"02d10c3860c78c1db09c338d68a86d44bff565a2ad51d80edfad93745243fe1d", true,
+	"direct-eval.json": {"9d7c1489efad11cb8610da7b417870223cc89d4748e36bcab994cc4377d7c04c", true,
 		[]string{"Function constructor", "Function does not capture locals", "local shadow eval function"}},
 	"eval-arguments.json":    {"1df86a827852f414471677c2305dfad4171e1f97afcd2e39b4f8c8bba5ab0f84", true, nil},
 	"eval-declarations.json": {"fcfedf4d652b9d903f36f165666a4e721ce0c8a0265d6771591d755a55741dcc", true, nil},
