@@ -16,8 +16,8 @@ import (
 	"github.com/mmarti42/port/internal/userstoreretriever"
 )
 
-// The ordinary role endpoint is polled once for the whole generation. Each
-// multi-source retriever sees that same validated reply, including after a 304.
+// A fresh MultiSource starts at -1 even when the ordinary policy plugin has
+// restored roles. Every MultiSource role retriever has its own download state.
 type multiUserSource struct {
 	retriever *userstoreretriever.Retriever
 	roles     *model.RangerRoles
@@ -52,10 +52,18 @@ func (r *Refresher) LoadFiles(ctx context.Context, policies, roles, tags, users 
 }
 
 func (s *multiUserSource) rolesIfUpdated(_ context.Context, version, _ int64) (*model.RangerRoles, error) {
-	if s.roles != nil && s.roles.RoleVersion != nil && version == *s.roles.RoleVersion {
+	if s.roles != nil && s.roles.RoleVersion != nil && *s.roles.RoleVersion == version {
 		return nil, nil
 	}
 	return s.roles, nil
+}
+
+func (r *Refresher) fetchRoleUserMapping(ctx context.Context, version, activation int64) (*model.RangerRoles, error) {
+	reply, err := r.client.Roles(ctx, version, activation)
+	if err != nil || reply.NotModified {
+		return nil, err
+	}
+	return model.ParseRetrievedRoles(reply.RawJSON, model.AdminRoleReader)
 }
 
 // fetchUsers returns a recoverable source diagnostic separately from a fatal
@@ -96,13 +104,11 @@ func (r *Refresher) fetchUsers(ctx context.Context, base policystore.View, docs 
 		return diagnostic, nil
 	}
 	var roles *model.RangerRoles
-	if docs.Roles != nil {
-		roles, err = model.ParseRangerRoles(docs.Roles)
+	if r.client == nil && docs.Roles != nil {
+		roles, err = model.ParseRetrievedRoles(docs.Roles, model.EmbeddedRoleReader)
 		if err != nil {
 			return nil, componentError("roles", err)
 		}
-	} else {
-		roles = base.RolesDocument()
 	}
 	diagnostic = errors.Join(diagnostic, componentError("roles", roleErr))
 	next := make(map[string]*multiUserSource)
@@ -115,8 +121,12 @@ func (r *Refresher) fetchUsers(ctx context.Context, base policystore.View, docs 
 		s := r.multiUsers[source.Key]
 		if s == nil {
 			s = new(multiUserSource)
+			readRoles := s.rolesIfUpdated
+			if r.client != nil {
+				readRoles = r.fetchRoleUserMapping
+			}
 			s.retriever, err = userstoreretriever.New(source.Options, userstoreretriever.Environment{
-				ResourceDir: r.userResources, OptionOrder: source.OptionOrder, GetRolesIfUpdated: s.rolesIfUpdated, DecodedRoleMembers: true,
+				ResourceDir: r.userResources, OptionOrder: source.OptionOrder, GetRolesIfUpdated: readRoles, DecodedRoleMembers: true,
 				HTTPClient: &http.Client{Timeout: adminclient.DefaultTimeout},
 			})
 			if err != nil {

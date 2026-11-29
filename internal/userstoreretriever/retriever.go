@@ -171,6 +171,34 @@ func (r *Retriever) fromRoles(s source, order *model.RetrievedReferences) (attri
 	if r.roles == nil {
 		return out, nil
 	}
+	project := func(user string, names []string) error {
+		var values []string
+		for _, name := range names {
+			matched, found, err := pattern.Find(name)
+			if err != nil {
+				return err
+			}
+			if found {
+				values = append(values, strings.ReplaceAll(matched, prefix, ""))
+			}
+		}
+		if len(values) > 0 {
+			out[user] = map[string]string{attr: strings.Join(values, ",")}
+		}
+		return nil
+	}
+	if decoded := r.roles.OrderedRoleUsers(); decoded != nil {
+		for user, grants := range decoded {
+			if err := project(user, grants); err != nil {
+				return nil, err
+			}
+			if out[user] != nil {
+				order.Users = append(order.Users, user)
+			}
+		}
+		model.JavaHashMapOrder(order.Users)
+		return out, nil
+	}
 	// RangerRolesUtil.getUserRoleMapping() includes inherited roles and
 	// excludes grants through groups, including the conventional public group.
 	// Keep assignment order for Java HashSet bucket ties.
@@ -195,18 +223,8 @@ func (r *Retriever) fromRoles(s source, order *model.RetrievedReferences) (attri
 			}
 		}
 		model.JavaHashMapOrder(names)
-		var values []string
-		for _, name := range names {
-			matched, found, err := pattern.Find(name)
-			if err != nil {
-				return nil, err
-			}
-			if found {
-				values = append(values, strings.ReplaceAll(matched, prefix, ""))
-			}
-		}
-		if len(values) > 0 {
-			out[user] = map[string]string{attr: strings.Join(values, ",")}
+		if err := project(user, names); err != nil {
+			return nil, err
 		}
 	}
 	order.Users = roleSourceOrder(roles.RangerRoles, out)

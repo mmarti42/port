@@ -77,6 +77,7 @@ public final class Oracle {
         runSuite(MultiSourceUserStoreOracle.class, "fileRoleAndHttpSources");
         runSuite(FileOrderOracle.class, "sourceAndCacheOrder");
         runSuite(RoleOrderOracle.class, "sourceAndCacheOrder");
+        runSuite(RoleDecoderOracle.class, "sourceReaders");
         runSuite(UserStoreDedupOracle.class, "publicDecisionsAcrossReadersAndCache");
         runSuite(CollectionPoliciesOracle.class, "greenplumCollectionPolicies");
         runSuite(DirectEvalOracle.class, "greenplumLiteralEvalPolicies");

@@ -1,0 +1,8 @@
+{
+  "serviceName":"gpdb_dev",
+  "roleVersion":4,
+  "rangerRoles":[
+    {"name":"members5","users":[{"name":"BB"}]},
+    {"name":"_emailAddress.shared@lab.test","roles":[{"name":"members5"}],"users":[{"name":"Aa"}]}
+  ]
+}

@@ -45,6 +45,8 @@ $case.expected | ConvertTo-Json -Depth 20
 
 Отдельный HTTP-набор воспроизводит 240 ответов при проверке SELECT через ролевой источник. Если у `Aa` и `BB` общий email, смена их порядка внутри роли меняет базу, к которой разрешён доступ. До исправления 48 из 240 ответов были HTTP 500. Теперь совпадают все 240, в том числе после перезапуска с доступным источником ролей. [Снимки, полные эталоны и команды](../testdata/greenplum/role-user-order/README.md)
 
+Ещё 140 HTTP-ответов проверяют выбор владельца и его права на одном снимке с коллизией имён. Ranger с EmbeddedResourcePolicySource разрешает SELECT в `BBdb`, а RangerAdminRESTClient на тех же данных разрешает SELECT в `Aadb`. После перезапуска при HTTP 304 или 500 от Admin новый MultiSource стартует с пустой таблицей ролей. При 304 в уже работающем процессе сохраняются ранее полученные роли. [Снимок, запросы и эталоны](../testdata/greenplum/userstore/role-readers.md)
+
 ```sh
 docker compose -f oracle/experiments/http-string-identity/product-email/compose.yaml run --rm --build -e GP6_STRICT_ACCEPTANCE=1 verifier
 ```

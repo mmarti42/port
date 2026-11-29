@@ -129,6 +129,7 @@ type ServiceResource struct {
 }
 
 type RangerRoles struct {
+	retrievedUsers func() *roleUserMapping
 	ServiceName    string          `json:"serviceName"`
 	RoleVersion    *int64          `json:"roleVersion"`
 	RoleUpdateTime json.RawMessage `json:"roleUpdateTime"`

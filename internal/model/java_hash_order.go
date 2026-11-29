@@ -46,6 +46,10 @@ func JavaRoleMemberMapOrder(names []string) {
 // nullAt is the position of the single null key in a nullable set. Java uses
 // hash zero for both null and "", while keeping those two keys distinct.
 func javaHashMapOrder(names []string, initialSize, nullAt int, computeIfAbsent bool) int {
+	return javaHashMapOrderBy(names, initialSize, nullAt, computeIfAbsent, JavaSpreadHash)
+}
+
+func javaHashMapOrderBy(names []string, initialSize, nullAt int, computeIfAbsent bool, hash func(string) uint32) int {
 	if len(names) < 2 {
 		return nullAt
 	}
@@ -55,7 +59,7 @@ func javaHashMapOrder(names []string, initialSize, nullAt int, computeIfAbsent b
 	}
 	table := make([]bucket, capacity)
 	for i, name := range names {
-		node := &entry{name: name, hash: int32(JavaSpreadHash(name)), null: i == nullAt}
+		node := &entry{name: name, hash: int32(hash(name)), null: i == nullAt}
 		b := &table[uint32(node.hash)&uint32(len(table)-1)]
 		if b.root != nil {
 			parent := b.insertTree(node)
@@ -99,11 +103,16 @@ func javaHashMapOrder(names []string, initialSize, nullAt int, computeIfAbsent b
 
 // JavaSpreadHash mixes String.hashCode() for the JDK's power-of-two hash tables.
 func JavaSpreadHash(name string) uint32 {
+	h := javaStringHash(name)
+	return h ^ (h >> 16)
+}
+
+func javaStringHash(name string) uint32 {
 	var h uint32
 	for _, unit := range jtext.Units(name) {
 		h = h*31 + uint32(unit)
 	}
-	return h ^ (h >> 16)
+	return h
 }
 
 func resize(old []bucket) []bucket {
