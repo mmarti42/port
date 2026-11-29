@@ -201,8 +201,8 @@ func TestJavaStringReferenceIdentity(t *testing.T) {
 			httpExact++
 		})
 	}
-	if exact != 15 || install != 12 || runtime != 5 || httpExact != 18 || httpRuntime != 2 {
-		t.Fatalf("want native 15 exact + 12 install + 5 runtime and HTTP 18 exact + 2 runtime, got %d/%d/%d", exact, install, runtime)
+	if exact != 17 || install != 12 || runtime != 3 || httpExact != 20 || httpRuntime != 0 {
+		t.Fatalf("want native 17 exact + 12 install + 3 runtime and HTTP 20 exact + 0 runtime, got %d/%d/%d/%d/%d", exact, install, runtime, httpExact, httpRuntime)
 	}
 	t.Logf("String references: %d complete native/HTTP pairs, %d install and %d runtime diagnostics", exact, install, runtime)
 }

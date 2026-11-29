@@ -126,7 +126,8 @@ func bindRangerMacros(c *scriptContext, r model.AccessRequest, user map[string]s
 			contextStrings[name] = value
 			return value
 		}
-		return c.vm.ToValue(model.JavaValueString(r.Context[name]))
+		value := r.Context[name]
+		return c.scriptStringWithIdentity(model.JavaValueString(value), model.ContextValueStringIdentity(value))
 	})
 	bind("isAccessTypeAny", r.IsAny)
 	bind("isAccessTypeDelegatedAdmin", func() bool { return r.AccessType == "_admin" })
@@ -155,6 +156,14 @@ func bindRangerMacros(c *scriptContext, r model.AccessRequest, user map[string]s
 			return c.vm.ToValue(inTimeRange(at, start, end, zone))
 		})
 	}
+}
+
+func (c *scriptContext) scriptStringWithIdentity(text string, identity model.JavaStringIdentity) *goja.Object {
+	wrapper := scriptString(c.vm, text)
+	if identity.Known() {
+		wrapper.SetHostBindingReference(identity)
+	}
+	return wrapper
 }
 
 func formatScriptCSV(values []string, args []goja.Value, quoted bool) string {

@@ -471,13 +471,14 @@
  			for {
 --- a/object.go
 +++ b/object.go
-@@ -50,9 +50,97 @@
+@@ -50,9 +50,98 @@
  	runtime *Runtime
  	self    objectImpl
  
 -	weakRefs map[weakMap]Value
 +	weakRefs             map[weakMap]Value
 +	rhinoValueEnumerator *rhinoValueEnumerator
++	hostBindingReference interface{}
  }
  
 +// rhinoGroupArray is the value returned by the Ranger group's no-argument
@@ -570,7 +571,7 @@
  type iterNextFunc func() (propIterItem, iterNextFunc)
  
  type PropertyDescriptor struct {
-@@ -1426,6 +1514,9 @@
+@@ -1426,6 +1515,9 @@
  		}).ToBoolean()
  	}
  
@@ -1120,7 +1121,7 @@
  // Set the specified variable in the global context.
 --- a/value.go
 +++ b/value.go
-@@ -815,6 +815,21 @@
+@@ -815,6 +815,31 @@
  	return o.self.getSym(sym, nil)
  }
  
@@ -1137,6 +1138,16 @@
 +
 +func (o *Object) HostBindingValue() Value {
 +	return o.runtime.hostBindingValues.get(o)
++}
++
++// The embedding may attach private reference evidence to a wrapped host
++// value. Its lifetime follows the wrapper, including temporary getter results.
++func (o *Object) SetHostBindingReference(reference interface{}) {
++	o.hostBindingReference = reference
++}
++
++func (o *Object) HostBindingReference() interface{} {
++	return o.hostBindingReference
 +}
 +
  // Keys returns a list of Object's enumerable keys.

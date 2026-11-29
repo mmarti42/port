@@ -9,3 +9,7 @@ func TestGreenplumAcceptanceInteractions(t *testing.T) {
 func TestGreenplumPriorityExceptions(t *testing.T) {
 	compareEmbeddedHTTP(t, "../../testdata/greenplum/priority-exceptions", "http.json.gz", 544, false)
 }
+
+func TestContextAttributeStringIdentity(t *testing.T) {
+	compareEmbeddedHTTP(t, "../../testdata/greenplum/requestscripts/context-attribute-values", "http.json.gz", 108, false)
+}

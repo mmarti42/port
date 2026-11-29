@@ -143,7 +143,6 @@ type scriptContext struct {
 	vm                           *goja.Runtime
 	err                          error
 	result                       bool
-	stringIdentities             map[*goja.Object]model.JavaStringIdentity
 	userIdentity, actionIdentity model.JavaStringIdentity
 }
 
@@ -168,19 +167,13 @@ func (c *scriptContext) Get(key string) goja.Value {
 			switch key {
 			case "getUser", "getAction", "getClientType", "getClientIPAddress", "getSessionId", "getRequestData", "getCurrentTagType":
 				if stable == nil {
-					stable = scriptString(c.vm, scriptText(v))
 					id := model.JavaStringIdentity{}
 					if key == "getUser" {
 						id = c.userIdentity
 					} else if key == "getAction" {
 						id = c.actionIdentity
 					}
-					if id.Known() {
-						if c.stringIdentities == nil {
-							c.stringIdentities = map[*goja.Object]model.JavaStringIdentity{}
-						}
-						c.stringIdentities[stable.(*goja.Object)] = id
-					}
+					stable = c.scriptStringWithIdentity(scriptText(v), id)
 				}
 				return stable
 			}
@@ -273,7 +266,9 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 		if aObject && bObject && a != b {
 			x, y := a.HostBindingValue(), b.HostBindingValue()
 			if x != nil && y != nil && x.StrictEquals(y) {
-				if same, known := ctx.stringIdentities[a].Same(ctx.stringIdentities[b]); known {
+				leftRef, _ := a.HostBindingReference().(model.JavaStringIdentity)
+				rightRef, _ := b.HostBindingReference().(model.JavaStringIdentity)
+				if same, known := leftRef.Same(rightRef); known {
 					return vm.ToValue(same)
 				}
 				ctx.err = fmt.Errorf("independent Java strings have indistinguishable reference identities")

@@ -1,0 +1,13 @@
+{
+  "identical/seventeen": {"decision":"DENY","permissions.select.access.policy.id":-1},
+  "identical/string-number": {"decision":"ALLOW","permissions.select.access.policy.id":94000},
+  "identical/true": {"decision":"ALLOW","permissions.select.access.policy.id":94000},
+  "identical/long-min": {"decision":"DENY"},
+  "distinct/subnormal": {"decision":"ALLOW","permissions.select.access.policy.id":94001},
+  "distinct/overflow": {"decision":"DENY"},
+  "identical/empty-list": {"decision":"ALLOW"},
+  "identical/list": {"decision":"DENY"},
+  "identical/empty-map": {"decision":"ALLOW"},
+  "identical/map": {"decision":"DENY"},
+  "equal-text/negative-overflow": {"decision":"ALLOW","permissions.select.access.policy.id":94002}
+}

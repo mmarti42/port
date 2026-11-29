@@ -52,6 +52,7 @@ type Object struct {
 
 	weakRefs             map[weakMap]Value
 	rhinoValueEnumerator *rhinoValueEnumerator
+	hostBindingReference interface{}
 }
 
 // rhinoGroupArray is the value returned by the Ranger group's no-argument

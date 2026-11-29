@@ -1,0 +1,20 @@
+{
+  "conditions": {
+    "identical": "ctx.getRequestContextAttribute('left') === ctx.getRequestContextAttribute('left')",
+    "distinct": "ctx.getRequestContextAttribute('left') !== ctx.getRequestContextAttribute('left')",
+    "equal-text": "String(ctx.getRequestContextAttribute('left')) === String(ctx.getRequestContextAttribute('left'))"
+  },
+  "values": {
+    "absent": null, "null": null, "true": true, "false": false,
+    "empty-string": "", "string": "data", "string-number": "17", "string-boolean": "true",
+    "zero": 0, "negative-zero-token": -0, "one": 1, "negative-one": -1, "seventeen": 17,
+    "int-min": -2147483648, "int-max": 2147483647, "below-int": -2147483649,
+    "above-int": 2147483648, "long-min": -9223372036854775808, "long-max": 9223372036854775807,
+    "below-long": -9223372036854775809, "above-long": 9223372036854775808,
+    "big-integer": 11234567890123456789012345678901234567890123456789,
+    "floating-zero": 0.0, "floating-negative-zero": -0.0, "half": 0.5, "exact-double": 17.0,
+    "exponent": 3.4e12, "subnormal": 5e-324, "overflow": 1e400, "negative-overflow": -1e400,
+    "empty-list": [], "list": [1], "list-nested": [false, {"a": "b"}],
+    "empty-map": {}, "map": {"a": "b"}, "map-nested": {"z": [1], "a": true}
+  }
+}

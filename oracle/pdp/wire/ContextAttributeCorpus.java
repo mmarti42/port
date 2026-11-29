@@ -1,0 +1,58 @@
+import com.google.gson.*;
+import java.nio.file.*;
+import java.util.*;
+
+/** Replay a repeated Ranger context getter with Jackson's untyped JSON values. */
+public final class ContextAttributeCorpus {
+  private static final Gson JSON = new GsonBuilder().disableHtmlEscaping().serializeNulls().create();
+  private static JsonObject object(Object... fields) {
+    JsonObject value = new JsonObject();
+    for (int i = 0; i < fields.length; i += 2)
+      value.add((String) fields[i], JSON.toJsonTree(fields[i + 1]));
+    return value;
+  }
+
+  private static void checkCanonicalReferences() {
+    Map<Object, String> literals = Map.of(true, "true", false, "false", Double.NaN, "NaN",
+        Double.POSITIVE_INFINITY, "Infinity", Double.NEGATIVE_INFINITY, "-Infinity",
+        new ArrayList<>(), "[]", new LinkedHashMap<>(), "{}");
+    for (var entry : literals.entrySet()) {
+      if (entry.getKey().toString() != entry.getValue())
+        throw new AssertionError("Expected JDK String literal for " + entry.getKey().getClass());
+    }
+  }
+
+  public static void main(String[] args) throws Exception {
+    if (args.length != 3 || !List.of("record", "verify").contains(args[0]))
+      throw new IllegalArgumentException("record|verify <greenplum-fixtures> <output-directory>");
+    checkCanonicalReferences();
+    Path root = Path.of(args[1]), suite = root.resolve("requestscripts/context-attribute-values");
+    Path dest = Files.createDirectories(Path.of(args[2]).resolve("context-attribute-values"));
+    JsonObject policies = JsonParser.parseString(Files.readString(root.resolve("requestscripts/string-identities/policies.json"))).getAsJsonObject();
+    JsonObject prototype = policies.getAsJsonArray("policies").get(0).getAsJsonObject();
+    JsonObject spec = JsonParser.parseString(Files.readString(suite.resolve("inputs.json"))).getAsJsonObject();
+    JsonArray selected = new JsonArray(), cases = new JsonArray();
+    policies.add("policies", selected);
+    for (var condition : spec.getAsJsonObject("conditions").entrySet()) {
+      String name = condition.getKey();
+      JsonObject p = prototype.deepCopy();
+      p.addProperty("name", name);
+      p.addProperty("id", 94000 + selected.size());
+      p.getAsJsonObject("resources").getAsJsonObject("database").add("values", JSON.toJsonTree(List.of(name)));
+      p.getAsJsonArray("policyItems").get(0).getAsJsonObject().getAsJsonArray("conditions").get(0).getAsJsonObject()
+          .add("values", JSON.toJsonTree(List.of(condition.getValue())));
+      selected.add(p);
+      for (var v : spec.getAsJsonObject("values").entrySet()) {
+        String id = name + "/" + v.getKey();
+        JsonObject info = new JsonObject();
+        if (!v.getKey().equals("absent")) info.add("left", v.getValue());
+        JsonObject body = object("requestId", id, "user", object("name", "alice", "groups", List.of("staff")),
+            "access", object("resource", object("name", "database:" + name), "permissions", List.of("select")),
+            "context", object("serviceName", policies.get("serviceName"), "accessTime", 1738368000000L, "additionalInfo", info));
+        cases.add(object("name", id, "caller", "delegate", "path", "/authz/v1/authorize",
+            "body", JSON.toJson(body), "expected", new JsonObject()));
+      }
+    }
+    GreenplumInteractionCorpus.compareOrRecord(args[0], suite, dest, policies, object("snapshot", "policies.json", "cases", cases));
+  }
+}

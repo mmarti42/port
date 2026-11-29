@@ -66,6 +66,10 @@ func FreshJavaString(value string) JavaStringIdentity {
 	if value == "" {
 		return javaEmptyString
 	}
+	return freshJavaStringReference()
+}
+
+func freshJavaStringReference() JavaStringIdentity {
 	return JavaStringIdentity{&javaStringToken{marker: 4}}
 }
 

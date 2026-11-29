@@ -73,6 +73,8 @@ implements Rhino's top-level declaration rules and the VM retains the declared
 names across fragments in that scope. Reading a declared global converts a
 Java String wrapper to its native string and an undefined value to the string
 `"undefined"`. A private weak map associates each wrapper with its value.
+The wrapper can retain opaque Go reference evidence for comparisons. Temporary
+getter results release this evidence with the wrapper.
 In this opt-in mode a missing identifier raises Rhino's quoted ReferenceError,
 including before argument evaluation when the identifier is a callee. Go can
 inspect the missing binding without invoking script-defined error getters.

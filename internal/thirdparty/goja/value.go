@@ -830,6 +830,16 @@ func (o *Object) HostBindingValue() Value {
 	return o.runtime.hostBindingValues.get(o)
 }
 
+// The embedding may attach private reference evidence to a wrapped host
+// value. Its lifetime follows the wrapper, including temporary getter results.
+func (o *Object) SetHostBindingReference(reference interface{}) {
+	o.hostBindingReference = reference
+}
+
+func (o *Object) HostBindingReference() interface{} {
+	return o.hostBindingReference
+}
+
 // Keys returns a list of Object's enumerable keys.
 // This method will panic with an *Exception if a JavaScript exception is thrown in the process. Use Runtime.Try to catch these.
 func (o *Object) Keys() (keys []string) {

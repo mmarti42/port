@@ -784,8 +784,7 @@
         }
       }
     },
-    "script": "ctx.getRequestContextAttribute('left') === ctx.getRequestContextAttribute('left')",
-    "runtimeDiagnostic": "independent Java strings have indistinguishable reference identities"
+    "script": "ctx.getRequestContextAttribute('left') === ctx.getRequestContextAttribute('left')"
   },
   {
     "name": "boolean context attribute repeated",
@@ -816,8 +815,7 @@
         }
       }
     },
-    "script": "ctx.getRequestContextAttribute('left') === ctx.getRequestContextAttribute('left')",
-    "runtimeDiagnostic": "independent Java strings have indistinguishable reference identities"
+    "script": "ctx.getRequestContextAttribute('left') === ctx.getRequestContextAttribute('left')"
   },
   {
     "name": "null context attribute repeated",
