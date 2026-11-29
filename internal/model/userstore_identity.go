@@ -54,8 +54,10 @@ func (s RangerUserStore) prepareReferences(reader UserStoreReader, dedup bool, u
 	source := s.display.references
 	refs := &userStoreReferences{attributes: maps.Clone(source.attributes), nulls: source.nulls, retrieved: source.retrieved}
 	refs.uncertainOrder = reader == UserStoreCachedUnordered || reader == UserStoreRetrieved && source.retrieved != nil && !source.retrieved.OrderKnown
-	if reader != UserStoreOpaque {
-		refs.names = map[string]JavaStringIdentity{}
+	refs.names = make(map[string]JavaStringIdentity, len(users))
+	var publication uint64
+	if reader == UserStoreOpaque {
+		publication = nextPublication()
 	}
 	table := map[string]JavaStringIdentity{}
 	var repeated map[string]bool
@@ -67,7 +69,9 @@ func (s RangerUserStore) prepareReferences(reader UserStoreReader, dedup bool, u
 			return id
 		}
 		if first, found := table[value]; found {
-			if repeated != nil { repeated[value] = true }
+			if repeated != nil {
+				repeated[value] = true
+			}
 			return first
 		}
 		table[value] = id
@@ -85,7 +89,9 @@ func (s RangerUserStore) prepareReferences(reader UserStoreReader, dedup bool, u
 	// StringUtil processes each outer key BEFORE that user's inner map. The
 	// user map is the first field processed by RangerUserStore.dedupStrings.
 	for _, user := range users {
-		if refs.names != nil {
+		if reader == UserStoreOpaque {
+			refs.names[user] = publishedOpaqueJavaString(publication)
+		} else {
 			id := keyID(user)
 			if reader == UserStoreRetrieved && source.retrieved != nil {
 				id = source.retrieved.UserOrigins[user].identity(user)
@@ -94,7 +100,7 @@ func (s RangerUserStore) prepareReferences(reader UserStoreReader, dedup bool, u
 		}
 		order := mapOrder(s.UserAttrMapping[user], source.attributes[user])
 		for _, key := range order {
-			if refs.names != nil {
+			if reader != UserStoreOpaque {
 				id := keyID(key)
 				if reader == UserStoreRetrieved && source.retrieved != nil {
 					id = source.retrieved.AttributeOrigins[user][key].identity(key)
@@ -126,7 +132,8 @@ func (s RangerUserStore) prepareReferences(reader UserStoreReader, dedup bool, u
 }
 
 // UserNameStringIdentities returns a copy of proved references after the stock
-// reader/dedup stage. Opaque transports and programmatic documents stay unknown.
+// reader/dedup stage. Opaque names carry only a publication witness, which
+// cannot distinguish native or interned references.
 func (s *RangerUserStore) UserNameStringIdentities() map[string]JavaStringIdentity {
 	if s == nil || s.display == nil || s.display.references == nil {
 		return nil

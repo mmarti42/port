@@ -2,7 +2,10 @@ package pdprest
 
 import (
 	"encoding/json"
+	"fmt"
+	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/policystore"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -25,19 +28,84 @@ func TestHTTPTokenStringOrigins(t *testing.T) {
 		{"null action", "a", nil, false, false},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			origins := observeHTTPStringIdentities(map[string]any{"user": map[string]any{"name": row.user}, "access": map[string]any{"action": row.action}})
+			origins := observeHTTPStringIdentities(map[string]any{"user": map[string]any{"name": row.user}, "access": map[string]any{"action": row.action}}, model.BeginHTTPStringRead())
 			same, known := origins.user.Same(origins.action)
 			if known != row.known || known && same != row.same {
 				t.Fatalf("same=%v known=%v", same, known)
 			}
 		})
 	}
-	origins := observeHTTPStringIdentities(map[string]any{"user": map[string]any{"name": true}, "accesses": []any{map[string]any{"action": true}, map[string]any{"action": "true"}, map[string]any{}}})
+	origins := observeHTTPStringIdentities(map[string]any{"user": map[string]any{"name": true}, "accesses": []any{map[string]any{"action": true}, map[string]any{"action": "true"}, map[string]any{}}}, model.BeginHTTPStringRead())
 	for i, want := range []bool{true, false, false} {
 		same, known := origins.user.Same(origins.actions[i])
 		if i < 2 && (!known || same != want) || i == 2 && known {
 			t.Fatalf("multi access %d identity was lost or fabricated", i)
 		}
+	}
+}
+
+// A new view can be selected after the body has started arriving. Only a
+// subsequent request has evidence that the new opaque name already existed.
+func TestMaterializedNameAcrossHTTPRead(t *testing.T) {
+	raw, err := os.ReadFile("../../testdata/greenplum/requestscripts/email-origins/policies.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	doc["serviceDef"].(map[string]any)["contextEnrichers"] = []any{map[string]any{
+		"name": "users", "enricher": "org.apache.ranger.plugin.contextenricher.RangerUserStoreEnricher",
+		"enricherOptions": map[string]string{"userStoreRetrieverClassName": "org.apache.ranger.plugin.contextenricher.externalretrievers.RangerMultiSourceUserStoreRetriever"},
+	}}
+	policies, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := policystore.NewWithOptions("gpdb_dev", policystore.Options{ConvertEmailToUsername: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sources, err := store.View().UserStoreSources(policies)
+	if err != nil || len(sources) != 1 || sources[0].Key == "" {
+		t.Fatalf("MultiSource declaration: %v, %v", sources, err)
+	}
+	users := func(version int) map[string]json.RawMessage {
+		return map[string]json.RawMessage{sources[0].Key: json.RawMessage(fmt.Sprintf(`{"userStoreVersion":%d,"userAttrMapping":{"true":{"_emailAddress":"alias@example.test"}}}`, version))}
+	}
+	if err := store.InstallDocuments(policystore.Documents{Policies: policies, MultiUserStores: users(1)}); err != nil {
+		t.Fatal(err)
+	}
+	handler, err := New(store, "gpdb_dev", func(*http.Request) string { return "delegate" }, map[string][]string{"gpdb_dev": {"delegate"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	post := func(body io.Reader) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("POST", "/authz/v1/authorize", body)
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		return w
+	}
+	const body = `{"user":{"name":"alias@example.test"},"access":{"action":"true","permissions":["select"],"resource":{"name":"database:identity"}},"context":{"serviceName":"gpdb_dev"}}`
+	reader, writer := io.Pipe()
+	defer reader.Close()
+	defer writer.Close()
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() { done <- post(reader) }()
+	if _, err := io.WriteString(writer, body); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.InstallDocuments(policystore.Documents{MultiUserStores: users(2)}); err != nil {
+		t.Fatal(err)
+	}
+	writer.Close()
+	if w := <-done; w.Code != 500 || !strings.Contains(w.Body.String(), "INTERNAL_SERVER_ERROR") {
+		t.Fatalf("overlapping publication: %d %s", w.Code, w.Body)
+	}
+	if w := post(strings.NewReader(body)); w.Code != 200 || !strings.Contains(w.Body.String(), `"decision":"DENY"`) {
+		t.Fatalf("subsequent read: %d %s", w.Code, w.Body)
 	}
 }
 

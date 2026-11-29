@@ -119,8 +119,13 @@ func TestJavaUserStoreReferenceOrigins(t *testing.T) {
 				t.Fatal("returned map modified accepted origins")
 			}
 			opaque := doc.ForEnricher(UserStoreOpaque, row.Dedup)
-			if len(opaque.UserNameStringIdentities()) != 0 {
-				t.Fatal("materialized opaque transport inferred a reference")
+			for _, id := range opaque.UserNameStringIdentities() {
+				if _, known := id.Same(JSONBooleanString(true)); known {
+					t.Fatal("materialized opaque transport inferred interning")
+				}
+				if _, known := id.Same(FreshJavaString("native")); known {
+					t.Fatal("materialized opaque transport inferred a native alias")
+				}
 			}
 		})
 	}

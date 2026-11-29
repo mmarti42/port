@@ -15,15 +15,15 @@ type httpStringIdentities struct {
 // Observe token kinds before normalizeWire erases String/Boolean provenance.
 // The supported HTTP decoder is Jackson 2.17.2: nonempty string/number token
 // text is a fresh String; empty and Boolean token text is canonical.
-func observeHTTPStringIdentities(wire map[string]any) httpStringIdentities {
+func observeHTTPStringIdentities(wire map[string]any, read model.HTTPStringRead) httpStringIdentities {
 	identity := func(value any) model.JavaStringIdentity {
 		switch value := value.(type) {
 		case string:
-			return model.FreshJavaString(value)
+			return read.Value(value)
 		case bool:
 			return model.JSONBooleanString(value)
 		case json.Number:
-			return model.FreshJavaString(value.String())
+			return read.Value(value.String())
 		default:
 			return model.JavaStringIdentity{}
 		}

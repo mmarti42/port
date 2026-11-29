@@ -70,7 +70,7 @@ Go [cmd/parity](../../cmd/parity/main.go) читает наблюдения и �
 
 Повтор входа после restore или на held View подтверждает жизненный цикл и не увеличивает число различных входов. Общий helper `compareEmbeddedHTTP` вызывает Handler через httptest Recorder. Настоящие Go loopback HTTP-запросы создают тесты с `httptest.NewServer`. Java-ответы в этих корпусах получены через HTTP.
 
-В verifier источников 315 пар сравниваются со свежей Java непосредственно. Ещё 112 свежих Java lifecycle-ответов сверяются с закреплёнными JSON. Независимый Go lifecycle-тест делает 112 HTTP-запросов по тем же JSON. Materialized-контроль даёт 283 равных ответа и 32 зарегистрированные диагностики. Строгая команда отклоняет все 32. [Код сопоставления](../../oracle/experiments/http-string-identity/product-email/native.go) · [Go lifecycle](../../internal/policystore/email_lifecycle_test.go)
+В verifier источников 315 пар сравниваются со свежей Java непосредственно. Ещё 112 свежих Java lifecycle-ответов сверяются с закреплёнными JSON. Независимый Go lifecycle-тест делает 112 HTTP-запросов по тем же JSON. При передаче готового JSON совпадают 304 ответа и остаются 11 диагностик для boolean. Строгая команда выводит ID каждого расхождения и завершается ошибкой. [Код сопоставления](../../oracle/experiments/http-string-identity/product-email/native.go) · [Go lifecycle](../../internal/policystore/email_lifecycle_test.go)
 
 Происхождение данных.
 

@@ -109,8 +109,8 @@ func main() {
 		opaque += profileOpaque
 		total += len(java)
 	}
-	if *materialized && opaque != 32 {
-		panic(fmt.Sprintf("expected 32 unnamed-transport diagnostics, got %d", opaque))
+	if *materialized && opaque != 11 {
+		panic(fmt.Sprintf("expected 11 opaque names compared with canonical HTTP Booleans, got %d", opaque))
 	}
 	if total != 315 || matched+opaque != total {
 		panic(fmt.Sprintf("coverage changed %d/%d/%d", total, matched, opaque))

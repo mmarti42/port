@@ -53,7 +53,14 @@ func TestUncertainSourceOrderKeepsOnlyProvedReferences(t *testing.T) {
 			t.Fatalf("phase %d known=%v interned=%v", i, known, same)
 		}
 	}
-	if jsonStore.ForEnricher(model.UserStoreOpaque, true).UserNameStringIdentities() != nil {
-		t.Fatal("raw transport acquired trusted evidence")
+	opaque := jsonStore.ForEnricher(model.UserStoreOpaque, true)
+	if opaque.HasRetrievedReferences() {
+		t.Fatal("raw transport acquired a retriever origin")
+	}
+	ids := opaque.UserNameStringIdentities()
+	for _, name := range []string{"true", "false"} {
+		if _, known := ids[name].Same(model.JSONBooleanString(name == "true")); known {
+			t.Fatalf("raw transport inferred whether name %q is interned", name)
+		}
 	}
 }

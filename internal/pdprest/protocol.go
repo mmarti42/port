@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/mmarti42/port/internal/jtext"
+	"github.com/mmarti42/port/internal/model"
 	"html"
 	"io"
 	"math"
@@ -268,6 +269,7 @@ func (w mediaWriter) WriteHeader(status int) {
 // values, accepts an empty/whitespace entity as null and supports scalar-to-
 // string coercion. Unknown wire fields are ignored, with case-sensitive names.
 func decodeEntity[T any](w http.ResponseWriter, request *http.Request) (*T, string, bool) {
+	stringRead := model.BeginHTTPStringRead()
 	body, err := io.ReadAll(request.Body)
 	if err != nil {
 		parseFailure(w, err)
@@ -317,7 +319,7 @@ func decodeEntity[T any](w http.ResponseWriter, request *http.Request) (*T, stri
 		parseFailure(w, fmt.Errorf("cannot deserialize request object from %T", wire))
 		return nil, "", false
 	}
-	stringIdentities := observeHTTPStringIdentities(object)
+	stringIdentities := observeHTTPStringIdentities(object, stringRead)
 	normalizeWire(object)
 	id, err := opaqueRequestID(object, original[:prefix])
 	if err != nil {
