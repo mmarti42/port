@@ -25,6 +25,8 @@ docker compose -f oracle/experiments/http-string-identity/product-email/compose.
 
 ## Что покрывает корпус
 
+Строгий режим также проверяет старые наборы, где Go выдаёт диагностику. В тесте строковых ссылок Ranger отвечает HTTP 200 на 32 запроса. Для 12 из них Go отклоняет установку политики, ещё для двух возвращает HTTP 500. Остальные 18 ответов совпадают. Для двух отдельных условий `Map.groupBy` Ranger разрешает SELECT, а Go сообщает о неоднозначном типе ключа. В обоих наборах строгий запуск выводит имя каждого отклонения. [Строковые ссылки](../testdata/greenplum/requestscripts/string-identities/README.md) · [Условия с коллекциями](../testdata/greenplum/requestscripts/collections.json)
+
 Для холодного старта есть ещё восемь проверок через embedded API. Когда Ranger Admin вернул 403 или 500 на первую загрузку тегов, в каждом профиле Java вынес два разрешения по политике 101 и два отказа с ID −1. В тех же случаях Go вернул `ErrNotReady`. Коды 403 и 500 относятся к загрузке из Admin. Строгий режим проверяет каждое решение, обычный прогон проверяет действующее поведение при недоступном снимке. [Тест Go](../internal/refresher/tag_admin_test.go) · [Java-эталон](../oracle/deltas/TagAdminRefreshOracle.java)
 
 | Область | Ожидание |

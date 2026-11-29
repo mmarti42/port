@@ -111,8 +111,13 @@ func TestJavaStringReferenceIdentity(t *testing.T) {
 		}
 	}
 	exact, install, runtime, httpExact, httpRuntime := 0, 0, 0, 0, 0
+	strict := os.Getenv("GP6_STRICT_ACCEPTANCE") == "1"
 	for i, row := range cases {
 		t.Run(row.Name, func(t *testing.T) {
+			wire := httpJava[i]
+			if wire.Name != row.Name || wire.Status != http.StatusOK {
+				t.Fatalf("unexpected Java HTTP observation for %q: %+v", row.Name, wire)
+			}
 			single := maps.Clone(document)
 			var err error
 			single["policies"], err = json.Marshal([]json.RawMessage{policies[i]})
@@ -132,6 +137,9 @@ func TestJavaStringReferenceIdentity(t *testing.T) {
 				install++
 				if err == nil || !strings.Contains(err.Error(), row.InstallDiagnostic) {
 					t.Fatalf("want install diagnostic %q, got %v", row.InstallDiagnostic, err)
+				}
+				if strict {
+					t.Errorf("STRICT_MISMATCH %s: Ranger returned HTTP %d %s; Go could not install the policy: %v", row.Name, wire.Status, wire.JSON, err)
 				}
 				return
 			}
@@ -177,16 +185,19 @@ func TestJavaStringReferenceIdentity(t *testing.T) {
 				if response.StatusCode != 500 {
 					t.Fatalf("want HTTP diagnostic, got %d %s", response.StatusCode, body)
 				}
+				if strict {
+					t.Errorf("STRICT_MISMATCH %s: Ranger returned HTTP %d %s; Go returned HTTP %d %s", row.Name, wire.Status, wire.JSON, response.StatusCode, body)
+				}
 				return
 			}
-			if response.StatusCode != 200 || httpJava[i].Status != 200 || httpJava[i].Name != row.Name {
+			if response.StatusCode != wire.Status {
 				t.Fatalf("HTTP mismatch %d %s", response.StatusCode, body)
 			}
 			var decoded any
 			if err := json.Unmarshal(body, &decoded); err != nil {
 				t.Fatal(err)
 			}
-			assertStringIdentityJSON(t, decoded, httpJava[i].JSON)
+			assertStringIdentityJSON(t, decoded, wire.JSON)
 			httpExact++
 		})
 	}

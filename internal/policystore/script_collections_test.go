@@ -70,6 +70,9 @@ func TestGreenplumCollectionPolicies(t *testing.T) {
 				if err == nil || !strings.Contains(err.Error(), "ambiguous Rhino Java representation") || result.Decision == "ALLOW" {
 					t.Fatalf("expected a diagnostic for a %s key, got %+v, %v", row.Diagnostic, result, err)
 				}
+				if os.Getenv("GP6_STRICT_ACCEPTANCE") == "1" {
+					t.Errorf("STRICT_MISMATCH %s: Ranger returned allow=%t; Go returned %v", row.Name, row.Allow, err)
+				}
 				return
 			}
 			if err != nil {
