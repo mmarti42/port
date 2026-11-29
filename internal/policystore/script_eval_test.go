@@ -60,7 +60,7 @@ var evalFixtureProfiles = map[string]evalFixtureProfile{
 	"string-role-enumeration.json": {"9877e12141b633be585688a5d9ba2510484dd9eb6a36409078f480afc1488c15", false, nil},
 	"function-literals.json":       {"5ee64d093ff702741dfcd39d74b2392b1e9db9ad16423c0eb9d46b35425cbe47", false, nil},
 	"foreach-controls.json":        {"1f8662aa7b39a777c2f9e3de2cb4fbb5e51ff4241599ec332841adc9fd9f2e28", false, []string{"eval loop source", "eval opt-in stays independent", "eval in variable initializer", "eval in let initializer"}},
-	"group-host-controls.json":     {"7bfbd68d97a08a5d840a705afc95f67a5e27dcd8558668d0890f9956dc95d570", false, nil},
+	"group-host-controls.json":     {"5fcce9b5d2fc509f4c5471941cfee56e8d2fd162353528cb81394b60ce38acb6", false, nil},
 	"group-host-values.json":       {"5b5da4daa9c0b7fedbecb628f0f96d9ff37080f443a378b9ba5f285e2569c516", false, nil},
 	"legacy-loops.json":            {"b1378b315567661ea63470f01b4e3704b063746fa2d87b7dcc85d6cf5d2baa52", false, []string{"eval inside closure banned by Go", "eval inside for each banned by Go"}},
 	"legacy-closure-if.json":       {"d0f99a71c24558a10a01b6c8b04fd91cf0eedc9f5ba3d32680295d6a8f8726ae", false, []string{"eval in invalid body"}},
@@ -208,11 +208,7 @@ func checkScriptPolicies(t *testing.T, suiteName string, authorize func(policyst
 				expectProductEvalDenial(t, got, err, id, 2)
 				return
 			}
-			if (suiteName == "group-host-controls.json" || suiteName == "foreach-controls.json") && row.RuntimeDiagnostic == "use of enumerated Java group member" {
-				row.RuntimeDiagnostic = ""
-			}
-			if suiteName == "group-host-controls.json" && (row.Name == "other Java sets retain guard" || row.Name == "other Java strings retain guard") ||
-				suiteName == "foreach-controls.json" && row.Name == "host string in loop" {
+			if suiteName == "foreach-controls.json" && (row.RuntimeDiagnostic == "use of enumerated Java group member" || row.Name == "host string in loop") {
 				row.RuntimeDiagnostic = ""
 			}
 			if row.RuntimeDiagnostic != "" {

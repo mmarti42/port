@@ -26,10 +26,10 @@
   {"name":"function argument typeof","script":"function check(g){return typeof g==='function'}var ok=false;for each(var g in ctx.getUserGroups()){ok=check(g);break}ok","allow":true},
   {"name":"ordinary group keys need explicit boundary","script":"var n=0;for(var k in ctx.getUserGroups())n++;n===26","allow":true},
   {"name":"ordinary group of is not value enumeration","script":"var n=0;for(var k of ctx.getUserGroups())n++;n===1","allow":true},
-  {"name":"unsafe member invocation stays diagnostic","script":"var ok=false;try{for each(var g in ctx.getUserGroups()){g();break}}catch(e){ok=true}ok","allow":true,"runtimeDiagnostic":"use of enumerated Java group member"},
-  {"name":"method property stays diagnostic","script":"var ok=false;for each(var g in ctx.getUserGroups()){ok=g.name==='getClass';break}ok","allow":true,"runtimeDiagnostic":"use of enumerated Java group member"},
-  {"name":"method coercion stays diagnostic","script":"var ok=false;for each(var g in ctx.getUserGroups()){ok=String(g).indexOf('getClass')>=0;break}ok","allow":true,"runtimeDiagnostic":"use of enumerated Java group member"},
-  {"name":"class property cannot enable permit","script":"var i=0;var ok=false;try{for each(var g in ctx.getUserGroups()){if(i++===12){g.name;break}}}catch(e){}true","allow":true,"runtimeDiagnostic":"use of enumerated Java group member"},
-  {"name":"other Java sets retain guard","script":"var n=0;for each(var g in ctx.getUserRoles())n++;n===26","allow":true,"runtimeDiagnostic":"for each enumeration of a Java host object is unsupported"},
-  {"name":"other Java strings retain guard","script":"var n=0;for each(var g in ctx.getUser())n++;n>0","allow":true,"runtimeDiagnostic":"for each enumeration of a Java host object is unsupported"}
+  {"name":"unsafe member invocation stays diagnostic","script":"var ok=false;try{for each(var g in ctx.getUserGroups()){g();break}}catch(e){ok=true}ok","allow":true},
+  {"name":"method property stays diagnostic","script":"var ok=false;for each(var g in ctx.getUserGroups()){ok=g.name==='getClass';break}ok","allow":true},
+  {"name":"method coercion stays diagnostic","script":"var ok=false;for each(var g in ctx.getUserGroups()){ok=String(g).indexOf('getClass')>=0;break}ok","allow":true},
+  {"name":"class property cannot enable permit","script":"var i=0;var ok=false;try{for each(var g in ctx.getUserGroups()){if(i++===12){g.name;break}}}catch(e){}true","allow":true},
+  {"name":"other Java sets retain guard","script":"var n=0;for each(var g in ctx.getUserRoles())n++;n===26","allow":true},
+  {"name":"other Java strings retain guard","script":"var n=0;for each(var g in ctx.getUser())n++;n>0","allow":true}
 ]
