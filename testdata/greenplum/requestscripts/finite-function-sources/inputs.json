@@ -1,0 +1,33 @@
+{
+  "values": {
+    "yes": "yes",
+    "no": "no",
+    "absent": null
+  },
+  "conditions": {
+    "inline": "Function(String(ctx.getRequestContextAttribute('left'))==='yes'?'return true':'return false')()",
+    "inverse": "Function(String(ctx.getRequestContextAttribute('left'))==='yes'?'return false':'return true')()",
+    "new": "(new Function(String(ctx.getRequestContextAttribute('left'))==='yes'?'return true':'return false'))()",
+    "argument": "Function('x',String(ctx.getRequestContextAttribute('left'))==='yes'?'return x===7':'return x===8')(7)",
+    "missing-formal": "var src=String(ctx.getRequestContextAttribute('left'))==='yes'?'return typeof x===\"undefined\"':'return false';Function('x',src)()",
+    "var": "var src=String(ctx.getRequestContextAttribute('left'))==='yes'?'return true':'return false';Function(src)()",
+    "const": "const code=String(ctx.getRequestContextAttribute('left'))==='yes'?'return true':'return false';Function(code)()",
+    "lexical": "let code=String(ctx.getRequestContextAttribute('left'))==='yes'?'return true':'return false';Function(code)()",
+    "nested": "var src=String(ctx.getRequestContextAttribute('left'))==='yes'?'return true':(String(ctx.getRequestContextAttribute('left'))==='no'?'return false':'return 3===3');Function(src)()",
+    "overwrite": "var src='return false';if(String(ctx.getRequestContextAttribute('left'))==='yes'){src='return true'};Function(src)()",
+    "write-after-read": "var src='return false';var first=Function(src)();src='return true';!first && Function(src)()",
+    "same-site-twice": "var src='return false';function apply(){return Function(src)()};var old=apply();src='return true';!old && apply()",
+    "closure-write": "var src='return false';function update(){src='return true'};if(String(ctx.getRequestContextAttribute('left'))==='yes'){update()};Function(src)()",
+    "callback": "function use(s){return Function(s)()};var src=String(ctx.getRequestContextAttribute('left'))==='yes'?'return true':'return false';use(src)",
+    "callback-two-calls": "function use(s){return Function(s)()};!use('return false') && use('return true')",
+    "forward": "function use(s){return Function(s)()};function relay(t){return use(t)};var src=String(ctx.getRequestContextAttribute('left'))==='yes'?'return true':'return false';relay(src)",
+    "alias-before-write": "var src=String(ctx.getRequestContextAttribute('left'))==='yes'?'return true':'return false';var alias=src;src='return false';Function(alias)()",
+    "duplicate-leaves": "var src=String(ctx.getRequestContextAttribute('left'))==='yes'?'return true':'return true';Function(src)()",
+    "local-function": "function run(Function){return Function(String(ctx.getRequestContextAttribute('left'))==='yes'?'return true':'return false')()};run(function(text){return function(){return text==='return false'}})",
+    "source-before-args": "var src='return false';function flip(){src='return true';return true};!Function('x',src)(flip()) && Function('x',src)(false)",
+    "while-write": "var src='return false';var once=true;while(once){once=false;if(String(ctx.getRequestContextAttribute('left'))==='yes'){src='return true'}};Function(src)()",
+    "two-independent": "var a=String(ctx.getRequestContextAttribute('left'))==='yes'?'return true':'return false';var b=String(ctx.getRequestContextAttribute('left'))==='yes'?'return false':'return true';Function(a)()!==Function(b)()",
+    "empty-ctor-arg": "var src=String(ctx.getRequestContextAttribute('left'))==='yes'?'':'return true';!!Function(src)()",
+    "branch-with-effects": "var k=0;function tick(){k=k+1;return true};Function(tick()?'return true':'return false')() && k===1"
+  }
+}

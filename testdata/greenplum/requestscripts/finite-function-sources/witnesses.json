@@ -1,0 +1,83 @@
+{
+  "inline/yes": {
+    "decision": "ALLOW"
+  },
+  "inline/no": {
+    "decision": "DENY"
+  },
+  "inline/absent": {
+    "decision": "DENY"
+  },
+  "inverse/yes": {
+    "decision": "DENY"
+  },
+  "inverse/no": {
+    "decision": "ALLOW"
+  },
+  "inverse/absent": {
+    "decision": "ALLOW"
+  },
+  "nested/yes": {
+    "decision": "ALLOW"
+  },
+  "nested/no": {
+    "decision": "DENY"
+  },
+  "nested/absent": {
+    "decision": "ALLOW"
+  },
+  "same-site-twice/yes": {
+    "decision": "ALLOW"
+  },
+  "same-site-twice/no": {
+    "decision": "ALLOW"
+  },
+  "same-site-twice/absent": {
+    "decision": "ALLOW"
+  },
+  "callback-two-calls/yes": {
+    "decision": "ALLOW"
+  },
+  "callback-two-calls/no": {
+    "decision": "ALLOW"
+  },
+  "callback-two-calls/absent": {
+    "decision": "ALLOW"
+  },
+  "alias-before-write/yes": {
+    "decision": "ALLOW"
+  },
+  "alias-before-write/no": {
+    "decision": "DENY"
+  },
+  "alias-before-write/absent": {
+    "decision": "DENY"
+  },
+  "empty-ctor-arg/yes": {
+    "decision": "DENY"
+  },
+  "empty-ctor-arg/no": {
+    "decision": "ALLOW"
+  },
+  "empty-ctor-arg/absent": {
+    "decision": "ALLOW"
+  },
+  "local-function/yes": {
+    "decision": "DENY"
+  },
+  "local-function/no": {
+    "decision": "ALLOW"
+  },
+  "local-function/absent": {
+    "decision": "ALLOW"
+  },
+  "source-before-args/yes": {
+    "decision": "ALLOW"
+  },
+  "source-before-args/no": {
+    "decision": "ALLOW"
+  },
+  "source-before-args/absent": {
+    "decision": "ALLOW"
+  }
+}

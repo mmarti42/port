@@ -21,6 +21,7 @@ type compiledClosedFunction struct {
 	syntaxError     bool
 	resultUse       scriptcheck.ClosedResultUse
 	sourceArguments []string
+	alternatives    []compiledClosedFunction
 }
 
 // Compile independently of the policy's bindings. Replace only the callee
@@ -33,9 +34,11 @@ func compileClosedFunctions(p *ast.Program, condition bool) ([]compiledClosedFun
 	var programs []compiledClosedFunction
 	var values map[ast.Expression]scriptcheck.ClosedValue
 	var observed map[*ast.CallExpression]scriptcheck.ObservedFunction
+	var finite map[*ast.CallExpression]scriptcheck.FiniteFunction
 	if condition {
 		values = scriptcheck.ClosedValueSites(p)
 		observed = scriptcheck.ObservedFunctionResults(p)
+		finite = scriptcheck.FiniteFunctionSites(p)
 	}
 	scopes, nodes := evalScopes(p)
 	for _, node := range nodes {
@@ -44,6 +47,7 @@ func compileClosedFunctions(p *ast.Program, condition bool) ([]compiledClosedFun
 		var invalid bool
 		var use scriptcheck.ClosedResultUse
 		var sourceArguments []string
+		var alternatives []scriptcheck.ClosedValue
 		if expr, ok := node.(ast.Expression); ok {
 			if v, exists := values[expr]; exists {
 				slot, tree = v.Slot, v.Body
@@ -63,6 +67,10 @@ func compileClosedFunctions(p *ast.Program, condition bool) ([]compiledClosedFun
 			}
 			if site, ok := observed[call]; ok {
 				slot, tree, use = site.Slot, site.Body, site.Use
+			} else if site, ok := finite[call]; ok {
+				if alternatives = site.CheckedBodies(); len(alternatives) != 0 {
+					slot = site.Slot
+				}
 			} else {
 				slot, tree = scriptcheck.ClosedFunction(call)
 			}
@@ -71,15 +79,16 @@ func compileClosedFunctions(p *ast.Program, condition bool) ([]compiledClosedFun
 			continue
 		}
 		compiled := compiledClosedFunction{syntaxError: invalid, resultUse: use, sourceArguments: sourceArguments}
-		if !invalid {
-			factory, err := compileFunctionFacade(tree)
-			if err != nil {
-				return nil, err
+		if len(alternatives) != 0 {
+			for _, choice := range alternatives {
+				item := compiledClosedFunction{sourceArguments: choice.SourceArguments}
+				if err := item.compile(choice.Body); err != nil {
+					return nil, err
+				}
+				compiled.alternatives = append(compiled.alternatives, item)
 			}
-			compiled.factory = factory
-			disambiguateFormals(tree)
-			compiled.body, err = goja.CompileAST(tree, false)
-			if err != nil {
+		} else if !invalid {
+			if err := compiled.compile(tree); err != nil {
 				return nil, err
 			}
 		}
@@ -93,6 +102,39 @@ func compileClosedFunctions(p *ast.Program, condition bool) ([]compiledClosedFun
 		}
 	}
 	return programs, nil
+}
+
+func (p *compiledClosedFunction) compile(tree *ast.Program) error {
+	factory, err := compileFunctionFacade(tree)
+	if err != nil {
+		return err
+	}
+	p.factory = factory
+	disambiguateFormals(tree)
+	p.body, err = goja.CompileAST(tree, false)
+	return err
+}
+
+func (p *compiledClosedFunction) selectArguments(vm *goja.Runtime, args []goja.Value) *compiledClosedFunction {
+	if len(p.alternatives) != 0 {
+		for i := range p.alternatives {
+			if choice := p.alternatives[i].selectArguments(vm, args); choice != nil {
+				return choice
+			}
+		}
+		return nil
+	}
+	if p.sourceArguments != nil {
+		if len(args) != len(p.sourceArguments) {
+			return nil
+		}
+		for i, value := range args {
+			if !goja.IsString(value) || !value.StrictEquals(vm.ToValue(p.sourceArguments[i])) {
+				return nil
+			}
+		}
+	}
+	return p
 }
 
 // Rhino binds the last instance of a repeated parameter, including for a
@@ -153,17 +195,11 @@ func (state *scriptRuntime) bindClosedConstructor(intrinsic goja.Value) {
 		if i < 0 || i >= int64(len(state.closedFunctions)) {
 			fail()
 		}
-		program := state.closedFunctions[i]
+		site := &state.closedFunctions[i]
 		return vm.ToValue(func(constructor goja.ConstructorCall) *goja.Object {
-			if program.sourceArguments != nil {
-				if len(constructor.Arguments) != len(program.sourceArguments) {
-					fail()
-				}
-				for i, value := range constructor.Arguments {
-					if !goja.IsString(value) || !value.StrictEquals(vm.ToValue(program.sourceArguments[i])) {
-						fail()
-					}
-				}
+			program := site.selectArguments(vm, constructor.Arguments)
+			if program == nil {
+				fail()
 			}
 			if program.syntaxError {
 				exception, err := vm.New(syntaxError)

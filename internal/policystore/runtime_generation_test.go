@@ -13,6 +13,10 @@ func TestRuntimeEvalGeneration(t *testing.T) {
 	checkEvalGeneration(t, "runtime-lifecycle.json", 25)
 }
 
+func TestFiniteFunctionEvalGeneration(t *testing.T) {
+	checkEvalGeneration(t, "finite-function-sources/product-eval.json", 6)
+}
+
 func TestEvalDeclarationsAcrossTenants(t *testing.T) {
 	checkEvalGeneration(t, "declaration-isolation.json", 14)
 }
@@ -72,7 +76,7 @@ func checkEvalGeneration(t *testing.T, name string, expected int) {
 				q.User = &authz.User{Name: caller.User, Groups: caller.Groups}
 			}
 			res, err := authz.Authorize(v, "gpdb_dev", q)
-			// Both Apache lifecycle fixtures invoke eval in every policy generation.
+			// Every tested generation contains a reference to built-in eval.
 			// Check the matched generation for each caller and each distinct input.
 			expectProductEvalDenial(t, res, err, 3100+s.Version, s.Version)
 		}

@@ -46,6 +46,10 @@ func TestStaticFunctionSourcesHTTP(t *testing.T) {
 	compareEmbeddedHTTP(t, "../../testdata/greenplum/requestscripts/static-function-sources", "http.json.gz", 44, false)
 }
 
+func TestFiniteFunctionSourcesHTTP(t *testing.T) {
+	compareEmbeddedHTTP(t, "../../testdata/greenplum/requestscripts/finite-function-sources", "http.json.gz", 72, false)
+}
+
 func TestSupplementaryPrincipalMapping(t *testing.T) {
 	compareEmbeddedHTTP(t, "../../testdata/greenplum/requestprocessor/supplementary", "http.json", 36, false)
 }

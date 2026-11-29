@@ -1,0 +1,4 @@
+[
+  {"version":1,"script":"var body=String(ctx.getUser())==='alice'?'return true':\"return eval('true')\";Function(body)()","rows":[["yes"],["no"]]},
+  {"version":2,"script":"function use(s){return Function(s)()};true || use(false?'return true':\"return eval('true')\")","rows":[["yes"],["no"]]}
+]

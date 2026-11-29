@@ -37,6 +37,7 @@ func (c *Checker) Validate(p *ast.Program, condition bool) error {
 		// Separate request-template expressions may share their globals.
 		outer.countedStrings = CountedStringSites(p)
 		outer.closedValues = ClosedValueSites(p)
+		outer.finiteSources = FiniteFunctionSites(p)
 		outer.observedResults = ObservedFunctionResults(p)
 	}
 	outer.hasStringMethod = AnnotateStringMethods(p)
@@ -56,6 +57,7 @@ func (c *Checker) Validate(p *ast.Program, condition bool) error {
 
 type scriptCheck struct {
 	closedValues     map[ast.Expression]ClosedValue
+	finiteSources    map[*ast.CallExpression]FiniteFunction
 	observedResults  map[*ast.CallExpression]ObservedFunction
 	hasStringMethod  bool
 	haveRoles        bool
@@ -546,7 +548,15 @@ func (c scriptCheck) call(call *ast.CallExpression) (valueKind, error) {
 		return void, ErrCallSpread
 	}
 	if c.scope.owner("Function") == nil {
-		if _, body := ClosedFunction(call); body != nil || c.observedResults[call].Body != nil {
+		finite, candidate := c.finiteSources[call]
+		if candidate && len(finite.CheckedBodies()) != 0 {
+			if _, err := c.expressions(finite.Arguments); err != nil {
+				return void, err
+			}
+		} else {
+			candidate = false
+		}
+		if _, body := ClosedFunction(call); body != nil || c.observedResults[call].Body != nil || candidate {
 			for _, arg := range args {
 				kind, err := c.expression(arg)
 				if err != nil {

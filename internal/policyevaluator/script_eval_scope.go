@@ -29,6 +29,18 @@ func referencesEval(p *ast.Program) bool {
 	}
 	a, nodes := evalScopes(p)
 	sources := scriptcheck.ProveFunctionSources(p)
+	for call, site := range scriptcheck.FiniteFunctionSites(p) {
+		if sources[call.Callee] != nil {
+			continue // A proven constant is more precise than the union of writes.
+		}
+		if a.binding("Function", (*site.Slot).Idx0()) == nil {
+			for _, literal := range site.Bodies {
+				if body := scriptcheck.LiteralFunctionBody(site.LiteralArguments(literal)); body != nil && referencesEval(body) {
+					return true
+				}
+			}
+		}
+	}
 	for _, node := range nodes {
 		if !a.ignored[node] && a.isEvalReference(node) {
 			return true
