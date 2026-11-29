@@ -25,7 +25,7 @@ docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 ./intern
 docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/requestprocessor -run '^TestGraphemeNestedSubmatchLimits$'
 ```
 
-Вторая команда проверяет оставшийся открытый случай. Для шаблона `(?:a?b)+b|a\b{g}\p{M}` и имени `baba` JDK заканчивает поиск без совпадения, Go даёт диагностику при компиляции. Четыре ранее отклонявшихся шаблона проходят в `TestGraphemeNestedSubmatches`. На 951 шаблоне и 582 именах получены 553 482 низкоуровневых эталона. Ещё 140 HTTP-входов проверяются в `TestGreenplumNestedGraphemeGroupsHTTP` на загруженном и восстановленном снимке. [Эталоны и команды](../../testdata/greenplum/requestprocessor/grapheme_nested/README.md)
+Вторая команда проверяет случай с пустой итерацией. На `abaab` JDK заменяет последнее `ab` и получает `aba<ab>`, Go пока даёт диагностику при компиляции. Прежний случай на `baba` теперь проходит в `TestGraphemeMemoizedLoop`. Ещё 949 наблюдений проверяют начальные смещения поиска, 408 000 — результаты JDK/Ranger для 480 шаблонов. `TestGreenplumGraphemeLoopsHTTP` сверяет 144 ответа в обеих фазах. [Входы и запуск](../../testdata/greenplum/requestprocessor/grapheme_loops/README.md)
 
 Числовые и строковые ключи коллекций проверяйте через `TestGreenplumCollectionPolicies` и Java-класс `CollectionPoliciesOracle`. [Политики и команды](../../testdata/greenplum/requestscripts/group-key-origins.md)
 

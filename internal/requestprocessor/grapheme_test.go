@@ -143,18 +143,29 @@ func TestGraphemeNestedSubmatches(t *testing.T) {
 	}
 }
 
-func TestGraphemeNestedSubmatchLimits(t *testing.T) {
+func TestGraphemeMemoizedLoop(t *testing.T) {
 	const source = `(?:a?b)+b|a\b{g}\p{M}`
+	pattern, err := CompileJavaPattern(source, false)
+	if err != nil {
+		t.Fatalf("JDK finds no match for %q on baba, Go compilation returned %v", source, err)
+	}
+	if _, found, err := pattern.Find("baba"); found || err != nil {
+		t.Fatalf("JDK finds no match, Go found=%v err=%v", found, err)
+	}
+}
+
+func TestGraphemeNestedSubmatchLimits(t *testing.T) {
+	const source = `(?:a?|b){2,}x|ab\b{g}`
 	pattern, err := CompileJavaPattern(source, false)
 	if errors.Is(err, ErrUnsupportedRegex) && os.Getenv("GP6_STRICT_ACCEPTANCE") != "1" {
 		t.Log(err)
 		return
 	}
 	if err != nil {
-		t.Fatalf("JDK finds no match for %q on baba, Go compilation returned %v", source, err)
+		t.Fatalf("JDK maps abaab to aba<ab> for %q, Go compilation returned %v", source, err)
 	}
-	if _, found, err := pattern.Find("baba"); found || err != nil {
-		t.Fatalf("JDK finds no match, Go found=%v err=%v", found, err)
+	if got, err := pattern.Replace("abaab", "<$0>", true); got != "aba<ab>" || err != nil {
+		t.Fatalf("JDK aba<ab>, Go %q err=%v", got, err)
 	}
 }
 

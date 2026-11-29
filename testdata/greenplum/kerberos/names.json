@@ -45,6 +45,7 @@
   {"rules":"RULE:[1:$1]s/(?:a|ab)+b|a\\b{g}\\p{M}/x/","names":{"ab@PDP.TEST":"x","aba@PDP.TEST":"xa","abab@PDP.TEST":"xab","baba@PDP.TEST":"bxa","xb@PDP.TEST":"xb","axb@PDP.TEST":"axb","á@PDP.TEST":"á","zab@PDP.TEST":"zx"}},
   {"rules":"RULE:[1:$1]s/(?<=a)?b|a\\b{g}\\p{M}/x/","names":{"ab@PDP.TEST":"ax","aba@PDP.TEST":"axa","abab@PDP.TEST":"axab","baba@PDP.TEST":"xaba","xb@PDP.TEST":"xx","axb@PDP.TEST":"axx","á@PDP.TEST":"á","zab@PDP.TEST":"zax"}},
   {"rules":"RULE:[1:$1]s/(ab)?+\\b{g}\\p{M}/x$1/","names":{"ab@PDP.TEST":"ab","aba@PDP.TEST":"aba","abab@PDP.TEST":"abab","baba@PDP.TEST":"baba","xb@PDP.TEST":"xb","axb@PDP.TEST":"axb","á@PDP.TEST":"á","zab@PDP.TEST":"zab"}},
+  {"rules":"RULE:[1:$1]s/(?:a?b)+b|a\\b{g}\\p{M}/x/","names":{"ab@PDP.TEST":"ab","aba@PDP.TEST":"aba","abab@PDP.TEST":"abab","baba@PDP.TEST":"baba","xb@PDP.TEST":"xb","axb@PDP.TEST":"axb","á@PDP.TEST":"á","zab@PDP.TEST":"zab"}},
   {"rules":"RULE:[:foo]","invalid":true},
   {"rules":"RULE:[2147483648:a]","invalid":true},
   {"rules":"RULE:[1:a](abc","invalid":true},

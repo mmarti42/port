@@ -20,4 +20,4 @@
 docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 ./internal/requestprocessor ./internal/pdprest -run '^Test(GraphemeNestedSubmatches|GreenplumNestedGraphemeGroupsHTTP)$'
 ```
 
-Открытый случай в `TestGraphemeNestedSubmatchLimits` сочетает повтор неоднозначной группы с внутренней проверкой, меняющей позицию `Matcher.last`. Для `(?:a?b)+b|a\b{g}\p{M}` на `baba` JDK завершает поиск без совпадения. Go выдаёт явную диагностику компиляции. В тесте без этой диагностики повторный обход позиции привёл к ошибке границы UTF-16. Правило замены Ranger в этом конкретном контроле сохраняет имя `baba`.
+В наборе вложенных групп обнаружилось влияние начального смещения поиска на имя `baba`. В следующем корпусе это поведение воспроизведено для жадных повторов. Открытая граница с пустой итерацией и контрастные HTTP-решения для имени `ababab` описаны в [проверке циклов](../grapheme_loops/README.md).

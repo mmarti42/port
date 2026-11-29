@@ -17,7 +17,9 @@ type patternParser struct {
 	unicodeBackrefs                                              map[int]bool
 	graphemeVersion                                              int
 	compoundBoundary, trackGraphemeState, untrackedGraphemeState bool
-	graphemeLoop, graphemeSubmatchWrites                         bool
+	graphemeLoops                                                []javaLoop
+	graphemeLoopCount                                            int
+	groupReference                                               bool
 	canonicalVersion                                             int
 	canonicalSurrogates                                          bool
 	lastCanonicalAtom                                            string
@@ -52,7 +54,7 @@ func javaPattern(pattern string) (string, *patternParser, error) {
 		p = &patternParser{input: input, names: make(map[string]int), unicodeBackrefs: p.unicodeBackrefs, trackGraphemeState: p.compoundBoundary}
 		result, err = p.expression(false)
 	}
-	if err == nil && p.compoundBoundary && (p.untrackedGraphemeState || p.graphemeLoop && p.graphemeSubmatchWrites) {
+	if err == nil && p.compoundBoundary && p.untrackedGraphemeState {
 		err = fmt.Errorf("%w: grapheme boundary with mutable Java submatch state", ErrUnsupportedRegex)
 	}
 	return result, p, err
@@ -181,6 +183,7 @@ func (p *patternParser) sequence() (string, error) {
 	for p.peek() >= 0 && p.peek() != ')' && p.peek() != '|' {
 		flags := p.flags
 		beforeGroups := p.groups
+		beforeLoops := len(p.graphemeLoops)
 		atom, err := p.atom()
 		if err != nil {
 			return "", err
@@ -214,6 +217,11 @@ func (p *patternParser) sequence() (string, error) {
 			text = p.renderSet(foldLiteral(*atom.literal, flags, false))
 		}
 		if p.trackGraphemeState && quantifier != "" {
+			if atom.width.group && !atom.assertion {
+				// Pattern.group0 removes loops nested inside a quantified group
+				// before adding the outer Loop to topClosureNodes.
+				p.graphemeLoops = p.graphemeLoops[:beforeLoops]
+			}
 			single := atom.literal != nil || atom.isSet
 			switch {
 			case single && !possessive && (quantifier == "+" || quantifier == "*" || strings.HasSuffix(quantifier, ",}")):
@@ -240,9 +248,14 @@ func (p *patternParser) sequence() (string, error) {
 					text = "(?>" + text + p.endGraphemeSubmatch(first, p.groups) + ")"
 				}
 			case atom.width.group && atom.width.min > 0 && beforeGroups == p.groups && !possessive:
-				// Loop memoizes failed positions. Revisiting one can change
-				// Matcher.last or captures written by an independent submatch.
-				p.graphemeLoop = true
+				if minimum, ok := memoizedLoopMinimum(quantifier); ok {
+					p.graphemeLoopCount++
+					suffix := strconv.Itoa(p.graphemeLoopCount)
+					loop := javaLoop{"JavaLoopInit" + suffix, "JavaLoopBody" + suffix, max(1, minimum)}
+					p.graphemeLoops = append(p.graphemeLoops, loop)
+					result.WriteString(loopMarker(loop.init))
+					text = loopMarker(loop.body) + text
+				}
 			default:
 				p.untrackedGraphemeState = true
 			}
@@ -411,6 +424,7 @@ func (p *patternParser) group() (patternAtom, error) {
 		prefix = "?<" + strconv.Itoa(p.groups) + ">"
 	}
 	beforeGroups := p.groups
+	beforeLoops := len(p.graphemeLoops)
 	beforeCanonical := p.canonicalVersion
 	beforeSurrogates := p.canonicalSurrogates
 	bodyStart := p.index
@@ -422,6 +436,7 @@ func (p *patternParser) group() (patternAtom, error) {
 	}
 	if prefix == "?<=" || prefix == "?<!" {
 		// LookBehindEndNode compares the end position without setting Matcher.last.
+		p.graphemeLoops = p.graphemeLoops[:beforeLoops]
 		if width.invalid {
 			return patternAtom{}, fmt.Errorf("Java lookbehind has no obvious maximum length")
 		}
@@ -441,9 +456,6 @@ func (p *patternParser) group() (patternAtom, error) {
 		}
 		atom, err := p.forwardLookbehind(body, prefix == "?<!", beforeGroups+1, p.groups, width, bodyStart)
 		atom.assertion = true
-		if p.trackGraphemeState && p.groups > beforeGroups {
-			p.graphemeSubmatchWrites = true
-		}
 		return atom, err
 	}
 	if capture && p.unicodeBackrefs[beforeGroups] {
@@ -463,7 +475,6 @@ func (p *patternParser) group() (patternAtom, error) {
 }
 
 func (p *patternParser) endGraphemeSubmatch(first, last int) string {
-	p.graphemeSubmatchWrites = true
 	if first > last {
 		return `\B`
 	}
@@ -629,6 +640,7 @@ func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 		return p.propertyAtom(set, !inClass), err
 	}
 	if cp >= '1' && cp <= '9' && !inClass {
+		p.groupReference = true
 		number := int(cp - '0')
 		for p.peek() >= '0' && p.peek() <= '9' {
 			candidate := number*10 + int(p.peek()-'0')
@@ -644,6 +656,7 @@ func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 		return p.backreference(number), nil
 	}
 	if cp == 'k' && !inClass {
+		p.groupReference = true
 		if p.take() != '<' {
 			return patternAtom{}, fmt.Errorf("invalid Java named reference")
 		}

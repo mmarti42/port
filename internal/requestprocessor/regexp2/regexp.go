@@ -50,6 +50,7 @@ type Regexp struct {
 	// position. All offsets are rune indexes into text.
 	CaseInsensitiveBackref func(group string, text []rune, start, length, position int) (next int, matched bool, err error)
 	lookbehindEnds         map[int][]int
+	javaLoopSteps          map[int]loopStep
 	lookbehindWindows      map[int]int
 	windowSurrogateBase    rune
 
@@ -273,11 +274,18 @@ func (re *Regexp) FindStringMatchStartingAt(s string, startAt int) (*Match, erro
 		return nil, errors.New("startAt must align to the start of a valid rune in the input string")
 	}
 
-	return re.run(false, startAt, r)
+	return re.FindRunesMatchStartingAt(r, startAt)
 }
 
 // FindRunesMatchStartingAt searches the input rune slice for a Regexp match starting at the startAt index
 func (re *Regexp) FindRunesMatchStartingAt(r []rune, startAt int) (*Match, error) {
+	if re.JavaGraphemeEnd != nil && startAt >= 0 {
+		if startAt > len(r) {
+			return nil, errors.New("startAt must be within the input rune slice")
+		}
+		// Matcher.find(start) resets last to zero, while \G uses start.
+		return re.runFrom(false, startAt, startAt, 0, r)
+	}
 	return re.run(false, startAt, r)
 }
 
@@ -303,7 +311,7 @@ func (re *Regexp) FindNextMatch(m *Match) (*Match, error) {
 		}
 	}
 	if re.JavaPreviousMatchEnd && m.Length == 0 {
-		return re.runFrom(false, startAt, m.textpos, m.text)
+		return re.runFrom(false, startAt, m.textpos, m.textpos, m.text)
 	}
 	return re.run(false, startAt, m.text)
 }

@@ -14,6 +14,7 @@ import (
 )
 
 type runner struct {
+	javaLoops          []loopSearch
 	lookbehindCaptures map[int][2]int
 	re                 *Regexp
 	code               *syntax.Code
@@ -85,13 +86,13 @@ func (re *Regexp) run(quick bool, textstart int, input []rune) (*Match, error) {
 		}
 	}
 
-	return re.runFrom(quick, textstart, textstart, input)
+	return re.runFrom(quick, textstart, textstart, textstart, input)
 }
 
-func (re *Regexp) runFrom(quick bool, textstart, anchorStart int, input []rune) (*Match, error) {
+func (re *Regexp) runFrom(quick bool, textstart, anchorStart, initialLast int, input []rune) (*Match, error) {
 	runner := re.getRunner()
 	defer re.putRunner(runner)
-	return runner.scan(input, textstart, anchorStart, quick, re.MatchTimeout)
+	return runner.scan(input, textstart, anchorStart, initialLast, quick, re.MatchTimeout)
 }
 
 // Scans the string to find the first match. Uses the Match object
@@ -104,7 +105,10 @@ func (re *Regexp) runFrom(quick bool, textstart, anchorStart int, input []rune) 
 // The optimizer can compute a set of candidate starting characters,
 // and we could use a separate method Skip() that will quickly scan past
 // any characters that we know can't match.
-func (r *runner) scan(rt []rune, textstart, anchorStart int, quick bool, timeout time.Duration) (*Match, error) {
+func (r *runner) scan(rt []rune, textstart, anchorStart, initialLast int, quick bool, timeout time.Duration) (*Match, error) {
+	if len(r.re.javaLoopSteps) > 0 {
+		r.javaLoops = make([]loopSearch, len(r.re.javaLoopSteps)/2)
+	}
 	if len(r.re.lookbehindEnds) > 0 {
 		if r.lookbehindCaptures == nil {
 			r.lookbehindCaptures = make(map[int][2]int)
@@ -118,7 +122,7 @@ func (r *runner) scan(rt []rune, textstart, anchorStart int, quick bool, timeout
 	r.ignoreTimeout = (time.Duration(math.MaxInt64) == timeout)
 	r.runtextstart = anchorStart
 	r.windowEnd = -1
-	r.javaLast, r.javaClusterEnd = anchorStart, -1
+	r.javaLast, r.javaClusterEnd = initialLast, -1
 	r.runtext = rt
 	r.runtextend = len(rt)
 
@@ -701,6 +705,24 @@ func (r *runner) execute() error {
 		case syntax.Ref:
 
 			capnum := r.operand(0)
+			if step, ok := r.re.javaLoopSteps[capnum]; ok {
+				state := &r.javaLoops[step.id]
+				if step.init {
+					// A fresh invocation always attempts its first body, even when
+					// another candidate already failed at this position.
+					r.trackPush1(state.priorIterations)
+					state.priorIterations = r.runmatch.matchcount[step.body]
+				} else if r.runmatch.matchcount[capnum]-state.priorIterations > step.initialIterations {
+					if _, seen := state.failed[r.textPos()]; seen {
+						break
+					}
+					// The entire continuation through the body must fail before
+					// Loop.match records the position. A successful suffix keeps it live.
+					r.trackPush1(r.textPos())
+				}
+				r.advance(1)
+				continue
+			}
 
 			saved, retained := r.lookbehindCaptures[capnum]
 			if matched := r.runmatch.isMatched(capnum); matched || retained {
@@ -745,6 +767,20 @@ func (r *runner) execute() error {
 
 			r.advance(1)
 			continue
+
+		case syntax.Ref | syntax.Back:
+			step := r.re.javaLoopSteps[r.operand(0)]
+			state := &r.javaLoops[step.id]
+			r.trackPop()
+			if step.init {
+				state.priorIterations = r.trackPeek()
+			} else {
+				if state.failed == nil {
+					state.failed = make(map[int]struct{})
+				}
+				state.failed[r.trackPeek()] = struct{}{}
+			}
+			break
 
 		case syntax.Onerep:
 
@@ -1712,6 +1748,7 @@ func (re *Regexp) getRunner() *runner {
 // run using re.  (The cache empties when re gets garbage collected.)
 func (re *Regexp) putRunner(r *runner) {
 	re.muRun.Lock()
+	r.javaLoops = nil
 	r.runtext = nil
 	if r.runmatch != nil {
 		r.runmatch.text = nil

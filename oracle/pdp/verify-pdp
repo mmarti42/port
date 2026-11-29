@@ -17,6 +17,8 @@ java -cp "$api_cp" org.junit.platform.console.ConsoleLauncher execute \
 
 # Run with the PDP's Jersey 2 and Tomcat ahead of the Ranger Admin libraries.
 cp='/oracle/pdp/classes:/oracle/pdp/lib/*:/oracle/classes:/oracle/resources:/oracle/lib/*:/oracle/jupiter.jar'
+java --add-opens java.base/java.util.regex=ALL-UNNAMED -cp "$cp" \
+    org.apache.ranger.plugin.policyengine.GraphemeLoopStateOracle verify /fixtures/requestprocessor/grapheme_loop_state.tsv
 java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     GreenplumInteractionCorpus verify /fixtures /results/acceptance
 java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
@@ -130,6 +132,11 @@ nest=/fixtures/requestprocessor/grapheme_nested
 for profile in retained loop assertion possessive capture; do
     java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
         EmbeddedHttpOracle "$nest/$profile-http.json" "$nest/$profile-policies.json" "/results/java-http-grapheme-nested-$profile.json"
+done
+loops=/fixtures/requestprocessor/grapheme_loops
+for profile in original memoized bounded lazy; do
+    java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+        EmbeddedHttpOracle "$loops/$profile-http.json" "$loops/$profile-policies.json" "/results/java-http-grapheme-loops-$profile.json"
 done
 overflow=/fixtures/requestprocessor/lookbehind_overflow
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \

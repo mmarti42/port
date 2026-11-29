@@ -28,3 +28,12 @@ func TestGreenplumNestedGraphemeGroupsHTTP(t *testing.T) {
 		})
 	}
 }
+
+func TestGreenplumGraphemeLoopsHTTP(t *testing.T) {
+	const root = "../../testdata/greenplum/requestprocessor/grapheme_loops"
+	for _, profile := range []string{"original", "memoized", "bounded", "lazy"} {
+		t.Run(profile, func(t *testing.T) {
+			compareEmbeddedHTTP(t, root, profile+"-http.json", 36, false)
+		})
+	}
+}
