@@ -19,6 +19,10 @@ func TestGraphemeEmptyLoopCorpus(t *testing.T) {
 	checkCompoundUTF16(t, "grapheme_empty_loops.json", 429, 359, 491, 180)
 }
 
+func TestDeterministicEmptyGraphemeCorpus(t *testing.T) {
+	checkCompoundUTF16(t, "grapheme_deterministic_empty.json", 21, 2, 11, 3)
+}
+
 func TestGraphemeLoopSearchStarts(t *testing.T) {
 	checkLoopSearchStarts(t, "grapheme_loop_state.tsv", 949)
 }

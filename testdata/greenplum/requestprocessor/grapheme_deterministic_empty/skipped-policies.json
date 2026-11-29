@@ -1,0 +1,117 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 1,
+  "serviceDef": {
+    "name": "greenplum",
+    "resources": [
+      {
+        "itemId": 1,
+        "name": "database",
+        "type": "string",
+        "level": 1,
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      },
+      {
+        "itemId": 2,
+        "name": "update"
+      }
+    ]
+  },
+  "serviceConfig": {
+    "ranger.plugins.conf.mapping.regex.separator": "~",
+    "ranger.plugins.conf.mapping.username.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+    "ranger.plugins.conf.mapping.username.regex": "s~.{3}x|(?:){0}x|ab\\b{g}~<$0>~g",
+    "ranger.plugins.conf.mapping.groupname.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+    "ranger.plugins.conf.mapping.groupname.regex": "s~.{3}x|(?:){0}x|ab\\b{g}~<$0>~g"
+  },
+  "policies": [
+    {
+      "id": 58651,
+      "version": 1,
+      "name": "mapped",
+      "resources": {
+        "database": {
+          "values": [
+            "mapped"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "<ab>cde",
+            "<ab>a<ab>",
+            "😀<ab>cde"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "<ab>cde",
+            "<ab>a<ab>",
+            "😀<ab>cde"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58652,
+      "version": 1,
+      "name": "original",
+      "resources": {
+        "database": {
+          "values": [
+            "original"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "abcde",
+            "aba<ab>",
+            "😀abcde",
+            "ábc"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "abcde",
+            "aba<ab>",
+            "😀abcde",
+            "ábc"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -16,4 +16,4 @@
 docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 ./internal/requestprocessor ./internal/pdprest -run '^Test(GraphemeEmptyLoop|GraphemeEmptyLoopSearchStarts|GraphemeEmptyLoopCorpus|GreenplumGraphemeEmptyLoopsHTTP)$'
 ```
 
-В `TestGraphemeNestedSubmatchLimits` остаётся детерминированная пустая группа. Для `.{3}x|(?:){2}x|ab\b{g}` JDK заменяет `abcde` на `<ab>cde`. Go выдаёт явную диагностику компиляции. Применение к этой группе правил недетерминированного повтора оставило бы `abcde` без замены.
+Детерминированная пустая группа проверяется в `TestDeterministicEmptyGraphemeGroup`. Для `.{3}x|(?:){2}x|ab\b{g}` и JDK, и Go заменяют `abcde` на `<ab>cde`. [Политики, ответы HTTP и ограничение вложенных захватов](../grapheme_deterministic_empty/README.md)

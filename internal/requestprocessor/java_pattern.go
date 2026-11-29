@@ -234,9 +234,9 @@ func (p *patternParser) sequence() (string, error) {
 				// A quantifier around Pos, Neg, Behind or independent Ques
 				// writes Matcher.last at the end of the assertion itself.
 				text = "(?>" + text + p.endGraphemeSubmatch(1, 0) + ")"
-			case atom.width.group && (possessive || !atom.width.nondeterministic && atom.width.min > 0):
-				// A consuming deterministic group becomes GroupCurly. Its
-				// GroupTail records the end of each successful iteration.
+			case atom.width.group && (possessive || !atom.width.nondeterministic):
+				// A deterministic group becomes GroupCurly even when its body is
+				// empty. GroupTail records the end of each successful iteration.
 				// Greedy and lazy optional groups instead use Branch.
 				optional := quantifier == "?" || quantifier == "??"
 				if possessive || !optional {
@@ -248,7 +248,7 @@ func (p *patternParser) sequence() (string, error) {
 					}
 					text = "(?>" + text + p.endGraphemeSubmatch(first, p.groups) + ")"
 				}
-			case atom.width.group && (atom.width.min > 0 || atom.width.nondeterministic) && beforeGroups == p.groups && !possessive:
+			case atom.width.group && beforeGroups == p.groups:
 				if atom.width.min == 0 {
 					// Loop and LazyLoop continue to their suffix as soon as an
 					// iteration is empty, even before their written minimum.

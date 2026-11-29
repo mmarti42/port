@@ -147,6 +147,11 @@ for profile in greedy bounded lazy literal; do
     java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
         EmbeddedHttpOracle "$emptyloops/$profile-http.json" "$emptyloops/$profile-policies.json" "/results/java-http-grapheme-empty-loops-$profile.json"
 done
+deterministic=/fixtures/requestprocessor/grapheme_deterministic_empty
+for profile in twice skipped; do
+    java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+        EmbeddedHttpOracle "$deterministic/$profile-http.json" "$deterministic/$profile-policies.json" "/results/java-http-deterministic-empty-$profile.json"
+done
 overflow=/fixtures/requestprocessor/lookbehind_overflow
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     EmbeddedHttpOracle "$overflow/http.json" "$overflow/policies.json" /results/java-http-lookbehind-overflow.json
