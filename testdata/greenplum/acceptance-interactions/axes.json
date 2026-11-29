@@ -1,0 +1,40 @@
+{
+  "subjects": [
+    {"name":"res-user"},
+    {"name":"tag-user"},
+    {"name":"res-user","groups":["review"]},
+    {"name":"tag-user","groups":["review"]},
+    {"name":"excepted","groups":["review"]},
+    {"name":"user-1"},
+    {"name":"user-2"},
+    {"name":"nonmember"},
+    {"name":"outsider"}
+  ],
+  "resources": [
+    ["sales","table:warehouse/sales/orders"],
+    ["sales-column","column:warehouse/sales/orders/account"],
+    ["sales-children","table:warehouse/sales/orders",["column:account","column:amount"]],
+    ["finance","table:warehouse/finance/invoices"],
+    ["default","table:warehouse/customers/contact_info"],
+    ["default-children","table:warehouse/customers/contact_info",["column:account","column:amount"]],
+    ["identity","table:warehouse/checks/clearance"],
+    ["unmatched","table:warehouse/unclassified/unlisted"]
+  ],
+  "rights": [
+    ["select"],
+    ["insert"],
+    ["select","insert"]
+  ],
+  "time": {"before":1738367999999,"start":1738368000000,"inside":1738368030000,"end":1738368060000,"after":1738368060001},
+  "timedResources": [
+    "sales",
+    "sales-column",
+    "sales-children"
+  ],
+  "timedSubjects": [
+    "res-user",
+    "tag-user",
+    "excepted"
+  ],
+  "batchControl": "table:warehouse/checks/clearance"
+}

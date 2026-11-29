@@ -1,0 +1,40 @@
+{
+  "authorize/sales-children/tag-user/inside/select": {
+    "permissions.select.access.policy.id": 200,
+    "permissions.select.subResources.column:account.dataMask.policy.id": 90103,
+    "permissions.select.rowFilter.policy.id": 90104
+  },
+  "authorize/sales/tag-user+review/before/select": {
+    "decision": "ALLOW",
+    "permissions.select.access.policy.id": 200
+  },
+  "authorize/sales/tag-user+review/start/select": {
+    "decision": "DENY",
+    "permissions.select.access.policy.id": 90101
+  },
+  "authorize/sales/tag-user+review/end/select": {
+    "decision": "DENY",
+    "permissions.select.access.policy.id": 90101
+  },
+  "authorize/sales/tag-user+review/after/select": {
+    "decision": "ALLOW",
+    "permissions.select.access.policy.id": 200
+  },
+  "authorize/sales/excepted+review/start/select": {
+    "decision": "ALLOW",
+    "permissions.select.access.policy.id": 90102
+  },
+  "authorize/default-children/tag-user/inside/select": {
+    "permissions.select.subResources.column:account.dataMask.policy.id": 90105
+  },
+  "authorize/identity/user-1/inside/select": {
+    "decision": "ALLOW",
+    "permissions.select.access.policy.id": 301
+  },
+  "authorize/identity/user-2/inside/select": {
+    "decision": "DENY"
+  },
+  "authorizeMulti/identity/user-1/inside/select+insert": {
+    "decision": "PARTIAL"
+  }
+}

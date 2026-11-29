@@ -1,9 +1,10 @@
 package pdprest
 
 import (
+	"bytes"
+	"compress/gzip"
 	"encoding/json"
-	"github.com/mmarti42/port/internal/jtext"
-	"github.com/mmarti42/port/internal/policystore"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,6 +12,9 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/mmarti42/port/internal/jtext"
+	"github.com/mmarti42/port/internal/policystore"
 )
 
 func TestGreenplumUTF16PrincipalHTTP(t *testing.T) {
@@ -26,6 +30,11 @@ func TestGreenplumUTF16PrincipalHTTP(t *testing.T) {
 }
 func checkEmbeddedHTTP(t *testing.T, root, suite string, want int) {
 	t.Helper()
+	compareEmbeddedHTTP(t, root, suite, want, os.Getenv("GP6_STRICT_ACCEPTANCE") != "1")
+}
+
+func compareEmbeddedHTTP(t *testing.T, root, suite string, want int, allowGoOverrides bool) {
+	t.Helper()
 	read := func(file string) []byte {
 		t.Helper()
 		if file == "" {
@@ -34,6 +43,17 @@ func checkEmbeddedHTTP(t *testing.T, root, suite string, want int) {
 		data, err := os.ReadFile(filepath.Join(root, file))
 		if err != nil {
 			t.Fatal(err)
+		}
+		if strings.HasSuffix(file, ".gz") {
+			stream, err := gzip.NewReader(bytes.NewReader(data))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer stream.Close()
+			data, err = io.ReadAll(stream)
+			if err != nil {
+				t.Fatal(err)
+			}
 		}
 		return data
 	}
@@ -85,6 +105,7 @@ func checkEmbeddedHTTP(t *testing.T, root, suite string, want int) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		mismatches, overrides := 0, 0
 		for _, c := range f.Cases {
 			req := httptest.NewRequest("POST", c.Path, strings.NewReader(c.Body))
 			req.Header.Set("Content-Type", "application/json")
@@ -92,12 +113,15 @@ func checkEmbeddedHTTP(t *testing.T, root, suite string, want int) {
 			res := httptest.NewRecorder()
 			handler.ServeHTTP(res, req)
 			expected := c.Expected
-			if c.ExpectedGo != nil {
+			if c.ExpectedGo != nil && allowGoOverrides {
+				overrides++
 				expected = *c.ExpectedGo
 			}
 			if res.Code != expected.Status || res.Header().Get("Content-Type") != expected.ContentType || !reflect.DeepEqual(tree(res.Body.Bytes()), tree(expected.JSON)) {
-				t.Fatalf("%s/%s: HTTP %d %s, expected %s", phase, c.Name, res.Code, res.Body.Bytes(), expected.JSON)
+				mismatches++
+				t.Errorf("%s/%s: HTTP %d %s %s, expected HTTP %d %s %s", phase, c.Name, res.Code, res.Header().Get("Content-Type"), res.Body.Bytes(), expected.Status, expected.ContentType, expected.JSON)
 			}
 		}
+		t.Logf("%s: %d requests, %d matched the selected expectation, %d mismatches, %d Go-specific expectations", phase, len(f.Cases), len(f.Cases)-mismatches, mismatches, overrides)
 	}
 }

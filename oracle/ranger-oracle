@@ -9,5 +9,7 @@ java -XX:-OmitStackTraceInFastThrow -Duser.timezone=UTC -Duser.language=en -Duse
     -cp "$cp" org.junit.platform.console.ConsoleLauncher execute \
     --disable-banner --disable-ansi-colors --details=summary --include-engine=junit-vintage --fail-if-no-tests \
     --select-method 'org.apache.ranger.plugin.policyengine.PrincipalMappingOracle#nullableGroupScripts'
-exec java -Duser.timezone=UTC -Duser.language=en -Duser.country=US \
+java -Duser.timezone=UTC -Duser.language=en -Duser.country=US \
     -cp "$cp" org.apache.ranger.plugin.policyengine.Oracle
+exec java -cp "$cp" org.apache.ranger.plugin.policyengine.ObjectRightsHttpCorpus check \
+    /results/generated/greenplum_generated_object_rights.json /fixtures/object-rights-http

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/mmarti42/port/internal/adminclient"
+	"github.com/mmarti42/port/internal/authz"
 	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/policystore"
 )
@@ -58,6 +59,7 @@ func TestExplicitTagAdminPolls(t *testing.T) {
 		truncated   bool
 	}
 	var active atomic.Pointer[poll]
+	var tagPolls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		state := active.Load()
 		switch {
@@ -72,6 +74,7 @@ func TestExplicitTagAdminPolls(t *testing.T) {
 				return
 			}
 		case strings.Contains(r.URL.Path, "/tags/"):
+			tagPolls.Add(1)
 			if got := r.URL.Query().Get("lastKnownVersion"); got != state.wantVersion {
 				t.Errorf("tag poll sent version %q; want %q", got, state.wantVersion)
 			}
@@ -128,11 +131,30 @@ func TestExplicitTagAdminPolls(t *testing.T) {
 		t.Fatalf("no cached or fresh policy: %v", err)
 	}
 	for _, status := range []int{403, 500} {
-		expectHTTP(pollAdmin(poll{policy: packet(11), tagStatus: status, wantVersion: "-1"}), status)
-		if store.Ready() {
+		// TagAdminRefreshOracle.conditionalTagDownloads starts each status
+		// with its own plugin and empty cache.
+		cold, err := policystore.NewWithOptions("gpdb_dev", policystore.Options{CacheFile: filepath.Join(t.TempDir(), "gp.json")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := tagPolls.Load()
+		active.Store(&poll{policy: packet(11), tagStatus: status, wantVersion: "-1"})
+		err = New(client, cold).Refresh(t.Context())
+		if tagPolls.Load() == before {
+			t.Fatalf("cold profile %d did not request tags", status)
+		}
+		if os.Getenv("GP6_STRICT_ACCEPTANCE") == "1" {
+			if err != nil {
+				expectHTTP(err, status)
+			}
+			compareColdTagAdmin(t, cold.View(), status)
+			continue
+		}
+		expectHTTP(err, status)
+		if cold.Ready() {
 			t.Fatal("first failed tag download unexpectedly published a generation")
 		}
-		if _, err := store.View().Evaluate(model.AccessRequest{}); !errors.Is(err, policystore.ErrNotReady) {
+		if _, err := cold.View().Evaluate(model.AccessRequest{}); !errors.Is(err, policystore.ErrNotReady) {
 			t.Fatalf("cold tag HTTP %d: %v", status, err)
 		}
 	}
@@ -238,4 +260,36 @@ func TestExplicitTagAdminPolls(t *testing.T) {
 	if !errors.Is(err, adminclient.ErrServiceNotFound) || store.Ready() {
 		t.Fatalf("policy endpoint reported removal: ready=%t err=%v", store.Ready(), err)
 	}
+}
+
+// Compare the embedded decision and select policy ID asserted by the Java
+// oracle. The status is the Admin download response, not a PDP HTTP response.
+func compareColdTagAdmin(t *testing.T, view policystore.View, status int) {
+	t.Helper()
+	expected := []struct {
+		table, decision string
+		id              int64
+	}{
+		{"plain", "ALLOW", 101}, {"unconfigured", "DENY", -1},
+		{"held", "ALLOW", 101}, {"published", "DENY", -1},
+	}
+	mismatches := 0
+	for _, tc := range expected {
+		req := authz.Request{
+			User:    &authz.User{Name: "fixture_reader"},
+			Access:  &authz.Access{Resource: &authz.Resource{Name: "table:lab/public/" + tc.table}, Permissions: []string{"select"}},
+			Context: &authz.Context{ServiceName: "gpdb_dev", AccessTime: 1738368000000, AdditionalInfo: map[string]any{}},
+		}
+		got, err := authz.Authorize(view, "gpdb_dev", req)
+		permission, present := got.Permissions["select"]
+		if err != nil {
+			t.Errorf("cold Admin %d/%s: Java %s/%d, Go returned %v", status, tc.table, tc.decision, tc.id, err)
+		} else if !present || got.Decision != tc.decision || permission.Access.Policy.ID != tc.id {
+			t.Errorf("cold Admin %d/%s: Java %s/%d, Go %s/%d (select present=%t)", status, tc.table, tc.decision, tc.id, got.Decision, permission.Access.Policy.ID, present)
+		} else {
+			continue
+		}
+		mismatches++
+	}
+	t.Logf("cold Admin %d: %d requests, %d matched, %d discrepancies", status, len(expected), len(expected)-mismatches, mismatches)
 }

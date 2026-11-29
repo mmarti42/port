@@ -6,6 +6,8 @@
 
 ## Команды
 
+Для приёмки Greenplum запускайте профиль Java `parity` и тесты Go с `GP6_STRICT_ACCEPTANCE=1`. В новом публичном корпусе ожидаемое решение записывает исходный Ranger. При проверке нового случая заведите читаемый ID и сохраните полный ответ на том же входе. [Критерий, команды и покрытие](../acceptance.md)
+
 Изменения разбора дат в тегах проверяйте по 13 068 результатам `HistoricalTagDateOracle` и 50 публичным ответам для UTC и Asia/Kolkata. В общий `parity` входит сверка базовых смещений JDK для 594 имён часовых поясов. [Команды и исходные данные](../../testdata/greenplum/tag-dates/README.md)
 
 Изменения строковых методов и поля `access.action` проверяйте на исходном JSON через `TestGreenplumWellFormedStrings` и `TestActionJSONRoundTrip`. В `parity` те же 107 тел запроса проходят через Jersey и штатный RangerEmbeddedAuthorizer. [Тестовые данные и команды](../../testdata/greenplum/requestscripts/well-formed/README.md)

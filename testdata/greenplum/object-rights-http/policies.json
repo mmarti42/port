@@ -1,0 +1,610 @@
+{
+  "policies": [
+    {
+      "id": 1000,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "corpus-1000",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "connect"
+            },
+            {
+              "type": "create"
+            },
+            {
+              "type": "temporary"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "sample"
+          ]
+        }
+      },
+      "version": 1003
+    },
+    {
+      "id": 1001,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "corpus-1001",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "usage"
+            },
+            {
+              "type": "create"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sample"
+          ]
+        }
+      },
+      "version": 1004
+    },
+    {
+      "id": 1002,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "corpus-1002",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "select"
+            },
+            {
+              "type": "insert"
+            },
+            {
+              "type": "update"
+            },
+            {
+              "type": "delete"
+            },
+            {
+              "type": "truncate"
+            },
+            {
+              "type": "references"
+            },
+            {
+              "type": "trigger"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        },
+        "table": {
+          "values": [
+            "sample"
+          ]
+        }
+      },
+      "version": 1005
+    },
+    {
+      "id": 1003,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "corpus-1003",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "select"
+            },
+            {
+              "type": "insert"
+            },
+            {
+              "type": "update"
+            },
+            {
+              "type": "references"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "column": {
+          "values": [
+            "sample"
+          ]
+        },
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        },
+        "table": {
+          "values": [
+            "orders"
+          ]
+        }
+      },
+      "version": 1006
+    },
+    {
+      "id": 1004,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "corpus-1004",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "select"
+            },
+            {
+              "type": "update"
+            },
+            {
+              "type": "usage"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        },
+        "sequence": {
+          "values": [
+            "sample"
+          ]
+        }
+      },
+      "version": 1007
+    },
+    {
+      "id": 1005,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "corpus-1005",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "execute"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "function": {
+          "values": [
+            "sample"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        }
+      },
+      "version": 1008
+    },
+    {
+      "id": 1006,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "corpus-1006",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "usage"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "schema": {
+          "values": [
+            "sales"
+          ]
+        },
+        "type": {
+          "values": [
+            "sample"
+          ]
+        }
+      },
+      "version": 1009
+    },
+    {
+      "id": 1007,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "corpus-1007",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "usage"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "language": {
+          "values": [
+            "sample"
+          ]
+        }
+      },
+      "version": 1010
+    },
+    {
+      "id": 1008,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "corpus-1008",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "select"
+            },
+            {
+              "type": "insert"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "protocol": {
+          "values": [
+            "sample"
+          ]
+        }
+      },
+      "version": 1011
+    },
+    {
+      "id": 1009,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "corpus-1009",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "create"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "tablespace": {
+          "values": [
+            "sample"
+          ]
+        }
+      },
+      "version": 1012
+    },
+    {
+      "id": 1010,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "corpus-1010",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "usage"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "foreignserver": {
+          "values": [
+            "sample"
+          ]
+        }
+      },
+      "version": 1013
+    },
+    {
+      "id": 1011,
+      "isAuditEnabled": true,
+      "isEnabled": true,
+      "name": "corpus-1011",
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "type": "usage"
+            }
+          ],
+          "users": [
+            "reader"
+          ]
+        }
+      ],
+      "resources": {
+        "database": {
+          "values": [
+            "warehouse"
+          ]
+        },
+        "foreigndatawrapper": {
+          "values": [
+            "sample"
+          ]
+        }
+      },
+      "version": 1014
+    }
+  ],
+  "policyVersion": 42,
+  "serviceDef": {
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "connect"
+      },
+      {
+        "itemId": 2,
+        "name": "create"
+      },
+      {
+        "itemId": 3,
+        "name": "temporary"
+      },
+      {
+        "itemId": 4,
+        "name": "usage"
+      },
+      {
+        "itemId": 5,
+        "name": "select"
+      },
+      {
+        "itemId": 6,
+        "name": "insert"
+      },
+      {
+        "itemId": 7,
+        "name": "update"
+      },
+      {
+        "itemId": 8,
+        "name": "delete"
+      },
+      {
+        "itemId": 9,
+        "name": "truncate"
+      },
+      {
+        "itemId": 10,
+        "name": "references"
+      },
+      {
+        "itemId": 11,
+        "name": "trigger"
+      },
+      {
+        "itemId": 12,
+        "name": "execute"
+      }
+    ],
+    "id": 100,
+    "name": "greenplum",
+    "options": {
+      "enableDenyAndExceptionsInPolicies": "true"
+    },
+    "resources": [
+      {
+        "isValidLeaf": true,
+        "itemId": 1,
+        "level": 10,
+        "mandatory": true,
+        "name": "database",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 2,
+        "level": 20,
+        "mandatory": true,
+        "name": "schema",
+        "parent": "database",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 3,
+        "level": 30,
+        "mandatory": true,
+        "name": "table",
+        "parent": "schema",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 4,
+        "level": 40,
+        "mandatory": true,
+        "name": "column",
+        "parent": "table",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 5,
+        "level": 30,
+        "mandatory": true,
+        "name": "sequence",
+        "parent": "schema",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 6,
+        "level": 30,
+        "mandatory": true,
+        "name": "function",
+        "parent": "schema",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 7,
+        "level": 30,
+        "mandatory": true,
+        "name": "type",
+        "parent": "schema",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 8,
+        "level": 20,
+        "mandatory": true,
+        "name": "language",
+        "parent": "database",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 9,
+        "level": 20,
+        "mandatory": true,
+        "name": "protocol",
+        "parent": "database",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 10,
+        "level": 10,
+        "mandatory": true,
+        "name": "tablespace",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 11,
+        "level": 20,
+        "mandatory": true,
+        "name": "foreignserver",
+        "parent": "database",
+        "type": "string"
+      },
+      {
+        "isValidLeaf": true,
+        "itemId": 12,
+        "level": 20,
+        "mandatory": true,
+        "name": "foreigndatawrapper",
+        "parent": "database",
+        "type": "string"
+      }
+    ],
+    "updateTime": "2025-05-01T00:00:00Z"
+  },
+  "serviceId": 100,
+  "serviceName": "gpdb_dev"
+}

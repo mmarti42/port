@@ -29,7 +29,7 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	files := []string{"README.md", "AGENTS.md", "TODO.md", "docs/README.md", "docs/status.md"}
+	files := []string{"README.md", "AGENTS.md", "TODO.md", "docs/README.md", "docs/status.md", "docs/acceptance.md"}
 	for _, directory := range []string{"docs/users", "docs/agents"} {
 		err := filepath.WalkDir(filepath.Join(root, directory), func(path string, entry os.DirEntry, err error) error {
 			if err != nil {
