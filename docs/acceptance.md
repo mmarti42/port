@@ -61,7 +61,7 @@ docker compose run --rm dev go test -count=1 ./internal/policystore -run '^TestG
 | Набор | Входы | Совпали с Java | DENY по запрету eval | Диагностика установки | Диагностика запроса |
 |---|---:|---:|---:|---:|---:|
 | `foreach-controls.json` | 61 | 52 | 4 | 3 | 2 |
-| `legacy-loops.json` | 57 | 54 | 2 | 1 | 0 |
+| `legacy-loops.json` | 57 | 55 | 2 | 0 | 0 |
 | `direct-eval.json` | 62 | 1 | 59 | 2 | 0 |
 | `runtime-eval.json` | 55 | 0 | 55 | 0 | 0 |
 | `eval-arguments.json` | 41 | 0 | 41 | 0 | 0 |
@@ -70,7 +70,7 @@ docker compose run --rm dev go test -count=1 ./internal/policystore -run '^TestG
 | `jsr223-policies.json` | 50 | 47 | 2 | 0 | 1 |
 | `group-host-controls.json` | 33 | 27 | 0 | 0 | 6 |
 
-Этот запуск на данном срезе завершается кодом 1. Он печатает 18 именованных `STRICT_MISMATCH` с ID и версией исходной политики. Из них 12 относятся к остальным восьми наборам, шесть к контролям Java-членов. Полный список и первичные команды находятся в [протоколе шага](../oracle/experiments/group-enumeration/verification-ordinary.json). Прежний [протокол 20 несовпадений](../oracle/experiments/group-enumeration/verification.json) сохраняет исходный срез. Обычный режим тех же тестов остаётся зелёным при точном сохранении зарегистрированной диагностики.
+После исправления обработки ошибочного тела функции этот запуск выдаёт 17 именованных `STRICT_MISMATCH` и завершается кодом 1. Одиннадцать относятся к первым восьми наборам, шесть — к контролям Java-членов. Исходный протокол фиксирует 18 расхождений, включая теперь совпавший `body has invalid if`. [Результат проверки 57 политик](../testdata/greenplum/requestscripts/legacy-loops.md) · [Протокол 18 расхождений](../oracle/experiments/group-enumeration/verification-ordinary.json)
 
 ```sh
 docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/policystore -run '^TestGreenplum(ForEachControls|LegacySyntax|LiteralEval|RuntimeEval|EvalArguments|StaticConditionSyntax|EvalDeclarations|GlobalScriptBindings|GroupHostControls)$'

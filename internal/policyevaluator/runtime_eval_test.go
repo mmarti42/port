@@ -133,7 +133,8 @@ func TestEvalInMalformedPolicy(t *testing.T) {
 			t.Errorf("reported eval in %q", source)
 		}
 	}
-	for _, source := range []string{"var x=; eval('allow')", "var x=; (0,eval)('allow')", "var x=; globalThis['e'+'val']; var y=;", "@ eval('allow')"} {
+	for _, source := range []string{"var x=; eval('allow')", "var x=; (0,eval)('allow')", "var x=; globalThis['e'+'val']; var y=;", "@ eval('allow')",
+		"function f(x) if(x) eval('allow'); f(true)", "eval('allow'); function f(x) if(x) true"} {
 		if !UsesDisabledEval(source) {
 			t.Errorf("missed eval in %q", source)
 		}

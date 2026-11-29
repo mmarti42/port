@@ -83,6 +83,7 @@ public final class Oracle {
         runSuite(DirectEvalOracle.class, "greenplumEvalArguments");
         runSuite(DirectEvalOracle.class, "greenplumStaticConditionSyntax");
         runSuite(DirectEvalOracle.class, "greenplumLegacySyntax");
+        runSuite(DirectEvalOracle.class, "greenplumExpressionClosureIf");
         runSuite(DirectEvalOracle.class, "greenplumForEachControls");
         runSuite(DirectEvalOracle.class, "greenplumEvalDeclarations");
         runSuite(DirectEvalOracle.class, "globalScriptBindings");

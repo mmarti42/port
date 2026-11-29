@@ -1,6 +1,7 @@
 package scriptcheck
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/dop251/goja/ast"
@@ -22,5 +23,25 @@ func TestRhinoExpressionClosureParserOption(t *testing.T) {
 	}
 	if _, ok := fn.Body.List[0].(*ast.ReturnStatement); !ok {
 		t.Fatalf("expected a returned expression, got %T", fn.Body.List[0])
+	}
+}
+
+func TestMalformedExpressionClosureCondition(t *testing.T) {
+	for _, tc := range []struct {
+		source   string
+		rejected bool
+	}{
+		{"function f(x) if(x) true;f(true)", false},
+		{"ctx.setResult(true); function f(x) if (x) x+1; else x-1; true", false},
+		{"var label='таблица';\r\nfunction f(x) if(x) x + 1; f(true)", false},
+		{"ctx.notARangerMethod(); function f(x) if(x) true; f(true)", true},
+		{"function f(x) if(x) ctx.notARangerMethod(); f(true)", true},
+		{"function f(x) if(x) true; ctx.notARangerMethod()", true},
+		{"var x = if(true) true", true},
+	} {
+		program, err := New(false).ParseStatic("policy", tc.source)
+		if program != nil || (err != nil) != tc.rejected || err != nil && !strings.Contains(err.Error(), "Unexpected token if") {
+			t.Errorf("%q: program=%v, err=%v", tc.source, program != nil, err)
+		}
 	}
 }

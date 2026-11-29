@@ -83,7 +83,7 @@ func (c *Checker) commonParseError(p *ast.Program, err error) bool {
 			}
 		}
 		return false
-	case "Unexpected token ;", "Unexpected token )", "Unexpected token ]", "Unexpected token }", "Unexpected token ILLEGAL":
+	case "Unexpected token ;", "Unexpected token )", "Unexpected token ]", "Unexpected token }", "Unexpected token ILLEGAL", "Unexpected token if":
 	default:
 		return false
 	}
@@ -96,6 +96,26 @@ func (c *Checker) commonParseError(p *ast.Program, err error) bool {
 		return false
 	}
 	switch source[offset] {
+	case 'i':
+		// An if statement cannot be the returned expression of a Rhino
+		// expression closure. Goja recovers a top-level declaration followed
+		// by that if statement. Check bindings in their original function
+		// scope by bracing the statement for the discarded validation pass.
+		if first.Message != "Unexpected token if" || len(list) != 1 {
+			return false
+		}
+		for i := 1; i < len(p.Body); i++ {
+			fn, declared := p.Body[i-1].(*ast.FunctionDeclaration)
+			stmt, conditional := p.Body[i].(*ast.IfStatement)
+			if !declared || !conditional || int(fn.Function.Body.LeftBrace)-p.File.Base() != offset {
+				continue
+			}
+			end := int(stmt.Idx1()) - p.File.Base()
+			if end <= offset || end > len(source) {
+				return false
+			}
+			return parses(source[:offset] + "{" + source[offset:end] + "\n}" + source[end:])
+		}
 	case '\'', '"':
 		return first.Message == "Unexpected token ILLEGAL" && parses(source+source[offset:offset+1])
 	case ';':

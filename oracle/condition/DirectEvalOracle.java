@@ -51,6 +51,11 @@ public class DirectEvalOracle {
   }
 
   @Test
+  public void greenplumExpressionClosureIf() throws Exception {
+    verify("legacy-closure-if.json");
+  }
+
+  @Test
   public void greenplumForEachControls() throws Exception {
     verify("foreach-controls.json");
   }

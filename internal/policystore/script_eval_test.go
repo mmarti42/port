@@ -16,6 +16,7 @@ import (
 
 func TestGreenplumForEachControls(t *testing.T)       { checkEvalPolicies(t, "foreach-controls.json") }
 func TestGreenplumLegacySyntax(t *testing.T)          { checkEvalPolicies(t, "legacy-loops.json") }
+func TestGreenplumExpressionClosureIf(t *testing.T)   { checkEvalPolicies(t, "legacy-closure-if.json") }
 func TestGreenplumLiteralEval(t *testing.T)           { checkEvalPolicies(t, "direct-eval.json") }
 func TestGreenplumRuntimeEval(t *testing.T)           { checkEvalPolicies(t, "runtime-eval.json") }
 func TestGreenplumEvalArguments(t *testing.T)         { checkEvalPolicies(t, "eval-arguments.json") }
@@ -36,6 +37,7 @@ var evalFixtureProfiles = map[string]evalFixtureProfile{
 	"foreach-controls.json":    {"1f8662aa7b39a777c2f9e3de2cb4fbb5e51ff4241599ec332841adc9fd9f2e28", false, []string{"eval loop source", "eval opt-in stays independent", "eval in variable initializer", "eval in let initializer"}},
 	"group-host-controls.json": {"7bfbd68d97a08a5d840a705afc95f67a5e27dcd8558668d0890f9956dc95d570", false, nil},
 	"legacy-loops.json":        {"b1378b315567661ea63470f01b4e3704b063746fa2d87b7dcc85d6cf5d2baa52", false, []string{"eval inside closure banned by Go", "eval inside for each banned by Go"}},
+	"legacy-closure-if.json":   {"d0f99a71c24558a10a01b6c8b04fd91cf0eedc9f5ba3d32680295d6a8f8726ae", false, []string{"eval in invalid body"}},
 	"direct-eval.json": {"02d10c3860c78c1db09c338d68a86d44bff565a2ad51d80edfad93745243fe1d", true,
 		[]string{"Function constructor", "Function does not capture locals", "local shadow eval function"}},
 	"eval-arguments.json":    {"1df86a827852f414471677c2305dfad4171e1f97afcd2e39b4f8c8bba5ab0f84", true, nil},
@@ -114,8 +116,9 @@ func checkEvalPolicies(t *testing.T, suiteName string) {
 			}
 			err = store.Install(snapshot, roles)
 			blocked := profile.defaultDenyEval != slices.Contains(profile.exceptions, row.Name)
-			// These frozen fixtures retain the old install diagnostic for the two Rhino extensions.
-			if suiteName == "static-syntax.json" && (row.Name == "Rhino legacy expression closure" || row.Name == "Rhino for each") || suiteName == "legacy-loops.json" && row.Diagnostic == "Unexpected identifier" {
+			// These frozen fixtures retain the original Go install diagnostics.
+			if suiteName == "static-syntax.json" && (row.Name == "Rhino legacy expression closure" || row.Name == "Rhino for each") ||
+				suiteName == "legacy-loops.json" && (row.Diagnostic == "Unexpected identifier" || row.Name == "body has invalid if") {
 				row.Diagnostic = ""
 			}
 			if !blocked && row.Diagnostic != "" {

@@ -1,0 +1,18 @@
+[
+  {"name":"if literal with subsequent true","script":"function f() if(true) true; true","allow":false},
+  {"name":"if false cannot publish prior result","script":"ctx.setResult(true); function f(n) if(false) n+1; true","allow":false},
+  {"name":"if else arithmetic branches","script":"function f(n) if(n) n+1; else n-1; f(2)>0","allow":false},
+  {"name":"line comment and Unicode ahead of function","script":"var label='таблица';\r\nfunction f(x) /* тело */ if(x) x+1; f(true)","allow":false},
+  {"name":"if block writes request result","script":"function f(x) if(x){ctx.setResult(true)}; true","allow":false},
+  {"name":"nested if with dangling else","script":"function f(x) if(x) if(true) x+1; else x-1; ctx.setResult(true)","allow":false},
+  {"name":"property access as consequent","script":"function f(x) if(x) x.length; true","allow":false},
+  {"name":"if with no invocation at EOF","script":"ctx.setResult(true); function f(x) if(x) false","allow":false},
+  {"name":"braced ordinary function allows","script":"function f(x){if(x)return true;return false;}f(true)","allow":true},
+  {"name":"braced ordinary function denies","script":"function f(x){if(x)return true;return false;}f(false)","allow":false},
+  {"name":"conditional expression closure allows","script":"function f(x) x ? true : false; f(true)","allow":true},
+  {"name":"conditional expression closure denies","script":"function f(x) x ? true : false; f(false)","allow":false},
+  {"name":"top-level if after function body","script":"function f(x) { return x }; if(f(false)){false}else{true}","allow":true},
+  {"name":"top-level if after expression closure","script":"function f(x) x; if(f(true)) true","allow":true},
+  {"name":"if in returned string and comment","script":"function f(x) /* if */ 'if'; f(0)==='if'","allow":true},
+  {"name":"eval in invalid body","script":"function f(x) if(x) eval('true'); f(true)","allow":false}
+]
