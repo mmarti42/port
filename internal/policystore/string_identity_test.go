@@ -1,7 +1,6 @@
 package policystore_test
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -10,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -58,11 +58,13 @@ func TestJavaStringReferenceIdentity(t *testing.T) {
 		Result                           json.RawMessage
 	}
 	var httpJava []struct {
-		Name   string
-		Status int
-		JSON   json.RawMessage
+		Name, ContentType string
+		Status            int
+		JSON              json.RawMessage
 	}
-	var httpManifest struct{ Cases []struct{ Name, Body string } }
+	var httpManifest struct {
+		Cases []struct{ Name, Body, Path, Caller string }
+	}
 	read("cases.json", &cases)
 	read("policies.json", &document)
 	read("java-native.json", &java)
@@ -110,7 +112,42 @@ func TestJavaStringReferenceIdentity(t *testing.T) {
 			t.Fatal("lost real Java reference counterexample")
 		}
 	}
-	exact, install, runtime, httpExact := 0, 0, 0, 0
+	serve := func(t *testing.T, store *policystore.Store) *httptest.Server {
+		t.Helper()
+		lookup := func(r *http.Request) string { return r.Header.Get("X-Probe-Caller") }
+		handler, err := pdprest.New(store, "gpdb_dev", lookup, map[string][]string{"gpdb_dev": {"delegate"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		server := httptest.NewServer(handler)
+		t.Cleanup(server.Close)
+		return server
+	}
+	checkHTTP := func(t *testing.T, server *httptest.Server, i int) {
+		t.Helper()
+		input := httpManifest.Cases[i]
+		wire := httpJava[i]
+		req, err := http.NewRequest("POST", server.URL+input.Path, strings.NewReader(input.Body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Probe-Caller", input.Caller)
+		res, err := server.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		body, err := io.ReadAll(res.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.StatusCode != wire.Status || res.Header.Get("Content-Type") != wire.ContentType {
+			t.Fatalf("Java HTTP %d %s, Go HTTP %d %s: %s", wire.Status, wire.ContentType, res.StatusCode, res.Header.Get("Content-Type"), body)
+		}
+		assertStringIdentityJSON(t, json.RawMessage(body), wire.JSON)
+	}
+	exact, install, runtime := 0, 0, 0
 	nativeModes := 0
 	strict := os.Getenv("GP6_STRICT_ACCEPTANCE") == "1"
 	for i, row := range cases {
@@ -193,40 +230,43 @@ func TestJavaStringReferenceIdentity(t *testing.T) {
 					assertStringIdentityJSON(t, result, observed[row.Name][mode])
 				}
 			}
-			handler, err := pdprest.New(store, "gpdb_dev", func(*http.Request) string { return "delegate" }, map[string][]string{"gpdb_dev": {"delegate"}})
-			if err != nil {
-				t.Fatal(err)
-			}
-			server := httptest.NewServer(handler)
-			defer server.Close()
-			response, err := http.Post(server.URL+"/authz/v1/authorize", "application/json", bytes.NewReader(row.Request))
-			if err != nil {
-				t.Fatal(err)
-			}
-			body, err := io.ReadAll(response.Body)
-			response.Body.Close()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if response.StatusCode != wire.Status {
-				t.Fatalf("HTTP mismatch %d %s", response.StatusCode, body)
-			}
-			var decoded any
-			if err := json.Unmarshal(body, &decoded); err != nil {
-				t.Fatal(err)
-			}
-			assertStringIdentityJSON(t, decoded, wire.JSON)
-			httpExact++
+			checkHTTP(t, serve(t, store), i)
 		})
 	}
-	if exact != 24 || install != 0 || runtime != 8 || httpExact != 32 {
-		t.Fatalf("want native 24 exact + 8 runtime and HTTP 32 exact, got %d/%d/%d/%d", exact, install, runtime, httpExact)
+	if exact != 24 || install != 0 || runtime != 8 {
+		t.Fatalf("want plain native 24 exact, 0 install and 8 runtime diagnostics, got %d/%d/%d", exact, install, runtime)
 	}
 	if nativeModes != 96 {
 		t.Fatalf("matched %d of 96 equivalent native constructions", nativeModes)
 	}
 	t.Logf("Equivalent native String constructions: %d complete Java/Go responses", nativeModes)
-	t.Logf("String references: %d complete native/HTTP pairs, %d install and %d runtime diagnostics", exact, install, runtime)
+	t.Logf("Plain native DTO: %d exact, %d install and %d runtime diagnostics", exact, install, runtime)
+
+	policyFile, err := os.ReadFile(base + "policies.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := policystore.Options{CacheFile: filepath.Join(t.TempDir(), "identity-cache.json")}
+	for _, phase := range []string{"install", "restore"} {
+		t.Run(phase, func(t *testing.T) {
+			store, err := policystore.NewWithOptions("gpdb_dev", opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if phase == "install" {
+				err = store.Install(policyFile, nil)
+			} else {
+				err = store.RestoreCache()
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			server := serve(t, store)
+			for i, input := range httpManifest.Cases {
+				t.Run(input.Name, func(t *testing.T) { checkHTTP(t, server, i) })
+			}
+		})
+	}
 }
 
 func assertStringIdentityJSON(t *testing.T, actual any, expected json.RawMessage) {

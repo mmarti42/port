@@ -74,6 +74,14 @@
     "plainNativeExact": 24,
     "plainNativeUnknownReference": 8
   },
+  "completeHttpSnapshot": {
+    "sourceCommit": "8b0aa3c785fffac3477b84ed96f45a4f1c7903ee",
+    "referenceHttpResponses": 32,
+    "referenceOutputSha256": "1d7f10a2988d5a9eae31d31ad93edc08affd9fd8bc6de313dcab63ba49573313",
+    "goHttpAfterInstall": 32,
+    "goHttpAfterRestore": 32,
+    "compared": ["status", "contentType", "json"]
+  },
   "retainedStringSlots": {
     "fixture": "../retained-string-slots/http.json",
     "referenceHttpRequests": 144,
