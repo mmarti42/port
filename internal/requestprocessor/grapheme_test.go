@@ -9,6 +9,7 @@ import (
 	"testing"
 	"unicode/utf16"
 
+	"github.com/mmarti42/port/internal/jtext"
 	"github.com/mmarti42/port/internal/requestprocessor/regexp2"
 )
 
@@ -38,7 +39,7 @@ func TestGraphemeOffsetsAndRangerResults(t *testing.T) {
 	}
 	compiled := map[string]*JavaPattern{}
 	invalid := map[string]error{}
-	mismatches, compileErrors, searchErrors := 0, 0, 0
+	mismatches, compileErrors, supplementarySearches := 0, 0, 0
 	for i, row := range corpus.Cases {
 		p, ok := compiled[row.Pattern]
 		if !ok {
@@ -59,15 +60,10 @@ func TestGraphemeOffsetsAndRangerResults(t *testing.T) {
 		}
 		got, err := p.Replace(row.Input, "<$0>", true)
 		if row.SearchBoundary {
-			searchErrors++
-			if !errors.Is(err, ErrUnsupportedRegex) {
-				t.Fatalf("missing UTF-16 search error for %q/%U", row.Pattern, []rune(row.Input))
-			}
-			reportPatternDifference(t, "graphemes", i, row.Pattern, row.Input, row.ExpectedUTF16, err)
-			continue
+			supplementarySearches++
 		}
 		positions := graphemeMatchPositions(t, p.rule, row.Input)
-		if err != nil || !slices.Equal(utf16.Encode([]rune(got)), row.ExpectedUTF16) || !slices.Equal(positions, row.Positions) {
+		if err != nil || !slices.Equal(jtext.Units(got), row.ExpectedUTF16) || !slices.Equal(positions, row.Positions) {
 			if mismatches < 10 {
 				t.Errorf("%q %U: got %q %v (%v); expected UTF16 %v %v", row.Pattern, []rune(row.Input), got, positions, err, row.ExpectedUTF16, row.Positions)
 			}
@@ -75,8 +71,8 @@ func TestGraphemeOffsetsAndRangerResults(t *testing.T) {
 		}
 	}
 	t.Logf("%d Ranger/Pattern observations, %d mismatches", len(corpus.Cases), mismatches)
-	if corpus.JavaVersion != "17.0.21+9" || len(corpus.Cases) != 8749 || compileErrors != 52 || searchErrors != 31 {
-		t.Fatalf("unexpected corpus %s: %d cases, %d compile errors, %d search errors", corpus.JavaVersion, len(corpus.Cases), compileErrors, searchErrors)
+	if corpus.JavaVersion != "17.0.21+9" || len(corpus.Cases) != 8749 || compileErrors != 52 || supplementarySearches != 31 {
+		t.Fatalf("unexpected corpus %s: %d cases, %d compile errors, %d supplementary searches", corpus.JavaVersion, len(corpus.Cases), compileErrors, supplementarySearches)
 	}
 }
 
@@ -108,11 +104,11 @@ func TestGraphemeJavaPatternOperations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := compound.Find("👩ः‍👧"); !errors.Is(err, ErrUnsupportedRegex) {
-		t.Errorf("find at a surrogate half: %v", err)
+	if got, found, err := compound.Find("👩ः‍👧"); err != nil || !found || hexUnits(got) != "dc690903200d" {
+		t.Errorf("find at a surrogate half: %s, %v, %v", hexUnits(got), found, err)
 	}
-	if _, err := compound.Matches("👩ः‍👧"); !errors.Is(err, ErrUnsupportedRegex) {
-		t.Errorf("search at a surrogate half: %v", err)
+	if ok, err := compound.Matches("👩ः‍👧"); err != nil || !ok {
+		t.Errorf("search at a surrogate half: %v, %v", ok, err)
 	}
 	full, err := CompileJavaPattern("\\X\\X", true)
 	if err != nil {
@@ -125,6 +121,19 @@ func TestGraphemeJavaPatternOperations(t *testing.T) {
 
 func graphemeMatchPositions(t *testing.T, rule replacementRule, value string) []int {
 	t.Helper()
+	if rule.needsUTF16Input && rule.utf16Regex != nil {
+		_, units := lookbehindUnits(value)
+		var positions []int
+		hit, err := rule.utf16Regex.FindRunesMatch(units)
+		for hit != nil && err == nil {
+			positions = append(positions, hit.Index, hit.Index+hit.Length)
+			hit, err = rule.utf16Regex.FindNextMatch(hit)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return positions
+	}
 	indices := []int{0}
 	for _, c := range value {
 		indices = append(indices, indices[len(indices)-1]+utf16.RuneLen(c))

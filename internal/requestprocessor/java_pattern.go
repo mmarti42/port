@@ -466,9 +466,8 @@ func (p *patternParser) quantifier() (string, bool, error) {
 }
 func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 	cp := p.raw()
-	// Word and grapheme boundaries still use scalar lookaround tables.
-	// Literal and character-class escapes use renderSet on the unit runner.
-	if !inClass && (cp == 'b' || cp == 'B' || cp == 'X') {
+	// Word boundaries still use scalar lookaround tables.
+	if !inClass && (cp == 'b' || cp == 'B') {
 		p.unitUnsupported = true
 	}
 	if cp < 0 {
@@ -607,6 +606,9 @@ func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 			return patternAtom{regex: p.wordBoundary(cp == 'B')}, nil
 		case 'X':
 			p.graphemeVersion++
+			if p.utf16Mode {
+				return patternAtom{regex: graphemeUnitAtom()}, nil
+			}
 			return patternAtom{regex: graphemeAtom()}, nil
 		}
 	}

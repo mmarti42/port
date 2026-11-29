@@ -38,7 +38,12 @@ var graphemeSets = sync.OnceValue(func() map[string]runeSet {
 // Form one atomic Java extended grapheme cluster from the current input
 // position. GB11 preserves pictographic state across spacing marks in this
 // JDK. A prepend starts a cluster without that state.
-var graphemeAtom = sync.OnceValue(func() string {
+var graphemeAtom = sync.OnceValue(func() string { return renderGrapheme(runeSet.regex) })
+var graphemeUnitAtom = sync.OnceValue(func() string {
+	return renderGrapheme((&patternParser{utf16Mode: true}).renderSet)
+})
+
+func renderGrapheme(render func(runeSet) string) string {
 	set := func(names ...string) runeSet {
 		var result runeSet
 		for _, name := range names {
@@ -46,17 +51,17 @@ var graphemeAtom = sync.OnceValue(func() string {
 		}
 		return result
 	}
-	regex := func(names ...string) string { return set(names...).regex() }
+	regex := func(names ...string) string { return render(set(names...)) }
 	l, v, t := regex("L"), regex("V"), regex("T")
 	hangul := l + "*(?:" + regex("LV") + v + "*" + t + "*|" + regex("LVT") + t + "*|" + v + "+" + t + "*)|" + l + "+|" + t + "+"
 	ri := regex("RI")
 	controls := set("CONTROL", "CR", "LF")
 	glue := regex("EXTEND", "SPACINGMARK", "ZWJ")
-	ordinary := "(?:" + hangul + "|" + ri + ri + "?|" + complement(controls).regex() + ")" + glue + "*"
+	ordinary := "(?:" + hangul + "|" + ri + ri + "?|" + render(complement(controls)) + ")" + glue + "*"
 	pict := regex("EXTENDED_PICTOGRAPHIC")
 	pictCluster := pict + "(?:" + regex("EXTEND", "SPACINGMARK") + "|" + regex("ZWJ") + pict + "?)*"
-	return "(?>\\r\\n|" + controls.regex() + "|" + regex("PREPEND") + "+(?:" + ordinary + ")?|" + pictCluster + "|" + ordinary + ")"
-})
+	return "(?>\\r\\n|" + render(controls) + "|" + regex("PREPEND") + "+(?:" + ordinary + ")?|" + pictCluster + "|" + ordinary + ")"
+}
 
 var clusterMatcher = sync.OnceValue(func() *regexp2.Regexp {
 	re := regexp2.MustCompile(graphemeAtom(), regexp2.None)
@@ -64,10 +69,8 @@ var clusterMatcher = sync.OnceValue(func() *regexp2.Regexp {
 	return re
 })
 
-// On a failed candidate the JDK may retry its Pattern node between the two
-// UTF-16 units of a supplementary character. A match there has no valid Go
-// string offsets. A match at the current position, or following only BMP
-// candidates, can be returned exactly.
+// When part of a compound pattern requires the scalar runner, guard search
+// positions inside a surrogate pair. The scalar runner has no such offsets.
 func (rule replacementRule) checkGraphemeSearch(input []rune, start int, m *regexp2.Match) error {
 	end := len(input)
 	if m != nil {

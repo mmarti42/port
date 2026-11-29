@@ -44,7 +44,10 @@ func compileRuleWithUnitInput(pattern string, whole, wantUnits bool) (replacemen
 	var utf16Regex *regexp2.Regexp
 	needUnits := parser.utf16Lookbehind || parser.isolatedSurrogates
 	canUseUnits := !standaloneBoundary && !parser.unitUnsupported
-	needUnits = needUnits || parser.previousMatchEnd && canUseUnits
+	// Search for a grapheme may retry at a low surrogate after the previous
+	// candidate failed. The unit parser also preserves JDK StartS for patterns
+	// whose other nodes advance failed searches by code point.
+	needUnits = needUnits || canUseUnits && (parser.previousMatchEnd || parser.graphemeVersion > 0)
 	if (needUnits || wantUnits) && canUseUnits {
 		unitsParser := &patternParser{input: parser.input, names: make(map[string]int), unicodeBackrefs: parser.unicodeBackrefs, utf16Mode: true}
 		unitExpr, parseErr := unitsParser.expression(false)
@@ -70,7 +73,7 @@ func compileRuleWithUnitInput(pattern string, whole, wantUnits bool) (replacemen
 	if !standaloneBoundary && parser.groups == 0 {
 		zeroWidth = compileZeroWidth(pattern, whole)
 	}
-	checkSearch := parser.graphemeVersion > 0 || parser.canonicalSurrogates && leaf == nil
+	checkSearch := parser.graphemeVersion > 0 && !canUseUnits || parser.canonicalSurrogates && leaf == nil
 	return replacementRule{whole: whole, pattern: pattern, regex: re, utf16Regex: utf16Regex, names: parser.names, groups: parser.groups, bmpBoundary: parser.bmpBoundary, needsUTF16Input: needUnits, zeroWidth: zeroWidth, canonicalLeaf: leaf, graphemeBoundary: standaloneBoundary && !whole, graphemeSearch: checkSearch && !whole}, nil
 }
 

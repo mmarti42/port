@@ -97,6 +97,10 @@ public final class CompoundUTF16Oracle {
         verify("supplementary_utf16.json");
     }
 
+    @Test public void graphemeAtoms() throws Exception {
+        verify("grapheme_units.json");
+    }
+
     private static void verify(String filename) throws Exception {
         var file = Path.of("/fixtures/requestprocessor", filename);
         var want = JSON.fromJson(Files.readString(file), JsonObject.class);

@@ -98,6 +98,10 @@ func TestSupplementaryLiteralsOnUnpairedInput(t *testing.T) {
 	checkCompoundUTF16(t, "supplementary_utf16.json", 70, 491, 8)
 }
 
+func TestGraphemeAtomsOnUnpairedInput(t *testing.T) {
+	checkCompoundUTF16(t, "grapheme_units.json", 20, 529, 4)
+}
+
 func checkCompoundUTF16(t *testing.T, filename string, patterns, values, controls int) {
 	t.Helper()
 	raw, err := os.ReadFile("../../testdata/apache/requestprocessor/" + filename)

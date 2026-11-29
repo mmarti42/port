@@ -56,7 +56,7 @@ docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./int
 
 ## Что покрывает корпус
 
-В трёх низкоуровневых корпусах Java Pattern строгий режим проверяет и известные расхождения. Он выводит имя корпуса, номер записи, шаблон, исходное имя, результат замены Ranger в UTF-16 и ошибку Go. На срезе `d95e674` зафиксировано 608 входов с двумя шаблонами просмотра назад, 83 входа с графемами и 25 входов с канонической эквивалентностью. Это 716 входов сопоставителя имён. Они учитываются отдельно от HTTP-решений по политикам. [Корпуса и границы](../testdata/apache/requestprocessor/README.md)
+В трёх корпусах Java Pattern строгий режим выводит имя корпуса, номер записи, шаблон, исходное имя, результат замены Ranger в UTF-16 и ошибку Go. На срезе `d95e674` различались 716 входов. После исправления поиска по графемам осталось 685. Из них 608 относятся к двум шаблонам просмотра назад, 52 — к графемам, 25 — к канонической эквивалентности. Эти входы сопоставителя имён учитываются отдельно от HTTP-решений по политикам. Для 31 исправленного случая дополнительно проверены 10 580 сочетаний и 24 публичных запроса Greenplum. [Корпуса и границы](../testdata/apache/requestprocessor/README.md) · [HTTP-примеры](../testdata/greenplum/requestprocessor/grapheme_units/http.json)
 
 ```sh
 docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 ./internal/requestprocessor -run 'Test(GraphemeOffsetsAndRangerResults|CanonicalOracle|JavaLookbehind)$'

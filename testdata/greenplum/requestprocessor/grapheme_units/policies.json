@@ -1,0 +1,108 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 1,
+  "serviceDef": {
+    "name": "greenplum",
+    "resources": [
+      {
+        "itemId": 1,
+        "name": "database",
+        "type": "string",
+        "level": 1,
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      }
+    ]
+  },
+  "serviceConfig": {
+    "ranger.plugins.conf.mapping.regex.separator": "~",
+    "ranger.plugins.conf.mapping.username.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+    "ranger.plugins.conf.mapping.username.regex": "s~\\X\\X~mapped~",
+    "ranger.plugins.conf.mapping.username.regex.1": "s~\\A\\uD83Dmapped👧\\z~approved~",
+    "ranger.plugins.conf.mapping.groupname.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+    "ranger.plugins.conf.mapping.groupname.regex": "s~\\X\\X~mapped~",
+    "ranger.plugins.conf.mapping.groupname.regex.1": "s~\\A\\uD83Dmapped👧\\z~approved~"
+  },
+  "policies": [
+    {
+      "id": 58221,
+      "version": 1,
+      "name": "direct",
+      "resources": {
+        "database": {
+          "values": [
+            "direct"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "approved"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58222,
+      "version": 1,
+      "name": "groupdb",
+      "resources": {
+        "database": {
+          "values": [
+            "groupdb"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "groups": [
+            "approved"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58223,
+      "version": 1,
+      "name": "roledb",
+      "resources": {
+        "database": {
+          "values": [
+            "roledb"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "roles": [
+            "analyst"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
