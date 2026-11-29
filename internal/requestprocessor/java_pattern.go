@@ -17,6 +17,7 @@ type patternParser struct {
 	unicodeBackrefs                                              map[int]bool
 	graphemeVersion                                              int
 	compoundBoundary, trackGraphemeState, untrackedGraphemeState bool
+	graphemeLoop, graphemeSubmatchWrites                         bool
 	canonicalVersion                                             int
 	canonicalSurrogates                                          bool
 	lastCanonicalAtom                                            string
@@ -32,12 +33,12 @@ type patternParser struct {
 	unitUnsupported                                              bool
 }
 type patternAtom struct {
-	regex          string
-	literal        *rune
-	control, isSet bool
-	captures       bool
-	set            runeSet
-	width          lookWidth
+	regex                string
+	literal              *rune
+	control, isSet       bool
+	assertion, capturing bool
+	set                  runeSet
+	width                lookWidth
 }
 
 func javaPattern(pattern string) (string, *patternParser, error) {
@@ -51,7 +52,7 @@ func javaPattern(pattern string) (string, *patternParser, error) {
 		p = &patternParser{input: input, names: make(map[string]int), unicodeBackrefs: p.unicodeBackrefs, trackGraphemeState: p.compoundBoundary}
 		result, err = p.expression(false)
 	}
-	if err == nil && p.compoundBoundary && p.untrackedGraphemeState {
+	if err == nil && p.compoundBoundary && (p.untrackedGraphemeState || p.graphemeLoop && p.graphemeSubmatchWrites) {
 		err = fmt.Errorf("%w: grapheme boundary with mutable Java submatch state", ErrUnsupportedRegex)
 	}
 	return result, p, err
@@ -179,6 +180,7 @@ func (p *patternParser) sequence() (string, error) {
 	}
 	for p.peek() >= 0 && p.peek() != ')' && p.peek() != '|' {
 		flags := p.flags
+		beforeGroups := p.groups
 		atom, err := p.atom()
 		if err != nil {
 			return "", err
@@ -218,15 +220,29 @@ func (p *patternParser) sequence() (string, error) {
 				// JDK CharPropertyGreedy consumes directly, without accept.
 			case single:
 				// Curly and Ques invoke the body as an independent submatch.
-				text = "(?:" + text + `\B)`
-			case atom.width.group && !atom.width.nondeterministic && atom.width.min > 0 && (!possessive || !atom.captures):
+				text = "(?:" + text + p.endGraphemeSubmatch(1, 0) + ")"
+			case atom.assertion:
+				// A quantifier around Pos, Neg, Behind or independent Ques
+				// writes Matcher.last at the end of the assertion itself.
+				text = "(?>" + text + p.endGraphemeSubmatch(1, 0) + ")"
+			case atom.width.group && (possessive || !atom.width.nondeterministic && atom.width.min > 0):
 				// A consuming deterministic group becomes GroupCurly. Its
 				// GroupTail records the end of each successful iteration.
 				// Greedy and lazy optional groups instead use Branch.
 				optional := quantifier == "?" || quantifier == "??"
 				if possessive || !optional {
-					text = "(?>" + text + `\B)`
+					first := beforeGroups + 1
+					if !possessive && atom.capturing {
+						// GroupCurly restores its own group on backtracking.
+						// Captures completed inside its independent body survive.
+						first++
+					}
+					text = "(?>" + text + p.endGraphemeSubmatch(first, p.groups) + ")"
 				}
+			case atom.width.group && atom.width.min > 0 && beforeGroups == p.groups && !possessive:
+				// Loop memoizes failed positions. Revisiting one can change
+				// Matcher.last or captures written by an independent submatch.
+				p.graphemeLoop = true
 			default:
 				p.untrackedGraphemeState = true
 			}
@@ -404,11 +420,6 @@ func (p *patternParser) group() (patternAtom, error) {
 	if err != nil {
 		return patternAtom{}, err
 	}
-	if p.groups > beforeGroups && (prefix == "?=" || prefix == "?!" || prefix == "?>" || prefix == "?<=" || prefix == "?<!") {
-		// JDK captures from a successful assertion may survive backtracking
-		// into another branch. The regexp2 capture stack restores them.
-		p.untrackedGraphemeState = true
-	}
 	if prefix == "?<=" || prefix == "?<!" {
 		// LookBehindEndNode compares the end position without setting Matcher.last.
 		if width.invalid {
@@ -428,7 +439,12 @@ func (p *patternParser) group() (patternAtom, error) {
 				return patternAtom{regex: "(?!)"}, nil
 			}
 		}
-		return p.forwardLookbehind(body, prefix == "?<!", beforeGroups+1, p.groups, width, bodyStart)
+		atom, err := p.forwardLookbehind(body, prefix == "?<!", beforeGroups+1, p.groups, width, bodyStart)
+		atom.assertion = true
+		if p.trackGraphemeState && p.groups > beforeGroups {
+			p.graphemeSubmatchWrites = true
+		}
+		return atom, err
 	}
 	if capture && p.unicodeBackrefs[beforeGroups] {
 		body = "(?<" + unicodeRefName(beforeGroups) + ">" + body + ")"
@@ -438,11 +454,33 @@ func (p *patternParser) group() (patternAtom, error) {
 	}
 	width.group = true
 	width.observesStart = width.observesStart || capture && width.min < wrappedLookMinimum || prefix == "?=" || prefix == "?!" || prefix == "?>"
-	if p.trackGraphemeState && (prefix == "?=" || prefix == "?!" || prefix == "?>") {
+	assertion := prefix == "?=" || prefix == "?!" || prefix == "?>"
+	if p.trackGraphemeState && assertion {
 		// The assertion or atomic body terminates at Pattern.accept.
-		body = "(?:" + body + `)\B`
+		body = "(?:" + body + ")" + p.endGraphemeSubmatch(beforeGroups+1, p.groups)
 	}
-	return patternAtom{regex: "(" + prefix + body + ")", width: width, captures: capture || p.groups > beforeGroups}, nil
+	return patternAtom{regex: "(" + prefix + body + ")", width: width, assertion: assertion, capturing: capture}, nil
+}
+
+func (p *patternParser) endGraphemeSubmatch(first, last int) string {
+	p.graphemeSubmatchWrites = true
+	if first > last {
+		return `\B`
+	}
+	if p.lookbehindEnds == nil {
+		p.lookbehindEnds = make(map[string][]string)
+	}
+	// A successful independent body leaves its capture slots in Matcher.groups
+	// when the caller later backtracks. Commit them at this position, as at
+	// the end of a successful forward lookbehind condition.
+	marker := "JavaSubmatchEnd" + strconv.Itoa(len(p.lookbehindEnds)+1)
+	for i := first; i <= last; i++ {
+		p.lookbehindEnds[marker] = append(p.lookbehindEnds[marker], strconv.Itoa(i))
+		if p.unicodeBackrefs[i] {
+			p.lookbehindEnds[marker] = append(p.lookbehindEnds[marker], unicodeRefName(i))
+		}
+	}
+	return `\B(?<` + marker + `>)\k<` + marker + `>`
 }
 func (p *patternParser) quantifier() (string, bool, error) {
 	var text string

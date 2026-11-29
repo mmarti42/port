@@ -21,7 +21,7 @@ docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 ./intern
 docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/requestprocessor -run '^TestGraphemeNestedSubmatchLimits$'
 ```
 
-Вторая команда выдаёт четыре ошибки совместимости. В частности, на `ab` выражение `(?=(a|ab)b)x|ab\b{g}` в JDK сохраняет захват `a` при переходе к следующей ветви и заменяет строку на `<ab/a>` по шаблону `<$0/$1>`. Остальные три входа проверяют повтор группы с неоднозначными ветвями, повтор утверждения и притяжательный повтор группы с захватом.
+Вторая команда проверяет оставшийся открытый случай. Для шаблона `(?:a?b)+b|a\b{g}\p{M}` и имени `baba` JDK заканчивает поиск без совпадения, Go даёт диагностику при компиляции. Четыре ранее отклонявшихся шаблона проходят в `TestGraphemeNestedSubmatches`. На 951 шаблоне и 582 именах получены 553 482 низкоуровневых эталона. Ещё 140 HTTP-входов проверяются в `TestGreenplumNestedGraphemeGroupsHTTP` на загруженном и восстановленном снимке. [Эталоны и команды](../../testdata/greenplum/requestprocessor/grapheme_nested/README.md)
 
 Числовые и строковые ключи коллекций проверяйте через `TestGreenplumCollectionPolicies` и Java-класс `CollectionPoliciesOracle`. [Политики и команды](../../testdata/greenplum/requestscripts/group-key-origins.md)
 

@@ -79,7 +79,8 @@ type Regexp struct {
 
 // SetLookbehindEnds registers synthetic zero-width groups before the first
 // match. A reference to such a group tests the saved input position and
-// commits the captures produced by Java's forward lookbehind condition.
+// commits captures at Java's forward lookbehind end. Grapheme submatches can
+// capture and reference the same empty marker at their independent accept.
 func (re *Regexp) SetLookbehindEnds(groups map[string][]string) {
 	if len(groups) == 0 {
 		return

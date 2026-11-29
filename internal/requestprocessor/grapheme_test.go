@@ -123,7 +123,8 @@ func TestGraphemeSubmatchState(t *testing.T) {
 	}
 }
 
-func TestGraphemeNestedSubmatchLimits(t *testing.T) {
+func TestGraphemeNestedSubmatches(t *testing.T) {
+	checkCompoundUTF16(t, "grapheme_nested.json", 951, 275, 307, 125)
 	for _, tc := range []struct{ source, input, replacement, expected string }{
 		{`(?=(a|ab)b)x|ab\b{g}`, "ab", "<$0/$1>", "<ab/a>"},
 		{`(?:a|ab)+b|a\b{g}\p{M}`, "ab", "<$0>", "<ab>"},
@@ -132,10 +133,6 @@ func TestGraphemeNestedSubmatchLimits(t *testing.T) {
 	} {
 		t.Run(tc.source, func(t *testing.T) {
 			pattern, err := CompileJavaPattern(tc.source, false)
-			if errors.Is(err, ErrUnsupportedRegex) && os.Getenv("GP6_STRICT_ACCEPTANCE") != "1" {
-				t.Log(err)
-				return
-			}
 			if err != nil {
 				t.Fatalf("JDK replaces %q with %q, Go compilation returned %v", tc.input, tc.expected, err)
 			}
@@ -143,6 +140,21 @@ func TestGraphemeNestedSubmatchLimits(t *testing.T) {
 				t.Errorf("JDK %q, Go %q, err=%v", tc.expected, got, err)
 			}
 		})
+	}
+}
+
+func TestGraphemeNestedSubmatchLimits(t *testing.T) {
+	const source = `(?:a?b)+b|a\b{g}\p{M}`
+	pattern, err := CompileJavaPattern(source, false)
+	if errors.Is(err, ErrUnsupportedRegex) && os.Getenv("GP6_STRICT_ACCEPTANCE") != "1" {
+		t.Log(err)
+		return
+	}
+	if err != nil {
+		t.Fatalf("JDK finds no match for %q on baba, Go compilation returned %v", source, err)
+	}
+	if _, found, err := pattern.Find("baba"); found || err != nil {
+		t.Fatalf("JDK finds no match, Go found=%v err=%v", found, err)
 	}
 }
 

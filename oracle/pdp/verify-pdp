@@ -124,6 +124,11 @@ for profile in lookahead lookbehind atomic repeat; do
     java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
         EmbeddedHttpOracle "$groups/$profile-http.json" "$groups/$profile-policies.json" "/results/java-http-grapheme-groups-$profile.json"
 done
+nest=/fixtures/requestprocessor/grapheme_nested
+for profile in retained loop assertion possessive capture; do
+    java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+        EmbeddedHttpOracle "$nest/$profile-http.json" "$nest/$profile-policies.json" "/results/java-http-grapheme-nested-$profile.json"
+done
 overflow=/fixtures/requestprocessor/lookbehind_overflow
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     EmbeddedHttpOracle "$overflow/http.json" "$overflow/policies.json" /results/java-http-lookbehind-overflow.json

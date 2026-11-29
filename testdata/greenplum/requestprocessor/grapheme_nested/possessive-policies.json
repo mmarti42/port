@@ -1,0 +1,335 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 1,
+  "serviceDef": {
+    "name": "greenplum",
+    "resources": [
+      {
+        "itemId": 1,
+        "name": "database",
+        "type": "string",
+        "level": 1,
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      },
+      {
+        "itemId": 2,
+        "name": "update"
+      }
+    ]
+  },
+  "serviceConfig": {
+    "ranger.plugins.conf.mapping.regex.separator": "~",
+    "ranger.plugins.conf.mapping.groupname.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+    "ranger.plugins.conf.mapping.groupname.regex": "s~(ab)?+\\b{g}\\p{M}~<$0/$1>~g",
+    "ranger.plugins.conf.mapping.username.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+    "ranger.plugins.conf.mapping.username.regex": "s~(ab)?+\\b{g}\\p{M}~<$0/$1>~g"
+  },
+  "policies": [
+    {
+      "id": 58441,
+      "version": 1,
+      "name": "original",
+      "resources": {
+        "database": {
+          "values": [
+            "original"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "ab",
+            "abab",
+            "ab́",
+            "á",
+            "a",
+            "xab",
+            "\r\ń"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "ab",
+            "abab",
+            "ab́",
+            "á",
+            "a",
+            "xab",
+            "\r\ń"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58442,
+      "version": 1,
+      "name": "mapped_single",
+      "resources": {
+        "database": {
+          "values": [
+            "mapped_single"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "absent-mapped-control"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "absent-mapped-control"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58443,
+      "version": 1,
+      "name": "mapped_repeat",
+      "resources": {
+        "database": {
+          "values": [
+            "mapped_repeat"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "absent-mapped-control"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "absent-mapped-control"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58444,
+      "version": 1,
+      "name": "mapped_trailing_mark",
+      "resources": {
+        "database": {
+          "values": [
+            "mapped_trailing_mark"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "absent-mapped-control"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "absent-mapped-control"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58445,
+      "version": 1,
+      "name": "mapped_mark",
+      "resources": {
+        "database": {
+          "values": [
+            "mapped_mark"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "absent-mapped-control"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "absent-mapped-control"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58446,
+      "version": 1,
+      "name": "mapped_other",
+      "resources": {
+        "database": {
+          "values": [
+            "mapped_other"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "absent-mapped-control"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "absent-mapped-control"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58447,
+      "version": 1,
+      "name": "mapped_prefix",
+      "resources": {
+        "database": {
+          "values": [
+            "mapped_prefix"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "absent-mapped-control"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "absent-mapped-control"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58448,
+      "version": 1,
+      "name": "mapped_crlf_mark",
+      "resources": {
+        "database": {
+          "values": [
+            "mapped_crlf_mark"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "\r\n<́/>"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "\r\n<́/>"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -104,6 +104,8 @@ public final class CompoundUTF16Oracle {
     @Test public void compoundGraphemeBoundaries() throws Exception {
         verify("grapheme_boundaries.json");
         verify("grapheme_groups.json");
+        verify("grapheme_nested.json");
+        assertEquals(false, Pattern.compile("(?:a?b)+b|a\\b{g}\\p{M}").matcher("baba").find());
         assertEquals("<ab/a>", Pattern.compile("(?=(a|ab)b)x|ab\\b{g}").matcher("ab").replaceAll("<$0/$1>"));
         assertEquals("<ab>", Pattern.compile("(?:a|ab)+b|a\\b{g}\\p{M}").matcher("ab").replaceAll("<$0>"));
         assertEquals("a<b>", Pattern.compile("(?<=a)?b|a\\b{g}\\p{M}").matcher("ab").replaceAll("<$0>"));
