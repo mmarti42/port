@@ -120,11 +120,10 @@ func TestJavaPreprocessFixtures(t *testing.T) {
 }
 
 func TestRejectUnsupportedRegex(t *testing.T) {
-	for _, pattern := range []string{`s#(?<=\X)a#b#`, `s#a\b{g}#b#`} {
-		_, err := New(Options{NameTransformation: true}, map[string]*string{UsernameHandler: str(RegexHandlerClass), UsernameRegex: str(pattern), RegexSeparator: str("#")}, Environment{})
-		if !errors.Is(err, ErrUnsupportedRegex) {
-			t.Fatalf("%q: got %v", pattern, err)
-		}
+	pattern := `s#a\b{g}#b#`
+	_, err := New(Options{NameTransformation: true}, map[string]*string{UsernameHandler: str(RegexHandlerClass), UsernameRegex: str(pattern), RegexSeparator: str("#")}, Environment{})
+	if !errors.Is(err, ErrUnsupportedRegex) {
+		t.Fatalf("%q: got %v", pattern, err)
 	}
 }
 

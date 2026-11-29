@@ -33,6 +33,8 @@
   {"rules":"RULE:[1:$1]()s/^/never/ RULE:[1:otherwise]","names":{"a@R":"otherwise"}},
   {"rules":"RULE:[99:nop]DEFAULT","names":{"k@PDP.TEST":"k","k@OTHER":"k"}},
   {"rules":"DD","invalid":true},
+  {"rules":"RULE:[1:$1]s/(?<=\\X)X/x/","names":{"aX@PDP.TEST":"aX","😀X@PDP.TEST":"😀X"}},
+  {"rules":"RULE:[1:$1]s/(?<!\\X)X/x/","names":{"aX@PDP.TEST":"ax","😀X@PDP.TEST":"😀x"}},
   {"rules":"RULE:[:foo]","invalid":true},
   {"rules":"RULE:[2147483648:a]","invalid":true},
   {"rules":"RULE:[1:a](abc","invalid":true},

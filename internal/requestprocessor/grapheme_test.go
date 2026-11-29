@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"unicode/utf16"
 
@@ -47,7 +48,9 @@ func TestGraphemeOffsetsAndRangerResults(t *testing.T) {
 			compiled[row.Pattern] = p
 			invalid[row.Pattern] = err
 		}
-		if row.Unsupported {
+		// The recorded flag identifies all original limitation probes. The
+		// two compound boundary patterns still require mutable Matcher.last.
+		if row.Unsupported && strings.Contains(row.Pattern, `\b{g}`) {
 			compileErrors++
 			if !errors.Is(invalid[row.Pattern], ErrUnsupportedRegex) {
 				t.Fatalf("missing diagnostic %q", row.Pattern)
@@ -71,7 +74,7 @@ func TestGraphemeOffsetsAndRangerResults(t *testing.T) {
 		}
 	}
 	t.Logf("%d Ranger/Pattern observations, %d mismatches", len(corpus.Cases), mismatches)
-	if corpus.JavaVersion != "17.0.21+9" || len(corpus.Cases) != 8749 || compileErrors != 52 || supplementarySearches != 31 {
+	if corpus.JavaVersion != "17.0.21+9" || len(corpus.Cases) != 8749 || compileErrors != 26 || supplementarySearches != 31 {
 		t.Fatalf("unexpected corpus %s: %d cases, %d compile errors, %d supplementary searches", corpus.JavaVersion, len(corpus.Cases), compileErrors, supplementarySearches)
 	}
 }
@@ -116,6 +119,14 @@ func TestGraphemeJavaPatternOperations(t *testing.T) {
 	}
 	if ok, err := full.Matches("👩ः‍👧"); err != nil || ok {
 		t.Fatalf("whole match should reject exactly: %v %v", ok, err)
+	}
+}
+
+func TestGraphemeRepeatedLookbehindCompile(t *testing.T) {
+	for _, source := range []string{`(?<=(?:\X|ab){2})a`, `(?<=(?:\X){2})a`, `(?<!(?<g>\X){2})a`} {
+		if _, err := CompileJavaPattern(source, false); err == nil || errors.Is(err, ErrUnsupportedRegex) {
+			t.Errorf("%s should have the JDK invalid-width result, got %v", source, err)
+		}
 	}
 }
 

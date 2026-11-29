@@ -105,6 +105,18 @@ public final class CompoundUTF16Oracle {
         verify("canonical_units.json");
     }
 
+    @Test public void graphemeLookbehind() throws Exception {
+        verify("grapheme_behind.json");
+        for (String source : List.of("(?<=(?:\\X|ab){2})a", "(?<=(?:\\X){2})a", "(?<!(?<g>\\X){2})a")) {
+            try {
+                Pattern.compile(source);
+                org.junit.Assert.fail("Expected JDK invalid lookbehind width: " + source);
+            } catch (PatternSyntaxException error) {
+                assertEquals("Look-behind group does not have an obvious maximum length", error.getDescription());
+            }
+        }
+    }
+
     private static void verify(String filename) throws Exception {
         var file = Path.of("/fixtures/requestprocessor", filename);
         var want = JSON.fromJson(Files.readString(file), JsonObject.class);

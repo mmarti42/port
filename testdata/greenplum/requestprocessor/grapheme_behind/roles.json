@@ -1,0 +1,58 @@
+{
+  "serviceName": "gpdb_dev",
+  "roleVersion": 1,
+  "rangerRoles": [
+    {
+      "name": "role-plain",
+      "users": [
+        {
+          "name": "xp"
+        }
+      ],
+      "groups": [
+        {
+          "name": "xp"
+        }
+      ]
+    },
+    {
+      "name": "role-negative",
+      "users": [
+        {
+          "name": "xN"
+        }
+      ],
+      "groups": [
+        {
+          "name": "xN"
+        }
+      ]
+    },
+    {
+      "name": "role-inside",
+      "users": [
+        {
+          "name": "inside"
+        }
+      ],
+      "groups": [
+        {
+          "name": "inside"
+        }
+      ]
+    },
+    {
+      "name": "role-whole",
+      "users": [
+        {
+          "name": "whole"
+        }
+      ],
+      "groups": [
+        {
+          "name": "whole"
+        }
+      ]
+    }
+  ]
+}

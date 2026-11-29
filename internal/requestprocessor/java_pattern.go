@@ -368,7 +368,7 @@ func (p *patternParser) group() (patternAtom, error) {
 		p.groups++
 		prefix = "?<" + strconv.Itoa(p.groups) + ">"
 	}
-	beforeGroups, beforeGraphemes := p.groups, p.graphemeVersion
+	beforeGroups := p.groups
 	beforeCanonical := p.canonicalVersion
 	beforeSurrogates := p.canonicalSurrogates
 	bodyStart := p.index
@@ -395,9 +395,6 @@ func (p *patternParser) group() (patternAtom, error) {
 				}
 				return patternAtom{regex: "(?!)"}, nil
 			}
-		}
-		if p.graphemeVersion != beforeGraphemes {
-			return patternAtom{}, fmt.Errorf("%w: Java grapheme in lookbehind", ErrUnsupportedRegex)
 		}
 		return p.forwardLookbehind(body, prefix == "?<!", beforeGroups+1, p.groups, width, bodyStart)
 	}
@@ -608,10 +605,13 @@ func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 			return patternAtom{regex: p.wordBoundary(cp == 'B')}, nil
 		case 'X':
 			p.graphemeVersion++
+			// Pattern.XGrapheme.study increments only minLength, then
+			// clears deterministic. The JDK leaves maxLength unchanged.
+			atom := graphemeAtom
 			if p.utf16Mode {
-				return patternAtom{regex: graphemeUnitAtom()}, nil
+				atom = graphemeUnitAtom
 			}
-			return patternAtom{regex: graphemeAtom()}, nil
+			return patternAtom{regex: atom(), width: lookWidth{min: 1, broad: true, nondeterministic: true}}, nil
 		}
 	}
 	switch cp {

@@ -17,3 +17,7 @@ func TestCanonicalUTF16PrincipalHTTP(t *testing.T) {
 		})
 	}
 }
+
+func TestGraphemeLookbehindPrincipalHTTP(t *testing.T) {
+	checkEmbeddedHTTP(t, "../../testdata/greenplum/requestprocessor/grapheme_behind", "http.json", 44)
+}

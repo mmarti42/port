@@ -135,6 +135,16 @@ func (p *patternParser) forwardLookbehind(body string, negative bool, first, las
 		width.max = signedMax
 	}
 	if width.max < width.min {
+		// An empty search interval cannot run the assertion body. Keep any
+		// capture slots in the compiled pattern so later references resolve
+		// to an unmatched group, as they do in Java.
+		if first <= last {
+			prefix := "(?="
+			if negative {
+				prefix = "(?!"
+			}
+			return patternAtom{regex: prefix + "(?!)(?:" + body + "))"}, nil
+		}
 		if negative {
 			return patternAtom{regex: "(?=)"}, nil
 		}
