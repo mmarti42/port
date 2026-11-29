@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -17,6 +18,7 @@ import (
 func TestGreenplumForEachControls(t *testing.T)       { checkEvalPolicies(t, "foreach-controls.json") }
 func TestGreenplumLegacySyntax(t *testing.T)          { checkEvalPolicies(t, "legacy-loops.json") }
 func TestGreenplumExpressionClosureIf(t *testing.T)   { checkEvalPolicies(t, "legacy-closure-if.json") }
+func TestGreenplumMissingCtxMembers(t *testing.T)     { checkEvalPolicies(t, "ctx-missing.json") }
 func TestGreenplumLiteralEval(t *testing.T)           { checkEvalPolicies(t, "direct-eval.json") }
 func TestGreenplumRuntimeEval(t *testing.T)           { checkEvalPolicies(t, "runtime-eval.json") }
 func TestGreenplumEvalArguments(t *testing.T)         { checkEvalPolicies(t, "eval-arguments.json") }
@@ -38,6 +40,8 @@ var evalFixtureProfiles = map[string]evalFixtureProfile{
 	"group-host-controls.json": {"7bfbd68d97a08a5d840a705afc95f67a5e27dcd8558668d0890f9956dc95d570", false, nil},
 	"legacy-loops.json":        {"b1378b315567661ea63470f01b4e3704b063746fa2d87b7dcc85d6cf5d2baa52", false, []string{"eval inside closure banned by Go", "eval inside for each banned by Go"}},
 	"legacy-closure-if.json":   {"d0f99a71c24558a10a01b6c8b04fd91cf0eedc9f5ba3d32680295d6a8f8726ae", false, []string{"eval in invalid body"}},
+	"ctx-missing.json": {"fed92ed79b1507ff019f9f0bade05b02aeef1dea0e2b53d2a9724983df201edb", false,
+		[]string{"disabled eval in missing call argument", "disabled eval before short circuit"}},
 	"direct-eval.json": {"02d10c3860c78c1db09c338d68a86d44bff565a2ad51d80edfad93745243fe1d", true,
 		[]string{"Function constructor", "Function does not capture locals", "local shadow eval function"}},
 	"eval-arguments.json":    {"1df86a827852f414471677c2305dfad4171e1f97afcd2e39b4f8c8bba5ab0f84", true, nil},
@@ -63,7 +67,7 @@ func checkEvalPolicies(t *testing.T, suiteName string) {
 	var cases []struct {
 		Name, Script, Code, Diagnostic, RuntimeDiagnostic string
 		JSON                                              *bool
-		Allow, Roles                                      bool
+		Allow, Roles, UnconditionalItem                   bool
 	}
 	suite, err := os.ReadFile("../../testdata/greenplum/requestscripts/" + suiteName)
 	if err != nil {
@@ -95,6 +99,12 @@ func checkEvalPolicies(t *testing.T, suiteName string) {
 			p["resources"].(map[string]any)["database"].(map[string]any)["values"] = []string{name}
 			cond := p["policyItems"].([]any)[0].(map[string]any)["conditions"].([]any)[0].(map[string]any)
 			cond["values"] = []string{row.Script}
+			if row.UnconditionalItem {
+				items := p["policyItems"].([]any)
+				fallback := maps.Clone(items[0].(map[string]any))
+				delete(fallback, "conditions")
+				p["policyItems"] = append(items, fallback)
+			}
 			if row.JSON != nil {
 				d := input["serviceDef"].(map[string]any)["policyConditions"].([]any)[0].(map[string]any)
 				d["evaluatorOptions"] = map[string]string{"enableJsonCtx": fmt.Sprint(*row.JSON)}
@@ -117,7 +127,7 @@ func checkEvalPolicies(t *testing.T, suiteName string) {
 			err = store.Install(snapshot, roles)
 			blocked := profile.defaultDenyEval != slices.Contains(profile.exceptions, row.Name)
 			// These frozen fixtures retain the original Go install diagnostics.
-			if suiteName == "static-syntax.json" && (row.Name == "Rhino legacy expression closure" || row.Name == "Rhino for each") ||
+			if suiteName == "static-syntax.json" && (row.Diagnostic == "Unexpected identifier" || row.Diagnostic == "unsupported ctx method" || row.Name == "syntax failure beside an unsupported binding stays explicit") ||
 				suiteName == "legacy-loops.json" && (row.Diagnostic == "Unexpected identifier" || row.Name == "body has invalid if") {
 				row.Diagnostic = ""
 			}

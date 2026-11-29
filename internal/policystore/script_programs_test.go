@@ -74,7 +74,7 @@ func TestExtensionDiagnostics(t *testing.T) {
 	}
 	for _, source := range []string{
 		"if (false) { var module = java.time.LocalDate; } true",
-		"function unused() { return ctx.notPresent(); } true",
+		"function unused() { return ctx.logInfo('unused'); } true",
 		"var [head,...rest]=[1,2]; true",
 		"var [n=3]=[]; n===3",
 		"var {x,...more}={x:1,y:2}; true",

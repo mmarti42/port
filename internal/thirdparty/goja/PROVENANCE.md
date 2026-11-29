@@ -11,6 +11,11 @@ and return AST nodes. Source spans include all closing parentheses. The
 standard parser, Function constructor and Goja runtime grammar keep their
 ordinary defaults. No additional interpreter or runtime dependency is used.
 
+`SetRhinoContextObject` selects the request's Java context facade for the
+missing-method error text observed with Rhino. The call still evaluates its
+arguments before raising TypeError. An ordinary Goja runtime keeps its own
+missing-member error. [Greenplum policy inputs](../../../testdata/greenplum/requestscripts/ctx-missing.json)
+
 `WithRhinoForEach` marks value-enumeration in the Goja AST. Its compiler
 reuses loop control and assignment bytecode. The VM takes a fresh snapshot of
 enumerable own keys at each prototype and reads the value at assignment time.

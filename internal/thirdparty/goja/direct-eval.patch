@@ -1777,7 +1777,7 @@
  	}
 --- a/runtime.go
 +++ b/runtime.go
-@@ -178,13 +178,22 @@
+@@ -178,13 +178,23 @@
  type Now func() time.Time
  
  type Runtime struct {
@@ -1789,6 +1789,7 @@
 -	_collator       *collate.Collator
 -	parserOptions   []parser.Option
 +	rhinoGroupKeys       bool
++	rhinoContextObject   *Object
 +	rhinoStopIteration   *Object
 +	rhinoHostValues      weakMap
 +	rhinoHostEnumeration func()
@@ -1807,7 +1808,7 @@
  
  	symbolRegistry map[unistring.String]*Symbol
  
-@@ -203,6 +212,54 @@
+@@ -203,6 +213,60 @@
  	asyncContextTracker     AsyncContextTracker
  }
  
@@ -1859,10 +1860,16 @@
 +	}
 +}
 +
++// SetRhinoContextObject selects the Java context wrapper whose missing method
++// calls report Rhino's error message after the VM evaluates the arguments.
++func (r *Runtime) SetRhinoContextObject(o *Object) {
++	r.rhinoContextObject = o
++}
++
  type StackFrame struct {
  	prg      *Program
  	funcName unistring.String
-@@ -309,8 +366,9 @@
+@@ -309,8 +373,9 @@
  }
  
  type Exception struct {
@@ -1874,7 +1881,7 @@
  }
  
  type baseUncatchableException struct {
-@@ -406,6 +464,17 @@
+@@ -406,6 +471,17 @@
  	return e.val
  }
  
@@ -1892,7 +1899,7 @@
  func (e *Exception) Unwrap() error {
  	if obj, ok := e.val.(*Object); ok {
  		if obj.runtime.getGoError().self.hasInstance(obj) {
-@@ -476,6 +545,11 @@
+@@ -476,6 +552,11 @@
  }
  
  func (r *Runtime) newReferenceError(name unistring.String) Value {
@@ -1904,7 +1911,7 @@
  	return r.newError(r.getReferenceError(), "%s is not defined", name)
  }
  
-@@ -834,6 +908,10 @@
+@@ -834,6 +915,10 @@
  }
  
  func (r *Runtime) builtin_Number(call FunctionCall) Value {
@@ -1915,7 +1922,7 @@
  	if len(call.Arguments) > 0 {
  		switch t := call.Arguments[0].(type) {
  		case *Object:
-@@ -915,7 +993,33 @@
+@@ -915,7 +1000,33 @@
  	return nil
  }
  
@@ -1950,7 +1957,7 @@
  	src := escapeInvalidUtf16(srcVal)
  	vm := r.vm
  	inGlobal := true
-@@ -937,7 +1041,14 @@
+@@ -937,7 +1048,14 @@
  			funcObj = vm.stack[sb-1]
  		}
  	}
@@ -1966,7 +1973,7 @@
  	if err != nil {
  		panic(err)
  	}
-@@ -956,6 +1067,11 @@
+@@ -956,6 +1074,11 @@
  		panic(ex)
  	}
  	vm.sp -= 2
@@ -1978,7 +1985,7 @@
  	return retval
  }
  
-@@ -964,7 +1080,7 @@
+@@ -964,7 +1087,7 @@
  		return _undefined
  	}
  	if str, ok := call.Arguments[0].(String); ok {
@@ -1987,7 +1994,7 @@
  	}
  	return call.Arguments[0]
  }
-@@ -1215,7 +1331,7 @@
+@@ -1215,7 +1338,7 @@
  func (r *Runtime) toLengthUint32(v Value) uint32 {
  	var intVal int64
  repeat:
@@ -1996,7 +2003,7 @@
  	case valueInt:
  		intVal = int64(num)
  	case valueFloat:
-@@ -1377,6 +1493,11 @@
+@@ -1377,6 +1500,11 @@
  
  func (r *Runtime) compile(name, src string, strict, inGlobal bool, evalVm *vm) (p *Program, err error) {
  	p, err = compile(name, src, strict, inGlobal, evalVm, r.parserOptions...)
@@ -2008,7 +2015,7 @@
  	if err != nil {
  		switch x1 := err.(type) {
  		case *CompilerSyntaxError:
-@@ -1389,7 +1510,7 @@
+@@ -1389,7 +1517,7 @@
  			} // TODO proper message
  		}
  	}
@@ -2017,7 +2024,7 @@
  }
  
  // RunString executes the given string in the global context.
-@@ -2394,6 +2515,12 @@
+@@ -2394,6 +2522,12 @@
  	r.globalObject = object
  }
  
@@ -2030,7 +2037,7 @@
  // Set the specified variable in the global context.
  // Equivalent to running "name = value" in non-strict mode.
  // The value is first converted using ToValue().
-@@ -2548,7 +2675,7 @@
+@@ -2548,7 +2682,7 @@
  }
  
  func IsNumber(v Value) bool {
@@ -2423,7 +2430,26 @@
  		if tf.catchPos == -1 && tf.finallyPos == -1 || ex == nil && tf.catchPos != tryPanicMarker {
  			tf.exception = nil
  			vm.popTryFrame()
-@@ -1001,7 +1007,9 @@
+@@ -936,7 +942,7 @@
+ 	vm.callStack = vm.callStack[:l]
+ }
+ 
+-func (vm *vm) toCallee(v Value) *Object {
++func (vm *vm) toCallee(v, receiver Value) *Object {
+ 	if obj, ok := v.(*Object); ok {
+ 		return obj
+ 	}
+@@ -945,6 +951,9 @@
+ 		unresolved.throw()
+ 		panic("Unreachable")
+ 	case memberUnresolved:
++		if vm.r.rhinoContextObject != nil && receiver == vm.r.rhinoContextObject {
++			panic(vm.r.NewTypeError("Cannot find function %s.", unresolved.ref))
++		}
+ 		panic(vm.r.NewTypeError("Object has no member '%s'", unresolved.ref))
+ 	}
+ 	panic(vm.r.NewTypeError("Value is not an object: %s", v.toString()))
+@@ -1001,7 +1010,9 @@
  var clearResult _clearResult
  
  func (_clearResult) exec(vm *vm) {
@@ -2434,7 +2460,7 @@
  	vm.pc++
  }
  
-@@ -1310,6 +1318,24 @@
+@@ -1310,6 +1321,24 @@
  	vm.pc++
  }
  
@@ -2459,7 +2485,7 @@
  type _sub struct{}
  
  var sub _sub
-@@ -3504,6 +3530,12 @@
+@@ -3504,6 +3533,12 @@
  	if val == nil {
  		val = vm.r.globalObject.self.getStr(name, nil)
  		if val == nil {
@@ -2472,7 +2498,7 @@
  			val = valueUnresolved{r: vm.r, ref: name}
  		}
  	}
-@@ -3526,11 +3558,25 @@
+@@ -3526,11 +3561,25 @@
  }
  
  func (vm *vm) callEval(n int, strict bool) {
@@ -2499,7 +2525,16 @@
  				vm.stack[vm.sp-n-2] = ret
  			} else {
  				vm.stack[vm.sp-n-2] = srcVal
-@@ -4282,13 +4328,23 @@
+@@ -3638,7 +3687,7 @@
+ 	// arg<numargs-1>
+ 	n := int(numargs)
+ 	v := vm.stack[vm.sp-n-1] // callee
+-	obj := vm.toCallee(v)
++	obj := vm.toCallee(v, vm.stack[vm.sp-n-2])
+ 	obj.self.vmCall(vm, n)
+ }
+ 
+@@ -4282,13 +4331,23 @@
  	vm.checkBindLexGlobal(b.lets)
  	vm.checkBindLexGlobal(b.consts)
  	vm.checkBindVarsGlobal(b.vars)
@@ -2525,7 +2560,7 @@
  	}
  	vm.createGlobalFuncBindings(b.funcs, b.deletable)
  	vm.createGlobalVarBindings(b.vars, b.deletable)
-@@ -4692,6 +4748,9 @@
+@@ -4692,6 +4751,9 @@
  func (_op_in) exec(vm *vm) {
  	left := vm.stack[vm.sp-2]
  	right := vm.r.toObject(vm.stack[vm.sp-1])
@@ -2535,7 +2570,7 @@
  
  	if right.hasProperty(left) {
  		vm.stack[vm.sp-2] = valueTrue
-@@ -4768,6 +4827,14 @@
+@@ -4768,6 +4830,14 @@
  
  type _throw struct{}
  
@@ -2550,7 +2585,7 @@
  var throw _throw
  
  func (_throw) exec(vm *vm) {
-@@ -4880,7 +4947,7 @@
+@@ -4880,7 +4950,7 @@
  		r = stringBoolean
  	case String:
  		r = stringString
@@ -2559,7 +2594,7 @@
  		r = stringNumber
  	case *valueBigInt:
  		r = stringBigInt
-@@ -4991,7 +5058,15 @@
+@@ -4991,7 +5061,15 @@
  	if v == _undefined || v == _null {
  		vm.iterStack = append(vm.iterStack, iterStackItem{f: emptyIter})
  	} else {
@@ -2576,7 +2611,7 @@
  	}
  	vm.sp--
  	vm.pc++
-@@ -4999,8 +5074,118 @@
+@@ -4999,8 +5077,118 @@
  
  type enumNext int32
  
@@ -2695,7 +2730,7 @@
  	item, n := vm.iterStack[l].f()
  	if n != nil {
  		vm.iterStack[l].val = item.name
-@@ -5017,7 +5202,16 @@
+@@ -5017,7 +5205,16 @@
  
  func (_enumGet) exec(vm *vm) {
  	l := len(vm.iterStack) - 1
@@ -2713,7 +2748,7 @@
  	vm.pc++
  }
  
-@@ -5052,8 +5246,13 @@
+@@ -5052,8 +5249,13 @@
  var iterateP _iterateP
  
  func (_iterateP) exec(vm *vm) {
@@ -2729,7 +2764,7 @@
  	vm.sp--
  	vm.pc++
  }
-@@ -5072,6 +5271,16 @@
+@@ -5072,6 +5274,16 @@
  
  func (jmp iterNext) exec(vm *vm) {
  	l := len(vm.iterStack) - 1

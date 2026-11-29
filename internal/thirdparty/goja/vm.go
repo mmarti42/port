@@ -942,7 +942,7 @@ func (vm *vm) popCtx() {
 	vm.callStack = vm.callStack[:l]
 }
 
-func (vm *vm) toCallee(v Value) *Object {
+func (vm *vm) toCallee(v, receiver Value) *Object {
 	if obj, ok := v.(*Object); ok {
 		return obj
 	}
@@ -951,6 +951,9 @@ func (vm *vm) toCallee(v Value) *Object {
 		unresolved.throw()
 		panic("Unreachable")
 	case memberUnresolved:
+		if vm.r.rhinoContextObject != nil && receiver == vm.r.rhinoContextObject {
+			panic(vm.r.NewTypeError("Cannot find function %s.", unresolved.ref))
+		}
 		panic(vm.r.NewTypeError("Object has no member '%s'", unresolved.ref))
 	}
 	panic(vm.r.NewTypeError("Value is not an object: %s", v.toString()))
@@ -3684,7 +3687,7 @@ func (numargs call) exec(vm *vm) {
 	// arg<numargs-1>
 	n := int(numargs)
 	v := vm.stack[vm.sp-n-1] // callee
-	obj := vm.toCallee(v)
+	obj := vm.toCallee(v, vm.stack[vm.sp-n-2])
 	obj.self.vmCall(vm, n)
 }
 

@@ -89,13 +89,13 @@ func TestRejectUnimplementedScriptBeforePublication(t *testing.T) {
 		"ctx['isInGroup']('lab_group')",
 		"ctx.getUser.constructor('return true')()",
 		"(0,IS_IN_GROUP)('lab_group')",
-		"String(ctx.unavailable())",
+		"String(ctx.hashCode())",
 		`IS_IN_GR\u004fUP('lab_group')`,
 		"ctx.getUser() === ctx.getResourceZone()",
 		"ctx.setResult('yes')",
 		"if (false) { importPackage(java); } true",
-		"function unused() { return ctx.unimplemented(); } true",
-		"try { ctx.getTag() } catch(e) { true }",
+		"function unused() { return ctx.logInfo('message'); } true",
+		"try { ctx.getClass() } catch(e) { true }",
 	} {
 		t.Run(script, func(t *testing.T) {
 			err := store.Install(scriptPolicy(script), nil)

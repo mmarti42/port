@@ -85,7 +85,7 @@ func TestInstallChecksResourceExpressionsAndGroupBindings(t *testing.T) {
 		t.Fatal(err)
 	}
 	expectDecision(t, store, functionRequest(), true)
-	for _, bad := range []string{"true || JavaImporter()", "ctx.unsupported()", "USER.constructor", "globalThis.USER.db"} {
+	for _, bad := range []string{"true || JavaImporter()", "ctx.hashCode()", "USER.constructor", "globalThis.USER.db"} {
 		replacement := strings.Replace(policy, "USER.db", bad, 1)
 		if err := store.Install([]byte(replacement), nil); err == nil {
 			t.Fatalf("accepted %s", bad)

@@ -69,7 +69,8 @@ func TestScriptRunsJavaScriptAndExposesBindingErrors(t *testing.T) {
 		{"['analyst','auditor'].some(role => IS_IN_ROLE(role)) && !IS_IN_GROUP('admins')", true, ""},
 		{"ctx.setResult(IS_IN_ROLE('analyst')); 100", true, ""},
 		{"ctx.setResult(true); false", false, ""},
-		{"try { ctx.getUnsupportedTag() } catch (err) {}; true", false, "unsupported Ranger script binding"},
+		{"try { ctx.getUnsupportedTag() } catch (err) {}; true", true, ""},
+		{"try { ctx.logInfo('probe') } catch (err) {}; true", false, "unsupported Ranger script binding"},
 		{"NOT_A_RANGER_METHOD()", false, ""},
 		{"Packages", false, "ReferenceError"},
 	} {

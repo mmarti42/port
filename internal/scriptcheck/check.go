@@ -393,8 +393,13 @@ func (c scriptCheck) property(left ast.Expression, key string) (valueKind, error
 			return text, err
 		}
 	}
-	if root, ok := left.(*ast.Identifier); ok && root.Name.String() == "ctx" && key == "result" {
-		return boolean, nil
+	if root, ok := left.(*ast.Identifier); ok && root.Name.String() == "ctx" {
+		if key == "result" {
+			return boolean, nil
+		}
+		if IsAbsentCtxMember(key) {
+			return jsValue, nil
+		}
 	}
 	if root, ok := left.(*ast.Identifier); ok && root.Name.String() == "Function" && key == "prototype" && c.scope.owner("Function") == nil {
 		return jsObject, nil
@@ -744,6 +749,10 @@ func (c scriptCheck) javaCall(kind valueKind, method string, args []ast.Expressi
 // Ranger scalar host methods have a fixed arity except for its family of
 // CSV formatting methods, which expose the release's Object... parameters.
 func (c scriptCheck) hostCall(method string, args []ast.Expression) (valueKind, error) {
+	if IsAbsentCtxMember(method) {
+		_, err := c.expressions(args)
+		return jsValue, err
+	}
 	if !c.haveRoles && (method == "isInRole" || method == "isInAnyRole" || method == "getUserRoles" || strings.HasPrefix(method, "urNames")) {
 		return void, errors.New("a role snapshot is required for role membership")
 	}

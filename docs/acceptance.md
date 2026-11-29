@@ -66,11 +66,11 @@ docker compose run --rm dev go test -count=1 ./internal/policystore -run '^TestG
 | `runtime-eval.json` | 55 | 0 | 55 | 0 | 0 |
 | `eval-arguments.json` | 41 | 0 | 41 | 0 | 0 |
 | `eval-declarations.json` | 31 | 0 | 31 | 0 | 0 |
-| `static-syntax.json` | 19 | 15 | 1 | 3 | 0 |
+| `static-syntax.json` | 19 | 18 | 1 | 0 | 0 |
 | `jsr223-policies.json` | 50 | 47 | 2 | 0 | 1 |
 | `group-host-controls.json` | 33 | 27 | 0 | 0 | 6 |
 
-После исправления обработки ошибочного тела функции этот запуск выдаёт 17 именованных `STRICT_MISMATCH` и завершается кодом 1. Одиннадцать относятся к первым восьми наборам, шесть — к контролям Java-членов. Исходный протокол фиксирует 18 расхождений, включая теперь совпавший `body has invalid if`. [Результат проверки 57 политик](../testdata/greenplum/requestscripts/legacy-loops.md) · [Протокол 18 расхождений](../oracle/experiments/group-enumeration/verification-ordinary.json)
+После проверки отсутствующих методов `ctx` запуск выдаёт 14 именованных `STRICT_MISMATCH` и завершается кодом 1. Восемь относятся к первым восьми наборам, шесть — к контролям Java-членов. Из прежних 18 расхождений закрыты три в `static-syntax.json` и одно в `legacy-loops.json`. Независимый корпус из 28 политик проверяет поведение отсутствующего метода, включая два штатных отказа по `eval`. [Политики ctx](../testdata/greenplum/requestscripts/ctx-missing.json) · [Результат проверки 57 политик](../testdata/greenplum/requestscripts/legacy-loops.md) · [Исходный протокол](../oracle/experiments/group-enumeration/verification-ordinary.json)
 
 ```sh
 docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/policystore -run '^TestGreenplum(ForEachControls|LegacySyntax|LiteralEval|RuntimeEval|EvalArguments|StaticConditionSyntax|EvalDeclarations|GlobalScriptBindings|GroupHostControls)$'

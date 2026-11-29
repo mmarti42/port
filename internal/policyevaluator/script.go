@@ -199,6 +199,9 @@ func (c *scriptContext) Get(key string) goja.Value {
 		c.wrapped[key] = fn
 		return fn
 	}
+	if scriptcheck.IsAbsentCtxMember(key) {
+		return nil
+	}
 	c.err = fmt.Errorf("unsupported Ranger script binding ctx.%s", key)
 	panic(c.vm.NewTypeError(c.err.Error()))
 }
@@ -379,7 +382,12 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 		// partial Java prelude left the remaining JSON variables undefined.
 		state.needsJSON = false
 	}
-	globals["ctx"] = vm.NewDynamicObject(ctx).MarkRhinoHost()
+	hostContext := vm.NewDynamicObject(ctx).MarkRhinoHost()
+	if err := hostContext.SetPrototype(nil); err != nil {
+		return nil, err
+	}
+	vm.SetRhinoContextObject(hostContext)
+	globals["ctx"] = hostContext
 	for name, value := range globals {
 		if err := vm.Set(name, value); err != nil {
 			return nil, err

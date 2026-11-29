@@ -84,6 +84,7 @@ public final class Oracle {
         runSuite(DirectEvalOracle.class, "greenplumStaticConditionSyntax");
         runSuite(DirectEvalOracle.class, "greenplumLegacySyntax");
         runSuite(DirectEvalOracle.class, "greenplumExpressionClosureIf");
+        runSuite(DirectEvalOracle.class, "greenplumMissingCtxMembers");
         runSuite(DirectEvalOracle.class, "greenplumForEachControls");
         runSuite(DirectEvalOracle.class, "greenplumEvalDeclarations");
         runSuite(DirectEvalOracle.class, "globalScriptBindings");

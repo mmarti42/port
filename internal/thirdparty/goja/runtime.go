@@ -179,6 +179,7 @@ type Now func() time.Time
 
 type Runtime struct {
 	rhinoGroupKeys       bool
+	rhinoContextObject   *Object
 	rhinoStopIteration   *Object
 	rhinoHostValues      weakMap
 	rhinoHostEnumeration func()
@@ -258,6 +259,12 @@ func (r *Runtime) checkRhinoEnumeration(o *Object) {
 	if r.rhinoHostEnumeration != nil && r.rhinoHostValues.get(o) != nil {
 		r.rhinoHostEnumeration()
 	}
+}
+
+// SetRhinoContextObject selects the Java context wrapper whose missing method
+// calls report Rhino's error message after the VM evaluates the arguments.
+func (r *Runtime) SetRhinoContextObject(o *Object) {
+	r.rhinoContextObject = o
 }
 
 type StackFrame struct {

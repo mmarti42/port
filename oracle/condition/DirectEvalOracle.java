@@ -8,10 +8,19 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.Properties;
+import java.util.TreeSet;
 import org.apache.ranger.authz.embedded.RangerEmbeddedAuthorizer;
 import org.apache.ranger.authz.model.RangerAuthzRequest;
+import org.apache.ranger.plugin.policyengine.RangerAccessRequestImpl;
+import org.apache.ranger.plugin.policyengine.RangerAccessResourceImpl;
+import org.apache.ranger.plugin.policyengine.RangerRequestScriptEvaluator;
+import org.apache.ranger.plugin.util.ScriptEngineUtil;
 import org.junit.Test;
 
 public class DirectEvalOracle {
@@ -56,6 +65,25 @@ public class DirectEvalOracle {
   }
 
   @Test
+  public void greenplumMissingCtxMembers() throws Exception {
+    var engine = ScriptEngineUtil.createScriptEngine(null);
+    var request = new RangerAccessRequestImpl();
+    request.setResource(new RangerAccessResourceImpl());
+    var ctx = new RangerRequestScriptEvaluator(request, engine, false);
+    engine.put("ctx", ctx);
+    var members = new TreeSet<String>();
+    for (var method : ctx.getClass().getMethods()) members.add(method.getName());
+    for (var field : ctx.getClass().getFields()) members.add(field.getName());
+    String enumerable = (String) engine.eval("var names=[]; for(var k in ctx)names.push(k); names.join(' ')");
+    members.addAll(Arrays.asList(enumerable.split(" ")));
+    var digest = MessageDigest.getInstance("SHA-256").digest(
+        (String.join(" ", members) + "\n").getBytes(StandardCharsets.UTF_8));
+    assertEquals("native Ranger ctx member inventory", "8513c0c93285607577b7c2782bc145595d7ad16e8db105543b1bb26dd9d30345",
+        HexFormat.of().formatHex(digest));
+    verify("ctx-missing.json");
+  }
+
+  @Test
   public void greenplumForEachControls() throws Exception {
     verify("foreach-controls.json");
   }
@@ -81,6 +109,11 @@ public class DirectEvalOracle {
       ((ArrayNode) p.at("/policyItems/0/conditions/0/values"))
           .removeAll()
           .add(row.path("script").asText());
+      if (row.path("unconditionalItem").asBoolean()) {
+        ObjectNode fallback = ((ObjectNode)p.at("/policyItems/0")).deepCopy();
+        fallback.remove("conditions");
+        ((ArrayNode)p.path("policyItems")).add(fallback);
+      }
       if (row.has("json")) {
         ((ObjectNode) p.at("/policyItems/0/conditions/0"))
             .put("type", "eval_json_" + row.get("json").asBoolean());

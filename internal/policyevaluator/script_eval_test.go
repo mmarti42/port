@@ -9,6 +9,26 @@ import (
 	"github.com/mmarti42/port/internal/model"
 )
 
+func TestMissingMethodDiagnosticIsObjectScoped(t *testing.T) {
+	vm := goja.New()
+	o := vm.NewObject()
+	if err := vm.Set("receiver", o); err != nil {
+		t.Fatal(err)
+	}
+	const source = "try { receiver.absent() } catch (e) { e.message }"
+	const standard = "Object has no member 'absent'"
+	for _, tc := range []struct {
+		selected *goja.Object
+		want     string
+	}{{nil, standard}, {vm.NewObject(), standard}, {o, "Cannot find function absent."}, {nil, standard}} {
+		vm.SetRhinoContextObject(tc.selected)
+		got, err := vm.RunString(source)
+		if err != nil || got.String() != tc.want {
+			t.Fatalf("expected %q, got %v, %v", tc.want, got, err)
+		}
+	}
+}
+
 func TestDefaultGojaEval(t *testing.T) {
 	// With the guard unset Goja still executes its normal direct and indirect
 	// eval and Function. The host metadata has no effect in this mode.
