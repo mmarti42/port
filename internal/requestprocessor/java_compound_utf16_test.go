@@ -53,14 +53,14 @@ func compoundObservation(t *testing.T, find, whole JavaPattern, value string) st
 		m, err = re.FindNextMatch(m)
 	}
 	if err != nil {
-		if !javaStringBoundsError(err) {
+		if !IsJavaMatchBoundsError(err) {
 			t.Fatal(err)
 		}
 		observed.WriteByte('!')
 	}
 	yes, err := whole.Matches(value)
 	switch {
-	case javaStringBoundsError(err):
+	case IsJavaMatchBoundsError(err):
 		observed.WriteString("|!")
 	case err != nil:
 		t.Fatal(err)
@@ -71,7 +71,7 @@ func compoundObservation(t *testing.T, find, whole JavaPattern, value string) st
 		text, err := find.Replace(value, find.rule.replacement, all)
 		observed.WriteByte('|')
 		switch {
-		case javaStringBoundsError(err):
+		case IsJavaMatchBoundsError(err):
 			observed.WriteByte('!')
 		case err != nil:
 			t.Fatal(err)

@@ -8,7 +8,18 @@
 
 Для переполнения диапазона lookbehind выполните `TestWrappedLookbehindWindows` и `TestWrappedLookbehindWindowHTTP`. JUnit пересчитывает SHA-256 всех смещений, групп, подстановок и результатов Ranger RegEx для каждой из 61 строки шаблонов. В публичном тесте сравниваются 36 полных ответов в каждой фазе. [Входы Java](../../testdata/apache/requestprocessor/lookbehind_windows.json) · [Правила и HTTP-входы](../../testdata/greenplum/requestprocessor/lookbehind_windows/README.md)
 
-Составную границу графемы проверяют `TestGraphemeOffsetsAndRangerResults`, `TestCompoundGraphemeBoundaries` и `TestGreenplumGraphemeBoundaryStateHTTP`. В Java-профиле `parity` метод `CompoundUTF16Oracle.compoundGraphemeBoundaries` заново получает хеши для 136 шаблонов на 642 входах. Для четырёх дополнительных сочетаний с группами запустите `TestGraphemeSubmatchState` в строгом режиме. Числовые и строковые ключи коллекций проверяйте через `TestGreenplumCollectionPolicies` и Java-класс `CollectionPoliciesOracle`. [Низкоуровневый корпус](../../testdata/apache/requestprocessor/grapheme_boundaries.json) · [Политики и команды](../../testdata/greenplum/requestscripts/group-key-origins.md)
+Составную границу графемы проверяют `TestGraphemeOffsetsAndRangerResults`, `TestCompoundGraphemeBoundaries` и `TestGreenplumGraphemeBoundaryStateHTTP`. В Java-профиле `parity` метод `CompoundUTF16Oracle.compoundGraphemeBoundaries` заново получает хеши для 136 шаблонов на 642 входах. [Исходный корпус](../../testdata/apache/requestprocessor/grapheme_boundaries.json)
+
+`TestGraphemeSubmatchState` проверяет четыре исправленных формы и расширенный корпус 129 × 582. Java-метод `CompoundUTF16Oracle.compoundGraphemeBoundaries` воспроизводит 75 078 наблюдений с границами захватов, заменами и результатом `RegEx.transform`, а также 400 контрольных входов. В `TestGreenplumGraphemeGroupsHTTP` сравните все 96 JSON-ответов до и после восстановления кеша. На имени `abab` четыре профиля должны дать `abmapped`, `amappedamapped`, `mappedmapped` и `mapped`. [Корпус JDK](../../testdata/apache/requestprocessor/grapheme_groups.json) · [Публичные профили](../../testdata/greenplum/requestprocessor/grapheme_groups/README.md)
+
+```sh
+docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 ./internal/requestprocessor ./internal/pdprest -run '^Test(GraphemeSubmatchState|GreenplumGraphemeGroupsHTTP)$'
+docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/requestprocessor -run '^TestGraphemeNestedSubmatchLimits$'
+```
+
+Вторая команда выдаёт четыре ошибки совместимости. В частности, на `ab` выражение `(?=(a|ab)b)x|ab\b{g}` в JDK сохраняет захват `a` при переходе к следующей ветви и заменяет строку на `<ab/a>` по шаблону `<$0/$1>`. Остальные три входа проверяют повтор группы с неоднозначными ветвями, повтор утверждения и притяжательный повтор группы с захватом.
+
+Числовые и строковые ключи коллекций проверяйте через `TestGreenplumCollectionPolicies` и Java-класс `CollectionPoliciesOracle`. [Политики и команды](../../testdata/greenplum/requestscripts/group-key-origins.md)
 
 Для изменений приоритета политики, исключений и `isDenyAllElse` запускайте `TestGreenplumPriorityExceptions`. В профиль `parity` входит повторный запуск на тех же 544 запросах через HTTP Ranger. [Поля и именованные примеры](../../testdata/greenplum/priority-exceptions/README.md)
 

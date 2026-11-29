@@ -117,6 +117,11 @@ for profile in literal counted; do
     java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
         EmbeddedHttpOracle "$boundary_state/$profile-http.json" "$boundary_state/$profile-policies.json" "/results/java-http-grapheme-state-$profile.json"
 done
+groups=/fixtures/requestprocessor/grapheme_groups
+for profile in lookahead lookbehind atomic repeat; do
+    java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+        EmbeddedHttpOracle "$groups/$profile-http.json" "$groups/$profile-policies.json" "/results/java-http-grapheme-groups-$profile.json"
+done
 overflow=/fixtures/requestprocessor/lookbehind_overflow
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     EmbeddedHttpOracle "$overflow/http.json" "$overflow/policies.json" /results/java-http-lookbehind-overflow.json

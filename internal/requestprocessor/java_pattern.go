@@ -35,6 +35,7 @@ type patternAtom struct {
 	regex          string
 	literal        *rune
 	control, isSet bool
+	captures       bool
 	set            runeSet
 	width          lookWidth
 }
@@ -218,6 +219,14 @@ func (p *patternParser) sequence() (string, error) {
 			case single:
 				// Curly and Ques invoke the body as an independent submatch.
 				text = "(?:" + text + `\B)`
+			case atom.width.group && !atom.width.nondeterministic && atom.width.min > 0 && (!possessive || !atom.captures):
+				// A consuming deterministic group becomes GroupCurly. Its
+				// GroupTail records the end of each successful iteration.
+				// Greedy and lazy optional groups instead use Branch.
+				optional := quantifier == "?" || quantifier == "??"
+				if possessive || !optional {
+					text = "(?>" + text + `\B)`
+				}
 			default:
 				p.untrackedGraphemeState = true
 			}
@@ -395,8 +404,13 @@ func (p *patternParser) group() (patternAtom, error) {
 	if err != nil {
 		return patternAtom{}, err
 	}
-	if prefix == "?<=" || prefix == "?<!" {
+	if p.groups > beforeGroups && (prefix == "?=" || prefix == "?!" || prefix == "?>" || prefix == "?<=" || prefix == "?<!") {
+		// JDK captures from a successful assertion may survive backtracking
+		// into another branch. The regexp2 capture stack restores them.
 		p.untrackedGraphemeState = true
+	}
+	if prefix == "?<=" || prefix == "?<!" {
+		// LookBehindEndNode compares the end position without setting Matcher.last.
 		if width.invalid {
 			return patternAtom{}, fmt.Errorf("Java lookbehind has no obvious maximum length")
 		}
@@ -424,10 +438,11 @@ func (p *patternParser) group() (patternAtom, error) {
 	}
 	width.group = true
 	width.observesStart = width.observesStart || capture && width.min < wrappedLookMinimum || prefix == "?=" || prefix == "?!" || prefix == "?>"
-	if prefix == "?=" || prefix == "?!" || prefix == "?>" {
-		p.untrackedGraphemeState = true
+	if p.trackGraphemeState && (prefix == "?=" || prefix == "?!" || prefix == "?>") {
+		// The assertion or atomic body terminates at Pattern.accept.
+		body = "(?:" + body + `)\B`
 	}
-	return patternAtom{regex: "(" + prefix + body + ")", width: width}, nil
+	return patternAtom{regex: "(" + prefix + body + ")", width: width, captures: capture || p.groups > beforeGroups}, nil
 }
 func (p *patternParser) quantifier() (string, bool, error) {
 	var text string

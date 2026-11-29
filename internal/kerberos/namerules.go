@@ -151,6 +151,9 @@ func (n *NameRules) Map(principal string) (string, error) {
 		}
 		if r.match != nil {
 			matches, err := r.match.Matches(value)
+			if requestprocessor.IsJavaMatchBoundsError(err) {
+				break
+			}
 			if err != nil {
 				return "", err
 			}
@@ -160,7 +163,7 @@ func (n *NameRules) Map(principal string) (string, error) {
 		}
 		if r.from != nil {
 			updated, err := r.from.Replace(value, r.replacement, r.all)
-			if requestprocessor.IsInvalidJavaReplacement(err) {
+			if requestprocessor.IsInvalidJavaReplacement(err) || requestprocessor.IsJavaMatchBoundsError(err) {
 				break
 			}
 			if err != nil {

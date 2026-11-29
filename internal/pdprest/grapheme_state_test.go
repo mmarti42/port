@@ -10,3 +10,12 @@ func TestGreenplumGraphemeBoundaryStateHTTP(t *testing.T) {
 		})
 	}
 }
+
+func TestGreenplumGraphemeGroupsHTTP(t *testing.T) {
+	const root = "../../testdata/greenplum/requestprocessor/grapheme_groups"
+	for _, profile := range []string{"lookahead", "lookbehind", "atomic", "repeat"} {
+		t.Run(profile, func(t *testing.T) {
+			compareEmbeddedHTTP(t, root, profile+"-http.json", 24, false)
+		})
+	}
+}

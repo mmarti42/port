@@ -38,7 +38,7 @@ func TestHadoopNameRules(t *testing.T) {
 }
 
 func TestNameRulesReportRegexCompatibilityErrors(t *testing.T) {
-	if _, err := NewNameRules(`RULE:[1:$1]s/X(?=Y)\b{g}/x/`, "PDP.TEST"); err == nil {
+	if _, err := NewNameRules(`RULE:[1:$1]s/(?=(a|ab)b)x|ab\b{g}/x/`, "PDP.TEST"); err == nil {
 		t.Fatal("published unsupported compound grapheme boundary")
 	}
 	for _, tc := range []struct {

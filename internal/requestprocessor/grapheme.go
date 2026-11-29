@@ -19,7 +19,10 @@ var graphemeTable []byte
 
 var errJavaGraphemeBounds = errors.New("Java grapheme boundary read beyond the UTF-16 input")
 
-func javaStringBoundsError(err error) bool {
+// IsJavaMatchBoundsError identifies a StringIndexOutOfBoundsException from
+// the original JDK matcher. Ranger's callers handle this separately from
+// unsupported patterns and native execution errors.
+func IsJavaMatchBoundsError(err error) bool {
 	return errors.Is(err, errJavaGraphemeBounds) || errors.Is(err, errJavaRefBounds)
 }
 

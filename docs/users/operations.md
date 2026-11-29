@@ -199,6 +199,8 @@ docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev 
 
 Для заголовка задаются `-user-header` и `-trusted-proxy`. Для JWT — `-jwt-public-key` или `-jwt-jwks`, при необходимости `-jwt-audiences`. Для MIT Kerberos — `-http-principal`, `-http-keytab`, `-http-name-rules`. Порядок методов определяет `-authn`, например `jwt,kerberos`. Пользователь JWT берётся из подтверждённого `sub`. Kerberos-имя проходит Hadoop auth_to_local.
 
+В правилах `-http-name-rules` Ranger при ошибке выхода за границы строки в JDK Pattern возвращает основной компонент Kerberos principal. Например, правило `RULE:[1:$1]s/X(?=Y)\b{g}/x/g` даёт для `XY@PDP.TEST` имя `XY`. Тот же переход проверен для ошибки при сопоставлении условия правила и при подстановке с обратной ссылкой. [Примеры правил и имён](../../testdata/greenplum/kerberos/names.json)
+
 Это отдельные параметры от аутентификации исходящих запросов к Admin. Детали делегирования находятся в [HTTP-контракте](http.md). Тест прямого Kerberos создаёт одноразовый KDC и ключи внутри контейнера.
 
 ```sh

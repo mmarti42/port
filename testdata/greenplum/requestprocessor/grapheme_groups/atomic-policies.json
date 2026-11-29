@@ -1,0 +1,297 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 1,
+  "serviceDef": {
+    "name": "greenplum",
+    "resources": [
+      {
+        "itemId": 1,
+        "name": "database",
+        "type": "string",
+        "level": 1,
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      },
+      {
+        "itemId": 2,
+        "name": "update"
+      }
+    ]
+  },
+  "serviceConfig": {
+    "ranger.plugins.conf.mapping.regex.separator": "~",
+    "ranger.plugins.conf.mapping.username.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+    "ranger.plugins.conf.mapping.username.regex": "s~(?>a)b\\b{g}~mapped~g",
+    "ranger.plugins.conf.mapping.groupname.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+    "ranger.plugins.conf.mapping.groupname.regex": "s~(?>a)b\\b{g}~mapped~g"
+  },
+  "policies": [
+    {
+      "id": 58401,
+      "version": 1,
+      "name": "raw",
+      "resources": {
+        "database": {
+          "values": [
+            "raw"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "a",
+            "ab",
+            "abab",
+            "xab",
+            "abz",
+            "ab́"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "a",
+            "ab",
+            "abab",
+            "xab",
+            "abz",
+            "ab́"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58402,
+      "version": 1,
+      "name": "mapped_other",
+      "resources": {
+        "database": {
+          "values": [
+            "mapped_other"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "mapped"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "mapped"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58403,
+      "version": 1,
+      "name": "mapped_single",
+      "resources": {
+        "database": {
+          "values": [
+            "mapped_single"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "mapped"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "mapped"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58404,
+      "version": 1,
+      "name": "mapped_repeat",
+      "resources": {
+        "database": {
+          "values": [
+            "mapped_repeat"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "mappedmapped"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "mappedmapped"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58405,
+      "version": 1,
+      "name": "mapped_suffix",
+      "resources": {
+        "database": {
+          "values": [
+            "mapped_suffix"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "mappedz"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "mappedz"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58406,
+      "version": 1,
+      "name": "mapped_mark",
+      "resources": {
+        "database": {
+          "values": [
+            "mapped_mark"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "mapped"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "mapped"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 58407,
+      "version": 1,
+      "name": "mapped_prefix",
+      "resources": {
+        "database": {
+          "values": [
+            "mapped_prefix"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "xmapped"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        },
+        {
+          "groups": [
+            "xmapped"
+          ],
+          "accesses": [
+            {
+              "type": "update",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -109,18 +109,38 @@ func TestGraphemeJavaPatternOperations(t *testing.T) {
 }
 
 func TestGraphemeSubmatchState(t *testing.T) {
+	checkCompoundUTF16(t, "grapheme_groups.json", 129, 275, 307, 400)
 	for _, source := range []string{`a(?=b)b\b{g}`, `(?<=a)b\b{g}`, `(?>a)b\b{g}`, `(?:ab)+\b{g}`} {
 		t.Run(source, func(t *testing.T) {
 			pattern, err := CompileJavaPattern(source, false)
-			if errors.Is(err, ErrUnsupportedRegex) && os.Getenv("GP6_STRICT_ACCEPTANCE") != "1" {
-				t.Log(err)
-				return
-			}
 			if err != nil {
 				t.Fatalf("Ranger finds %q on ab, Go compilation returned %v", source, err)
 			}
 			if _, found, err := pattern.Find("ab"); err != nil || !found {
 				t.Errorf("Ranger finds %q on ab, Go found=%t err=%v", source, found, err)
+			}
+		})
+	}
+}
+
+func TestGraphemeNestedSubmatchLimits(t *testing.T) {
+	for _, tc := range []struct{ source, input, replacement, expected string }{
+		{`(?=(a|ab)b)x|ab\b{g}`, "ab", "<$0/$1>", "<ab/a>"},
+		{`(?:a|ab)+b|a\b{g}\p{M}`, "ab", "<$0>", "<ab>"},
+		{`(?<=a)?b|a\b{g}\p{M}`, "ab", "<$0>", "a<b>"},
+		{`(ab)?+\b{g}\p{M}`, "\r\n\u0301", "<$0/$1>", "\r\n<\u0301/>"},
+	} {
+		t.Run(tc.source, func(t *testing.T) {
+			pattern, err := CompileJavaPattern(tc.source, false)
+			if errors.Is(err, ErrUnsupportedRegex) && os.Getenv("GP6_STRICT_ACCEPTANCE") != "1" {
+				t.Log(err)
+				return
+			}
+			if err != nil {
+				t.Fatalf("JDK replaces %q with %q, Go compilation returned %v", tc.input, tc.expected, err)
+			}
+			if got, err := pattern.Replace(tc.input, tc.replacement, true); err != nil || got != tc.expected {
+				t.Errorf("JDK %q, Go %q, err=%v", tc.expected, got, err)
 			}
 		})
 	}
