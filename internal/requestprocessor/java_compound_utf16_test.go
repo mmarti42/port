@@ -91,7 +91,16 @@ func compoundObservation(t *testing.T, find, whole JavaPattern, value string) st
 }
 
 func TestCompoundUTF16Input(t *testing.T) {
-	raw, err := os.ReadFile("../../testdata/apache/requestprocessor/compound_utf16.json")
+	checkCompoundUTF16(t, "compound_utf16.json", 72, 266, 7)
+}
+
+func TestSupplementaryLiteralsOnUnpairedInput(t *testing.T) {
+	checkCompoundUTF16(t, "supplementary_utf16.json", 70, 491, 8)
+}
+
+func checkCompoundUTF16(t *testing.T, filename string, patterns, values, controls int) {
+	t.Helper()
+	raw, err := os.ReadFile("../../testdata/apache/requestprocessor/" + filename)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +122,7 @@ func TestCompoundUTF16Input(t *testing.T) {
 			t.Fatalf("expected unpaired input %q", s)
 		}
 	}
-	if len(f.Patterns) != 72 || len(inputs) != 266 || len(f.ScalarControls) != 7 {
+	if len(f.Patterns) != patterns || len(inputs) != values || len(f.ScalarControls) != controls {
 		t.Fatal("review Java corpus coverage")
 	}
 	for _, row := range f.Patterns {

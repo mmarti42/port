@@ -52,12 +52,16 @@ func TestNamedPatternErrors(t *testing.T) {
 			t.Errorf("%q matched part of a scalar: %v, %v", source, ok, err)
 		}
 	}
-	// Unicode name escapes still reject an invalid UTF-8 identity input.
+	// Java strings can contain a lone surrogate. The scalar emoji does
+	// not match that single UTF-16 unit. Other malformed bytes are invalid.
 	pattern, err := CompileJavaPattern("\\N{GRINNING FACE}", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = pattern.Matches("\xed\xa0\xbd"); !errors.Is(err, ErrUnsupportedRegex) {
+	if matched, err := pattern.Matches("\xed\xa0\xbd"); err != nil || matched {
+		t.Errorf("named scalar on unpaired surrogate: %v, %v", matched, err)
+	}
+	if _, err = pattern.Matches("\xff"); !errors.Is(err, ErrUnsupportedRegex) {
 		t.Errorf("invalid UTF-8 input: got %v", err)
 	}
 }

@@ -75,7 +75,9 @@ func expandJavaQuotes(pattern string) string {
 				continue
 			}
 		}
-		if quoted {
+		// BehindS selection in JDK Pattern sees a supplementary literal
+		// inside a quoted region. Rewriting it as ASCII hex loses that fact.
+		if quoted && cp <= 0xffff {
 			result.WriteString(fmt.Sprintf(`\x{%x}`, cp))
 		} else {
 			result.WriteRune(cp)
@@ -486,9 +488,6 @@ func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 			if !ok {
 				return patternAtom{}, fmt.Errorf("unknown Java character name %q", name)
 			}
-			if value > 0xffff {
-				p.unitUnsupported = true
-			}
 			if value >= 0xd800 && value <= 0xdfff {
 				p.isolatedSurrogates = true
 			}
@@ -664,9 +663,6 @@ func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 				p.index += 6
 				r = utf16.DecodeRune(r, rune(low))
 			}
-		}
-		if r > 0xffff {
-			p.unitUnsupported = true
 		}
 		if r >= 0xd800 && r <= 0xdfff {
 			p.isolatedSurrogates = true

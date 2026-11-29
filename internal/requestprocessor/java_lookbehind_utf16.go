@@ -10,13 +10,6 @@ func requiresSupplementaryNode(cp rune) bool {
 	return cp >= 0xd800 && cp <= 0xdfff || cp > 0xffff
 }
 
-// A literal supplementary character selects BehindS for any enclosing
-// lookbehind. This unit program implements ordinary Behind. Regex escapes
-// and canonical atoms with special matching rules are tracked by the parser.
-func canRenderLookbehindUTF16(pattern string) bool {
-	return strings.IndexFunc(pattern, func(cp rune) bool { return cp > 0xffff }) < 0
-}
-
 // regexp2/syntax interns charsets using a UTF-8 key. Two different sets
 // of invalid runes would share the replacement-character key. This bijection
 // keeps each UTF-16 unit distinct in the private runner; UTF-16 input never

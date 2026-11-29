@@ -43,7 +43,7 @@ func compileRuleWithUnitInput(pattern string, whole, wantUnits bool) (replacemen
 	re.SetLookbehindEnds(parser.lookbehindEnds)
 	var utf16Regex *regexp2.Regexp
 	needUnits := parser.utf16Lookbehind || parser.isolatedSurrogates
-	canUseUnits := !standaloneBoundary && !parser.unitUnsupported && canRenderLookbehindUTF16(pattern)
+	canUseUnits := !standaloneBoundary && !parser.unitUnsupported
 	needUnits = needUnits || parser.previousMatchEnd && canUseUnits
 	if (needUnits || wantUnits) && canUseUnits {
 		unitsParser := &patternParser{input: parser.input, names: make(map[string]int), unicodeBackrefs: parser.unicodeBackrefs, utf16Mode: true}
@@ -74,8 +74,8 @@ func compileRuleWithUnitInput(pattern string, whole, wantUnits bool) (replacemen
 	return replacementRule{whole: whole, pattern: pattern, regex: re, utf16Regex: utf16Regex, names: parser.names, groups: parser.groups, bmpBoundary: parser.bmpBoundary, needsUTF16Input: needUnits, zeroWidth: zeroWidth, canonicalLeaf: leaf, graphemeBoundary: standaloneBoundary && !whole, graphemeSearch: checkSearch && !whole}, nil
 }
 
-// Cold path for a request which already contains an unpaired Java char.
-func (r replacementRule) forUnpaired() (replacementRule, error) {
+// Compile lazily when a match must start or end at an individual UTF-16 unit.
+func (r replacementRule) withUnitMatcher() (replacementRule, error) {
 	if r.utf16Regex != nil {
 		return r, nil
 	}
@@ -84,7 +84,7 @@ func (r replacementRule) forUnpaired() (replacementRule, error) {
 		return replacementRule{}, err
 	}
 	if compiled.utf16Regex == nil {
-		return replacementRule{}, fmt.Errorf("%w: Java pattern %q on unpaired UTF-16 input", ErrUnsupportedRegex, r.pattern)
+		return replacementRule{}, fmt.Errorf("%w: Java pattern %q requires individual UTF-16 units", ErrUnsupportedRegex, r.pattern)
 	}
 	compiled.replacement = r.replacement
 	return compiled, nil
@@ -105,7 +105,7 @@ func CompileJavaPattern(pattern string, wholeInput bool) (*JavaPattern, error) {
 
 func (p *JavaPattern) Matches(value string) (bool, error) {
 	if !utf8.ValidString(value) && jtext.Valid(value) {
-		r, err := p.rule.forUnpaired()
+		r, err := p.rule.withUnitMatcher()
 		if err != nil {
 			return false, err
 		}
@@ -142,7 +142,7 @@ func (p *JavaPattern) Matches(value string) (bool, error) {
 // characters. A successful empty match is distinct from no match.
 func (p *JavaPattern) Find(value string) (string, bool, error) {
 	if !utf8.ValidString(value) && jtext.Valid(value) {
-		r, err := p.rule.forUnpaired()
+		r, err := p.rule.withUnitMatcher()
 		if err != nil {
 			return "", false, err
 		}

@@ -166,6 +166,7 @@ public final class Oracle {
         runSuite(LookbehindOracle.class, "greenplumLookbehindPrincipals");
         runSuite(SurrogateOracle.class, "surrogateAtomsAndChains");
         runSuite(CompoundUTF16Oracle.class, "compoundUnpairedInput");
+        runSuite(CompoundUTF16Oracle.class, "supplementaryLiterals");
         runSuite(SurrogateOracle.class, "greenplumRecoveredPrincipals");
         runSuite(GeolocationOracle.class, "localLookupAndReload");
         runSuite(org.apache.ranger.authz.embedded.PermissionsOracle.class, "resourcePermissions");

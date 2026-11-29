@@ -15,7 +15,6 @@ import org.junit.Test;
 
 /** Hash each pattern's UTF-16 spans, first/all substitutions and Ranger name transform. */
 public final class CompoundUTF16Oracle {
-    private static final String FILE = "/fixtures/requestprocessor/compound_utf16.json";
     private static final Gson JSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static final HexFormat HEX = HexFormat.of();
 
@@ -91,7 +90,15 @@ public final class CompoundUTF16Oracle {
     }
 
     @Test public void compoundUnpairedInput() throws Exception {
-        var file = Path.of(FILE);
+        verify("compound_utf16.json");
+    }
+
+    @Test public void supplementaryLiterals() throws Exception {
+        verify("supplementary_utf16.json");
+    }
+
+    private static void verify(String filename) throws Exception {
+        var file = Path.of("/fixtures/requestprocessor", filename);
         var want = JSON.fromJson(Files.readString(file), JsonObject.class);
         assertEquals(want, observe(file, null));
         System.out.println("COMPOUND_UTF16 " + want.getAsJsonArray("patterns").size() + " x " +

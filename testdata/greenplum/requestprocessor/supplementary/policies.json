@@ -1,0 +1,85 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 12,
+  "serviceDef": {
+    "name": "greenplum",
+    "resources": [
+      {
+        "itemId": 1,
+        "name": "database",
+        "type": "string",
+        "level": 1,
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      }
+    ]
+  },
+  "serviceConfig": {
+    "ranger.plugins.conf.mapping.regex.separator": "~",
+    "ranger.plugins.conf.mapping.username.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+    "ranger.plugins.conf.mapping.username.regex": "s~(?<=(.))x~$1~",
+    "ranger.plugins.conf.mapping.username.regex.1": "s~(?<=😁)Z~-~",
+    "ranger.plugins.conf.mapping.username.regex.2": "s~^😀\\uDE00😁-(\\d+)$~reader-$1~",
+    "ranger.plugins.conf.mapping.groupname.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+    "ranger.plugins.conf.mapping.groupname.regex": "s~(?<=(.))x~$1~",
+    "ranger.plugins.conf.mapping.groupname.regex.1": "s~(?<=😁)Z~-~",
+    "ranger.plugins.conf.mapping.groupname.regex.2": "s~^😀\\uDE00😁-(\\d+)$~team-$1~"
+  },
+  "policies": [
+    {
+      "id": 59521,
+      "version": 3,
+      "name": "direct",
+      "resources": {
+        "database": {
+          "values": [
+            "direct"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "users": [
+            "reader-17"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 59522,
+      "version": 4,
+      "name": "group",
+      "resources": {
+        "database": {
+          "values": [
+            "group"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "groups": [
+            "team-17"
+          ]
+        }
+      ]
+    }
+  ]
+}

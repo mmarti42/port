@@ -163,6 +163,14 @@ func (p *patternParser) forwardLookbehind(body string, negative bool, first, las
 	}
 	// The RTL window visits nearest starts first. The lookahead then runs
 	// the original condition forward, ending at the saved input position.
-	text := "(?:(?<" + marker + ">)(" + prefix + "(?=(?:" + body + ")\\k<" + marker + ">)[\\s\\S]" + window + endGuard + "))"
+	step := `[\s\S]`
+	if p.utf16Mode && hasSupplementary {
+		// BehindS counts code points backwards from the end. A low
+		// surrogate consumes its preceding high surrogate when present.
+		high := encodedUnitSet(span(0xd800, 0xdbff))
+		low := encodedUnitSet(span(0xdc00, 0xdfff))
+		step = "(?:" + high + low + "|(?<!" + high + ")" + low + "|(?!" + low + ")[\\s\\S])"
+	}
+	text := "(?:(?<" + marker + ">)(" + prefix + "(?=(?:" + body + ")\\k<" + marker + ">)" + step + window + endGuard + "))"
 	return patternAtom{regex: text}, nil
 }

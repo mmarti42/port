@@ -155,7 +155,7 @@ func (rule replacementRule) replace(value string, all bool) (string, error) {
 
 func (rule replacementRule) replaceTracked(value string, all bool, matched *bool) (string, error) {
 	if !utf8.ValidString(value) && jtext.Valid(value) {
-		unitRule, err := rule.forUnpaired()
+		unitRule, err := rule.withUnitMatcher()
 		if err != nil {
 			return "", err
 		}
@@ -199,8 +199,14 @@ func (rule replacementRule) replaceTracked(value string, all bool, matched *bool
 		if match == nil {
 			break
 		}
-		if all && match.Length == 0 && nonBMP && rule.replacement != "" {
-			return "", fmt.Errorf("%w: UTF-16 empty-match advancement on supplementary input", ErrUnsupportedRegex)
+		if all && match.Length == 0 && match.Index < len(runes) && runes[match.Index] > 0xffff {
+			// Matcher.find resumes one Java char after an empty match. Replay
+			// on UTF-16 units so the next candidate may begin inside a pair.
+			unitRule, err := rule.withUnitMatcher()
+			if err != nil {
+				return "", err
+			}
+			return unitRule.replaceLookbehindUTF16(value, all, matched)
 		}
 		expanded, err := javaReplacement(rule.replacement, match, rule.names, rule.groups)
 		if err != nil {

@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 	"unicode/utf16"
+
+	"github.com/mmarti42/port/internal/jtext"
 )
 
 func TestJavaCaseInsensitiveBackrefs(t *testing.T) {
@@ -68,10 +70,7 @@ func TestJavaCaseInsensitiveBackrefs(t *testing.T) {
 		if tc.WholeBounds {
 			wholeExceptions++
 		}
-		mappingOK := mapErr == nil && slices.Equal(utf16.Encode([]rune(mapped)), tc.MappedUTF16)
-		if tc.EmptySupplementary {
-			mappingOK = errors.Is(mapErr, ErrUnsupportedRegex)
-		}
+		mappingOK := mapErr == nil && slices.Equal(jtext.Units(mapped), tc.MappedUTF16)
 		offsets := []int{0}
 		for _, r := range tc.Input {
 			offsets = append(offsets, offsets[len(offsets)-1]+utf16.RuneLen(r))
@@ -85,17 +84,20 @@ func TestJavaCaseInsensitiveBackrefs(t *testing.T) {
 		expectBounds := func(got error, want bool) bool {
 			return got == nil && !want || want && errors.Is(got, errJavaRefBounds)
 		}
-		findOK := expectBounds(findErr, tc.FindBounds) && slices.Equal(positions, tc.Positions)
 		if tc.EmptySupplementary {
-			// Java resumes past an empty match by a UTF-16 unit. Up to the
-			// first empty result the two scanners must still agree exactly.
-			for i := 0; i < len(tc.Positions); i += 2 {
-				if tc.Positions[i] == tc.Positions[i+1] {
-					findOK = len(positions) >= i+2 && slices.Equal(positions[:i+2], tc.Positions[:i+2])
-					break
-				}
+			rule, err := p.find.rule.withUnitMatcher()
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, units := lookbehindUnits(tc.Input)
+			positions = nil
+			m, findErr = rule.utf16Regex.FindRunesMatch(units)
+			for m != nil && findErr == nil {
+				positions = append(positions, m.Index, m.Index+m.Length)
+				m, findErr = rule.utf16Regex.FindNextMatch(m)
 			}
 		}
+		findOK := expectBounds(findErr, tc.FindBounds) && slices.Equal(positions, tc.Positions)
 		if !mappingOK || !findOK || isWhole != tc.Whole || !expectBounds(wholeErr, tc.WholeBounds) {
 			mismatches++
 			if mismatches <= 12 {
@@ -103,7 +105,7 @@ func TestJavaCaseInsensitiveBackrefs(t *testing.T) {
 			}
 		}
 	}
-	t.Logf("%d cases, %d Java find exceptions, %d Java whole-match exceptions, %d supplementary empty-match diagnostics, %d mismatches", len(cases), findExceptions, wholeExceptions, empty, mismatches)
+	t.Logf("%d cases, %d Java find exceptions, %d Java whole-match exceptions, %d supplementary empty-match cases, %d mismatches", len(cases), findExceptions, wholeExceptions, empty, mismatches)
 	if mismatches > 0 || len(cases) != 20516 || findExceptions != 221 || wholeExceptions != 78 || empty != 260 {
 		t.Fatal("unexpected backreference corpus result")
 	}

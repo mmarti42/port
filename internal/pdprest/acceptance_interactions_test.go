@@ -13,3 +13,7 @@ func TestGreenplumPriorityExceptions(t *testing.T) {
 func TestContextAttributeStringIdentity(t *testing.T) {
 	compareEmbeddedHTTP(t, "../../testdata/greenplum/requestscripts/context-attribute-values", "http.json.gz", 108, false)
 }
+
+func TestSupplementaryPrincipalMapping(t *testing.T) {
+	compareEmbeddedHTTP(t, "../../testdata/greenplum/requestprocessor/supplementary", "http.json", 36, false)
+}
