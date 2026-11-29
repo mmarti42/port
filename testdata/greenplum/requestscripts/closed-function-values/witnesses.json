@@ -1,0 +1,50 @@
+{
+  "stored-same/absent": {
+    "decision": "ALLOW"
+  },
+  "stored-not-same/absent": {
+    "decision": "DENY"
+  },
+  "two-stored/absent": {
+    "decision": "ALLOW"
+  },
+  "two-stored-equal/absent": {
+    "decision": "DENY"
+  },
+  "factory-fresh/absent": {
+    "decision": "ALLOW"
+  },
+  "factory-stored-fresh/absent": {
+    "decision": "DENY"
+  },
+  "factory-return-stored/absent": {
+    "decision": "ALLOW"
+  },
+  "wrong-length/absent": {
+    "decision": "DENY"
+  },
+  "new-length/absent": {
+    "decision": "ALLOW"
+  },
+  "separate-deny/absent": {
+    "decision": "DENY"
+  },
+  "separate-invocations/absent": {
+    "decision": "ALLOW"
+  },
+  "syntax-parenthesis/absent": {
+    "decision": "ALLOW"
+  },
+  "syntax-wrong-name/absent": {
+    "decision": "DENY"
+  },
+  "syntax-square/absent": {
+    "decision": "ALLOW"
+  },
+  "syntax-negative/absent": {
+    "decision": "DENY"
+  },
+  "local-constructor/absent": {
+    "decision": "ALLOW"
+  }
+}

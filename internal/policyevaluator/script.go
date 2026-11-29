@@ -82,7 +82,7 @@ func compileConditions(raw []model.Condition, s *ServiceSchema) (conditions, err
 // Java installs its array extension only when the script uses the method.
 type compiledScript struct {
 	code              *goja.Program
-	closedFunctions   []*goja.Program
+	closedFunctions   []compiledClosedFunction
 	inspectIntrinsics bool
 	evalDisabled      bool
 }
@@ -117,7 +117,7 @@ func compileScopedScript(name, source string, condition bool) (*compiledScript, 
 			return &compiledScript{}, nil
 		}
 	}
-	closed, err := compileClosedFunctions(p)
+	closed, err := compileClosedFunctions(p, condition)
 	if err != nil {
 		return nil, err
 	}
@@ -250,7 +250,7 @@ func runScript(script scriptCondition, request model.AccessRequest) (bool, error
 
 type scriptRuntime struct {
 	vm                  *goja.Runtime
-	closedFunctions     []*goja.Program
+	closedFunctions     []compiledClosedFunction
 	ctx                 *scriptContext
 	needsJSON           bool
 	objectPrototype     *goja.Object

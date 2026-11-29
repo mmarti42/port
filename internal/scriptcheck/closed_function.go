@@ -16,9 +16,13 @@ var simpleParameter = regexp.MustCompile(`^[A-Za-z_$][A-Za-z0-9_$]*$`)
 // It returns the constructor binding slot and an independently parsed, closed
 // function expression. The caller retains the outer JavaScript call semantics.
 func ClosedFunction(call *ast.CallExpression) (*ast.Expression, *ast.Program) {
+	return closedConstructor(call.Callee)
+}
+
+func closedConstructor(expr ast.Expression) (*ast.Expression, *ast.Program) {
 	var callee *ast.Expression
 	var args []ast.Expression
-	switch ctor := call.Callee.(type) {
+	switch ctor := expr.(type) {
 	case *ast.CallExpression:
 		callee, args = &ctor.Callee, ctor.ArgumentList
 	case *ast.NewExpression:

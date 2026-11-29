@@ -15,6 +15,8 @@ func TestPolicyEvalBan(t *testing.T) {
 		"eval('read'); var broken = ;", "var broken = ; eval('read')", "eval(", "if (true) { eval('yes');",
 		"eval('true')", "(0, eval)('true')", "var alias=eval; alias('true')", "eval(1)", "eval()",
 		"Function(\"return eval('true')\")()", "true || (new Function(\"return eval('true')\"))()",
+		"var f=Function(\"return eval('true')\");true",
+		"function make(){return new Function(\"return eval('true')\")};true",
 		"function unused(){ return eval?.('true') }; true", "if(false) globalThis.eval('1');true",
 		"function unused(){const g=globalThis; return g.eval};true",
 		"const key='e'+'val'; function unused(){ return globalThis[key] };true",

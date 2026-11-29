@@ -39,6 +39,8 @@ java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     ContextAttributeCorpus verify /fixtures /results/acceptance local-js-methods
 java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     ContextAttributeCorpus verify /fixtures /results/acceptance closed-function-literals
+java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+    ContextAttributeCorpus verify /fixtures /results/acceptance closed-function-values
 sh /fixtures/requestscripts/group-array-acceptance/verify-java.sh
 calendar=/fixtures/requestscripts/date-calendar
 tag_dates=/fixtures/tag-dates

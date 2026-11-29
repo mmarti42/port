@@ -36,6 +36,7 @@ func (c *Checker) Validate(p *ast.Program, condition bool) error {
 	if condition {
 		// Separate request-template expressions may share their globals.
 		outer.countedStrings = CountedStringSites(p)
+		outer.closedValues = ClosedValueSites(p)
 	}
 	outer.hasStringMethod = AnnotateStringMethods(p)
 	outer.strict = outer.strict || strictDirective(p.Body)
@@ -53,6 +54,7 @@ func (c *Checker) Validate(p *ast.Program, condition bool) error {
 }
 
 type scriptCheck struct {
+	closedValues     map[ast.Expression]ClosedValue
 	hasStringMethod  bool
 	haveRoles        bool
 	scope            *scriptScope
@@ -105,6 +107,9 @@ const (
 )
 
 func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
+	if _, ok := c.closedValues[expr]; ok {
+		return localFunction, nil
+	}
 	switch node := expr.(type) {
 	case *ast.BooleanLiteral:
 		return boolean, nil

@@ -80,6 +80,7 @@ public final class Oracle {
         runSuite(CollectionPoliciesOracle.class, "greenplumCollectionPolicies");
         runSuite(DirectEvalOracle.class, "greenplumLiteralEvalPolicies");
         runSuite(DirectEvalOracle.class, "greenplumFunctionLiterals");
+        runSuite(DirectEvalOracle.class, "greenplumFunctionValueFrontier");
         runSuite(DirectEvalOracle.class, "greenplumRuntimeEval");
         runSuite(DirectEvalOracle.class, "greenplumEvalArguments");
         runSuite(DirectEvalOracle.class, "greenplumStaticConditionSyntax");

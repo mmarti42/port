@@ -15,13 +15,16 @@ import (
 	"github.com/mmarti42/port/internal/policystore"
 )
 
-func TestGreenplumForEachControls(t *testing.T)       { checkEvalPolicies(t, "foreach-controls.json") }
-func TestGreenplumLegacySyntax(t *testing.T)          { checkEvalPolicies(t, "legacy-loops.json") }
-func TestGreenplumExpressionClosureIf(t *testing.T)   { checkEvalPolicies(t, "legacy-closure-if.json") }
-func TestGreenplumMissingCtxMembers(t *testing.T)     { checkEvalPolicies(t, "ctx-missing.json") }
-func TestGreenplumGroupHostValues(t *testing.T)       { checkEvalPolicies(t, "group-host-values.json") }
-func TestGreenplumLiteralEval(t *testing.T)           { checkEvalPolicies(t, "direct-eval.json") }
-func TestGreenplumFunctionLiterals(t *testing.T)      { checkEvalPolicies(t, "function-literals.json") }
+func TestGreenplumForEachControls(t *testing.T)     { checkEvalPolicies(t, "foreach-controls.json") }
+func TestGreenplumLegacySyntax(t *testing.T)        { checkEvalPolicies(t, "legacy-loops.json") }
+func TestGreenplumExpressionClosureIf(t *testing.T) { checkEvalPolicies(t, "legacy-closure-if.json") }
+func TestGreenplumMissingCtxMembers(t *testing.T)   { checkEvalPolicies(t, "ctx-missing.json") }
+func TestGreenplumGroupHostValues(t *testing.T)     { checkEvalPolicies(t, "group-host-values.json") }
+func TestGreenplumLiteralEval(t *testing.T)         { checkEvalPolicies(t, "direct-eval.json") }
+func TestGreenplumFunctionLiterals(t *testing.T)    { checkEvalPolicies(t, "function-literals.json") }
+func TestGreenplumFunctionValueFrontier(t *testing.T) {
+	checkEvalPolicies(t, "closed-function-values/outside-profile.json")
+}
 func TestGreenplumRuntimeEval(t *testing.T)           { checkEvalPolicies(t, "runtime-eval.json") }
 func TestGreenplumEvalArguments(t *testing.T)         { checkEvalPolicies(t, "eval-arguments.json") }
 func TestGreenplumStaticConditionSyntax(t *testing.T) { checkEvalPolicies(t, "static-syntax.json") }
@@ -44,9 +47,12 @@ type evalFixtureProfile struct {
 }
 
 var evalFixtureProfiles = map[string]evalFixtureProfile{
+	"closed-function-values/outside-profile.json": {
+		"e282dc2349ec9fd18eca6261a3c15569d306161e3a25a10b77e86a955211e9d5", false, nil,
+	},
 	"local-string-counts.json":     {"567ccc73a5372d6e41728ecae1f17747629638be290ea9856ca342edf8bd83b5", false, nil},
 	"string-role-enumeration.json": {"9877e12141b633be585688a5d9ba2510484dd9eb6a36409078f480afc1488c15", false, nil},
-	"function-literals.json":       {"429b3d9119368d288fda9a2de16592552ff30e88790917e7c76b34e040196832", false, nil},
+	"function-literals.json":       {"5ee64d093ff702741dfcd39d74b2392b1e9db9ad16423c0eb9d46b35425cbe47", false, nil},
 	"foreach-controls.json":        {"1f8662aa7b39a777c2f9e3de2cb4fbb5e51ff4241599ec332841adc9fd9f2e28", false, []string{"eval loop source", "eval opt-in stays independent", "eval in variable initializer", "eval in let initializer"}},
 	"group-host-controls.json":     {"7bfbd68d97a08a5d840a705afc95f67a5e27dcd8558668d0890f9956dc95d570", false, nil},
 	"group-host-values.json":       {"5b5da4daa9c0b7fedbecb628f0f96d9ff37080f443a378b9ba5f285e2569c516", false, nil},

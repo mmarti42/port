@@ -35,6 +35,11 @@ public class DirectEvalOracle {
   }
 
   @Test
+  public void greenplumFunctionValueFrontier() throws Exception {
+    verify("closed-function-values/outside-profile.json");
+  }
+
+  @Test
   public void greenplumRuntimeEval() throws Exception {
     verify("runtime-eval.json");
   }

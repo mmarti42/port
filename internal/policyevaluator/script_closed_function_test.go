@@ -42,7 +42,14 @@ func TestClosedFunctionUsesActualCallee(t *testing.T) {
 func TestClosedFunctionBoundaries(t *testing.T) {
 	for _, source := range []string{
 		"var body='return true';Function(body)()",
-		"var body=Function('return true');body()",
+		"var body=Function('return true');body.name==='anonymous'",
+		"var f=Function('return true');Object.keys(f).length===0",
+		"var f=Function('return true');f.extra=2;f()",
+		"function make(){return Function('return true')};make().name==='anonymous'",
+		"function make(){return Function('return true')};[make()][0]()",
+		"var f=Function('return true');f",
+		"try {Function('return )');false} catch(e){e.message==='some text'}",
+		"try {Function('return ; )');false} catch(e){e.name==='SyntaxError'}",
 		"Function('a','a','return true')(1,2)",
 		"Function('return this')()",
 		"Function('return ctx')()",
@@ -56,6 +63,11 @@ func TestClosedFunctionBoundaries(t *testing.T) {
 		if err := scriptcheck.New(false).ValidateStatic("policy", source, true); err == nil {
 			t.Errorf("accepted an unchecked constructor or argument in %s", source)
 		}
+	}
+	// A template shares a runtime across its separately validated fragments.
+	// A constructor value that outlives its fragment has unknown later uses.
+	if err := scriptcheck.New(false).ValidateStatic("request-expression", "var f=Function('return true');f()", false); err == nil {
+		t.Fatal("stored function escaped a template fragment")
 	}
 	source := "function apply(x){try{return Function('v','return v')(x)}catch(e){return true}};apply({})"
 	if err := scriptcheck.New(false).ValidateStatic("policy", source, true); err != nil {
