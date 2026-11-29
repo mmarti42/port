@@ -11,6 +11,27 @@ import (
 	"github.com/mmarti42/port/internal/model"
 )
 
+func TestEmbeddedAuthorizeCommand(t *testing.T) {
+	const input = `{"user":{"name":"alice"},"access":{"resource":{"name":"database:identity_2"},"action":"alice","permissions":["select"]},"context":{"serviceName":"gpdb_dev"}}`
+	args := []string{"-type", "authorize", "-service", "gpdb_dev", "-policies", "../../testdata/greenplum/requestscripts/string-identities/policies.json"}
+	var out bytes.Buffer
+	if err := run(args, strings.NewReader(input), &out, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Decision    string
+		Permissions map[string]struct {
+			Access struct{ Policy struct{ ID int64 } }
+		}
+	}
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil || got.Decision != "DENY" || got.Permissions["select"].Access.Policy.ID != -1 {
+		t.Fatalf("embedded authorize: %s, %v", out.Bytes(), err)
+	}
+	if err := run(args, strings.NewReader(input+input), io.Discard, io.Discard); err == nil {
+		t.Fatal("accepted two embedded documents as one request")
+	}
+}
+
 func TestGreenplumNameMappingCommand(t *testing.T) {
 	args := []string{"-service", "gpdb_dev", "-policies", filepath.Join("..", "..", "testdata", "greenplum", "requestprocessor", "surrogate_access.json")}
 	const input = `{"user":"😀x","resource":{"elements":{"database":"orders"}},"accessType":"select"}`

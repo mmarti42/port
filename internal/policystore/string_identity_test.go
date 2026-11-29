@@ -111,6 +111,7 @@ func TestJavaStringReferenceIdentity(t *testing.T) {
 		}
 	}
 	exact, install, runtime, httpExact := 0, 0, 0, 0
+	nativeModes := 0
 	strict := os.Getenv("GP6_STRICT_ACCEPTANCE") == "1"
 	for i, row := range cases {
 		t.Run(row.Name, func(t *testing.T) {
@@ -149,6 +150,33 @@ func TestJavaStringReferenceIdentity(t *testing.T) {
 			var request authz.Request
 			if err := json.Unmarshal(row.Request, &request); err != nil {
 				t.Fatal(err)
+			}
+			owned, err := authz.DecodeNativeRequest(row.Request)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Mirror precisely the three pre-call constructors in
+			// StringsIdentityOracle. Keep the plain Go DTO control below.
+			shared := authz.NativeStrings{Action: owned.UserName(), AdditionalInfo: map[string]authz.NativeString{}}
+			distinct := authz.NativeStrings{
+				UserName: authz.NewNativeString(request.User.Name), Action: authz.NewNativeString(request.Access.Action),
+				AdditionalInfo: map[string]authz.NativeString{},
+			}
+			for k, value := range request.Context.AdditionalInfo {
+				if s, ok := value.(string); ok {
+					distinct.AdditionalInfo[k] = authz.NewNativeString(s)
+					if s == request.User.Name {
+						shared.AdditionalInfo[k] = owned.UserName()
+					}
+				}
+			}
+			for mode, input := range map[string]authz.NativeRequest{"json": owned, "shared": owned.WithStrings(shared), "distinct": owned.WithStrings(distinct)} {
+				result, err := input.Authorize(store.View(), "gpdb_dev")
+				if err != nil {
+					t.Fatalf("%s: %v", mode, err)
+				}
+				assertStringIdentityJSON(t, result, observed[row.Name][mode])
+				nativeModes++
 			}
 			result, err := authz.Authorize(store.View(), "gpdb_dev", request)
 			if row.RuntimeDiagnostic != "" {
@@ -194,6 +222,10 @@ func TestJavaStringReferenceIdentity(t *testing.T) {
 	if exact != 24 || install != 0 || runtime != 8 || httpExact != 32 {
 		t.Fatalf("want native 24 exact + 8 runtime and HTTP 32 exact, got %d/%d/%d/%d", exact, install, runtime, httpExact)
 	}
+	if nativeModes != 96 {
+		t.Fatalf("matched %d of 96 equivalent native constructions", nativeModes)
+	}
+	t.Logf("Equivalent native String constructions: %d complete Java/Go responses", nativeModes)
 	t.Logf("String references: %d complete native/HTTP pairs, %d install and %d runtime diagnostics", exact, install, runtime)
 }
 

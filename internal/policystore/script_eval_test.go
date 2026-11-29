@@ -68,11 +68,29 @@ func expectProductEvalDenial(t *testing.T, result authz.Result, err error, id, v
 }
 
 func checkEvalPolicies(t *testing.T, suiteName string) {
+	t.Helper()
+	// DirectEvalOracle serializes its tree and uses ObjectMapper.readValue.
+	checkScriptPolicies(t, suiteName, func(view policystore.View, service string, req authz.Request) (authz.Result, error) {
+		raw, err := json.Marshal(req)
+		if err != nil {
+			return authz.Result{}, err
+		}
+		decoded, err := authz.DecodeNativeRequest(raw)
+		if err != nil {
+			return authz.Result{}, err
+		}
+		return decoded.Authorize(view, service)
+	})
+}
+
+func checkScriptPolicies(t *testing.T, suiteName string, authorize func(policystore.View, string, authz.Request) (authz.Result, error)) {
+	t.Helper()
 	var cases []struct {
-		Name, Script, Code, Diagnostic, RuntimeDiagnostic string
-		JSON                                              *bool
-		Allow, Roles, UnconditionalItem                   bool
-		UserGroups                                        []string
+		Name, Script, Diagnostic, RuntimeDiagnostic string
+		Code                                        *string
+		JSON                                        *bool
+		Allow, Roles, UnconditionalItem             bool
+		UserGroups                                  []string
 	}
 	suite, err := os.ReadFile("../../testdata/greenplum/requestscripts/" + suiteName)
 	if err != nil {
@@ -153,9 +171,12 @@ func checkEvalPolicies(t *testing.T, suiteName string) {
 			req := authz.Request{
 				User:    &authz.User{Name: "alice", Groups: groups},
 				Access:  &authz.Access{Resource: &authz.Resource{Name: "database:" + name}, Action: "alice", Permissions: []string{"select"}},
-				Context: &authz.Context{ServiceName: "gpdb_dev", AdditionalInfo: map[string]any{"code": row.Code}},
+				Context: &authz.Context{ServiceName: "gpdb_dev"},
 			}
-			got, err := authz.Authorize(store.View(), "gpdb_dev", req)
+			if row.Code != nil {
+				req.Context.AdditionalInfo = map[string]any{"code": *row.Code}
+			}
+			got, err := authorize(store.View(), "gpdb_dev", req)
 			if blocked {
 				expectProductEvalDenial(t, got, err, id, 2)
 				return
@@ -164,11 +185,14 @@ func checkEvalPolicies(t *testing.T, suiteName string) {
 				row.RuntimeDiagnostic = ""
 			}
 			if row.RuntimeDiagnostic != "" {
-				if err == nil || !strings.Contains(err.Error(), row.RuntimeDiagnostic) || got.Decision == "ALLOW" {
-					t.Fatalf("expected %q, got %v %v", row.RuntimeDiagnostic, got, err)
+				plain, plainErr := authz.Authorize(store.View(), "gpdb_dev", req)
+				if plainErr == nil || !strings.Contains(plainErr.Error(), row.RuntimeDiagnostic) || plain.Decision == "ALLOW" {
+					t.Fatalf("ordinary native DTO: expected %q, got %v %v", row.RuntimeDiagnostic, plain, plainErr)
 				}
-				strictScriptMismatch(t, suiteName, row.Name, id, row.Allow, "request", row.RuntimeDiagnostic)
-				return
+				if err != nil && strings.Contains(err.Error(), row.RuntimeDiagnostic) && got.Decision != "ALLOW" {
+					strictScriptMismatch(t, suiteName, row.Name, id, row.Allow, "request", row.RuntimeDiagnostic)
+					return
+				}
 			}
 			if err != nil {
 				t.Fatal(err)

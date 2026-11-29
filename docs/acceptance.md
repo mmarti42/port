@@ -67,10 +67,10 @@ docker compose run --rm dev go test -count=1 ./internal/policystore -run '^TestG
 | `eval-arguments.json` | 41 | 0 | 41 | 0 | 0 |
 | `eval-declarations.json` | 31 | 0 | 31 | 0 | 0 |
 | `static-syntax.json` | 19 | 18 | 1 | 0 | 0 |
-| `jsr223-policies.json` | 50 | 47 | 2 | 0 | 1 |
+| `jsr223-policies.json` | 50 | 48 | 2 | 0 | 0 |
 | `group-host-controls.json` | 33 | 31 | 0 | 0 | 2 |
 
-После проверки значений методов множества групп запуск выдаёт девять именованных `STRICT_MISMATCH` и завершается кодом 1. Семь относятся к первым восьми наборам, ещё два — к перечислению ролей и строки имени пользователя в `group-host-controls.json`. Пять прежних расхождений по значениям групп закрыты. Отдельный набор из 88 политик сверяет решения, ID и версии по этому поведению. [Корпус значений групп](../testdata/greenplum/requestscripts/group-host-values.json) · [Политики ctx](../testdata/greenplum/requestscripts/ctx-missing.json) · [Исходный протокол](../oracle/experiments/group-enumeration/verification-ordinary.json)
+В историческом наборе остаются восемь именованных `STRICT_MISMATCH`. Четыре относятся к `foreach-controls.json`, два к конструктору `Function`, ещё два к перечислению ролей и строки имени пользователя в `group-host-controls.json`. Для сравнения `ctx.getUser() === ctx.getAction()` запрос с двумя независимыми строками из JSON теперь даёт DENY, как в исходном тесте Ranger. При передаче общей ссылки результат меняется на ALLOW. В дополнительном наборе из 88 групповых политик совпали все решения, ID и версии. [Происхождение строк](../testdata/greenplum/requestscripts/string-identities/README.md) · [Корпус значений групп](../testdata/greenplum/requestscripts/group-host-values.json)
 
 ```sh
 docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/policystore -run '^TestGreenplum(ForEachControls|LegacySyntax|LiteralEval|RuntimeEval|EvalArguments|StaticConditionSyntax|EvalDeclarations|GlobalScriptBindings|GroupHostControls)$'

@@ -113,6 +113,10 @@ func freshJavaStringReference() JavaStringIdentity {
 	return JavaStringIdentity{&javaStringToken{marker: 4}}
 }
 
+// AllocatedJavaString models new String(value), including an explicitly
+// allocated empty String, which differs from a decoded empty JSON string.
+func AllocatedJavaString() JavaStringIdentity { return freshJavaStringReference() }
+
 // SharedJavaString labels repeated uses of one native String. Its allocation
 // and interning are unknown; two different labels cannot prove inequality.
 func SharedJavaString() JavaStringIdentity {
@@ -130,7 +134,11 @@ func publishedOpaqueJavaString(sequence uint64) JavaStringIdentity {
 // allocations for nonempty text; this is pinned to Jackson 2.17.2.
 type HTTPStringRead struct{ sequence uint64 }
 
-func BeginHTTPStringRead() HTTPStringRead { return HTTPStringRead{lastPublication.Load()} }
+func BeginHTTPStringRead() HTTPStringRead { return BeginJSONStringRead() }
+
+// BeginJSONStringRead captures when a Jackson-compatible decoder starts
+// reading a typed String, whether invoked by HTTP or directly by the caller.
+func BeginJSONStringRead() HTTPStringRead { return HTTPStringRead{lastPublication.Load()} }
 
 func (read HTTPStringRead) Value(value string) JavaStringIdentity {
 	if value == "" {

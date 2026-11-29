@@ -22,6 +22,7 @@ type User struct {
 	Attributes     map[string]any `json:"attributes,omitempty"`
 	nullGroup      bool
 	nullGroupAt    int
+	nameSpecified  bool
 	stringIdentity model.JavaStringIdentity
 }
 
@@ -33,7 +34,7 @@ func (u *User) UnmarshalJSON(data []byte) error {
 	type wire User
 	var decoded struct {
 		wire
-		Name       jtext.String    `json:"name"`
+		Name       *jtext.String   `json:"name"`
 		Roles      jtext.Names     `json:"roles"`
 		Attributes json.RawMessage `json:"attributes"`
 		Groups     []*jtext.String `json:"groups"`
@@ -42,7 +43,10 @@ func (u *User) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	*u = User(decoded.wire)
-	u.Name, u.Roles = string(decoded.Name), decoded.Roles
+	if decoded.Name != nil {
+		u.Name, u.nameSpecified = string(*decoded.Name), true
+	}
+	u.Roles = decoded.Roles
 	u.Groups, u.nullGroupAt = model.DecodeGroupNames(decoded.Groups)
 	u.nullGroup = u.nullGroupAt >= 0
 	var err error
@@ -166,6 +170,7 @@ type Context struct {
 	AdditionalInfo       map[string]any `json:"additionalInfo,omitempty"`
 	clientIPSpecified    bool
 	httpContextStrings   bool
+	nativeContextStrings map[string]model.JavaStringIdentity
 }
 
 // Ranger distinguishes an explicitly empty IP address from a missing one
@@ -206,6 +211,24 @@ func (ctx *Context) accessMillis() int64 {
 		return time.Now().UnixMilli()
 	}
 	return ctx.AccessTime
+}
+
+// AdditionalInfo can contain Java strings with unpaired UTF-16 surrogates.
+// Use the same value codec as the other attribute-bearing embedded DTOs.
+func (ctx Context) MarshalJSON() ([]byte, error) {
+	type plain Context
+	var info json.RawMessage
+	if len(ctx.AdditionalInfo) != 0 {
+		var err error
+		info, err = model.MarshalJavaValue(ctx.AdditionalInfo)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return json.Marshal(struct {
+		plain
+		Info json.RawMessage `json:"additionalInfo,omitempty"`
+	}{plain(ctx), info})
 }
 
 type Request struct {

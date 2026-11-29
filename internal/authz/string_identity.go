@@ -43,7 +43,9 @@ func (ctx *Context) contextStringOrigins() *model.ContextStringOrigins {
 		}
 		var id model.JavaStringIdentity
 		if isString {
-			if ctx.httpContextStrings {
+			if specified, ok := ctx.nativeContextStrings[key]; ok {
+				id = specified
+			} else if ctx.httpContextStrings {
 				id = model.FreshJavaString(text)
 			} else {
 				id = model.SharedJavaString()

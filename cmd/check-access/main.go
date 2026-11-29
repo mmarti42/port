@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 
+	"github.com/mmarti42/port/internal/authz"
 	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/policystore"
 	"github.com/mmarti42/port/internal/refresher"
@@ -37,7 +38,7 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 	disableTagRetriever := flags.Bool("disable-tag-retriever", false, "disable automatic tag retrieval and accept explicit tag assignments")
 	disableUserRetriever := flags.Bool("disable-userstore-retriever", false, "disable automatic user-store retrieval and accept explicit user attributes")
 	onlyGroups := flags.Bool("use-only-ranger-groups", false, "with -use-ranger-groups, replace the request groups")
-	kind := flags.String("type", "access", "Ranger evaluation: access, datamask, rowfilter or acl")
+	kind := flags.String("type", "access", "Ranger evaluation: access, datamask, rowfilter, acl or authorize (embedded DTO)")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -64,6 +65,21 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 	}
 	if err != nil {
 		return fmt.Errorf("install snapshot: %w", err)
+	}
+	if *kind == "authorize" {
+		raw, err := io.ReadAll(input)
+		if err != nil {
+			return err
+		}
+		request, err := authz.DecodeNativeRequest(raw)
+		if err != nil {
+			return err
+		}
+		result, err := request.Authorize(store.View(), *service)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(output).Encode(result)
 	}
 	decoder := json.NewDecoder(input)
 	var request model.AccessRequest

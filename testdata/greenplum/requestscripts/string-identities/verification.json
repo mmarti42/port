@@ -67,6 +67,13 @@
     "original32NativeExact": 24,
     "original32NativeRuntimeDiagnostics": 8
   },
+  "ownedNativeRequest": {
+    "constructions": ["json", "shared", "distinct"],
+    "completeNativeResponses": 96,
+    "completeHttpResponses": 32,
+    "plainNativeExact": 24,
+    "plainNativeUnknownReference": 8
+  },
   "retainedStringSlots": {
     "fixture": "../retained-string-slots/http.json",
     "referenceHttpRequests": 144,

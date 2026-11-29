@@ -10,7 +10,8 @@ import (
 )
 
 func TestGreenplumGroupHostControls(t *testing.T) {
-	checkEvalPolicies(t, "group-host-controls.json")
+	// GroupEnumerationOracle constructs its request directly in Java.
+	checkScriptPolicies(t, "group-host-controls.json", authz.Authorize)
 }
 
 func TestOrdinaryGroupLoopsKeepEvalPolicyDenial(t *testing.T) {

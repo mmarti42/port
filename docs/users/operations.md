@@ -13,6 +13,19 @@ docker compose --profile pdp run --rm pdp -h
 
 `-h` выводит справку. Параметры определены в [check-access](../../cmd/check-access/main.go) и [ranger-pdp](../../cmd/ranger-pdp/main.go).
 
+## Локальный вызов embedded authorize
+
+`check-access -type authorize` принимает один JSON-документ в формате типизированного `RangerAuthzRequest`. Поля `user.name` и `access.action` содержат строки. Команда возвращает полный результат embedded API, включая решения по разрешениям и идентификаторы политик.
+
+```sh
+docker compose run --rm -T dev go run ./cmd/check-access -service gpdb_dev \
+  -type authorize -policies testdata/greenplum/requestscripts/string-identities/policies.json <<'JSON'
+{"user":{"name":"alice"},"access":{"action":"alice","resource":{"name":"database:identity_2"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev"}}
+JSON
+```
+
+Для этого запроса решение `DENY`, ID политики `-1`. Правило сравнивает ссылки. При декодировании двух непустых JSON-строк получаются два отдельных объекта. Формат низкоуровневого запроса с `resource.elements` выбирается через `-type access`. HTTP PDP сохраняет свой контракт преобразования JSON-чисел и Boolean к строковым полям. [Сравнение с Ranger и программный Go API](../../testdata/greenplum/requestscripts/string-identities/README.md)
+
 ## Источники снимков
 
 | Документ | Локальный параметр | Что задаёт |
