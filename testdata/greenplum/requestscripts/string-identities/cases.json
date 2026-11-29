@@ -967,8 +967,7 @@
           "name": "database:identity_30"
         }
       }
-    },
-    "installDiagnostic": "unsupported operand or argument type"
+    }
   },
   {
     "name": "shadowed ctx new String getter",

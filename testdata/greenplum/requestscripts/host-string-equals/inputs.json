@@ -1,0 +1,50 @@
+{
+  "arguments": {
+    "literal": "'alice'",
+    "empty": "''",
+    "user": "ctx.getUser()",
+    "self": null,
+    "folded": "'ALICE'",
+    "null": "null",
+    "undefined": "undefined",
+    "boolean": "true",
+    "integer": "17",
+    "numberText": "'17'",
+    "boxed": "new String('alice')",
+    "array": "['alice']",
+    "plain": "({})",
+    "custom": "({toString:function(){return 'alice'}})",
+    "valueOf": "({valueOf:function(){return 'alice'}})",
+    "dynamic": "a+b",
+    "raw": "String.raw`alice`",
+    "json": "JSON.parse('\"alice\"')",
+    "surrogatePair": "'\\ud83d\\ude00'",
+    "surrogate-half": "'\\ud83d'",
+    "missing-element": "[].pop()",
+    "missing-key": "({value:1}).missing"
+  },
+  "controls": {
+    "custom-side-effects": "var n=0; var o={toString:function(){n++;return 'alice'},valueOf:function(){n++;return 'alice'}}; !ctx.getUser().equals(o) && n===0",
+    "argument-evaluated-once": "var n=0; function arg(){n++;return 'alice'}; ctx.getUser().equals(arg()) && n===1",
+    "original-custom": "ctx.getUser().equals({toString:function(){return 'alice'}})",
+    "ordinary-text-control": "ctx.getUser().equals('alice')"
+  },
+  "values": {
+    "alice": "alice",
+    "upper": "ALICE",
+    "other": "bob",
+    "empty": "",
+    "number": 17,
+    "number-text": "17",
+    "truth": true,
+    "true-text": "true",
+    "undefined-text": "undefined",
+    "null-text": "null",
+    "array-text": "[alice]",
+    "object-text": "[object Object]",
+    "emoji": "😀",
+    "replacement": "�",
+    "absent": null,
+    "null": null
+  }
+}

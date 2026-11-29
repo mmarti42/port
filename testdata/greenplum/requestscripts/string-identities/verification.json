@@ -45,11 +45,19 @@
     "raceToolchain": "go1.25.4 linux/amd64; gcc (Alpine 14.2.0) 14.2.0"
   },
   "artifacts": {
-    "cases.json": "3a409fa75e272bbfe5f716a33abe8c4c92d34e1f12f9b23eb4a5b01fedb63683",
+    "cases.json": "5bcc4d2a19ae748ecc682c827e755d7901a538351d8d6729643a599e9b3c4e24",
     "policies.json": "1faae4e29212e4c6dd8155ba50273e6762c45fd526edc4eb84cbe681a43a5c3f",
     "java-native.json": "e4ac920904307a4a49327819b09eba4890d4385c28a9a03139d6145eb237a122",
     "java-http.json": "1d7f10a2988d5a9eae31d31ad93edc08affd9fd8bc6de313dcab63ba49573313",
     "http.json": "01e5df6efc6e950f0b70463c5f9594f2ff6f5807215eb82a4d2042232bdb987d"
+  },
+  "hostStringEquals": {
+    "fixture": "../host-string-equals/http.json.gz",
+    "referenceHttpRequests": 2176,
+    "original32HttpExact": 30,
+    "original32InstallDiagnostics": 2,
+    "original32NativeExact": 22,
+    "original32NativeRuntimeDiagnostics": 8
   },
   "retainedStringSlots": {
     "fixture": "../retained-string-slots/http.json",

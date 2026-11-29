@@ -543,7 +543,11 @@ func (c scriptCheck) call(call *ast.CallExpression) (valueKind, error) {
 			}
 			if len(args) == 1 {
 				switch key {
-				case "equals", "equalsIgnoreCase", "contains", "startsWith", "endsWith":
+				case "equals":
+					// Java String.equals takes Object. Local JS objects and
+					// arrays can be compared without calling their methods.
+					return boolean, c.expect(args[0], text, boolean, number, null, jsObject, textList, scalarList)
+				case "equalsIgnoreCase", "contains", "startsWith", "endsWith":
 					return boolean, c.expect(args[0], text)
 				}
 			}

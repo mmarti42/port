@@ -69,8 +69,12 @@ func scriptString(vm *goja.Runtime, s string) *goja.Object {
 	method("toJSON", value)
 	method("length", func() int { return raw.Length() })
 	method("equals", func(v goja.Value) bool {
-		v = unwrapScriptString(v)
-		return !goja.IsNull(v) && !goja.IsUndefined(v) && raw.StrictEquals(v)
+		// Rhino passes the Java String "undefined" for an undefined
+		// argument to a method taking Object. Null remains a Java null.
+		if goja.IsUndefined(v) {
+			return s == "undefined"
+		}
+		return raw.StrictEquals(unwrapScriptString(v))
 	})
 	method("equalsIgnoreCase", func(v goja.Value) bool { return !goja.IsNull(v) && equalFoldJavaText(s, scriptText(v)) })
 	method("contains", func(v goja.Value) bool { return containsJavaText(s, scriptText(v)) })

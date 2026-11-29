@@ -259,6 +259,8 @@ docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev 
 
 ## Глобальные переменные скрипта
 
+Область переменной влияет на `.equals()`. Для пользователя `alice` выражение `ctx.getUser().equals({toString:function(){return 'alice'}})` даёт `false`. Строка из `ctx.getRequestContextAttribute('left')` при значении `"alice"` ведёт себя так же, в том числе внутри функции. Если записать результат этого getter в глобальную `var s`, сравнение `s.equals(...)` с тем же объектом даёт `true`. Для обычного аргумента-строки `'alice'` все три формы совпадают. [Контрольные решения Ranger](../../testdata/greenplum/requestscripts/host-string-equals/witnesses.json)
+
 Ranger хранит глобальные переменные скрипта в Java Bindings. В условии `var x; typeof x === 'string'` результат равен `true`. Чтение `x` даёт строку `'undefined'`. Внутри `function f(){var x; return typeof x}` вызов `f()` возвращает `'undefined'` как результат оператора `typeof` над локальным значением. После `var who=ctx.getUser()` выражение `who.equalsIgnoreCase('ALICE')` разрешает доступ пользователю `alice` в проверенной политике.
 
 Если штатный код сравнивает через `===` объекты двух разных Java-полей с одинаковым текстом, PDP может сообщить об отсутствии информации об идентичности этих объектов. Для проверки самого имени используйте `ctx.getUser().equals('alice')` или `String(ctx.getUser()) === 'alice'`. Из 50 публичных сценариев 49 воспроизвели решение Ranger, один закрепляет эту диагностику. [Условия и решения](../../testdata/greenplum/requestscripts/jsr223-policies.json) · [Последовательности фрагментов](../../testdata/greenplum/requestscripts/jsr223-bindings.json)

@@ -14,6 +14,10 @@ func TestContextAttributeStringIdentity(t *testing.T) {
 	compareEmbeddedHTTP(t, "../../testdata/greenplum/requestscripts/context-attribute-values", "http.json.gz", 108, false)
 }
 
+func TestHostStringEqualsHTTP(t *testing.T) {
+	compareEmbeddedHTTP(t, "../../testdata/greenplum/requestscripts/host-string-equals", "http.json.gz", 2176, false)
+}
+
 func TestSupplementaryPrincipalMapping(t *testing.T) {
 	compareEmbeddedHTTP(t, "../../testdata/greenplum/requestprocessor/supplementary", "http.json", 36, false)
 }

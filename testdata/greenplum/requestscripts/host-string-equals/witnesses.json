@@ -1,0 +1,38 @@
+{
+  "direct-eq-custom/alice": {
+    "decision": "DENY"
+  },
+  "local-ne-custom/alice": {
+    "decision": "ALLOW"
+  },
+  "global-eq-custom/alice": {
+    "decision": "ALLOW"
+  },
+  "direct-eq-null/null-text": {
+    "decision": "DENY"
+  },
+  "global-eq-null/null-text": {
+    "decision": "ALLOW"
+  },
+  "direct-eq-undefined/undefined-text": {
+    "decision": "ALLOW"
+  },
+  "direct-eq-self/null": {
+    "decision": "DENY"
+  },
+  "global-eq-array/alice": {
+    "decision": "ALLOW"
+  },
+  "local-eq-boolean/true-text": {
+    "decision": "DENY"
+  },
+  "global-eq-boolean/true-text": {
+    "decision": "ALLOW"
+  },
+  "custom-side-effects/alice": {
+    "decision": "ALLOW"
+  },
+  "ordinary-text-control/alice": {
+    "decision": "ALLOW"
+  }
+}

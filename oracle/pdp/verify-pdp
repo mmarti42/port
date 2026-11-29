@@ -23,6 +23,8 @@ java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     GreenplumPriorityCorpus verify /fixtures /results/acceptance
 java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     ContextAttributeCorpus verify /fixtures /results/acceptance
+java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+    ContextAttributeCorpus verify /fixtures /results/acceptance host-string-equals
 sh /fixtures/requestscripts/group-array-acceptance/verify-java.sh
 calendar=/fixtures/requestscripts/date-calendar
 tag_dates=/fixtures/tag-dates

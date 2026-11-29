@@ -2,7 +2,7 @@ import com.google.gson.*;
 import java.nio.file.*;
 import java.util.*;
 
-/** Replay a repeated Ranger context getter with Jackson's untyped JSON values. */
+/** Replay Ranger script operations on context getters with Jackson's untyped JSON values. */
 public final class ContextAttributeCorpus {
   private static final Gson JSON = new GsonBuilder().disableHtmlEscaping().serializeNulls().create();
   private static JsonObject object(Object... fields) {
@@ -22,18 +22,43 @@ public final class ContextAttributeCorpus {
     }
   }
 
+  private static JsonObject equalsConditions(JsonObject spec) {
+    String getter = "ctx.getRequestContextAttribute('left')";
+    JsonObject conditions = new JsonObject();
+    for (String scope : List.of("direct", "local", "global")) {
+      boolean direct = scope.equals("direct");
+      String receiver = direct ? getter : "s";
+      String declaration = direct ? "var a='al',b='ice';" : "var a='al',b='ice',s=" + getter + ";";
+      for (var arg : spec.getAsJsonObject("arguments").entrySet()) {
+        String operand = arg.getValue().isJsonNull() ? receiver : arg.getValue().getAsString();
+        for (String op : List.of("eq", "ne")) {
+          String comparison = receiver + "!=null && " + (op.equals("ne") ? "!" : "")
+              + receiver + ".equals(" + operand + ")";
+          String script = scope.equals("local") ? "function check(){" + declaration + " return "
+              + comparison + "};check()" : declaration + " " + comparison;
+          conditions.addProperty(scope + "-" + op + "-" + arg.getKey(), script);
+        }
+      }
+    }
+    spec.getAsJsonObject("controls").entrySet().forEach(e -> conditions.add(e.getKey(), e.getValue()));
+    return conditions;
+  }
+
   public static void main(String[] args) throws Exception {
-    if (args.length != 3 || !List.of("record", "verify").contains(args[0]))
-      throw new IllegalArgumentException("record|verify <greenplum-fixtures> <output-directory>");
+    boolean equalsSuite = args.length == 4 && args[3].equals("host-string-equals");
+    if ((args.length != 3 && !equalsSuite) || !List.of("record", "verify").contains(args[0]))
+      throw new IllegalArgumentException("record|verify <greenplum-fixtures> <output-directory> [host-string-equals]");
     checkCanonicalReferences();
-    Path root = Path.of(args[1]), suite = root.resolve("requestscripts/context-attribute-values");
-    Path dest = Files.createDirectories(Path.of(args[2]).resolve("context-attribute-values"));
+    String suiteName = equalsSuite ? args[3] : "context-attribute-values";
+    Path root = Path.of(args[1]), suite = root.resolve("requestscripts").resolve(suiteName);
+    Path dest = Files.createDirectories(Path.of(args[2]).resolve(suiteName));
     JsonObject policies = JsonParser.parseString(Files.readString(root.resolve("requestscripts/string-identities/policies.json"))).getAsJsonObject();
     JsonObject prototype = policies.getAsJsonArray("policies").get(0).getAsJsonObject();
     JsonObject spec = JsonParser.parseString(Files.readString(suite.resolve("inputs.json"))).getAsJsonObject();
     JsonArray selected = new JsonArray(), cases = new JsonArray();
     policies.add("policies", selected);
-    for (var condition : spec.getAsJsonObject("conditions").entrySet()) {
+    var conditions = equalsSuite ? equalsConditions(spec) : spec.getAsJsonObject("conditions");
+    for (var condition : conditions.entrySet()) {
       String name = condition.getKey();
       JsonObject p = prototype.deepCopy();
       p.addProperty("name", name);

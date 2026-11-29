@@ -249,6 +249,8 @@ docker compose --profile verification run --rm --build --entrypoint verify-pdp p
 
 ## Имена UTF-16 и Bindings в скриптах
 
+Для изменений проверки аргументов Java `String.equals(Object)` воспроизведите 136 политик с прямым getter, локальной и глобальной переменной. Новый набор содержит контроль вычисления аргумента один раз, контроль побочных эффектов `toString` и результаты для отсутствующего ключа. `ContextAttributeCorpus verify` вновь вызывает Java REST, а `TestHostStringEqualsHTTP` проверяет Go после установки и восстановления. [Команды, входы и происхождение](../../testdata/greenplum/requestscripts/host-string-equals/README.md)
+
 Из корня проекта следующие команды воспроизводят основной корпус Ranger RegEx, HTTP-ответы по одним и тем же политикам, подстановки и JSR-223.
 
 ```sh
