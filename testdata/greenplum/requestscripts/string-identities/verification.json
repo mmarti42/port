@@ -45,11 +45,19 @@
     "raceToolchain": "go1.25.4 linux/amd64; gcc (Alpine 14.2.0) 14.2.0"
   },
   "artifacts": {
-    "cases.json": "47bb0e2bbde0ad84fd3059bec9d9f45c2929fdd1107e7547c5c0c01a68661b54",
+    "cases.json": "3a409fa75e272bbfe5f716a33abe8c4c92d34e1f12f9b23eb4a5b01fedb63683",
     "policies.json": "1faae4e29212e4c6dd8155ba50273e6762c45fd526edc4eb84cbe681a43a5c3f",
     "java-native.json": "e4ac920904307a4a49327819b09eba4890d4385c28a9a03139d6145eb237a122",
     "java-http.json": "1d7f10a2988d5a9eae31d31ad93edc08affd9fd8bc6de313dcab63ba49573313",
     "http.json": "01e5df6efc6e950f0b70463c5f9594f2ff6f5807215eb82a4d2042232bdb987d"
+  },
+  "retainedStringSlots": {
+    "fixture": "../retained-string-slots/http.json",
+    "referenceHttpRequests": 144,
+    "original32HttpExact": 29,
+    "original32InstallDiagnostics": 3,
+    "original32NativeExact": 21,
+    "original32NativeRuntimeDiagnostics": 8
   },
   "crossFieldHTTP": {
     "fixture": "../cross-field-identity/http.json",

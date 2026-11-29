@@ -1,0 +1,446 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 5,
+  "serviceDef": {
+    "name": "greenplum",
+    "id": 100,
+    "options": {
+      "enableImplicitConditionExpression": "true"
+    },
+    "resources": [
+      {
+        "itemId": 1,
+        "name": "database",
+        "type": "string",
+        "level": 1,
+        "mandatory": true,
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      }
+    ],
+    "policyConditions": [
+      {
+        "itemId": 1,
+        "name": "_expression",
+        "evaluator": "org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator",
+        "evaluatorOptions": {}
+      }
+    ],
+    "updateTime": "2026-11-28T18:00:01Z"
+  },
+  "policies": [
+    {
+      "name": "array retained user",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "function f(){var a=[ctx.getUser()];return a[0]===ctx.getUser()};f()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61018,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_18"
+          ]
+        }
+      }
+    },
+    {
+      "name": "array different user action",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "function f(){var a=[ctx.getUser()];return a[0]===ctx.getAction()};f()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61019,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_19"
+          ]
+        }
+      }
+    },
+    {
+      "name": "object retained user",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "function f(){var a={x:ctx.getUser()};return a.x===ctx.getUser()};f()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61020,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_20"
+          ]
+        }
+      }
+    },
+    {
+      "name": "object different user action",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "function f(){var a={x:ctx.getUser()};return a.x===ctx.getAction()};f()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 61021,
+      "resources": {
+        "database": {
+          "values": [
+            "identity_21"
+          ]
+        }
+      }
+    },
+    {
+      "name": "action_array_null",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "function f(){const retained=[ctx.getAction()];return retained[0]===null};f()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 62201,
+      "resources": {
+        "database": {
+          "values": [
+            "action_array_null"
+          ]
+        }
+      }
+    },
+    {
+      "name": "action_object_null",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "function f(){let box={client:ctx.getClientType()};return null===box['client']};f()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 62202,
+      "resources": {
+        "database": {
+          "values": [
+            "action_object_null"
+          ]
+        }
+      }
+    },
+    {
+      "name": "unicode_key",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "function f(){var box={'город':ctx.getUser()};return ctx.getAction()!==box['город']};f()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 62203,
+      "resources": {
+        "database": {
+          "values": [
+            "unicode_key"
+          ]
+        }
+      }
+    },
+    {
+      "name": "cached_value_type",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "function f(){const box={word:ctx.getRequestContextAttribute('word')};return box.word===ctx.getRequestContextAttribute('word')};f()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 62204,
+      "resources": {
+        "database": {
+          "values": [
+            "cached_value_type"
+          ]
+        }
+      }
+    },
+    {
+      "name": "multi_slot_0",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "function f(){var fields=[ctx.getAction(),ctx.getUser()];return fields[1]===ctx.getUser() && fields[\"0\"]===ctx.getAction()};f()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 62401,
+      "resources": {
+        "database": {
+          "values": [
+            "multi_slot_0"
+          ]
+        }
+      }
+    },
+    {
+      "name": "multi_slot_1",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "function f(){let box={actor:ctx.getUser(), activity:ctx.getAction()};return box[\"actor\"]===box.activity};f()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 62402,
+      "resources": {
+        "database": {
+          "values": [
+            "multi_slot_1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "multi_slot_2",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "function f(){const A=[ctx.getUser()], B={actor:ctx.getAction()};return B.actor!==A[0]};f()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 62403,
+      "resources": {
+        "database": {
+          "values": [
+            "multi_slot_2"
+          ]
+        }
+      }
+    },
+    {
+      "name": "multi_slot_3",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "function f(){\"use strict\";var fields=[,ctx.getAction()];return null!==fields[1]};f()"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 62404,
+      "resources": {
+        "database": {
+          "values": [
+            "multi_slot_3"
+          ]
+        }
+      }
+    }
+  ]
+}

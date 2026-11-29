@@ -98,7 +98,7 @@ func TestJavaStringReferenceIdentity(t *testing.T) {
 	}
 	// The paired real Java counterexample is permanent. No native inference
 	// may turn same text in user and action into a fixed boolean identity.
-	for _, name := range []string{"different user action", "different user action inside function"} {
+	for _, name := range []string{"different user action", "different user action inside function", "array different user action", "object different user action"} {
 		var shared, distinct map[string]any
 		if err := json.Unmarshal(observed[name]["shared"], &shared); err != nil {
 			t.Fatal(err)
@@ -191,8 +191,8 @@ func TestJavaStringReferenceIdentity(t *testing.T) {
 			httpExact++
 		})
 	}
-	if exact != 19 || install != 7 || runtime != 6 || httpExact != 25 {
-		t.Fatalf("want native 19 exact + 7 install + 6 runtime and HTTP 25 exact, got %d/%d/%d/%d", exact, install, runtime, httpExact)
+	if exact != 21 || install != 3 || runtime != 8 || httpExact != 29 {
+		t.Fatalf("want native 21 exact + 3 install + 8 runtime and HTTP 29 exact, got %d/%d/%d/%d", exact, install, runtime, httpExact)
 	}
 	t.Logf("String references: %d complete native/HTTP pairs, %d install and %d runtime diagnostics", exact, install, runtime)
 }

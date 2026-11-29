@@ -28,6 +28,7 @@ func compileRangerAST(program *ast.Program) (*goja.Program, error) {
 
 func prepareRangerAST(program *ast.Program) {
 	program.PreserveStatementResult = true
+	retainedStrings := scriptcheck.RetainedStringSites(program)
 	seen := map[ast.Node]bool{}
 	var visit func(reflect.Value)
 	visit = func(v reflect.Value) {
@@ -85,7 +86,7 @@ func prepareRangerAST(program *ast.Program) {
 			binding := hostEqualityBinding
 			switch n.Operator {
 			case token.STRICT_EQUAL, token.STRICT_NOT_EQUAL:
-				if !scriptcheck.RuntimeStringIdentity(n) {
+				if !scriptcheck.RuntimeStringIdentity(n) && !retainedStrings[n] {
 					return
 				}
 				binding = hostIdentityBinding

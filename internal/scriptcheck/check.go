@@ -32,6 +32,7 @@ func (c *Checker) Parse(name, source string, condition bool) (*ast.Program, erro
 
 func (c *Checker) Validate(p *ast.Program, condition bool) error {
 	outer := c.scriptCheck
+	outer.retainedStrings = RetainedStringSites(p)
 	outer.strict = outer.strict || strictDirective(p.Body)
 	kind, err := outer.statements(p.Body)
 	if err != nil {
@@ -58,6 +59,7 @@ type scriptCheck struct {
 	sites            map[*ast.Program]RuntimeSite
 	runtimeSource    bool
 	caughtValueUse   *bool
+	retainedStrings  map[ast.Expression]bool
 }
 
 type valueKind int
@@ -110,7 +112,7 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 			if err != nil {
 				return void, err
 			}
-			if !c.portable(itemKind) {
+			if !c.portable(itemKind) && !(itemKind == hostText && c.retainedStrings[node]) {
 				return void, errors.New("convert Java host values before storing them in an array")
 			}
 			if itemKind != text {
@@ -197,8 +199,14 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 		}
 		return void, fmt.Errorf("unknown Ranger script binding %q", node.Name.String())
 	case *ast.DotExpression:
+		if c.retainedStrings[node] {
+			return hostText, nil
+		}
 		return c.property(node.Left, node.Identifier.Name.String())
 	case *ast.BracketExpression:
+		if c.retainedStrings[node] {
+			return hostText, nil
+		}
 		if literal, ok := node.Member.(*ast.StringLiteral); ok {
 			if _, err := c.expression(literal); err != nil {
 				return void, err
@@ -267,7 +275,7 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 			}
 			// Two independent Java host returns may refer to the same interned
 			// String. Only the Java object/primitive boundary is portable.
-			if left == hostText && right == hostText && (node.Operator == token.STRICT_EQUAL || node.Operator == token.STRICT_NOT_EQUAL) && !RuntimeStringIdentity(node) {
+			if left == hostText && right == hostText && (node.Operator == token.STRICT_EQUAL || node.Operator == token.STRICT_NOT_EQUAL) && !RuntimeStringIdentity(node) && !c.retainedStrings[node] {
 				return void, errors.New("comparing identities of two Java string objects is unsupported; use equals")
 			}
 			if right == void {

@@ -111,6 +111,9 @@ java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
 cross=/fixtures/requestscripts/cross-field-identity
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     EmbeddedHttpOracle "$cross/http.json" "$cross/policies.json" /results/java-http-cross-field-identity.json
+retained=/fixtures/requestscripts/retained-string-slots
+java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+    EmbeddedHttpOracle "$retained/http.json" "$retained/policies.json" /results/java-http-retained-string-slots.json
 
 principal_dir=/fixtures/requestprocessor/utf16_principals
 for suite in http mapped-http store-http additional-http; do
