@@ -1,0 +1,10 @@
+{
+  "visitor": [],
+  "reader": ["readers"],
+  "restricted-reader": ["readers", "restricted"],
+  "excepted-reader": ["readers", "excepted"],
+  "excepted-restricted-reader": ["readers", "restricted", "excepted"],
+  "restricted-backup": ["restricted", "backup"],
+  "excepted-backup": ["restricted", "excepted", "backup"],
+  "writer-reader": ["writers", "readers"]
+}

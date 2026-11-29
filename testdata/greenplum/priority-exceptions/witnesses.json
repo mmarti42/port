@@ -1,0 +1,16 @@
+{
+  "authorize/allow_deny_noaex_nodex_items/restricted-reader/select": {"decision":"DENY","permissions.select.access.policy.id":92001},
+  "authorize/highallow_deny_noaex_nodex_items/restricted-reader/select": {"decision":"ALLOW","permissions.select.access.policy.id":92048},
+  "authorize/highallow_highdeny_noaex_nodex_items/restricted-reader/select": {"decision":"DENY","permissions.select.access.policy.id":92073},
+  "authorize/allow_highdeny_noaex_nodex_items/restricted-reader/select": {"decision":"DENY","permissions.select.access.policy.id":92025},
+  "authorize/allow_deny_noaex_nodex_items/excepted-reader/select": {"decision":"ALLOW","permissions.select.access.policy.id":92000},
+  "authorize/allow_deny_aex_nodex_items/excepted-reader/select": {"decision":"DENY","permissions.select.access.policy.id":-1},
+  "authorize/allow_deny_noaex_nodex_items/excepted-restricted-reader/select": {"decision":"DENY","permissions.select.access.policy.id":92001},
+  "authorize/allow_deny_noaex_dex_items/excepted-restricted-reader/select": {"decision":"ALLOW","permissions.select.access.policy.id":92006},
+  "authorize/allow_deny_aex_dex_items/excepted-backup/select": {"decision":"ALLOW","permissions.select.access.policy.id":92020},
+  "authorize/allow_deny_noaex_nodex_items/visitor/select": {"decision":"DENY","permissions.select.access.policy.id":-1},
+  "authorize/allow_deny_noaex_nodex_all/visitor/select": {"decision":"DENY","permissions.select.access.policy.id":92004},
+  "authorize/allow_deny_noaex_nodex_items/writer-reader/select+insert": {"decision":"ALLOW","permissions.select.access.policy.id":92000,"permissions.insert.access.policy.id":92002},
+  "authorize/allow_deny_noaex_nodex_all/writer-reader/select+insert": {"decision":"DENY","permissions.select.access.policy.id":92004,"permissions.insert.access.policy.id":92004},
+  "permissions/allow_deny_noaex_nodex_items": {"groups.readers.select.access.policy.id":92000,"groups.restricted.select.access.decision":"DENY","groups.writers.insert.access.policy.id":92002}
+}

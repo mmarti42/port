@@ -19,6 +19,8 @@ java -cp "$api_cp" org.junit.platform.console.ConsoleLauncher execute \
 cp='/oracle/pdp/classes:/oracle/pdp/lib/*:/oracle/classes:/oracle/resources:/oracle/lib/*:/oracle/jupiter.jar'
 java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     GreenplumInteractionCorpus verify /fixtures /results/acceptance
+java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+    GreenplumPriorityCorpus verify /fixtures /results/acceptance
 sh /fixtures/requestscripts/group-array-acceptance/verify-java.sh
 calendar=/fixtures/requestscripts/date-calendar
 tag_dates=/fixtures/tag-dates

@@ -128,7 +128,6 @@ public final class GreenplumInteractionCorpus {
   public static void main(String[] args) throws Exception {
     if (args.length != 3 || !List.of("record", "verify").contains(args[0]))
       throw new IllegalArgumentException("record|verify <greenplum-fixtures> <output-directory>");
-    boolean record = args[0].equals("record");
     Path root = Path.of(args[1]), suite = root.resolve("acceptance-interactions");
     Path work = Path.of(args[2]);
     Path run = work.resolve("acceptance-interactions");
@@ -137,10 +136,14 @@ public final class GreenplumInteractionCorpus {
     for (String doc : DOCUMENTS)
       Files.copy(root.resolve("base-plugin").resolve(doc), work.resolve("base-plugin").resolve(doc),
           StandardCopyOption.REPLACE_EXISTING);
-    JsonObject policies = snapshot(root, suite);
+    compareOrRecord(args[0], suite, run, snapshot(root, suite), new Matrix(read(suite.resolve("axes.json"))).build());
+  }
+
+  static void compareOrRecord(String mode, Path suite, Path run, JsonObject policies, JsonObject inputs)
+      throws Exception {
+    boolean record = mode.equals("record");
     Path policyFile = run.resolve("policies.json");
     Files.writeString(policyFile, JSON.toJson(policies));
-    JsonObject inputs = new Matrix(read(suite.resolve("axes.json"))).build();
     Path fixture = run.resolve("http.json"), log = run.resolve("java.json");
     Path golden = suite.resolve("http.json.gz");
     if (!record) {
@@ -172,6 +175,6 @@ public final class GreenplumInteractionCorpus {
         gzip.write(JSON.toJson(inputs).getBytes(StandardCharsets.UTF_8));
       }
     }
-    System.out.println("GP6_INTERACTIONS " + args[0] + " cases=" + inputs.getAsJsonArray("cases").size());
+    System.out.println("GP6_HTTP_MATRIX " + suite.getFileName() + " " + mode + " cases=" + inputs.getAsJsonArray("cases").size());
   }
 }

@@ -6,6 +6,8 @@
 
 ## Команды
 
+Для изменений приоритета политики, исключений и `isDenyAllElse` запускайте `TestGreenplumPriorityExceptions`. В профиль `parity` входит повторный запуск на тех же 544 запросах через HTTP Ranger. [Поля и именованные примеры](../../testdata/greenplum/priority-exceptions/README.md)
+
 При изменении загрузчика документов или фиксации версии движка запускайте `TestFourSnapshotLifecycle` и `FourSnapshotLifecycleOracle`. Этап S06 сочетает новую политику с отказом источника тегов, S08 восстанавливает кеш с четырьмя условными ответами. [Ожидания на каждом этапе](../../testdata/greenplum/four-snapshot-lifecycle/README.md)
 
 Для приёмки Greenplum запускайте профиль Java `parity` и тесты Go с `GP6_STRICT_ACCEPTANCE=1`. В новом публичном корпусе ожидаемое решение записывает исходный Ranger. При проверке нового случая заведите читаемый ID и сохраните полный ответ на том же входе. [Критерий, команды и покрытие](../acceptance.md)
