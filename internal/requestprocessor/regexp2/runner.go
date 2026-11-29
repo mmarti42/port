@@ -231,6 +231,7 @@ func (r *runner) withinForwardBudget(end, budget int) bool {
 func (r *runner) execute() error {
 
 	r.goTo(0)
+	emptyLoopBranch := -1
 
 	for {
 
@@ -300,6 +301,11 @@ func (r *runner) execute() error {
 			break
 
 		case syntax.Capturemark:
+			if r.re.javaEmptyLoopEnds[r.operand(0)] {
+				// The parser emits this dedicated end capture immediately
+				// before the iteration's branch instruction.
+				emptyLoopBranch = r.codepos + 3
+			}
 			if r.operand(1) != -1 && !r.runmatch.isMatched(r.operand(1)) {
 				break
 			}
@@ -435,7 +441,8 @@ func (r *runner) execute() error {
 			count := r.stackPeekN(1)
 			matched := r.textPos() - mark
 
-			if count >= r.operand(1) || (matched == 0 && count >= 0) { // Max loops or empty match -> straight now
+			stopOnEmpty := matched == 0 && (count >= 0 || r.codepos == emptyLoopBranch)
+			if count >= r.operand(1) || stopOnEmpty {
 				r.trackPushNeg2(mark, count) // Save old mark, count
 				r.advance(2)                 // Straight
 			} else { // Nonempty match -> count+loop now
@@ -479,7 +486,8 @@ func (r *runner) execute() error {
 			mark := r.stackPeek()
 			count := r.stackPeekN(1)
 
-			if count < 0 { // Negative count -> loop now
+			stopOnEmpty := r.codepos == emptyLoopBranch && r.textPos() == mark
+			if count < 0 && !stopOnEmpty {
 				r.trackPushNeg1(mark)              // Save old mark
 				r.stackPush2(r.textPos(), count+1) // Make new mark, incr count
 				r.goTo(r.operand(0))               // Loop

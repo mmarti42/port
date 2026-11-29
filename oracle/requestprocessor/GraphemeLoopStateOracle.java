@@ -25,6 +25,13 @@ public final class GraphemeLoopStateOracle {
     );
     private static final List<String> INPUTS = List.of("", "baba", "babab", "bbaba", "aba\u0301",
         "xbaba", "😀baba", "\ud800baba", "ba\udc00ba", "a\u0301baba", "baba\u0301", "abbbaba");
+    private static final List<String> EMPTY_PATTERNS = List.of(
+        "(?:a?|b){2,}x|ab\\b{g}", "(?:a?|b){2,4}x|ab\\b{g}", "(?:a?|b){2,}?x|ab\\b{g}",
+        "(?:a?|b){3}x|ab\\b{g}", "(?:a?|b){2,}x|ab\\b{g}|\\1", "(?:a?|b)+x|ab\\b{g}",
+        "(?:a?|b){2,}x|(?:a?|b){3}y|ab\\b{g}", "(?:(?:a?|b){2}){2,}?x|ab\\b{g}"
+    );
+    private static final List<String> EMPTY_INPUTS = List.of("", "ab", "aba", "abaab", "ababab", "abaax", "abxab",
+        "baabay", "😀abaab", "\ud800abaab", "ab\udc00aab", "a\u0301abaab", "abaab\u0301", "abaababaab");
 
     private static String observe(Matcher matcher, String input, int start, Field last, Field memory, Method contains)
             throws Exception {
@@ -53,7 +60,8 @@ public final class GraphemeLoopStateOracle {
         contains.setAccessible(true);
         List<String> rows = new ArrayList<>();
         rows.add("pattern\tinputUTF16\toperation\tpriorLast\tmatch\tlast\tfailedPositions");
-        for (String source : PATTERNS) for (String input : INPUTS) {
+        boolean emptyLoops = args.length == 3 && args[2].equals("empty");
+        for (String source : emptyLoops ? EMPTY_PATTERNS : PATTERNS) for (String input : emptyLoops ? EMPTY_INPUTS : INPUTS) {
             Pattern p = Pattern.compile(source);
             String prefix = source + "\t" + CompoundUTF16Oracle.units(input) + "\t";
             for (int start=0; start<=input.length(); start++) {

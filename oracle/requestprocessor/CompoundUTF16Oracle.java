@@ -106,7 +106,9 @@ public final class CompoundUTF16Oracle {
         verify("grapheme_groups.json");
         verify("grapheme_nested.json");
         verify("grapheme_loops.json");
+        verify("grapheme_empty_loops.json");
         assertEquals("aba<ab>", Pattern.compile("(?:a?|b){2,}x|ab\\b{g}").matcher("abaab").replaceAll("<$0>"));
+        assertEquals("<ab>cde", Pattern.compile(".{3}x|(?:){2}x|ab\\b{g}").matcher("abcde").replaceAll("<$0>"));
         assertEquals(false, Pattern.compile("(?:a?b)+b|a\\b{g}\\p{M}").matcher("baba").find());
         assertEquals("<ab/a>", Pattern.compile("(?=(a|ab)b)x|ab\\b{g}").matcher("ab").replaceAll("<$0/$1>"));
         assertEquals("<ab>", Pattern.compile("(?:a|ab)+b|a\\b{g}\\p{M}").matcher("ab").replaceAll("<$0>"));

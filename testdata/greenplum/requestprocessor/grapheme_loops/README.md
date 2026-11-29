@@ -12,4 +12,4 @@ JDK запоминает позиции, в которых необязател�
 docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 ./internal/requestprocessor ./internal/pdprest -run '^Test(GraphemeMemoizedLoop|GraphemeLoopSearchStarts|GraphemeLoopCorpus|GreenplumGraphemeLoopsHTTP)$'
 ```
 
-Открытая проверка `TestGraphemeNestedSubmatchLimits` использует `(?:a?|b){2,}x|ab\b{g}`. Тело обязательной итерации здесь может совпасть с пустой строкой. Для `abaab` JDK находит только последнее `ab`, и Ranger заменяет имя на `aba<ab>`. Go возвращает диагностику компиляции. Эксперимент с тем же учётом позиций, что у непустого тела, дал две подстановки.
+Обязательный повтор с пустой итерацией проверяется отдельно в `TestGraphemeEmptyLoop`. Для `(?:a?|b){2,}x|ab\b{g}` на имени `abaab` JDK находит только последнее `ab`. Go и Ranger получают имя `aba<ab>`. [Корпус пустых итераций и проверка полномочий](../grapheme_empty_loops/README.md)

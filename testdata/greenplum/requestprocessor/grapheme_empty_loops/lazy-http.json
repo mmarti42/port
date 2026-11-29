@@ -1,0 +1,1222 @@
+{
+  "snapshot": "lazy-policies.json",
+  "nameTransformation": true,
+  "cases": [
+    {
+      "name": "target-user-original",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"target-user-original\",\"user\":{\"name\":\"abaab\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:original\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "target-user-original",
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "target-group-original",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"target-group-original\",\"user\":{\"name\":\"observer\",\"groups\":[\"abaab\"]},\"access\":{\"resource\":{\"name\":\"database:original\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "target-group-original",
+          "decision": "DENY",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "target-user-last_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"target-user-last_ab\",\"user\":{\"name\":\"abaab\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:last_ab\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "target-user-last_ab",
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58642,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "target-group-last_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"target-group-last_ab\",\"user\":{\"name\":\"observer\",\"groups\":[\"abaab\"]},\"access\":{\"resource\":{\"name\":\"database:last_ab\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "target-group-last_ab",
+          "decision": "ALLOW",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58642,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "target-user-each_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"target-user-each_ab\",\"user\":{\"name\":\"abaab\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:each_ab\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "target-user-each_ab",
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "target-group-each_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"target-group-each_ab\",\"user\":{\"name\":\"observer\",\"groups\":[\"abaab\"]},\"access\":{\"resource\":{\"name\":\"database:each_ab\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "target-group-each_ab",
+          "decision": "DENY",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "short-user-original",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"short-user-original\",\"user\":{\"name\":\"aba\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:original\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "short-user-original",
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58641,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "short-group-original",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"short-group-original\",\"user\":{\"name\":\"observer\",\"groups\":[\"aba\"]},\"access\":{\"resource\":{\"name\":\"database:original\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "short-group-original",
+          "decision": "ALLOW",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58641,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "short-user-last_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"short-user-last_ab\",\"user\":{\"name\":\"aba\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:last_ab\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "short-user-last_ab",
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "short-group-last_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"short-group-last_ab\",\"user\":{\"name\":\"observer\",\"groups\":[\"aba\"]},\"access\":{\"resource\":{\"name\":\"database:last_ab\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "short-group-last_ab",
+          "decision": "DENY",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "short-user-each_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"short-user-each_ab\",\"user\":{\"name\":\"aba\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:each_ab\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "short-user-each_ab",
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "short-group-each_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"short-group-each_ab\",\"user\":{\"name\":\"observer\",\"groups\":[\"aba\"]},\"access\":{\"resource\":{\"name\":\"database:each_ab\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "short-group-each_ab",
+          "decision": "DENY",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "two-user-original",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"two-user-original\",\"user\":{\"name\":\"ab\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:original\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "two-user-original",
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "two-group-original",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"two-group-original\",\"user\":{\"name\":\"observer\",\"groups\":[\"ab\"]},\"access\":{\"resource\":{\"name\":\"database:original\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "two-group-original",
+          "decision": "DENY",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "two-user-last_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"two-user-last_ab\",\"user\":{\"name\":\"ab\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:last_ab\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "two-user-last_ab",
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58642,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "two-group-last_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"two-group-last_ab\",\"user\":{\"name\":\"observer\",\"groups\":[\"ab\"]},\"access\":{\"resource\":{\"name\":\"database:last_ab\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "two-group-last_ab",
+          "decision": "ALLOW",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58642,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "two-user-each_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"two-user-each_ab\",\"user\":{\"name\":\"ab\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:each_ab\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "two-user-each_ab",
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "two-group-each_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"two-group-each_ab\",\"user\":{\"name\":\"observer\",\"groups\":[\"ab\"]},\"access\":{\"resource\":{\"name\":\"database:each_ab\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "two-group-each_ab",
+          "decision": "DENY",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "suffix-user-original",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"suffix-user-original\",\"user\":{\"name\":\"abxab\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:original\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "suffix-user-original",
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "suffix-group-original",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"suffix-group-original\",\"user\":{\"name\":\"observer\",\"groups\":[\"abxab\"]},\"access\":{\"resource\":{\"name\":\"database:original\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "suffix-group-original",
+          "decision": "DENY",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "suffix-user-last_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"suffix-user-last_ab\",\"user\":{\"name\":\"abxab\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:last_ab\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "suffix-user-last_ab",
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58642,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "suffix-group-last_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"suffix-group-last_ab\",\"user\":{\"name\":\"observer\",\"groups\":[\"abxab\"]},\"access\":{\"resource\":{\"name\":\"database:last_ab\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "suffix-group-last_ab",
+          "decision": "ALLOW",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58642,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "suffix-user-each_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"suffix-user-each_ab\",\"user\":{\"name\":\"abxab\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:each_ab\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "suffix-user-each_ab",
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "suffix-group-each_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"suffix-group-each_ab\",\"user\":{\"name\":\"observer\",\"groups\":[\"abxab\"]},\"access\":{\"resource\":{\"name\":\"database:each_ab\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "suffix-group-each_ab",
+          "decision": "DENY",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "repeat-user-original",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"repeat-user-original\",\"user\":{\"name\":\"abaababaab\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:original\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "repeat-user-original",
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "repeat-group-original",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"repeat-group-original\",\"user\":{\"name\":\"observer\",\"groups\":[\"abaababaab\"]},\"access\":{\"resource\":{\"name\":\"database:original\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "repeat-group-original",
+          "decision": "DENY",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "repeat-user-last_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"repeat-user-last_ab\",\"user\":{\"name\":\"abaababaab\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:last_ab\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "repeat-user-last_ab",
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58642,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "repeat-group-last_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"repeat-group-last_ab\",\"user\":{\"name\":\"observer\",\"groups\":[\"abaababaab\"]},\"access\":{\"resource\":{\"name\":\"database:last_ab\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "repeat-group-last_ab",
+          "decision": "ALLOW",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58642,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "repeat-user-each_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"repeat-user-each_ab\",\"user\":{\"name\":\"abaababaab\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:each_ab\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "repeat-user-each_ab",
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "repeat-group-each_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"repeat-group-each_ab\",\"user\":{\"name\":\"observer\",\"groups\":[\"abaababaab\"]},\"access\":{\"resource\":{\"name\":\"database:each_ab\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "repeat-group-each_ab",
+          "decision": "DENY",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "emoji-user-original",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"emoji-user-original\",\"user\":{\"name\":\"😀abaab\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:original\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "emoji-user-original",
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "emoji-group-original",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"emoji-group-original\",\"user\":{\"name\":\"observer\",\"groups\":[\"😀abaab\"]},\"access\":{\"resource\":{\"name\":\"database:original\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "emoji-group-original",
+          "decision": "DENY",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "emoji-user-last_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"emoji-user-last_ab\",\"user\":{\"name\":\"😀abaab\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:last_ab\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "emoji-user-last_ab",
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58642,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "emoji-group-last_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"emoji-group-last_ab\",\"user\":{\"name\":\"observer\",\"groups\":[\"😀abaab\"]},\"access\":{\"resource\":{\"name\":\"database:last_ab\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "emoji-group-last_ab",
+          "decision": "ALLOW",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58642,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "emoji-user-each_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"emoji-user-each_ab\",\"user\":{\"name\":\"😀abaab\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:each_ab\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "emoji-user-each_ab",
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "emoji-group-each_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"emoji-group-each_ab\",\"user\":{\"name\":\"observer\",\"groups\":[\"😀abaab\"]},\"access\":{\"resource\":{\"name\":\"database:each_ab\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "emoji-group-each_ab",
+          "decision": "DENY",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "mark-user-original",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"mark-user-original\",\"user\":{\"name\":\"áabaab\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:original\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "mark-user-original",
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "mark-group-original",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"mark-group-original\",\"user\":{\"name\":\"observer\",\"groups\":[\"áabaab\"]},\"access\":{\"resource\":{\"name\":\"database:original\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "mark-group-original",
+          "decision": "DENY",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "mark-user-last_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"mark-user-last_ab\",\"user\":{\"name\":\"áabaab\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:last_ab\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "mark-user-last_ab",
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58642,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "mark-group-last_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"mark-group-last_ab\",\"user\":{\"name\":\"observer\",\"groups\":[\"áabaab\"]},\"access\":{\"resource\":{\"name\":\"database:last_ab\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "mark-group-last_ab",
+          "decision": "ALLOW",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58642,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "mark-user-each_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"mark-user-each_ab\",\"user\":{\"name\":\"áabaab\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:each_ab\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "mark-user-each_ab",
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "mark-group-each_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"mark-group-each_ab\",\"user\":{\"name\":\"observer\",\"groups\":[\"áabaab\"]},\"access\":{\"resource\":{\"name\":\"database:each_ab\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "mark-group-each_ab",
+          "decision": "DENY",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "plain-user-original",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"plain-user-original\",\"user\":{\"name\":\"á\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:original\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "plain-user-original",
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58641,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "plain-group-original",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"plain-group-original\",\"user\":{\"name\":\"observer\",\"groups\":[\"á\"]},\"access\":{\"resource\":{\"name\":\"database:original\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "plain-group-original",
+          "decision": "ALLOW",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 58641,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "plain-user-last_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"plain-user-last_ab\",\"user\":{\"name\":\"á\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:last_ab\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "plain-user-last_ab",
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "plain-group-last_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"plain-group-last_ab\",\"user\":{\"name\":\"observer\",\"groups\":[\"á\"]},\"access\":{\"resource\":{\"name\":\"database:last_ab\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "plain-group-last_ab",
+          "decision": "DENY",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "plain-user-each_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"plain-user-each_ab\",\"user\":{\"name\":\"á\",\"groups\":[]},\"access\":{\"resource\":{\"name\":\"database:each_ab\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "plain-user-each_ab",
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "plain-group-each_ab",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"requestId\":\"plain-group-each_ab\",\"user\":{\"name\":\"observer\",\"groups\":[\"á\"]},\"access\":{\"resource\":{\"name\":\"database:each_ab\"},\"permissions\":[\"update\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"accessTime\":1738368000000}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "plain-group-each_ab",
+          "decision": "DENY",
+          "permissions": {
+            "update": {
+              "permission": "update",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

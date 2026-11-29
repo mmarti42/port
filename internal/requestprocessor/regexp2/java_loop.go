@@ -10,6 +10,20 @@ type loopSearch struct {
 	failed          map[int]struct{}
 }
 
+// SetJavaEmptyLoopEnds identifies the final empty capture of a possibly
+// zero-width body. Java Loop tests progress before it checks its minimum.
+func (re *Regexp) SetJavaEmptyLoopEnds(names []string) {
+	if len(names) == 0 {
+		return
+	}
+	re.javaEmptyLoopEnds = make(map[int]bool, len(names))
+	for _, name := range names {
+		if group := re.internalGroupNumber(name); group >= 0 {
+			re.javaEmptyLoopEnds[group] = true
+		}
+	}
+}
+
 // SetJavaLoop registers the empty markers at Loop.matchInit and at each body
 // entry. Required iterations and the first body attempt skip the failed set.
 func (re *Regexp) SetJavaLoop(init, body string, initialIterations int) {

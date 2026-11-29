@@ -27,7 +27,7 @@ docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 ./intern
 docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/requestprocessor -run '^TestGraphemeNestedSubmatchLimits$'
 ```
 
-Вторая команда проверяет случай с пустой итерацией. На `abaab` JDK заменяет последнее `ab` и получает `aba<ab>`, Go пока даёт диагностику при компиляции. Прежний случай на `baba` теперь проходит в `TestGraphemeMemoizedLoop`. Ещё 949 наблюдений проверяют начальные смещения поиска, 408 000 — результаты JDK/Ranger для 480 шаблонов. `TestGreenplumGraphemeLoopsHTTP` сверяет 144 ответа в обеих фазах. [Входы и запуск](../../testdata/greenplum/requestprocessor/grapheme_loops/README.md)
+Вторая команда проверяет детерминированную пустую группу на `abcde`. Исторические случаи на `baba` и `abaab` проходят в `TestGraphemeMemoizedLoop` и `TestGraphemeEmptyLoop`. Для нулевой длины итерации `TestGreenplumGraphemeEmptyLoopsHTTP` сверяет 192 публичных запроса в обеих фазах, а `TestGraphemeEmptyLoopCorpus` сверяет 364 650 сочетаний JDK/Ranger. [Входы и запуск](../../testdata/greenplum/requestprocessor/grapheme_empty_loops/README.md)
 
 Числовые и строковые ключи коллекций проверяйте через `TestGreenplumCollectionPolicies` и Java-класс `CollectionPoliciesOracle`. [Политики и команды](../../testdata/greenplum/requestscripts/group-key-origins.md)
 

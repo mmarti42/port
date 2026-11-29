@@ -15,8 +15,21 @@ func TestGraphemeLoopCorpus(t *testing.T) {
 	checkCompoundUTF16(t, "grapheme_loops.json", 480, 359, 491, 123)
 }
 
+func TestGraphemeEmptyLoopCorpus(t *testing.T) {
+	checkCompoundUTF16(t, "grapheme_empty_loops.json", 429, 359, 491, 180)
+}
+
 func TestGraphemeLoopSearchStarts(t *testing.T) {
-	f, err := os.Open("../../testdata/apache/requestprocessor/grapheme_loop_state.tsv")
+	checkLoopSearchStarts(t, "grapheme_loop_state.tsv", 949)
+}
+
+func TestGraphemeEmptyLoopSearchStarts(t *testing.T) {
+	checkLoopSearchStarts(t, "grapheme_empty_loop_state.tsv", 919)
+}
+
+func checkLoopSearchStarts(t *testing.T, file string, expected int) {
+	t.Helper()
+	f, err := os.Open("../../testdata/apache/requestprocessor/" + file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +85,7 @@ func TestGraphemeLoopSearchStarts(t *testing.T) {
 	if err := scanner.Err(); err != nil {
 		t.Fatal(err)
 	}
-	if count != 949 {
-		t.Fatalf("expected 949 JDK search observations, got %d", count)
+	if count != expected {
+		t.Fatalf("expected %d JDK search observations, got %d", expected, count)
 	}
 }

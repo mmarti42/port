@@ -94,6 +94,7 @@ func configureGraphemeBoundary(re *regexp2.Regexp, p *patternParser, whole bool)
 			re.SetJavaLoop(loop.init, loop.body, loop.initialIterations)
 		}
 	}
+	re.SetJavaEmptyLoopEnds(p.emptyLoopEnds)
 	if !whole && len(p.input) > 0 && p.input[0] != '^' && !strings.HasPrefix(string(p.input), `\A`) {
 		// JDK Start and StartS stop before a candidate whose remaining
 		// UTF-16 length is shorter than Pattern.TreeInfo.minLength.

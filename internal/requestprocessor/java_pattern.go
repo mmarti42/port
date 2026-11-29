@@ -18,6 +18,7 @@ type patternParser struct {
 	graphemeVersion                                              int
 	compoundBoundary, trackGraphemeState, untrackedGraphemeState bool
 	graphemeLoops                                                []javaLoop
+	emptyLoopEnds                                                []string
 	graphemeLoopCount                                            int
 	groupReference                                               bool
 	canonicalVersion                                             int
@@ -247,7 +248,14 @@ func (p *patternParser) sequence() (string, error) {
 					}
 					text = "(?>" + text + p.endGraphemeSubmatch(first, p.groups) + ")"
 				}
-			case atom.width.group && atom.width.min > 0 && beforeGroups == p.groups && !possessive:
+			case atom.width.group && (atom.width.min > 0 || atom.width.nondeterministic) && beforeGroups == p.groups && !possessive:
+				if atom.width.min == 0 {
+					// Loop and LazyLoop continue to their suffix as soon as an
+					// iteration is empty, even before their written minimum.
+					end := "JavaEmptyLoopEnd" + strconv.Itoa(len(p.emptyLoopEnds)+1)
+					p.emptyLoopEnds = append(p.emptyLoopEnds, end)
+					text += "(?<" + end + ">)"
+				}
 				if minimum, ok := memoizedLoopMinimum(quantifier); ok {
 					p.graphemeLoopCount++
 					suffix := strconv.Itoa(p.graphemeLoopCount)

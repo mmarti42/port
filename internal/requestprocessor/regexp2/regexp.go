@@ -51,6 +51,7 @@ type Regexp struct {
 	CaseInsensitiveBackref func(group string, text []rune, start, length, position int) (next int, matched bool, err error)
 	lookbehindEnds         map[int][]int
 	javaLoopSteps          map[int]loopStep
+	javaEmptyLoopEnds      map[int]bool
 	lookbehindWindows      map[int]int
 	windowSurrogateBase    rune
 

@@ -37,3 +37,12 @@ func TestGreenplumGraphemeLoopsHTTP(t *testing.T) {
 		})
 	}
 }
+
+func TestGreenplumGraphemeEmptyLoopsHTTP(t *testing.T) {
+	const root = "../../testdata/greenplum/requestprocessor/grapheme_empty_loops"
+	for _, profile := range []string{"greedy", "bounded", "lazy", "literal"} {
+		t.Run(profile, func(t *testing.T) {
+			compareEmbeddedHTTP(t, root, profile+"-http.json", 48, false)
+		})
+	}
+}

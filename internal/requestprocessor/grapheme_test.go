@@ -154,18 +154,32 @@ func TestGraphemeMemoizedLoop(t *testing.T) {
 	}
 }
 
-func TestGraphemeNestedSubmatchLimits(t *testing.T) {
+func TestGraphemeEmptyLoop(t *testing.T) {
 	const source = `(?:a?|b){2,}x|ab\b{g}`
+	pattern, err := CompileJavaPattern(source, false)
+	if err != nil {
+		t.Fatalf("JDK maps abaab to aba<ab> for %q, Go compilation returned %v", source, err)
+	}
+	if got, err := pattern.Replace("abaab", "<$0>", true); got != "aba<ab>" || err != nil {
+		t.Fatalf("JDK aba<ab>, Go %q err=%v", got, err)
+	}
+	if _, err := pattern.Replace("aba", "<$0>", true); !IsJavaMatchBoundsError(err) {
+		t.Fatalf("JDK replaceAll on aba raises a UTF-16 bounds error, got %v", err)
+	}
+}
+
+func TestGraphemeNestedSubmatchLimits(t *testing.T) {
+	const source = `.{3}x|(?:){2}x|ab\b{g}`
 	pattern, err := CompileJavaPattern(source, false)
 	if errors.Is(err, ErrUnsupportedRegex) && os.Getenv("GP6_STRICT_ACCEPTANCE") != "1" {
 		t.Log(err)
 		return
 	}
 	if err != nil {
-		t.Fatalf("JDK maps abaab to aba<ab> for %q, Go compilation returned %v", source, err)
+		t.Fatal(err)
 	}
-	if got, err := pattern.Replace("abaab", "<$0>", true); got != "aba<ab>" || err != nil {
-		t.Fatalf("JDK aba<ab>, Go %q err=%v", got, err)
+	if got, err := pattern.Replace("abcde", "<$0>", true); got != "<ab>cde" || err != nil {
+		t.Fatalf("JDK <ab>cde, Go %q err=%v", got, err)
 	}
 }
 

@@ -19,6 +19,8 @@ java -cp "$api_cp" org.junit.platform.console.ConsoleLauncher execute \
 cp='/oracle/pdp/classes:/oracle/pdp/lib/*:/oracle/classes:/oracle/resources:/oracle/lib/*:/oracle/jupiter.jar'
 java --add-opens java.base/java.util.regex=ALL-UNNAMED -cp "$cp" \
     org.apache.ranger.plugin.policyengine.GraphemeLoopStateOracle verify /fixtures/requestprocessor/grapheme_loop_state.tsv
+java --add-opens java.base/java.util.regex=ALL-UNNAMED -cp "$cp" \
+    org.apache.ranger.plugin.policyengine.GraphemeLoopStateOracle verify /fixtures/requestprocessor/grapheme_empty_loop_state.tsv empty
 java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     GreenplumInteractionCorpus verify /fixtures /results/acceptance
 java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
@@ -139,6 +141,11 @@ loops=/fixtures/requestprocessor/grapheme_loops
 for profile in original memoized bounded lazy; do
     java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
         EmbeddedHttpOracle "$loops/$profile-http.json" "$loops/$profile-policies.json" "/results/java-http-grapheme-loops-$profile.json"
+done
+emptyloops=/fixtures/requestprocessor/grapheme_empty_loops
+for profile in greedy bounded lazy literal; do
+    java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+        EmbeddedHttpOracle "$emptyloops/$profile-http.json" "$emptyloops/$profile-policies.json" "/results/java-http-grapheme-empty-loops-$profile.json"
 done
 overflow=/fixtures/requestprocessor/lookbehind_overflow
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
