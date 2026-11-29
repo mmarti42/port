@@ -11,6 +11,10 @@ import (
 // Goja's property keys retain UTF-16 code units, including lone surrogates.
 type localStringSlots map[unistring.String]map[unistring.String]bool
 
+func (c scriptCheck) retainedHostString(e ast.Expression) bool {
+	return c.retainedStrings[e] && c.scope.owner("ctx") == nil
+}
+
 // RetainedStringSites proves that the local containers in a function are used
 // exclusively for strict comparisons of their own, statically named slots.
 // The ordinary VM evaluates the complete original AST. The proof permits the

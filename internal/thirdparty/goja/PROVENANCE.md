@@ -16,6 +16,14 @@ missing-method error text observed with Rhino. The call still evaluates its
 arguments before raising TypeError. An ordinary Goja runtime keeps its own
 missing-member error. [Greenplum policy inputs](../../../testdata/greenplum/requestscripts/ctx-missing.json)
 
+The host marks an ordinary JavaScript method with `AcceptsHostString` after
+checking how its body consumes a Java String argument. At a call marked
+`CheckHostStringMethod`, the VM resolves the receiver, method and argument
+in their usual order. For a Java String wrapper passed to a local object it
+checks the compiled identity of the function currently stored in the property.
+A replaced method can receive the wrapper only if its own body passed the same
+check. The parser never supplies these annotations. [Greenplum policies and Java HTTP observations](../../../testdata/greenplum/requestscripts/local-js-methods/README.md)
+
 `WithRhinoForEach` marks value-enumeration in the Goja AST. Its compiler
 reuses loop control and assignment bytecode. The VM takes a fresh snapshot of
 enumerable own keys at each prototype and reads the value at assignment time.

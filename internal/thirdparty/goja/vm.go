@@ -3679,6 +3679,34 @@ func (_endVariadic) exec(vm *vm) {
 
 type call uint32
 
+// A property can be replaced after validation. Preserve ordinary property
+// lookup, this, argument evaluation and the actual Java wrapper. Only the
+// compiled JS body inspected by the host can receive this argument.
+type callHostStringMethod struct{}
+
+func (callHostStringMethod) exec(vm *vm) {
+	obj := vm.toCallee(vm.stack[vm.sp-2], vm.stack[vm.sp-3])
+	arg, boxed := vm.stack[vm.sp-1].(*Object)
+	receiver, object := vm.stack[vm.sp-3].(*Object)
+	if !boxed || arg.HostBindingValue() == nil || !object || vm.r.rhinoHostValues.get(receiver) != nil {
+		obj.self.vmCall(vm, 1)
+		return
+	}
+	var program *Program
+	switch fn := obj.self.(type) {
+	case *funcObject:
+		program = fn.prg
+	case *methodFuncObject:
+		program = fn.prg
+	}
+	if program == nil || !program.acceptsHostString {
+		failure := &InterruptedError{iface: "Java String argument requires a verified JavaScript method"}
+		failure.stack = vm.captureStack(nil, 0)
+		panic(failure)
+	}
+	obj.self.vmCall(vm, 1)
+}
+
 func (numargs call) exec(vm *vm) {
 	// this
 	// callee

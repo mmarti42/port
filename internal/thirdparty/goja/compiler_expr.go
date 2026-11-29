@@ -25,6 +25,7 @@ type compiledExprOrRef interface {
 }
 
 type compiledCallExpr struct {
+	checkHostStringMethod bool
 	baseCompiledExpr
 	args        []compiledExpr
 	callee      compiledExpr
@@ -141,6 +142,7 @@ const (
 )
 
 type compiledFunctionLiteral struct {
+	acceptsHostString bool
 	baseCompiledExpr
 	name            *ast.Identifier
 	parameterList   *ast.ParameterList
@@ -1463,9 +1465,10 @@ func (e *compiledFunctionLiteral) compile() (prg *Program, name unistring.String
 	savedPrg := e.c.p
 	preambleLen := 8 // enter, boxThis, loadStack(0), initThis, createArgs, set, loadCallee, init
 	e.c.p = &Program{
-		src:    e.c.p.src,
-		code:   e.c.newCode(preambleLen, 16),
-		srcMap: []srcMapItem{{srcPos: e.offset}},
+		acceptsHostString: e.acceptsHostString,
+		src:               e.c.p.src,
+		code:              e.c.newCode(preambleLen, 16),
+		srcMap:            []srcMapItem{{srcPos: e.offset}},
 	}
 	e.c.newScope()
 	s := e.c.scope
@@ -1888,16 +1891,17 @@ func (c *compiler) compileFunctionLiteral(v *ast.FunctionLiteral, isExpr bool) *
 		c.throwSyntaxError(int(v.Function)-1, "Async generators are not supported yet")
 	}
 	r := &compiledFunctionLiteral{
-		name:            v.Name,
-		parameterList:   v.ParameterList,
-		body:            v.Body.List,
-		source:          v.Source,
-		declarationList: v.DeclarationList,
-		isExpr:          isExpr,
-		typ:             funcRegular,
-		strict:          strictBody,
-		isAsync:         v.Async,
-		isGenerator:     v.Generator,
+		acceptsHostString: v.AcceptsHostString,
+		name:              v.Name,
+		parameterList:     v.ParameterList,
+		body:              v.Body.List,
+		source:            v.Source,
+		declarationList:   v.DeclarationList,
+		isExpr:            isExpr,
+		typ:               funcRegular,
+		strict:            strictBody,
+		isAsync:           v.Async,
+		isGenerator:       v.Generator,
 	}
 	r.init(c, v.Idx0())
 	return r
@@ -3250,6 +3254,8 @@ func (e *compiledCallExpr) emitGetter(putOnStack bool) {
 	} else {
 		if e.isVariadic {
 			e.c.emit(callVariadic)
+		} else if e.checkHostStringMethod {
+			e.c.emit(callHostStringMethod{})
 		} else {
 			e.c.emit(call(len(e.args)))
 		}
@@ -3305,10 +3311,11 @@ func (c *compiler) compileCallExpression(v *ast.CallExpression) compiledExpr {
 	}
 
 	r := &compiledCallExpr{
-		args:        args,
-		callee:      c.compileCallee(v.Callee),
-		checkedEval: v.CheckedEval,
-		isVariadic:  isVariadic,
+		args:                  args,
+		callee:                c.compileCallee(v.Callee),
+		checkedEval:           v.CheckedEval,
+		checkHostStringMethod: v.CheckHostStringMethod,
+		isVariadic:            isVariadic,
 	}
 	r.init(c, v.LeftParenthesis)
 	return r

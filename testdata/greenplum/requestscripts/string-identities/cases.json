@@ -935,8 +935,7 @@
           "name": "database:identity_29"
         }
       }
-    },
-    "installDiagnostic": "convert Java host values before passing them to a JavaScript function"
+    }
   },
   {
     "name": "host equals custom toString object",
@@ -998,7 +997,6 @@
           "name": "database:identity_31"
         }
       }
-    },
-    "installDiagnostic": "local variable shadows Ranger or standard binding \"ctx\""
+    }
   }
 ]

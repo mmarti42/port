@@ -46,10 +46,11 @@ public final class ContextAttributeCorpus {
 
   public static void main(String[] args) throws Exception {
     boolean equalsSuite = args.length == 4 && args[3].equals("host-string-equals");
-    if ((args.length != 3 && !equalsSuite) || !List.of("record", "verify").contains(args[0]))
-      throw new IllegalArgumentException("record|verify <greenplum-fixtures> <output-directory> [host-string-equals]");
+    boolean localMethods = args.length == 4 && args[3].equals("local-js-methods");
+    if ((args.length != 3 && !equalsSuite && !localMethods) || !List.of("record", "verify").contains(args[0]))
+      throw new IllegalArgumentException("record|verify <greenplum-fixtures> <output-directory> [host-string-equals|local-js-methods]");
     checkCanonicalReferences();
-    String suiteName = equalsSuite ? args[3] : "context-attribute-values";
+    String suiteName = args.length == 4 ? args[3] : "context-attribute-values";
     Path root = Path.of(args[1]), suite = root.resolve("requestscripts").resolve(suiteName);
     Path dest = Files.createDirectories(Path.of(args[2]).resolve(suiteName));
     JsonObject policies = JsonParser.parseString(Files.readString(root.resolve("requestscripts/string-identities/policies.json"))).getAsJsonObject();

@@ -1,0 +1,11 @@
+{
+  "own-user/alice": {"decision": "ALLOW"},
+  "own-attribute/other": {"decision": "DENY"},
+  "own-number/number": {"decision": "ALLOW"},
+  "shadow-fresh/alice": {"decision": "DENY"},
+  "shadow-shared/alice": {"decision": "ALLOW"},
+  "shadow-custom-method/absent": {"decision": "ALLOW"},
+  "shadow-block-and-host/alice": {"decision": "ALLOW"},
+  "shadow-hoisted-var/other": {"decision": "ALLOW"},
+  "host-equals/other": {"decision": "ALLOW"}
+}

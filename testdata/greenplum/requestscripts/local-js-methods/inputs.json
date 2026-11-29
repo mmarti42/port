@@ -1,0 +1,23 @@
+{
+  "values": {"alice": "alice", "other": "other", "absent": null, "number": 1},
+  "conditions": {
+    "own-user": "var v={equals:function(x){return String(x)==='alice'}}; v.equals(ctx.getUser())",
+    "own-attribute": "var v={equals:function(x){return String(x)==='alice'}}; v.equals(ctx.getRequestContextAttribute('left'))",
+    "own-attribute-negated": "var v={equals:function(x){return String(x)==='alice'}}; !v.equals(ctx.getRequestContextAttribute('left'))",
+    "own-number": "var v={equals:function(x){return String(x)==='1'}}; v.equals(ctx.getRequestContextAttribute('left'))",
+    "own-method-shorthand": "var v={equals(x){return String(x)==='alice'}}; v.equals(ctx.getUser())",
+    "own-conditional": "var v={equals:function(value){return String(value)==='alice'?true:false}}; v.equals(ctx.getUser())",
+    "own-replaced-checked": "var v={equals:function(x){return String(x)==='other'}}; var w={equals:function(x){return String(x)==='alice'}}; v.equals=w.equals; v.equals(ctx.getUser())",
+    "shadow-fresh": "function f(ctx){return ctx.getUser()===ctx.getUser()};f({getUser:function(){return new String('alice')}})",
+    "shadow-shared": "function f(ctx){return ctx.getUser()===ctx.getUser()};var box=new String('alice'); f({getUser:function(){return box}})",
+    "shadow-primitive": "function f(ctx){return ctx.getUser()===ctx.getUser()};f({getUser:function(){return 'alice'}})",
+    "shadow-custom-method": "function f(ctx){return ctx.myFlag()};f({myFlag:function(){return true}})",
+    "shadow-result": "function f(ctx){ctx.result='local';return ctx.result==='local'};f({})",
+    "shadow-local-var": "function f(){var ctx={getUser:function(){return 'local'}};return ctx.getUser()==='local'}; f()&&String(ctx.getUser())==='alice'",
+    "shadow-block": "function f(){let ctx={getUser:function(){return 'local'}};return ctx.getUser()==='local'}; f()",
+    "shadow-block-and-host": "function f(){var hit=false;{let ctx={flag:function(){return true}};hit=ctx.flag()};return hit&&String(ctx.getUser())==='alice'};f()",
+    "shadow-hoisted-var": "function f(){try{ctx.localOnly()}catch(e){return true};if(false){var ctx={}};return false};f()",
+    "shadow-capture": "function f(ctx){function g(){return ctx.getUser()};return g()==='local'};f({getUser:function(){return 'local'}})",
+    "host-equals": "ctx.getUser().equals('alice')"
+  }
+}

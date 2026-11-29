@@ -103,7 +103,7 @@ func (c scriptCheck) objectLiteral(obj *ast.ObjectLiteral) (valueKind, error) {
 		if err != nil {
 			return void, err
 		}
-		if !c.portable(kind) && !(kind == hostText && c.retainedStrings[obj]) {
+		if !c.portable(kind) && !(kind == hostText && c.retainedHostString(obj)) {
 			return void, errors.New("convert Java host values before storing them in a JavaScript object")
 		}
 	}

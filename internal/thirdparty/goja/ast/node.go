@@ -120,6 +120,8 @@ type (
 		// CheckedEval holds a direct eval's literal AST validated by a host.
 		// The JavaScript parser never populates this field.
 		CheckedEval *Program
+		// Host-supplied validation of a call carrying a Java String wrapper.
+		CheckHostStringMethod bool
 	}
 
 	ConditionalExpression struct {
@@ -147,11 +149,12 @@ type (
 	}
 
 	FunctionLiteral struct {
-		Function      file.Idx
-		Name          *Identifier
-		ParameterList *ParameterList
-		Body          *BlockStatement
-		Source        string
+		AcceptsHostString bool
+		Function          file.Idx
+		Name              *Identifier
+		ParameterList     *ParameterList
+		Body              *BlockStatement
+		Source            string
 
 		DeclarationList []*VariableDeclaration
 

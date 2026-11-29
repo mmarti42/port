@@ -6,6 +6,8 @@
 
 ## Команды
 
+При изменении локальных привязок `ctx` или пользовательского метода `equals` запустите `TestJavaStringReferenceIdentity` и HTTP-тест для `local-js-methods`. Эталоны Java получены отдельно для общего объекта строки, двух независимо созданных объектов и запросов после разбора JSON. [Данные и команды](../../testdata/greenplum/requestscripts/local-js-methods/README.md)
+
 Для переполнения диапазона lookbehind выполните `TestWrappedLookbehindWindows` и `TestWrappedLookbehindWindowHTTP`. JUnit пересчитывает SHA-256 всех смещений, групп, подстановок и результатов Ranger RegEx для каждой из 61 строки шаблонов. В публичном тесте сравниваются 36 полных ответов в каждой фазе. [Входы Java](../../testdata/apache/requestprocessor/lookbehind_windows.json) · [Правила и HTTP-входы](../../testdata/greenplum/requestprocessor/lookbehind_windows/README.md)
 
 Составную границу графемы проверяют `TestGraphemeOffsetsAndRangerResults`, `TestCompoundGraphemeBoundaries` и `TestGreenplumGraphemeBoundaryStateHTTP`. В Java-профиле `parity` метод `CompoundUTF16Oracle.compoundGraphemeBoundaries` заново получает хеши для 136 шаблонов на 642 входах. [Исходный корпус](../../testdata/apache/requestprocessor/grapheme_boundaries.json)

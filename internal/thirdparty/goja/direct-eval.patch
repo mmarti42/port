@@ -20,17 +20,37 @@
  	}
  
  	BooleanLiteral struct {
-@@ -115,6 +117,9 @@
+@@ -115,6 +117,11 @@
  		LeftParenthesis  file.Idx
  		ArgumentList     []Expression
  		RightParenthesis file.Idx
 +		// CheckedEval holds a direct eval's literal AST validated by a host.
 +		// The JavaScript parser never populates this field.
 +		CheckedEval *Program
++		// Host-supplied validation of a call carrying a Java String wrapper.
++		CheckHostStringMethod bool
  	}
  
  	ConditionalExpression struct {
-@@ -399,17 +404,20 @@
+@@ -142,11 +149,12 @@
+ 	}
+ 
+ 	FunctionLiteral struct {
+-		Function      file.Idx
+-		Name          *Identifier
+-		ParameterList *ParameterList
+-		Body          *BlockStatement
+-		Source        string
++		AcceptsHostString bool
++		Function          file.Idx
++		Name              *Identifier
++		ParameterList     *ParameterList
++		Body              *BlockStatement
++		Source            string
+ 
+ 		DeclarationList []*VariableDeclaration
+ 
+@@ -399,17 +407,20 @@
  	}
  
  	ForInStatement struct {
@@ -59,7 +79,7 @@
  	}
  
  	ForStatement struct {
-@@ -586,9 +594,10 @@
+@@ -586,9 +597,10 @@
  	}
  
  	ForDeclaration struct {
@@ -73,7 +93,7 @@
  	}
  
  	ForIntoExpression struct {
-@@ -630,7 +639,18 @@
+@@ -630,7 +642,18 @@
  // ==== //
  
  type Program struct {
@@ -682,18 +702,19 @@
  				}
 --- a/compiler.go
 +++ b/compiler.go
-@@ -67,7 +67,9 @@
+@@ -67,7 +67,10 @@
  // This representation is not linked to a runtime in any way and can be used concurrently.
  // It is always preferable to use a Program over a string when running code as it skips the compilation step.
  type Program struct {
 -	code []instruction
++	acceptsHostString       bool
 +	globalBindings          bool
 +	code                    []instruction
 +	preserveStatementResult bool
  
  	funcName unistring.String
  	src      *file.File
-@@ -75,9 +77,11 @@
+@@ -75,9 +78,11 @@
  }
  
  type compiler struct {
@@ -708,7 +729,7 @@
  
  	classScope *classScope
  
-@@ -392,6 +396,9 @@
+@@ -392,6 +397,9 @@
  	}
  	internVal := c.stringCache[key]
  	if internVal == nil {
@@ -718,7 +739,7 @@
  		c.stringCache[key] = s
  		internVal = s
  	}
-@@ -909,6 +916,9 @@
+@@ -909,6 +917,9 @@
  
  func (c *compiler) compile(in *ast.Program, strict, inGlobal bool, evalVm *vm) {
  	c.ctxVM = evalVm
@@ -728,7 +749,7 @@
  
  	eval := evalVm != nil
  	c.p.src = in.File
-@@ -935,6 +945,10 @@
+@@ -935,6 +946,10 @@
  			}
  		}
  	}
@@ -739,7 +760,7 @@
  	funcs := c.extractFunctions(in.Body)
  	c.createFunctionBindings(funcs)
  	numFuncs := len(scope.bindings)
-@@ -1007,6 +1021,56 @@
+@@ -1007,6 +1022,56 @@
  	for _, value := range v {
  		c.createVarBindings(value, inFunc)
  	}
@@ -798,9 +819,11 @@
  func (c *compiler) extractLabelled(st ast.Statement) ast.Statement {
 --- a/compiler_expr.go
 +++ b/compiler_expr.go
-@@ -26,8 +26,9 @@
+@@ -25,9 +25,11 @@
+ }
  
  type compiledCallExpr struct {
++	checkHostStringMethod bool
  	baseCompiledExpr
 -	args   []compiledExpr
 -	callee compiledExpr
@@ -810,7 +833,7 @@
  
  	isVariadic bool
  }
-@@ -112,7 +113,8 @@
+@@ -112,7 +114,8 @@
  
  type compiledIdentifierExpr struct {
  	baseCompiledExpr
@@ -820,7 +843,15 @@
  }
  
  type compiledAwaitExpression struct {
-@@ -207,6 +209,7 @@
+@@ -139,6 +142,7 @@
+ )
+ 
+ type compiledFunctionLiteral struct {
++	acceptsHostString bool
+ 	baseCompiledExpr
+ 	name            *ast.Identifier
+ 	parameterList   *ast.ParameterList
+@@ -207,6 +211,7 @@
  	baseCompiledExpr
  	left, right compiledExpr
  	operator    token.Token
@@ -828,7 +859,7 @@
  }
  
  type compiledEnumGetExpr struct {
-@@ -241,6 +244,37 @@
+@@ -241,6 +246,37 @@
  }
  
  func (c *compiler) compileExpression(v ast.Expression) compiledExpr {
@@ -866,7 +897,7 @@
  	// log.Printf("compileExpression: %T", v)
  	switch v := v.(type) {
  	case nil:
-@@ -398,6 +432,9 @@
+@@ -398,6 +434,9 @@
  			e.c.emit(pop)
  		}
  	}
@@ -876,7 +907,7 @@
  }
  
  func (e *compiledIdentifierExpr) emitGetterOrRef() {
-@@ -1191,6 +1228,16 @@
+@@ -1191,6 +1230,16 @@
  	}
  }
  
@@ -893,7 +924,7 @@
  func (e *compiledAssignExpr) emitGetter(putOnStack bool) {
  	switch e.operator {
  	case token.ASSIGN:
-@@ -1198,62 +1245,62 @@
+@@ -1198,62 +1247,62 @@
  	case token.PLUS:
  		e.left.emitUnary(nil, func() {
  			e.right.emitGetter(true)
@@ -968,7 +999,7 @@
  		}, false, putOnStack)
  	case token.LOGICAL_AND, token.LOGICAL_OR, token.COALESCE:
  		e.left.emitRef()
-@@ -1342,6 +1389,9 @@
+@@ -1342,6 +1391,9 @@
  				e.c.emit(concatStrings(stringCount))
  			}
  		}
@@ -978,7 +1009,49 @@
  	} else {
  		cooked := make([]Value, len(e.elements))
  		raw := make([]Value, len(e.elements))
-@@ -2591,6 +2641,9 @@
+@@ -1413,9 +1465,10 @@
+ 	savedPrg := e.c.p
+ 	preambleLen := 8 // enter, boxThis, loadStack(0), initThis, createArgs, set, loadCallee, init
+ 	e.c.p = &Program{
+-		src:    e.c.p.src,
+-		code:   e.c.newCode(preambleLen, 16),
+-		srcMap: []srcMapItem{{srcPos: e.offset}},
++		acceptsHostString: e.acceptsHostString,
++		src:               e.c.p.src,
++		code:              e.c.newCode(preambleLen, 16),
++		srcMap:            []srcMapItem{{srcPos: e.offset}},
+ 	}
+ 	e.c.newScope()
+ 	s := e.c.scope
+@@ -1838,16 +1891,17 @@
+ 		c.throwSyntaxError(int(v.Function)-1, "Async generators are not supported yet")
+ 	}
+ 	r := &compiledFunctionLiteral{
+-		name:            v.Name,
+-		parameterList:   v.ParameterList,
+-		body:            v.Body.List,
+-		source:          v.Source,
+-		declarationList: v.DeclarationList,
+-		isExpr:          isExpr,
+-		typ:             funcRegular,
+-		strict:          strictBody,
+-		isAsync:         v.Async,
+-		isGenerator:     v.Generator,
++		acceptsHostString: v.AcceptsHostString,
++		name:              v.Name,
++		parameterList:     v.ParameterList,
++		body:              v.Body.List,
++		source:            v.Source,
++		declarationList:   v.DeclarationList,
++		isExpr:            isExpr,
++		typ:               funcRegular,
++		strict:            strictBody,
++		isAsync:           v.Async,
++		isGenerator:       v.Generator,
+ 	}
+ 	r.init(c, v.Idx0())
+ 	return r
+@@ -2591,6 +2645,9 @@
  	case token.PLUS:
  		e.c.emitExpr(e.operand, true)
  		e.c.emit(plus)
@@ -988,7 +1061,7 @@
  		goto end
  	case token.INCREMENT:
  		prepare = toNumber
-@@ -2778,7 +2831,7 @@
+@@ -2778,7 +2835,7 @@
  }
  
  func (e *compiledBinaryExpr) constant() bool {
@@ -997,7 +1070,7 @@
  }
  
  func (e *compiledBinaryExpr) emitGetter(putOnStack bool) {
-@@ -2805,6 +2858,9 @@
+@@ -2805,6 +2862,9 @@
  		e.c.emit(op_strict_neq)
  	case token.PLUS:
  		e.c.emit(add)
@@ -1007,7 +1080,7 @@
  	case token.MINUS:
  		e.c.emit(sub)
  	case token.MULTIPLY:
-@@ -2836,6 +2892,13 @@
+@@ -2836,6 +2896,13 @@
  		panic("unreachable")
  	}
  
@@ -1021,7 +1094,7 @@
  	if !putOnStack {
  		e.c.emit(pop)
  	}
-@@ -2857,9 +2920,10 @@
+@@ -2857,9 +2924,10 @@
  	}
  
  	r := &compiledBinaryExpr{
@@ -1035,7 +1108,7 @@
  	}
  	r.init(c, v.Idx0())
  	return r
-@@ -2928,7 +2992,7 @@
+@@ -2928,7 +2996,7 @@
  		switch prop := prop.(type) {
  		case *ast.PropertyKeyed:
  			key, computed := e.c.processKey(prop.Key)
@@ -1044,7 +1117,7 @@
  			var ne namedEmitter
  			if fn, ok := valueExpr.(*compiledFunctionLiteral); ok {
  				if fn.name == nil {
-@@ -3041,7 +3105,7 @@
+@@ -3041,7 +3109,7 @@
  			e.c.emit(pushArraySpread)
  		} else {
  			if v != nil {
@@ -1053,7 +1126,7 @@
  			} else {
  				e.c.emit(loadNil)
  			}
-@@ -3168,7 +3232,9 @@
+@@ -3168,7 +3236,9 @@
  			sc.dynLookup = true
  		}
  
@@ -1064,21 +1137,31 @@
  			if e.isVariadic {
  				e.c.emit(callEvalVariadicStrict)
  			} else {
-@@ -3239,9 +3305,10 @@
+@@ -3184,6 +3254,8 @@
+ 	} else {
+ 		if e.isVariadic {
+ 			e.c.emit(callVariadic)
++		} else if e.checkHostStringMethod {
++			e.c.emit(callHostStringMethod{})
+ 		} else {
+ 			e.c.emit(call(len(e.args)))
+ 		}
+@@ -3239,9 +3311,11 @@
  	}
  
  	r := &compiledCallExpr{
 -		args:       args,
 -		callee:     c.compileCallee(v.Callee),
 -		isVariadic: isVariadic,
-+		args:        args,
-+		callee:      c.compileCallee(v.Callee),
-+		checkedEval: v.CheckedEval,
-+		isVariadic:  isVariadic,
++		args:                  args,
++		callee:                c.compileCallee(v.Callee),
++		checkedEval:           v.CheckedEval,
++		checkHostStringMethod: v.CheckHostStringMethod,
++		isVariadic:            isVariadic,
  	}
  	r.init(c, v.LeftParenthesis)
  	return r
-@@ -3258,6 +3325,35 @@
+@@ -3258,6 +3332,35 @@
  	r.offset = int(v.Idx) - 1
  	r.init(c, v.Idx0())
  	return r
@@ -2525,7 +2608,42 @@
  				vm.stack[vm.sp-n-2] = ret
  			} else {
  				vm.stack[vm.sp-n-2] = srcVal
-@@ -3638,7 +3687,7 @@
+@@ -3630,6 +3679,34 @@
+ 
+ type call uint32
+ 
++// A property can be replaced after validation. Preserve ordinary property
++// lookup, this, argument evaluation and the actual Java wrapper. Only the
++// compiled JS body inspected by the host can receive this argument.
++type callHostStringMethod struct{}
++
++func (callHostStringMethod) exec(vm *vm) {
++	obj := vm.toCallee(vm.stack[vm.sp-2], vm.stack[vm.sp-3])
++	arg, boxed := vm.stack[vm.sp-1].(*Object)
++	receiver, object := vm.stack[vm.sp-3].(*Object)
++	if !boxed || arg.HostBindingValue() == nil || !object || vm.r.rhinoHostValues.get(receiver) != nil {
++		obj.self.vmCall(vm, 1)
++		return
++	}
++	var program *Program
++	switch fn := obj.self.(type) {
++	case *funcObject:
++		program = fn.prg
++	case *methodFuncObject:
++		program = fn.prg
++	}
++	if program == nil || !program.acceptsHostString {
++		failure := &InterruptedError{iface: "Java String argument requires a verified JavaScript method"}
++		failure.stack = vm.captureStack(nil, 0)
++		panic(failure)
++	}
++	obj.self.vmCall(vm, 1)
++}
++
+ func (numargs call) exec(vm *vm) {
+ 	// this
+ 	// callee
+@@ -3638,7 +3715,7 @@
  	// arg<numargs-1>
  	n := int(numargs)
  	v := vm.stack[vm.sp-n-1] // callee
@@ -2534,7 +2652,7 @@
  	obj.self.vmCall(vm, n)
  }
  
-@@ -4282,13 +4331,23 @@
+@@ -4282,13 +4359,23 @@
  	vm.checkBindLexGlobal(b.lets)
  	vm.checkBindLexGlobal(b.consts)
  	vm.checkBindVarsGlobal(b.vars)
@@ -2560,7 +2678,7 @@
  	}
  	vm.createGlobalFuncBindings(b.funcs, b.deletable)
  	vm.createGlobalVarBindings(b.vars, b.deletable)
-@@ -4692,6 +4751,9 @@
+@@ -4692,6 +4779,9 @@
  func (_op_in) exec(vm *vm) {
  	left := vm.stack[vm.sp-2]
  	right := vm.r.toObject(vm.stack[vm.sp-1])
@@ -2570,7 +2688,7 @@
  
  	if right.hasProperty(left) {
  		vm.stack[vm.sp-2] = valueTrue
-@@ -4768,6 +4830,14 @@
+@@ -4768,6 +4858,14 @@
  
  type _throw struct{}
  
@@ -2585,7 +2703,7 @@
  var throw _throw
  
  func (_throw) exec(vm *vm) {
-@@ -4880,7 +4950,7 @@
+@@ -4880,7 +4978,7 @@
  		r = stringBoolean
  	case String:
  		r = stringString
@@ -2594,7 +2712,7 @@
  		r = stringNumber
  	case *valueBigInt:
  		r = stringBigInt
-@@ -4991,7 +5061,15 @@
+@@ -4991,7 +5089,15 @@
  	if v == _undefined || v == _null {
  		vm.iterStack = append(vm.iterStack, iterStackItem{f: emptyIter})
  	} else {
@@ -2611,7 +2729,7 @@
  	}
  	vm.sp--
  	vm.pc++
-@@ -4999,8 +5077,118 @@
+@@ -4999,8 +5105,118 @@
  
  type enumNext int32
  
@@ -2730,7 +2848,7 @@
  	item, n := vm.iterStack[l].f()
  	if n != nil {
  		vm.iterStack[l].val = item.name
-@@ -5017,7 +5205,16 @@
+@@ -5017,7 +5233,16 @@
  
  func (_enumGet) exec(vm *vm) {
  	l := len(vm.iterStack) - 1
@@ -2748,7 +2866,7 @@
  	vm.pc++
  }
  
-@@ -5052,8 +5249,13 @@
+@@ -5052,8 +5277,13 @@
  var iterateP _iterateP
  
  func (_iterateP) exec(vm *vm) {
@@ -2764,7 +2882,7 @@
  	vm.sp--
  	vm.pc++
  }
-@@ -5072,6 +5274,16 @@
+@@ -5072,6 +5302,16 @@
  
  func (jmp iterNext) exec(vm *vm) {
  	l := len(vm.iterStack) - 1

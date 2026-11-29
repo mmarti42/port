@@ -33,6 +33,7 @@ func (c *Checker) Parse(name, source string, condition bool) (*ast.Program, erro
 func (c *Checker) Validate(p *ast.Program, condition bool) error {
 	outer := c.scriptCheck
 	outer.retainedStrings = RetainedStringSites(p)
+	outer.hasStringMethod = AnnotateStringMethods(p)
 	outer.strict = outer.strict || strictDirective(p.Body)
 	kind, err := outer.statements(p.Body)
 	if err != nil {
@@ -48,6 +49,7 @@ func (c *Checker) Validate(p *ast.Program, condition bool) error {
 }
 
 type scriptCheck struct {
+	hasStringMethod  bool
 	haveRoles        bool
 	scope            *scriptScope
 	inFunction       bool
@@ -113,7 +115,7 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 			if err != nil {
 				return void, err
 			}
-			if !c.portable(itemKind) && !(itemKind == hostText && c.retainedStrings[node]) {
+			if !c.portable(itemKind) && !(itemKind == hostText && c.retainedHostString(node)) {
 				return void, errors.New("convert Java host values before storing them in an array")
 			}
 			if itemKind != text {
@@ -200,12 +202,12 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 		}
 		return void, fmt.Errorf("unknown Ranger script binding %q", node.Name.String())
 	case *ast.DotExpression:
-		if c.retainedStrings[node] {
+		if c.retainedHostString(node) {
 			return hostText, nil
 		}
 		return c.property(node.Left, node.Identifier.Name.String())
 	case *ast.BracketExpression:
-		if c.retainedStrings[node] {
+		if c.retainedHostString(node) {
 			return hostText, nil
 		}
 		if literal, ok := node.Member.(*ast.StringLiteral); ok {
@@ -276,7 +278,7 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 			}
 			// Two independent Java host returns may refer to the same interned
 			// String. Only the Java object/primitive boundary is portable.
-			if left == hostText && right == hostText && (node.Operator == token.STRICT_EQUAL || node.Operator == token.STRICT_NOT_EQUAL) && !RuntimeStringIdentity(node) && !c.retainedStrings[node] {
+			if left == hostText && right == hostText && (node.Operator == token.STRICT_EQUAL || node.Operator == token.STRICT_NOT_EQUAL) && !(c.scope.owner("ctx") == nil && RuntimeStringIdentity(node)) && !c.retainedHostString(node) {
 				return void, errors.New("comparing identities of two Java string objects is unsupported; use equals")
 			}
 			if right == void {
@@ -370,12 +372,12 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 		if node.Async || node.Generator {
 			return void, errors.New("expected synchronous function")
 		}
-		return localFunction, c.function(node.ParameterList, node.Body, node.Name, true)
+		return localFunction, c.function(node.ParameterList, node.Body, node.Name, true, node.DeclarationList)
 	case *ast.ArrowFunctionLiteral:
 		if node.Async {
 			return void, errors.New("expected synchronous function")
 		}
-		return localFunction, c.function(node.ParameterList, node.Body, nil, false)
+		return localFunction, c.function(node.ParameterList, node.Body, nil, false, node.DeclarationList)
 	default:
 		return void, fmt.Errorf("unsupported expression %T", expr)
 	}
@@ -393,7 +395,7 @@ func (c scriptCheck) property(left ast.Expression, key string) (valueKind, error
 			return text, err
 		}
 	}
-	if root, ok := left.(*ast.Identifier); ok && root.Name.String() == "ctx" {
+	if root, ok := left.(*ast.Identifier); ok && root.Name.String() == "ctx" && c.scope.owner("ctx") == nil {
 		if key == "result" {
 			return boolean, nil
 		}
@@ -524,7 +526,7 @@ func (c scriptCheck) call(call *ast.CallExpression) (valueKind, error) {
 	}
 	if member, ok := call.Callee.(*ast.DotExpression); ok {
 		key := member.Identifier.Name.String()
-		if root, ok := member.Left.(*ast.Identifier); ok && root.Name.String() == "ctx" {
+		if root, ok := member.Left.(*ast.Identifier); ok && root.Name.String() == "ctx" && c.scope.owner("ctx") == nil {
 			return c.hostCall(key, args)
 		}
 		if forbiddenMember(key) {
@@ -569,6 +571,19 @@ func (c scriptCheck) call(call *ast.CallExpression) (valueKind, error) {
 		}
 		if !c.portable(receiver) {
 			return void, fmt.Errorf("unsupported method %q on Ranger object", key)
+		}
+		if c.hasStringMethod && key == "equals" && len(args) == 1 && (receiver == jsObject || receiver == jsValue) {
+			arg, err := c.expression(args[0])
+			if err != nil {
+				return void, err
+			}
+			if arg == hostText {
+				return jsValue, nil
+			}
+			if c.portable(arg) {
+				return jsValue, nil
+			}
+			return void, errors.New("convert Java host values before passing them to a JavaScript function")
 		}
 		return c.localCall(args)
 	}

@@ -118,7 +118,7 @@ func (c scriptCheck) assignment(a *ast.AssignExpression) (valueKind, error) {
 		return c.expression(a.Right)
 	}
 	if prop, ok := a.Left.(*ast.DotExpression); ok && prop.Identifier.Name.String() == "result" && a.Operator == token.ASSIGN {
-		if root, ok := prop.Left.(*ast.Identifier); ok && root.Name.String() == "ctx" {
+		if root, ok := prop.Left.(*ast.Identifier); ok && root.Name.String() == "ctx" && c.scope.owner("ctx") == nil {
 			return boolean, c.expect(a.Right, boolean)
 		}
 	}
@@ -208,7 +208,13 @@ func (c scriptCheck) declare(target ast.BindingTarget, kind valueKind, varScoped
 	}
 	name := id.Name.String()
 	switch name {
-	case "ctx", "_ctx", "REQ", "RES", "USER", "UG", "UGA", "UGNAMES", "URNAMES", "TAGS", "TAGNAMES", "TAG", "tag", "tagAttr", "Object", "Array", "String", "Boolean", "Number", "Math", "J", "undefined":
+	case "ctx":
+		// The script-level JSR-223 binding also receives the Ranger result.
+		// Ordinary function and block bindings belong exclusively to JS.
+		if c.scope.parent == nil || varScoped && !c.inFunction {
+			return fmt.Errorf("local variable shadows Ranger or standard binding %q", name)
+		}
+	case "_ctx", "REQ", "RES", "USER", "UG", "UGA", "UGNAMES", "URNAMES", "TAGS", "TAGNAMES", "TAG", "tag", "tagAttr", "Object", "Array", "String", "Boolean", "Number", "Math", "J", "undefined":
 		return fmt.Errorf("local variable shadows Ranger or standard binding %q", name)
 	}
 	scope := c.scope
@@ -242,7 +248,7 @@ func (c scriptCheck) bindings(bindings []*ast.Binding, varScoped bool) error {
 	return nil
 }
 
-func (c scriptCheck) function(params *ast.ParameterList, body ast.ConciseBody, name *ast.Identifier, ordinary bool) error {
+func (c scriptCheck) function(params *ast.ParameterList, body ast.ConciseBody, name *ast.Identifier, ordinary bool, vars []*ast.VariableDeclaration) error {
 	child := c.child()
 	child.scope.function = true
 	child.inFunction = true
@@ -253,6 +259,15 @@ func (c scriptCheck) function(params *ast.ParameterList, body ast.ConciseBody, n
 		child.strict = child.strict || strictDirective(block.List)
 	}
 	child.scope.vars["arguments"] = scalarList
+	// var shadows the host throughout the entire function, including reads
+	// before an initializer nested inside a conditional or a loop.
+	for _, decl := range vars {
+		for _, b := range decl.List {
+			if id, ok := b.Target.(*ast.Identifier); ok && id.Name == "ctx" {
+				child.scope.vars["ctx"] = jsValue
+			}
+		}
+	}
 	if name != nil {
 		if err := child.declare(name, localFunction, false); err != nil {
 			return err

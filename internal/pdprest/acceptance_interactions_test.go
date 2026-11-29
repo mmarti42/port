@@ -26,6 +26,10 @@ func TestHostStringEqualsHTTP(t *testing.T) {
 	compareEmbeddedHTTP(t, "../../testdata/greenplum/requestscripts/host-string-equals", "http.json.gz", 2176, false)
 }
 
+func TestLocalJSMethodsHTTP(t *testing.T) {
+	compareEmbeddedHTTP(t, "../../testdata/greenplum/requestscripts/local-js-methods", "http.json.gz", 72, false)
+}
+
 func TestSupplementaryPrincipalMapping(t *testing.T) {
 	compareEmbeddedHTTP(t, "../../testdata/greenplum/requestprocessor/supplementary", "http.json", 36, false)
 }
