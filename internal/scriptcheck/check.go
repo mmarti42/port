@@ -62,6 +62,9 @@ type scriptCheck struct {
 	runtimeSource    bool
 	caughtValueUse   *bool
 	retainedStrings  map[ast.Expression]bool
+	groupMemberName  string
+	groupMemberScope *scriptScope
+	groupMemberCalls map[*ast.CallExpression]bool
 }
 
 type valueKind int
@@ -536,6 +539,16 @@ func (c scriptCheck) call(call *ast.CallExpression) (valueKind, error) {
 		if err != nil {
 			return void, err
 		}
+		id, simple := member.Left.(*ast.Identifier)
+		if receiver == jsValue && simple && c.groupMemberScope != nil && id.Name.String() == c.groupMemberName &&
+			c.scope.owner(c.groupMemberName) == c.groupMemberScope && c.scope.owner("ctx") == nil && groupMemberCall(call) {
+			// The compiler guards the actual function identity before a group
+			// facade may cross this boundary. Other receivers remain guarded.
+			if c.groupMemberCalls != nil {
+				c.groupMemberCalls[call] = true
+			}
+			return c.localCall(args[1:])
+		}
 		switch receiver {
 		case text:
 			if key == "equals" || key == "equalsIgnoreCase" {
@@ -613,6 +626,25 @@ func (c scriptCheck) call(call *ast.CallExpression) (valueKind, error) {
 		return void, errors.New("expected a portable function")
 	}
 	return c.localCall(args)
+}
+
+// groupMemberCall is the checked spelling of an explicit group Set receiver.
+// Aliases and unrelated Java objects retain their ordinary validation.
+func groupMemberCall(call *ast.CallExpression) bool {
+	member, ok := call.Callee.(*ast.DotExpression)
+	if !ok || (member.Identifier.Name != "call" && member.Identifier.Name != "apply") || len(call.ArgumentList) == 0 {
+		return false
+	}
+	get, ok := call.ArgumentList[0].(*ast.CallExpression)
+	if !ok || len(get.ArgumentList) != 0 {
+		return false
+	}
+	method, ok := get.Callee.(*ast.DotExpression)
+	if !ok || method.Identifier.Name != "getUserGroups" {
+		return false
+	}
+	ctx, ok := method.Left.(*ast.Identifier)
+	return ok && ctx.Name == "ctx"
 }
 
 // ErrCallSpread is a Rhino parse error in the source containing the call.

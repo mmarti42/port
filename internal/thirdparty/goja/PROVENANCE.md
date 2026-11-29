@@ -37,9 +37,11 @@ explicit host facade. Its private slot is collected with the object and is not
 a JavaScript property. The Ranger host registers only `ctx.getUserGroups()`.
 `NewRhinoOpaqueHost` represents observed Java members without invoking Java.
 Reference comparison, truthiness and the supplied `typeof` behavior are
-available. Property inspection, coercion and invocation use the host's rejection
-callback. Other Java facades retain their existing guard. A standard runtime
-does not opt in. [Pinned Java controls](../../../oracle/experiments/group-enumeration/README.md)
+available. `SetRhinoOpaqueAccess` supplies constant coercion text, a host
+reader for specific properties and an optional native call handler. Unmodeled
+operations use the rejection callback. The group Set receiver is checked
+against the observed method identity before a native call can receive it.
+The standard runtime has no such facades. [Pinned Java controls](../../../oracle/experiments/group-enumeration/README.md)
 
 `EnableRhinoKeyEnumeration` separately grants for-in names to that same facade
 without reading member values. Ranger's checker identifies only its user-group

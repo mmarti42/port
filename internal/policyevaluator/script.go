@@ -136,15 +136,17 @@ func (c conditions) match(r model.AccessRequest) (bool, error) {
 // An absent Ranger binding is an implementation error even if the script catches
 // a JavaScript exception. An authorization result cannot depend on that absence.
 type scriptContext struct {
-	functionConstructor          *goja.Object
-	methods                      map[string]goja.Value
-	wrapped                      map[string]goja.Value
-	groupHostMembers             map[string]goja.Value
-	vm                           *goja.Runtime
-	err                          error
-	result                       bool
-	userIdentity, actionIdentity model.JavaStringIdentity
-	contextStringOrigins         *model.ContextStringOrigins
+	functionConstructor                                           *goja.Object
+	methods                                                       map[string]goja.Value
+	wrapped                                                       map[string]goja.Value
+	groupHostMembers                                              map[string]goja.Value
+	groupFunctionPrototype, groupFunctionCall, groupFunctionApply *goja.Object
+	groupValueOf                                                  goja.Value
+	vm                                                            *goja.Runtime
+	err                                                           error
+	result                                                        bool
+	userIdentity, actionIdentity                                  model.JavaStringIdentity
+	contextStringOrigins                                          *model.ContextStringOrigins
 }
 
 func (c *scriptContext) Get(key string) goja.Value {
@@ -275,6 +277,20 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 		return vm.ToValue(left.Equals(right))
 	})
 	ctx := &scriptContext{vm: vm, wrapped: map[string]goja.Value{}, userIdentity: request.UserStringIdentity, actionIdentity: request.ActionStringIdentity, contextStringOrigins: request.ContextStringOrigins}
+	fnPrototype := vm.Get("Function").ToObject(vm).Get("prototype").ToObject(vm)
+	ctx.groupFunctionPrototype = fnPrototype
+	ctx.groupFunctionCall, ctx.groupFunctionApply = fnPrototype.Get("call").ToObject(vm), fnPrototype.Get("apply").ToObject(vm)
+	ctx.groupValueOf = vm.Get("Object").ToObject(vm).Get("prototype").ToObject(vm).Get("valueOf")
+	_ = vm.Set(groupMemberBinding, func(call goja.FunctionCall) goja.Value {
+		method := call.Argument(0)
+		for _, name := range []string{"size", "isEmpty", "contains", "toString"} {
+			if known := ctx.groupHostMembers[name]; known != nil && known == method {
+				return known
+			}
+		}
+		ctx.err = fmt.Errorf("unsupported function receiver for the Ranger group set")
+		panic(vm.NewTypeError("%s", ctx.err))
+	})
 	vm.EnableRhinoGroupKeys()
 	vm.EnableRhinoIteration(func() {
 		ctx.err = fmt.Errorf("for each enumeration of a Java host object is unsupported")

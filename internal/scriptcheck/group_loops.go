@@ -12,8 +12,8 @@ var ErrGroupConstLoop = errors.New("Invalid Rhino group const loop declaration")
 
 // AnnotateGroupLoops transfers type-derived loop scopes to the executable AST.
 // Store validation remains authoritative for unsupported bindings. This pass
-// adds only the checked group's scope marker and its known syntax failure.
-func AnnotateGroupLoops(program *ast.Program) error {
+// records which calls can receive the exact group Set and its known syntax failure.
+func AnnotateGroupLoops(program *ast.Program) (map[*ast.CallExpression]bool, error) {
 	found := false
 	Walk(program, func(node ast.Node) {
 		switch node.(type) {
@@ -22,11 +22,13 @@ func AnnotateGroupLoops(program *ast.Program) error {
 		}
 	})
 	if !found {
-		return nil
+		return nil, nil
 	}
-	err := New(true).Validate(program, true)
+	checker := New(true)
+	checker.groupMemberCalls = make(map[*ast.CallExpression]bool)
+	err := checker.Validate(program, true)
 	if errors.Is(err, ErrGroupConstLoop) {
-		return err
+		return nil, err
 	}
-	return nil
+	return checker.groupMemberCalls, nil
 }

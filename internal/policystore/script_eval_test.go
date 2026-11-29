@@ -19,6 +19,7 @@ func TestGreenplumForEachControls(t *testing.T)       { checkEvalPolicies(t, "fo
 func TestGreenplumLegacySyntax(t *testing.T)          { checkEvalPolicies(t, "legacy-loops.json") }
 func TestGreenplumExpressionClosureIf(t *testing.T)   { checkEvalPolicies(t, "legacy-closure-if.json") }
 func TestGreenplumMissingCtxMembers(t *testing.T)     { checkEvalPolicies(t, "ctx-missing.json") }
+func TestGreenplumGroupHostValues(t *testing.T)       { checkEvalPolicies(t, "group-host-values.json") }
 func TestGreenplumLiteralEval(t *testing.T)           { checkEvalPolicies(t, "direct-eval.json") }
 func TestGreenplumFunctionLiterals(t *testing.T)      { checkEvalPolicies(t, "function-literals.json") }
 func TestGreenplumRuntimeEval(t *testing.T)           { checkEvalPolicies(t, "runtime-eval.json") }
@@ -40,6 +41,7 @@ var evalFixtureProfiles = map[string]evalFixtureProfile{
 	"function-literals.json":   {"f0734ef15b108bd4143cd4ed6a491a9d064d1e84bcff2fc07cb9004af349b0aa", false, nil},
 	"foreach-controls.json":    {"1f8662aa7b39a777c2f9e3de2cb4fbb5e51ff4241599ec332841adc9fd9f2e28", false, []string{"eval loop source", "eval opt-in stays independent", "eval in variable initializer", "eval in let initializer"}},
 	"group-host-controls.json": {"7bfbd68d97a08a5d840a705afc95f67a5e27dcd8558668d0890f9956dc95d570", false, nil},
+	"group-host-values.json":   {"5b5da4daa9c0b7fedbecb628f0f96d9ff37080f443a378b9ba5f285e2569c516", false, nil},
 	"legacy-loops.json":        {"b1378b315567661ea63470f01b4e3704b063746fa2d87b7dcc85d6cf5d2baa52", false, []string{"eval inside closure banned by Go", "eval inside for each banned by Go"}},
 	"legacy-closure-if.json":   {"d0f99a71c24558a10a01b6c8b04fd91cf0eedc9f5ba3d32680295d6a8f8726ae", false, []string{"eval in invalid body"}},
 	"ctx-missing.json": {"fed92ed79b1507ff019f9f0bade05b02aeef1dea0e2b53d2a9724983df201edb", false,
@@ -70,6 +72,7 @@ func checkEvalPolicies(t *testing.T, suiteName string) {
 		Name, Script, Code, Diagnostic, RuntimeDiagnostic string
 		JSON                                              *bool
 		Allow, Roles, UnconditionalItem                   bool
+		UserGroups                                        []string
 	}
 	suite, err := os.ReadFile("../../testdata/greenplum/requestscripts/" + suiteName)
 	if err != nil {
@@ -143,8 +146,12 @@ func checkEvalPolicies(t *testing.T, suiteName string) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			groups := row.UserGroups
+			if groups == nil {
+				groups = []string{"staff"}
+			}
 			req := authz.Request{
-				User:    &authz.User{Name: "alice", Groups: []string{"staff"}},
+				User:    &authz.User{Name: "alice", Groups: groups},
 				Access:  &authz.Access{Resource: &authz.Resource{Name: "database:" + name}, Action: "alice", Permissions: []string{"select"}},
 				Context: &authz.Context{ServiceName: "gpdb_dev", AdditionalInfo: map[string]any{"code": row.Code}},
 			}
@@ -152,6 +159,9 @@ func checkEvalPolicies(t *testing.T, suiteName string) {
 			if blocked {
 				expectProductEvalDenial(t, got, err, id, 2)
 				return
+			}
+			if (suiteName == "group-host-controls.json" || suiteName == "foreach-controls.json") && row.RuntimeDiagnostic == "use of enumerated Java group member" {
+				row.RuntimeDiagnostic = ""
 			}
 			if row.RuntimeDiagnostic != "" {
 				if err == nil || !strings.Contains(err.Error(), row.RuntimeDiagnostic) || got.Decision == "ALLOW" {

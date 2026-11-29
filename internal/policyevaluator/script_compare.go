@@ -14,6 +14,7 @@ import (
 const hostEqualityBinding = "\x00RangerHostEquality"
 const hostIdentityBinding = "\x00RangerHostIdentity"
 const localReceiverBinding = "\x00RangerLocalReceiver"
+const groupMemberBinding = "\x00RangerGroupMethod"
 
 // Rhino's Java wrappers compare Java strings by contents for == and by
 // reference for ===. Ordinary ECMAScript compares two boxed strings by
@@ -21,17 +22,18 @@ const localReceiverBinding = "\x00RangerLocalReceiver"
 // evaluation order and avoiding edits inside strings, comments and regexps.
 func compileRangerAST(program *ast.Program) (*goja.Program, error) {
 	scriptcheck.AnnotateStringMethods(program)
-	if err := scriptcheck.AnnotateGroupLoops(program); err != nil {
+	groupCalls, err := scriptcheck.AnnotateGroupLoops(program)
+	if err != nil {
 		return nil, err
 	}
 	program.GlobalBindings = true
 	program.RhinoGroupKeys = true
 	scriptcheck.AnnotateLocalNumbers(program)
-	prepareRangerAST(program)
+	prepareRangerAST(program, groupCalls)
 	return goja.CompileAST(program, false)
 }
 
-func prepareRangerAST(program *ast.Program) {
+func prepareRangerAST(program *ast.Program, groupCalls map[*ast.CallExpression]bool) {
 	program.PreserveStatementResult = true
 	retainedStrings := scriptcheck.RetainedStringSites(program)
 	seen := map[ast.Node]bool{}
@@ -78,6 +80,12 @@ func prepareRangerAST(program *ast.Program) {
 				}
 			}
 			if !v.CanAddr() {
+				return
+			}
+			if call, ok := v.Addr().Interface().(*ast.CallExpression); ok && groupCalls[call] {
+				member := call.Callee.(*ast.DotExpression)
+				operand := member.Left
+				member.Left = &ast.CallExpression{Callee: &ast.Identifier{Name: unistring.NewFromString(groupMemberBinding), Idx: operand.Idx0()}, ArgumentList: []ast.Expression{operand}, LeftParenthesis: operand.Idx0(), RightParenthesis: operand.Idx1()}
 				return
 			}
 			n, ok := v.Addr().Interface().(*ast.BinaryExpression)

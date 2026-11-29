@@ -82,6 +82,7 @@ func TestRejectUnimplementedScriptBeforePublication(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, script := range []string{
+		"function local(){return true}local.call(ctx.getUserGroups())",
 		"typeof GET_TAG_ATTR === 'undefined'",
 		"true || typeof GET_USER_ATTR === 'undefined'",
 		"globalThis.IS_IN_GROUP('lab_group')",
@@ -104,6 +105,32 @@ func TestRejectUnimplementedScriptBeforePublication(t *testing.T) {
 			}
 			expectDecision(t, store, functionRequest(), false)
 		})
+	}
+}
+
+func TestGroupMemberCapabilityBoundary(t *testing.T) {
+	store, _ := New("gpdb_dev")
+	const local = "function read(ctx,fn){return fn.call(ctx.getUserGroups())}; read({getUserGroups:function(){return {x:1}}},function(){return this.x===1})"
+	if err := store.Install(scriptPolicy(local), nil); err != nil {
+		t.Fatal(err)
+	}
+	expectDecision(t, store, functionRequest(), true)
+	for _, tc := range []struct{ body, diagnostic string }{
+		{"if(i++===0)g.call(ctx.getUserGroups())", "unsupported function receiver"},
+		{"if(i++===12)g.unmodeledProperty", "use of enumerated Java group member"},
+		{"if(i++===21){g=function(){return true};g.call(ctx.getUserGroups())}", "unsupported function receiver"},
+		{"if(i++===21){try{g()}catch(e){var detail=e.message}}", "detached receiver message"},
+		{"if(i++===20)g.call(ctx.getUserGroups(),{})", "contains argument"},
+	} {
+		store, _ := New("gpdb_dev")
+		source := "var i=0;try{for each(var g in ctx.getUserGroups()){" + tc.body + "}}catch(e){}true"
+		if err := store.Install(scriptPolicy(source), nil); err != nil {
+			t.Fatal(err)
+		}
+		got, err := store.Evaluate(functionRequest())
+		if err == nil || !strings.Contains(err.Error(), tc.diagnostic) || got.IsAllowed {
+			t.Errorf("%s: decision=%+v err=%v", tc.body, got, err)
+		}
 	}
 }
 

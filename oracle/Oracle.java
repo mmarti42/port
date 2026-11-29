@@ -79,6 +79,7 @@ public final class Oracle {
         runSuite(UserStoreDedupOracle.class, "publicDecisionsAcrossReadersAndCache");
         runSuite(CollectionPoliciesOracle.class, "greenplumCollectionPolicies");
         runSuite(DirectEvalOracle.class, "greenplumLiteralEvalPolicies");
+        runSuite(DirectEvalOracle.class, "greenplumFunctionLiterals");
         runSuite(DirectEvalOracle.class, "greenplumRuntimeEval");
         runSuite(DirectEvalOracle.class, "greenplumEvalArguments");
         runSuite(DirectEvalOracle.class, "greenplumStaticConditionSyntax");
@@ -86,6 +87,7 @@ public final class Oracle {
         runSuite(DirectEvalOracle.class, "greenplumExpressionClosureIf");
         runSuite(DirectEvalOracle.class, "greenplumMissingCtxMembers");
         runSuite(DirectEvalOracle.class, "greenplumForEachControls");
+        runSuite(DirectEvalOracle.class, "greenplumGroupHostValues");
         runSuite(DirectEvalOracle.class, "greenplumEvalDeclarations");
         runSuite(DirectEvalOracle.class, "globalScriptBindings");
         runSuite(org.apache.ranger.plugin.policyengine.ScriptBindingsOracle.class, "scriptResultsAcrossBindings");

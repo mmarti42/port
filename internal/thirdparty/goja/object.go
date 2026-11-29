@@ -964,6 +964,9 @@ func (o *Object) ordinaryToPrimitiveString() Value {
 }
 
 func (o *Object) tryExoticToPrimitive(hint Value) Value {
+	if host, ok := o.self.(*rhinoOpaqueHost); ok && host.text != nil {
+		return host.text
+	}
 	exoticToPrimitive := toMethod(o.self.getSym(SymToPrimitive, nil))
 	if exoticToPrimitive != nil {
 		ret := exoticToPrimitive(FunctionCall{

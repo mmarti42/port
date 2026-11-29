@@ -494,12 +494,16 @@ func (c scriptCheck) rangeLoop(into ast.ForInto, source ast.Expression, body ast
 		}
 	}
 	child := c.child()
+	var iterator *ast.Identifier
 	switch i := into.(type) {
 	case *ast.ForIntoVar:
+		iterator, _ = i.Binding.Target.(*ast.Identifier)
 		err = child.declare(i.Binding.Target, value, true)
 	case *ast.ForDeclaration:
+		iterator, _ = i.Target.(*ast.Identifier)
 		err = child.declare(i.Target, value, false)
 	case *ast.ForIntoExpression:
+		iterator, _ = i.Expression.(*ast.Identifier)
 		if each {
 			switch target := i.Expression.(type) {
 			case *ast.ArrayPattern, *ast.ObjectPattern:
@@ -534,6 +538,10 @@ func (c scriptCheck) rangeLoop(into ast.ForInto, source ast.Expression, body ast
 	}
 	if err != nil {
 		return void, err
+	}
+	if each && kind == javaGroupSet && iterator != nil {
+		child.groupMemberName = iterator.Name.String()
+		child.groupMemberScope = child.scope.owner(child.groupMemberName)
 	}
 	return child.statement(body)
 }

@@ -93,6 +93,12 @@ public class DirectEvalOracle {
     verify("foreach-controls.json");
   }
 
+  @Test
+  public void greenplumGroupHostValues() throws Exception {
+    verify("group-host-controls.json");
+    verify("group-host-values.json");
+  }
+
   private void verify(String filename) throws Exception {
     var json = new ObjectMapper();
     var cases = json.readTree(Path.of("/fixtures/requestscripts", filename).toFile());
@@ -153,7 +159,9 @@ public class DirectEvalOracle {
       for (int i = 0; i < cases.size(); i++) {
         var row = cases.get(i);
         var req = json.createObjectNode();
-        req.putObject("user").put("name", "alice").putArray("groups").add("staff");
+        var groups = req.putObject("user").put("name", "alice").putArray("groups");
+        if (row.has("userGroups")) groups.addAll((ArrayNode)row.path("userGroups"));
+        else groups.add("staff");
         var access = req.putObject("access").put("action", "alice");
         access.putObject("resource").put("name", "database:literal_" + i);
         access.putArray("permissions").add("select");

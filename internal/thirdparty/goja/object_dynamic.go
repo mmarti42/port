@@ -873,15 +873,47 @@ type rhinoOpaqueHost struct {
 	baseObject
 	onTypeOf func() String
 	onUse    func()
+	text     String
+	read     func(string) Value
+	call     *Object
+}
+
+// SetRhinoOpaqueAccess installs inert coercion text and selected members on
+// a facade created by NewRhinoOpaqueHost. A nil read result retains onUse.
+func (o *Object) SetRhinoOpaqueAccess(text String, read func(string) Value, call func(FunctionCall) Value) {
+	host := o.self.(*rhinoOpaqueHost)
+	host.text, host.read = text, read
+	host.call = nil
+	if call != nil {
+		host.call = o.runtime.ToValue(call).ToObject(o.runtime)
+	}
+}
+
+// HasOwnDataFunction checks a captured intrinsic on its original prototype
+// without evaluating a replacement accessor. fn is the original function.
+func (o *Object) HasOwnDataFunction(name string, fn *Object) bool {
+	prop := o.self.getOwnPropStr(unistring.NewFromString(name))
+	if descriptor, ok := prop.(*valueProperty); ok {
+		return !descriptor.accessor && descriptor.value == fn
+	}
+	return prop == fn
 }
 
 func (o *rhinoOpaqueHost) reject() {
 	o.onUse()
 	panic(o.val.runtime.NewTypeError("unsupported opaque host operation"))
 }
-func (o *rhinoOpaqueHost) typeOf() String                               { return o.onTypeOf() }
-func (o *rhinoOpaqueHost) className() string                            { o.reject(); return "" }
-func (o *rhinoOpaqueHost) getStr(unistring.String, Value) Value         { o.reject(); return nil }
+func (o *rhinoOpaqueHost) typeOf() String    { return o.onTypeOf() }
+func (o *rhinoOpaqueHost) className() string { o.reject(); return "" }
+func (o *rhinoOpaqueHost) getStr(key unistring.String, _ Value) Value {
+	if o.read != nil {
+		if v := o.read(key.String()); v != nil {
+			return v
+		}
+	}
+	o.reject()
+	return nil
+}
 func (o *rhinoOpaqueHost) getIdx(valueInt, Value) Value                 { o.reject(); return nil }
 func (o *rhinoOpaqueHost) getSym(*Symbol, Value) Value                  { o.reject(); return nil }
 func (o *rhinoOpaqueHost) getOwnPropStr(unistring.String) Value         { o.reject(); return nil }
@@ -924,9 +956,18 @@ func (o *rhinoOpaqueHost) deleteStr(unistring.String, bool) bool { o.reject(); r
 func (o *rhinoOpaqueHost) deleteIdx(valueInt, bool) bool         { o.reject(); return false }
 func (o *rhinoOpaqueHost) deleteSym(*Symbol, bool) bool          { o.reject(); return false }
 func (o *rhinoOpaqueHost) assertCallable() (func(FunctionCall) Value, bool) {
+	if o.call != nil {
+		return o.call.self.assertCallable()
+	}
 	return func(FunctionCall) Value { o.reject(); return nil }, true
 }
-func (o *rhinoOpaqueHost) vmCall(*vm, int) { o.reject() }
+func (o *rhinoOpaqueHost) vmCall(vm *vm, n int) {
+	if o.call != nil {
+		o.call.self.vmCall(vm, n)
+		return
+	}
+	o.reject()
+}
 func (o *rhinoOpaqueHost) assertConstructor() func([]Value, *Object) *Object {
 	return func([]Value, *Object) *Object { o.reject(); return nil }
 }

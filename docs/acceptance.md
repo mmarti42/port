@@ -60,7 +60,7 @@ docker compose run --rm dev go test -count=1 ./internal/policystore -run '^TestG
 
 | Набор | Входы | Совпали с Java | DENY по запрету eval | Диагностика установки | Диагностика запроса |
 |---|---:|---:|---:|---:|---:|
-| `foreach-controls.json` | 61 | 52 | 4 | 3 | 2 |
+| `foreach-controls.json` | 61 | 53 | 4 | 3 | 1 |
 | `legacy-loops.json` | 57 | 55 | 2 | 0 | 0 |
 | `direct-eval.json` | 62 | 1 | 59 | 2 | 0 |
 | `runtime-eval.json` | 55 | 0 | 55 | 0 | 0 |
@@ -68,9 +68,9 @@ docker compose run --rm dev go test -count=1 ./internal/policystore -run '^TestG
 | `eval-declarations.json` | 31 | 0 | 31 | 0 | 0 |
 | `static-syntax.json` | 19 | 18 | 1 | 0 | 0 |
 | `jsr223-policies.json` | 50 | 47 | 2 | 0 | 1 |
-| `group-host-controls.json` | 33 | 27 | 0 | 0 | 6 |
+| `group-host-controls.json` | 33 | 31 | 0 | 0 | 2 |
 
-После проверки отсутствующих методов `ctx` запуск выдаёт 14 именованных `STRICT_MISMATCH` и завершается кодом 1. Восемь относятся к первым восьми наборам, шесть — к контролям Java-членов. Из прежних 18 расхождений закрыты три в `static-syntax.json` и одно в `legacy-loops.json`. Независимый корпус из 28 политик проверяет поведение отсутствующего метода, включая два штатных отказа по `eval`. [Политики ctx](../testdata/greenplum/requestscripts/ctx-missing.json) · [Результат проверки 57 политик](../testdata/greenplum/requestscripts/legacy-loops.md) · [Исходный протокол](../oracle/experiments/group-enumeration/verification-ordinary.json)
+После проверки значений методов множества групп запуск выдаёт девять именованных `STRICT_MISMATCH` и завершается кодом 1. Семь относятся к первым восьми наборам, ещё два — к перечислению ролей и строки имени пользователя в `group-host-controls.json`. Пять прежних расхождений по значениям групп закрыты. Отдельный набор из 88 политик сверяет решения, ID и версии по этому поведению. [Корпус значений групп](../testdata/greenplum/requestscripts/group-host-values.json) · [Политики ctx](../testdata/greenplum/requestscripts/ctx-missing.json) · [Исходный протокол](../oracle/experiments/group-enumeration/verification-ordinary.json)
 
 ```sh
 docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v ./internal/policystore -run '^TestGreenplum(ForEachControls|LegacySyntax|LiteralEval|RuntimeEval|EvalArguments|StaticConditionSyntax|EvalDeclarations|GlobalScriptBindings|GroupHostControls)$'

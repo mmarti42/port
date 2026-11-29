@@ -53,5 +53,6 @@ func markScriptGroupEnumeration(c *scriptContext, object *goja.Object, empty boo
 		values[i] = object.Get(strconv.Itoa(i))
 	}
 	object.SetRhinoOrderedValues(values)
+	installGroupMemberAccess(c, object, values)
 	return object
 }

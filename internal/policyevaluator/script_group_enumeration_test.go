@@ -62,3 +62,20 @@ func TestGroupHostEnumerationCapabilityIsLazyAndLocal(t *testing.T) {
 		t.Fatalf("private capability became a JS property: %v", names)
 	}
 }
+
+func TestGroupMemberChecksOriginalCallDescriptor(t *testing.T) {
+	vm := goja.New()
+	proto := vm.Get("Function").ToObject(vm).Get("prototype").ToObject(vm)
+	original := proto.Get("call").ToObject(vm)
+	if !proto.HasOwnDataFunction("call", original) {
+		t.Fatal("unmodified intrinsic missing")
+	}
+	reads := 0
+	getter := vm.ToValue(func(goja.FunctionCall) goja.Value { reads++; return original })
+	if err := proto.DefineAccessorProperty("call", getter, nil, goja.FLAG_TRUE, goja.FLAG_FALSE); err != nil {
+		t.Fatal(err)
+	}
+	if proto.HasOwnDataFunction("call", original) || reads != 0 {
+		t.Fatal("accepted or evaluated a replacement accessor")
+	}
+}
