@@ -1,15 +1,18 @@
 """Isolated GP6 SQL assertions; changes only this Compose volume's test snapshot."""
 import copy
+import concurrent.futures
 import json
 import os
 import signal
 import stat
 import subprocess
+import threading
 import time
+from pathlib import Path
 
 PSQL = ["psql", "-XqAt", "-v", "ON_ERROR_STOP=1", "-v", "VERBOSITY=verbose"]
 
-def sql(text, state=None, message=None):
+def sql(text, state=None, message=None, detail=None):
     result = subprocess.run(PSQL + ["-c", text], text=True, capture_output=True, timeout=15)
     if state is None:
         assert result.returncode == 0, result.stderr
@@ -17,6 +20,8 @@ def sql(text, state=None, message=None):
         assert result.returncode != 0 and state + ":" in result.stderr, result.stderr
         if message:
             assert message in result.stderr, result.stderr
+        if detail:
+            assert any(line.startswith("DETAIL:") and detail in line for line in result.stderr.splitlines()), result.stderr
     return result.stdout.strip()
 
 def passed(name):
@@ -52,6 +57,74 @@ sql("SET ROLE bob; SELECT * FROM public.orders", "42501", "Go PDP denied")
 sql("SET ROLE alice; UPDATE public.orders SET customer='denied'", "42501", "Go PDP denied")
 sql("SET ROLE alice; DELETE FROM public.orders", "42501", "Go PDP denied")
 passed("native grants present, INSERT/UPDATE/DELETE and bob denied by Go PDP")
+
+library = "/opt/gp-pdp/libgp_pdp_go.so"
+postmaster = int((Path(data_dir) / "postmaster.pid").read_text().splitlines()[0])
+
+def has_go_library(pid):
+    return any(line.endswith(" " + library) for line in Path(f"/proc/{pid}/maps").read_text().splitlines())
+
+def worker_threads(worker):
+    tasks = list(Path(f"/proc/{worker}/task").iterdir())
+    assert tasks
+    for task in tasks:
+        children = (task / "children").read_text().split()
+        assert not children, (worker, children)
+    return len(tasks)
+
+def in_process_worker():
+    worker = int(sql("SELECT gp_pdp_pid()"))
+    proc = Path("/proc") / str(worker)
+    assert f"PPid:\t{postmaster}" in (proc / "status").read_text().splitlines()
+    assert (proc / "exe").resolve().name == "postgres"
+    assert has_go_library(worker)
+    assert not has_go_library(postmaster)
+    return worker
+
+worker = in_process_worker()
+with subprocess.Popen(PSQL, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as backend:
+    backend.stdin.write("SELECT pg_backend_pid();\n")
+    backend.stdin.flush()
+    backend_pid = int(backend.stdout.readline())
+    try:
+        assert not has_go_library(backend_pid)
+    finally:
+        backend.communicate("\\q\n", timeout=10)
+passed(f"Go library mapped in postgres worker PID {worker}, absent in postmaster {postmaster} and SQL backend {backend_pid}; no children, {worker_threads(worker)} OS threads")
+
+# Each psql invocation opens a distinct GP session. Release all clients together
+# and check that both identities receive their own decision from the same worker.
+clients = 8
+gate = threading.Barrier(clients + 1, timeout=15)
+
+def concurrent_select(index):
+    gate.wait()
+    if index % 2:
+        sql("SET ROLE bob; SELECT count(*) FROM public.orders", "42501", "Go PDP denied")
+    else:
+        assert sql("SET ROLE alice; SELECT count(*) FROM public.orders") == "2"
+
+with concurrent.futures.ThreadPoolExecutor(max_workers=clients) as pool:
+    futures = [pool.submit(concurrent_select, index) for index in range(clients)]
+    gate.wait()
+    observed_threads = {worker_threads(worker)}
+    while not all(job.done() for job in futures):
+        observed_threads.add(worker_threads(worker))
+        time.sleep(0.01)
+    for job in futures:
+        job.result()
+assert in_process_worker() == worker
+passed(f"{clients} concurrent SQL sessions, distinct permit/deny outcomes, same worker PID, no children, OS threads sampled {sorted(observed_threads)}")
+
+scripted = copy.deepcopy(baseline)
+scripted["serviceDef"]["policyConditions"] = [{"itemId": 1, "name": "expression",
+    "evaluator": "org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator"}]
+scripted["policies"][0]["conditions"] = [{"type": "expression", "values": ["true"]}]
+install(scripted)
+sql("SET ROLE alice; SELECT * FROM public.orders", "42501", "Go PDP denied", detail="JavaScript execution is disabled")
+install(baseline)
+passed("applicable JavaScript policy fails closed with SQLSTATE 42501 and the PDP reason in DETAIL")
+
 sql("SET ROLE no_native_acl; SELECT * FROM public.orders", "42501", "permission denied")
 passed("Ranger ALLOW does not bypass native SQL ACL")
 assert sql("SET ROLE group_reader; SELECT count(*) FROM public.reports") == "1"
@@ -96,7 +169,6 @@ install(baseline)
 assert sql("SET ROLE alice; SELECT count(*) FROM public.orders") == "2"
 passed("invalid refresh fails closed; corrected snapshot recovers without restart")
 
-worker = int(sql("SELECT gp_pdp_pid()"))
 os.kill(worker, signal.SIGSTOP)
 try:
     sql("SET ROLE alice; SELECT * FROM public.orders", "08006", "access blocked")
@@ -104,7 +176,27 @@ finally:
     os.kill(worker, signal.SIGCONT)
 time.sleep(0.2)
 assert sql("SET ROLE alice; SELECT count(*) FROM public.orders") == "2"
-passed("Go-process timeout fails closed and recovery succeeds")
+passed("native worker timeout fails closed and recovery succeeds")
+
+os.kill(worker, signal.SIGTERM)
+expires = time.monotonic() + 10
+while Path(f"/proc/{worker}").exists():
+    assert time.monotonic() < expires, f"worker {worker} did not exit after SIGTERM"
+    time.sleep(0.01)
+sql("SET ROLE alice; SELECT * FROM public.orders", "08006", "access blocked")
+expires = time.monotonic() + 30
+while True:
+    try:
+        recovered_worker = in_process_worker()
+        assert recovered_worker != worker
+        assert sql("SET ROLE alice; SELECT count(*) FROM public.orders") == "2"
+        break
+    except (AssertionError, FileNotFoundError):
+        if time.monotonic() >= expires:
+            raise
+        time.sleep(0.2)
+sql("SET ROLE bob; SELECT * FROM public.orders", "42501", "Go PDP denied")
+passed(f"SIGTERM blocks SQL during restart; replacement worker PID {recovered_worker} serves permit/deny, no children, {worker_threads(recovered_worker)} OS threads")
 
 column_policy = copy.deepcopy(baseline)
 column = {"name": "column", "parent": "table", "level": 40}

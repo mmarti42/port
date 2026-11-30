@@ -1,15 +1,11 @@
 package main
 
 import (
-	"context"
-	"encoding/binary"
 	"encoding/json"
-	"io"
-	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
-	"time"
 
 	"github.com/mmarti42/port/internal/model"
 )
@@ -115,45 +111,64 @@ func TestActualColumnsRequireObligations(t *testing.T) {
 	}
 }
 
-func TestAuthenticatedUnixProtocol(t *testing.T) {
+func TestNativeRequest(t *testing.T) {
 	server, _ := newTestServer(t, basePolicy)
-	path := filepath.Join(t.TempDir(), "pdp.sock")
-	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan error, 1)
-	go func() { done <- server.Serve(ctx, listener) }()
-	defer func() {
-		cancel()
-		listener.Close()
-		if err := <-done; err != nil {
-			t.Error(err)
-		}
-	}()
-	conn, err := net.DialUnix("unix", nil, &net.UnixAddr{Name: path, Net: "unix"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	conn.SetDeadline(time.Now().Add(time.Second))
-	raw, _ := json.Marshal(request(1, check("alice")))
-	if err := binary.Write(conn, binary.BigEndian, uint32(len(raw))); err != nil {
-		t.Fatal(err)
-	}
-	// The receiver must accept a frame split across multiple stream writes.
-	for _, part := range [][]byte{raw[:7], raw[7:]} {
-		if _, err := conn.Write(part); err != nil {
+	pid := int32(os.Getpid())
+	for _, tc := range []struct {
+		user     string
+		decision uint32
+	}{{"alice", decisionAllow}, {"bob", decisionDeny}} {
+		raw, err := json.Marshal(request(1, check(tc.user)))
+		if err != nil {
 			t.Fatal(err)
 		}
+		result, err := server.evaluateJSON(raw, pid)
+		if err != nil || result.Decision != tc.decision || result.Text != "" {
+			t.Fatalf("%s result=%+v err=%v", tc.user, result, err)
+		}
+		for name, payload := range map[string][]byte{"empty": nil, "truncated": raw[:len(raw)-4], "second document": append(append([]byte(nil), raw...), raw...), "oversized": make([]byte, maxRequest+1), "unknown field": []byte(`{"version":1,"allow":true}`)} {
+			if result, err := server.evaluateJSON(payload, pid); err == nil || result.Decision == decisionAllow {
+				t.Fatalf("%s was accepted: %+v %v", name, result, err)
+			}
+		}
+		if result, err := server.evaluateJSON(raw, pid+1); err == nil || result.Decision == decisionAllow {
+			t.Fatalf("mismatched PID was accepted: %+v %v", result, err)
+		}
 	}
-	var response [32]byte
-	if _, err := io.ReadFull(conn, response[:]); err != nil {
+}
+
+func TestSiblingResourceAndScriptDenialThroughNativeRequest(t *testing.T) {
+	policy := strings.Replace(basePolicy, `"accessTypes":`, `"policyConditions":[{"name":"script","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator"}],"accessTypes":`, 1)
+	policy = strings.Replace(policy, `"table","parent":"schema"}]`, `"table","parent":"schema"},{"name":"sequence","parent":"schema"}]`, 1)
+	policy = strings.Replace(policy, `"users":["alice"]`, `"conditions":[{"type":"script","values":["true"]}],"users":["alice"]`, 1)
+	server, _ := newTestServer(t, policy)
+	raw, err := json.Marshal(request(1, check("alice")))
+	if err != nil {
 		t.Fatal(err)
 	}
-	if binary.BigEndian.Uint32(response[:4]) != 1 || binary.BigEndian.Uint32(response[4:8]) != decisionAllow {
-		t.Fatalf("response=%x", response)
+	out, err := server.evaluateJSON(raw, int32(os.Getpid()))
+	if err != nil || out.Decision != decisionDeny || out.Text != model.ErrJavaScriptDisabled.Error() || out.PolicyID != 101 || out.PolicyVersion != 1 {
+		t.Fatalf("result=%+v err=%v", out, err)
+	}
+}
+
+func TestABIGuardPoisonsWorkerAfterPanic(t *testing.T) {
+	for name, fault := range map[string]func(){
+		"panic":                func() { panic("test") },
+		"runtime bounds panic": func() { var empty []string; _ = empty[0] },
+	} {
+		t.Run(name, func(t *testing.T) {
+			server, _ := newTestServer(t, basePolicy)
+			b := bridge{server: server}
+			var diagnosis error
+			record := func(err error) { diagnosis = err }
+			if rc := b.call(func() error { fault(); return nil }, record); rc != -2 || diagnosis != errPanic || b.server != nil {
+				t.Fatalf("rc=%d diagnosis=%v server=%p", rc, diagnosis, b.server)
+			}
+			if rc := b.call(func() error { t.Fatal("invoked poisoned PDP"); return nil }, record); rc != -2 {
+				t.Fatalf("poisoned rc=%d", rc)
+			}
+		})
 	}
 }
 

@@ -6,6 +6,8 @@
 
 Порт охватывает загрузку снимков и обработку запросов авторизации для Greenplum. Существующее SQL-расширение формирует запрос и применяет ответ в базе. Для разработки и проверки PDP достаточно снимков, запросов и эталонного Java-движка. [Матрица покрытия Greenplum 6](docs/GREENPLUM-6-COVERAGE.md) · [Реестр исходников Ranger](docs/RANGER-2.9.0-INVENTORY.tsv)
 
+Для встраивания в **background worker Greenplum 6** есть C-интерфейс к Go PDP. Воркер загружает библиотеку после `fork` и синхронно проверяет права внутри собственного процесса. В комплекте есть стенд GP6 с тестовыми политиками и SQL-запросами, по которым можно проверить разрешение и отказ. [Запуск и подключение к своему bgworker](greenplum/README.md) · [Заголовок C](greenplum/native/gp_pdp_go.h)
+
 Go PDP возвращает `DENY` с причиной `JavaScript execution is disabled`, когда запрос попадает под политику со скриптом. Это действует также для `_expression` со значением `true` и для вычисляемых фрагментов `${{…}}`. [Область запрета и пример запуска](docs/users/policies.md#javascript-в-политиках-greenplum)
 
 ## Развёртывание в Docker
@@ -234,6 +236,7 @@ docker compose --profile verification run --rm --build parity
 
 | Что нужно найти | Где смотреть |
 |---|---|
+| Как вызвать Go PDP из bgworker GP6 | [C ABI](greenplum/native/gp_pdp_go.h), [регистрация воркера и SQL hooks](greenplum/native/gp_pdp.c), [оценка запроса](greenplum/pdp/server.go) и [сквозная SQL-проверка](greenplum/scripts/smoke.py). |
 | Параметры сервера, источники политик, аутентификация | [Точка входа ranger-pdp](cmd/ranger-pdp/main.go). Для одного запроса к файлам используйте [точку входа check-access](cmd/check-access/main.go). |
 | Где скачиваются и обновляются снимки | [Клиент Ranger Admin](internal/adminclient/client.go), [цикл Refresher.Refresh](internal/refresher/refresher.go), [источник именованных файлов](internal/refresher/named_files.go), [восстановление из кеша](internal/policystore/cache.go). |
 | Почему вернулись маска, фильтр строк, ACL или отказ из-за JavaScript | [Маски и фильтры](internal/transformpolicy/engine.go), [права на ресурс](internal/authz/permissions.go), [распознавание скриптовой политики](internal/policyevaluator/eval_gate.go) и [применение запрета](internal/policystore/eval_gate.go). |
@@ -275,7 +278,7 @@ docker compose --profile verification run --rm --build parity
 
 ## Границы текущего порта
 
-Для интеграции с существующим расширением границей проекта служит запрос и ответ PDP. Как расширение собирает контекст и применяет решение внутри Greenplum, определяется его реализацией. Ранее созданный [стенд с экспериментальным адаптером](greenplum/README.md) хранится отдельно.
+Для интеграции с существующим расширением границей проекта служит запрос и ответ PDP. Расширение собирает контекст и применяет решение внутри Greenplum. Стенд показывает этот путь от SQL-проверки на координаторе через фоновый процесс до Go-движка и обратно. [Интерфейс и ограничения SQL-адаптера](greenplum/README.md)
 
 Компаратор сверяет 29 ответов ACL, в том числе публичный `/permissions`. Четыре запроса взяты из оригинального набора Apache `tests_resource_permissions.json`. Набор Greenplum дополняет их проверками ролей, `public`, исключений, приоритетов, тегов, зон, подразумеваемых прав, масок и фильтров строк. Для дочерних ресурсов проверяются исключение повторов и выбор ID политики при нескольких разрешённых столбцах. Для `/authorize` и `/authorizeMulti` сравниваются также имена полей JSON, опущенные значения и текст ошибок проверки запроса.
 

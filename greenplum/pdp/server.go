@@ -1,16 +1,10 @@
 package main
 
 import (
-	"bytes"
-	"context"
 	"crypto/sha256"
-	"encoding/binary"
 	"encoding/json"
 	"fmt"
-	"io"
-	"net"
 	"os"
-	"sync"
 	"syscall"
 	"time"
 
@@ -27,38 +21,59 @@ const (
 	decisionReady      = 4
 	decisionObligation = 5
 	decisionStale      = 6
+	maxText            = 16384
 	maxRequest         = 65536
 )
 
 type Config struct {
-	Socket, Service, Policies, Roles, Tags, UserStore string
-	Poll                                              time.Duration
+	Service, Policies, Roles, Tags, UserStore string
 }
 type Check struct {
 	model.AccessRequest
 	Columns []string `json:"columns"`
 }
 
-// Do not promote AccessRequest.UnmarshalJSON through embedding: it handles
-// only Ranger fields and would silently discard this bridge's columns field.
-func (check *Check) UnmarshalJSON(data []byte) error {
-	type requestWire model.AccessRequest
-	var decoded struct {
-		requestWire
-		Columns []string `json:"columns"`
-		Address *string  `json:"clientIPAddress"`
+// Preserve the bridge's columns when a native request is serialized with the
+// Ranger model's custom identity and resource encoding.
+func (check Check) MarshalJSON() ([]byte, error) {
+	raw, err := json.Marshal(check.AccessRequest)
+	if err != nil || len(check.Columns) == 0 {
+		return raw, err
 	}
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&decoded); err != nil {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return nil, err
+	}
+	fields["columns"], err = json.Marshal(check.Columns)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(fields)
+}
+
+// Decode Ranger fields through its native model, which distinguishes missing
+// identity/context fields from explicit empty values. The SQL bridge additionally
+// supplies the set of accessed columns recovered from GP6's permissions hook.
+func (check *Check) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
 		return err
 	}
-	check.AccessRequest = model.AccessRequest(decoded.requestWire)
-	check.Columns = decoded.Columns
-	if decoded.Address != nil {
-		check.ClientIPAddress = *decoded.Address
-		check.ClientIPSpecified = true
+	var columns []string
+	if raw, present := fields["columns"]; present {
+		if err := json.Unmarshal(raw, &columns); err != nil {
+			return err
+		}
+		delete(fields, "columns")
 	}
+	rangerJSON, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	if err := check.AccessRequest.DecodeStrict(rangerJSON); err != nil {
+		return err
+	}
+	check.Columns = columns
 	return nil
 }
 
@@ -77,8 +92,7 @@ type Response struct {
 	Decision      uint32
 	PolicyID      int64
 	PolicyVersion int64
-	PID           uint32
-	Expression    string
+	Text          string
 }
 type installed struct {
 	view       policystore.View
@@ -93,7 +107,6 @@ type pinned struct {
 type Server struct {
 	config  Config
 	store   *policystore.Store
-	mu      sync.Mutex
 	current *installed
 	health  error
 	digest  [32]byte
@@ -143,9 +156,7 @@ func (s *Server) Reload() error {
 	}
 	var sum [32]byte
 	copy(sum[:], digest.Sum(nil))
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.cleanupPinsLocked()
+	s.cleanupPins()
 	if s.current != nil && sum == s.digest {
 		s.health = nil
 		return nil
@@ -157,20 +168,12 @@ func (s *Server) Reload() error {
 	}
 	var column string
 	for _, resource := range doc.ServiceDef.Resources {
-		switch resource.Name {
-		case "database", "schema", "table":
-		case "column":
+		if resource.Name == "column" {
+			if resource.Parent != "table" {
+				return s.unhealthy(fmt.Errorf("column resource must be a child of table"))
+			}
 			column = "column"
-		default:
-			err = fmt.Errorf("GP bridge has no mapping for resource %q", resource.Name)
 		}
-		if resource.Name == "column" && resource.Parent != "table" {
-			err = fmt.Errorf("column resource must be a child of table")
-		}
-	}
-	if err != nil {
-		s.health = err
-		return err
 	}
 	if err := s.store.InstallDocuments(policystore.Documents{Policies: data[0], Roles: data[1], Tags: data[2], UserStore: data[3]}); err != nil {
 		s.health = err
@@ -182,7 +185,7 @@ func (s *Server) Reload() error {
 	return nil
 }
 
-func (s *Server) cleanupPinsLocked() {
+func (s *Server) cleanupPins() {
 	for pid := range s.pins {
 		if syscall.Kill(pid, 0) == syscall.ESRCH {
 			delete(s.pins, pid)
@@ -200,10 +203,12 @@ func (s *Server) cleanupPinsLocked() {
 	}
 }
 
-func (s *Server) unhealthy(err error) error { s.mu.Lock(); s.health = err; s.mu.Unlock(); return err }
+func (s *Server) unhealthy(err error) error {
+	s.health = err
+	return err
+}
+
 func (s *Server) pin(r Request) (pinned, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	if old, ok := s.pins[r.BackendPID]; ok && old.statement == r.StatementID {
 		return old, nil
 	}
@@ -221,22 +226,45 @@ func (s *Server) pin(r Request) (pinned, error) {
 	return query, nil
 }
 
+func (r Response) deny(result model.AccessResult) Response {
+	r.Decision = decisionDeny
+	r.Text = result.Reason
+	r.PolicyID = result.PolicyID
+	r.PolicyVersion = -1
+	if result.PolicyVersion != nil {
+		r.PolicyVersion = *result.PolicyVersion
+	}
+	return r
+}
+
 func (s *Server) Evaluate(r Request) Response {
-	out := Response{PolicyID: -1, PolicyVersion: -1, PID: uint32(os.Getpid())}
+	out := Response{PolicyID: -1, PolicyVersion: -1}
 	if r.Version != protocol {
 		return out
 	}
 	if r.Ping {
-		s.mu.Lock()
-		healthy := s.health == nil && s.current != nil
-		s.mu.Unlock()
-		if healthy {
+		if s.health == nil && s.current != nil {
 			out.Decision = decisionReady
 		}
 		return out
 	}
 	if r.BackendPID <= 0 || r.StatementID == 0 || (len(r.Checks) == 0 && r.Mode != "plan") {
 		return out
+	}
+	for _, check := range r.Checks {
+		if check.User == "" || check.AccessType == "" || len(check.Resource.Elements) == 0 || len(check.UserRoles) != 0 {
+			return out
+		}
+		for name, value := range check.Resource.Elements {
+			if name == "" || value == "" {
+				return out
+			}
+		}
+		for _, name := range check.Columns {
+			if name == "" {
+				return out
+			}
+		}
 	}
 	query, err := s.pin(r)
 	if err != nil {
@@ -247,7 +275,6 @@ func (s *Server) Evaluate(r Request) Response {
 		if r.PlanID == 0 {
 			return out
 		}
-		s.mu.Lock()
 		for key := range s.plans {
 			if key.backend == r.BackendPID && uint64(key.id)+1024 < uint64(r.PlanID) {
 				delete(s.plans, key)
@@ -256,7 +283,6 @@ func (s *Server) Evaluate(r Request) Response {
 		key := planKey{r.BackendPID, r.PlanID}
 		s.plans[key] = compiledPlan{generation: state.generation, rows: r.RewroteRows, masks: r.RewroteMasks, directives: s.pending[key]}
 		delete(s.pending, key)
-		s.mu.Unlock()
 		out.Decision = decisionAllow
 		return out
 	}
@@ -271,6 +297,9 @@ func (s *Server) Evaluate(r Request) Response {
 		if err != nil {
 			return out
 		}
+		if !result.IsAllowed && result.Reason != "" {
+			return out.deny(result.AccessResult)
+		}
 		if r.PlanID != 0 {
 			s.recordDirective(planKey{r.BackendPID, r.PlanID}, request, model.RowFilter, result)
 		}
@@ -278,7 +307,7 @@ func (s *Server) Evaluate(r Request) Response {
 			if result.FilterExpr == nil || *result.FilterExpr == "" {
 				return out
 			}
-			out.Expression = *result.FilterExpr
+			out.Text = *result.FilterExpr
 			out.PolicyID = result.PolicyID
 		}
 		out.Decision = decisionAllow
@@ -287,13 +316,8 @@ func (s *Server) Evaluate(r Request) Response {
 	if r.Mode != "" {
 		return out
 	}
-	s.mu.Lock()
 	plan, knownPlan := s.plans[planKey{r.BackendPID, r.PlanID}]
-	s.mu.Unlock()
 	for _, check := range r.Checks {
-		if check.User == "" || check.AccessType == "" || len(check.UserRoles) != 0 {
-			return out
-		}
 		check.AccessTime = &model.AccessTime{Time: query.at}
 		requests := []model.AccessRequest{check.AccessRequest}
 		if state.column != "" && len(check.Columns) > 0 {
@@ -317,8 +341,7 @@ func (s *Server) Evaluate(r Request) Response {
 				out.PolicyVersion = -1
 			}
 			if !result.IsAccessDetermined || !result.IsAllowed {
-				out.Decision = decisionDeny
-				return out
+				return out.deny(result)
 			}
 			if r.PlanID != 0 && (!knownPlan || plan.generation != state.generation) {
 				out.Decision = decisionStale
@@ -327,7 +350,7 @@ func (s *Server) Evaluate(r Request) Response {
 			if check.AccessType == "select" {
 				request.ResourceMatchingScope = "SELF_OR_DESCENDANTS"
 				for _, kind := range []int{model.DataMask, model.RowFilter} {
-					if kind == model.DataMask && state.column != "" && len(check.Columns) == 0 {
+					if kind == model.DataMask && state.column != "" && request.Resource.Elements[state.column] == "" {
 						continue
 					}
 					transformRequest := request
@@ -338,6 +361,9 @@ func (s *Server) Evaluate(r Request) Response {
 					obligation, err := state.view.EvaluateTransform(transformRequest, kind)
 					if err != nil {
 						return out
+					}
+					if !obligation.IsAllowed && obligation.Reason != "" {
+						return out.deny(obligation.AccessResult)
 					}
 					if knownPlan && ((kind == model.RowFilter && plan.rows) || (kind == model.DataMask && plan.masks)) {
 						expected, ok := plan.directives[directiveKey(transformRequest, kind)]
@@ -382,8 +408,6 @@ func directiveValue(result model.TransformResult) string {
 }
 
 func (s *Server) recordDirective(key planKey, request model.AccessRequest, kind int, result model.TransformResult) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	for old := range s.pending {
 		if old.backend == key.backend && uint64(old.id)+1024 < uint64(key.id) {
 			delete(s.pending, old)
@@ -401,75 +425,4 @@ func cloneElements(input map[string]string) map[string]string {
 		out[key] = value
 	}
 	return out
-}
-
-func (s *Server) Serve(ctx context.Context, listener *net.UnixListener) error {
-	active := make(chan struct{}, 32)
-	var wg sync.WaitGroup
-	defer wg.Wait()
-	for {
-		conn, err := listener.AcceptUnix()
-		if err != nil {
-			if ctx.Err() != nil {
-				return nil
-			}
-			return err
-		}
-		select {
-		case active <- struct{}{}:
-			wg.Add(1)
-			go func() { defer wg.Done(); defer func() { <-active }(); defer conn.Close(); s.serveConnection(conn) }()
-		default:
-			conn.Close()
-		}
-	}
-}
-
-func (s *Server) serveConnection(conn *net.UnixConn) {
-	if !sameUID(conn) {
-		return
-	}
-	conn.SetDeadline(time.Now().Add(3 * time.Second))
-	var length uint32
-	if binary.Read(conn, binary.BigEndian, &length) != nil || length == 0 || length > maxRequest {
-		return
-	}
-	data := make([]byte, length)
-	if _, err := io.ReadFull(conn, data); err != nil {
-		return
-	}
-	var request Request
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	response := Response{PolicyID: -1, PolicyVersion: -1, PID: uint32(os.Getpid())}
-	if err := decoder.Decode(&request); err == nil {
-		var extra any
-		if decoder.Decode(&extra) == io.EOF {
-			response = s.Evaluate(request)
-		}
-	}
-	var encoded [32]byte
-	binary.BigEndian.PutUint32(encoded[0:4], protocol)
-	binary.BigEndian.PutUint32(encoded[4:8], response.Decision)
-	binary.BigEndian.PutUint64(encoded[8:16], uint64(response.PolicyID))
-	binary.BigEndian.PutUint64(encoded[16:24], uint64(response.PolicyVersion))
-	binary.BigEndian.PutUint32(encoded[24:28], response.PID)
-	binary.BigEndian.PutUint32(encoded[28:32], uint32(len(response.Expression)))
-	_, _ = conn.Write(encoded[:])
-	if response.Expression != "" {
-		_, _ = io.WriteString(conn, response.Expression)
-	}
-}
-
-func sameUID(conn *net.UnixConn) bool {
-	raw, err := conn.SyscallConn()
-	if err != nil {
-		return false
-	}
-	same := false
-	err = raw.Control(func(fd uintptr) {
-		credentials, e := syscall.GetsockoptUcred(int(fd), syscall.SOL_SOCKET, syscall.SO_PEERCRED)
-		same = e == nil && credentials.Uid == uint32(os.Geteuid())
-	})
-	return err == nil && same
 }
