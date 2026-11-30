@@ -1,0 +1,32 @@
+{
+  "values": {"absent": null},
+  "conditions": {
+    "array-var": "var [x,...tail]=[1,2]; true",
+    "array-let": "let [x,...tail]=[1,2]; true",
+    "array-const": "const [...tail]=[1,2]; true",
+    "object-var": "var {x,...tail}={x:1,y:2}; true",
+    "object-let": "let {...tail}={x:1,y:2}; true",
+    "object-const": "const {x,...tail}={x:1,y:2}; true",
+    "array-assignment": "var x,tail; ([x,...tail]=[1,2]); true",
+    "object-assignment": "var x,tail; ({x,...tail}={x:1,y:2}); true",
+    "array-parameter": "(function([x,...tail]){return true})([1,2])",
+    "object-parameter": "(function({x,...tail}){return true})({x:1,y:2})",
+    "array-arrow": "(([x,...tail])=>true)([1,2])",
+    "object-arrow": "(({x,...tail})=>true)({x:1,y:2})",
+    "array-loop": "for (var [x,...tail] of [[1,2]]){} true",
+    "object-loop": "for (var {x,...tail} of [{x:1,y:2}]){} true",
+    "array-catch": "try{throw [1,2]}catch([x,...tail]){} true",
+    "object-catch": "try{throw {x:1,y:2}}catch({x,...tail}){} true",
+    "nested-binding": "var {x:[first,...tail]}={x:[1,2]}; true",
+    "unused-array": "function unused(){var [...tail]=[]} true",
+    "unreachable-object": "if(false){let {...tail}={}} true",
+    "no-effect-before-fault": "ctx.setResult(true); var [x,...tail]=[1,2];",
+    "no-effect-inside-try": "try{var {x,...tail}={x:1};}catch(e){ctx.setResult(true)} true",
+    "array-pair": "var [region,division]=['east','sales']; region==='east' && division==='sales'",
+    "object-pair": "var {region:r,division:d}={region:'east',division:'sales'}; r==='east' && d==='sales'",
+    "ordinary-rest-parameter": "(function(first,...tail){return first===1 && tail[0]===2})(1,2)",
+    "string-spelling": "'[x,...tail]'.length===11",
+    "comment-spelling": "/* var {x,...tail}=v; */ true",
+    "valid-deny": "var [x]=[3]; x===4"
+  }
+}

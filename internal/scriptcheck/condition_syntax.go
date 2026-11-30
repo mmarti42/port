@@ -24,11 +24,15 @@ func (c *Checker) ParseStatic(name, source string) (*ast.Program, error) {
 	if strings.Contains(source, "...") {
 		var invalid bool
 		Walk(p, func(n ast.Node) {
-			switch call := n.(type) {
+			switch node := n.(type) {
 			case *ast.CallExpression:
-				invalid = invalid || hasSpreadArgument(call.ArgumentList)
+				invalid = invalid || hasSpreadArgument(node.ArgumentList)
 			case *ast.NewExpression:
-				invalid = invalid || hasSpreadArgument(call.ArgumentList)
+				invalid = invalid || hasSpreadArgument(node.ArgumentList)
+			case *ast.ArrayPattern:
+				invalid = invalid || node.Rest != nil
+			case *ast.ObjectPattern:
+				invalid = invalid || node.Rest != nil
 			}
 		})
 		if invalid {

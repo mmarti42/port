@@ -1,0 +1,10 @@
+{
+  "array-var/absent":{"decision":"DENY","permissions.select.access.policy.id":-1},
+  "unused-array/absent":{"decision":"DENY"},
+  "no-effect-before-fault/absent":{"decision":"DENY"},
+  "array-pair/absent":{"decision":"ALLOW"},
+  "object-pair/absent":{"decision":"ALLOW"},
+  "ordinary-rest-parameter/absent":{"decision":"ALLOW"},
+  "comment-spelling/absent":{"decision":"ALLOW"},
+  "valid-deny/absent":{"decision":"DENY"}
+}
