@@ -17,7 +17,7 @@ func TestFunctionSyntaxLocationBoundaries(t *testing.T) {
 		"try{Function('return )');false}catch(e){e.lineNumber.toString()}",
 		"try{Function('return )');false}catch(e){e.lineNumber=4}",
 		"try{Function('return )');false}catch(e){e.fileName==='policy'}",
-		"try{Function('return ; ) ; ]');false}catch(e){e.message==='syntax error'}",
+		"try{Function('return (1 + ]) ; ]');false}catch(e){e.message==='syntax error'}",
 		"try{Function(\"'use strict'; 02;\\n)\");false}catch(e){e.lineNumber===2}",
 		"try{Function('1.25;\\n)');false}catch(e){e.lineNumber===2}",
 		"try{Function('return ; ) ; ctx.getUser() ; ]');false}catch(e){e.name==='SyntaxError'}",

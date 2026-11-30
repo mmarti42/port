@@ -55,7 +55,12 @@ for profile in 'en US' 'fr FR' 'zh CN'; do
     set -- $profile
     java -Duser.language="$1" -Duser.country="$2" -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
         FunctionSyntaxCacheHTTP /fixtures/requestscripts/function-syntax-lines /results/acceptance/function-syntax-cache
+    java -Duser.language="$1" -Duser.country="$2" -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+        FunctionLocaleMessages verify /fixtures /results/acceptance/function-locale-messages
+    java -Duser.language="$1" -Duser.country="$2" -cp "$cp" FunctionSyntaxLocales \
+        /fixtures/requestscripts/function-locale-messages/forms.json
 done
+java -cp "$cp" FunctionLocaleMessages bundles /fixtures
 for language in en fr; do
     java -Duser.language="$language" -Duser.timezone=UTC -cp "$cp" FunctionSyntaxLocales \
         /fixtures/requestscripts/static-function-sources/syntax-locales.json

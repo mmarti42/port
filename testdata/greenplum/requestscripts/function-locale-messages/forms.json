@@ -1,0 +1,23 @@
+[
+  {"body":")","line":1,"en":"syntax error","fr":"erreur de syntaxe","zh":"语法错误"},
+  {"body":"]","line":1,"en":"syntax error","fr":"erreur de syntaxe","zh":"语法错误"},
+  {"body":";)","line":1,"en":"syntax error","fr":"erreur de syntaxe","zh":"语法错误"},
+  {"body":"\n\n; ]","line":3,"en":"syntax error","fr":"erreur de syntaxe","zh":"语法错误"},
+  {"body":"return )","line":1,"en":"missing ; before statement","fr":"il manque ';' avant une instruction","zh":"在语句前面缺少 “;”"},
+  {"body":"\rreturn ]","line":2,"en":"missing ; before statement","fr":"il manque ';' avant une instruction","zh":"在语句前面缺少 “;”"},
+  {"body":"return\t)","line":1,"en":"missing ; before statement","fr":"il manque ';' avant une instruction","zh":"在语句前面缺少 “;”"},
+  {"body":"\n\nreturn \u000b]","line":3,"en":"missing ; before statement","fr":"il manque ';' avant une instruction","zh":"在语句前面缺少 “;”"},
+  {"body":"return \f)","line":1,"en":"missing ; before statement","fr":"il manque ';' avant une instruction","zh":"在语句前面缺少 “;”"},
+  {"body":"return\u2028)","line":2,"en":"syntax error","fr":"erreur de syntaxe","zh":"语法错误"},
+  {"body":"return\u2029]","line":2,"en":"syntax error","fr":"erreur de syntaxe","zh":"语法错误"},
+  {"body":"return\r\n)","line":2,"en":"syntax error","fr":"erreur de syntaxe","zh":"语法错误"},
+  {"body":"return\n\t]","line":2,"en":"syntax error","fr":"erreur de syntaxe","zh":"语法错误"},
+  {"body":"return\r)","line":2,"en":"syntax error","fr":"erreur de syntaxe","zh":"语法错误"},
+  {"body":"return ; )","line":1,"en":"syntax error","fr":"erreur de syntaxe","zh":"语法错误"},
+  {"body":"return  ;\n\r ]","line":3,"en":"syntax error","fr":"erreur de syntaxe","zh":"语法错误"},
+  {"body":"return;; )","line":1,"en":"syntax error","fr":"erreur de syntaxe","zh":"语法错误"},
+  {"body":"; ; return ;\r\n)","line":2,"en":"syntax error","fr":"erreur de syntaxe","zh":"语法错误"},
+  {"body":"return ; ); ]","line":1,"en":"syntax error","fr":"erreur de syntaxe","zh":"语法错误"},
+  {"body":"return ) ; ]","line":1,"en":"missing ; before statement","fr":"il manque ';' avant une instruction","zh":"在语句前面缺少 “;”"},
+  {"body":"return ;\u2028) ; ]","line":2,"en":"syntax error","fr":"erreur de syntaxe","zh":"语法错误"}
+]

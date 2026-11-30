@@ -51,7 +51,7 @@ type evalFixtureProfile struct {
 
 var evalFixtureProfiles = map[string]evalFixtureProfile{
 	"static-function-sources/unresolved.json": {
-		"de653473d5b606e3eca5d208e7f20ccd059b503bfd5b06f2c274444798e5011a", false, nil,
+		"f2ea9c3b008aa7a1aaf57265389c24024397d8f1b1a5715367aa80e9eade521a", false, nil,
 	},
 	"closed-function-values/outside-profile.json": {
 		"f800edd355ebeffad7ee425b4a80be2f024117bddaa790233e43403e05f1b211", false, nil,

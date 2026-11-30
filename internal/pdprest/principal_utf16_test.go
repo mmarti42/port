@@ -69,6 +69,11 @@ func TestEmbeddedResponseLongPolicyNumbers(t *testing.T) {
 
 func compareEmbeddedHTTP(t *testing.T, root, suite string, want int, allowGoOverrides bool) {
 	t.Helper()
+	compareConfiguredEmbeddedHTTP(t, root, suite, want, allowGoOverrides, policystore.Options{})
+}
+
+func compareConfiguredEmbeddedHTTP(t *testing.T, root, suite string, want int, allowGoOverrides bool, options policystore.Options) {
+	t.Helper()
 	read := func(file string) []byte {
 		t.Helper()
 		if file == "" {
@@ -108,7 +113,8 @@ func compareEmbeddedHTTP(t *testing.T, root, suite string, want int, allowGoOver
 	if err := json.Unmarshal(read(suite), &f); err != nil || len(f.Cases) != want {
 		t.Fatalf("fixture: %d cases, %v", len(f.Cases), err)
 	}
-	options := policystore.Options{NameTransformation: f.NameTransformation, UseRangerGroups: f.UseRangerGroups, ConvertEmailToUsername: f.ConvertEmailToUsername, CacheFile: filepath.Join(t.TempDir(), "cache.json")}
+	options.NameTransformation, options.UseRangerGroups, options.ConvertEmailToUsername = f.NameTransformation, f.UseRangerGroups, f.ConvertEmailToUsername
+	options.CacheFile = filepath.Join(t.TempDir(), "cache.json")
 	for _, phase := range []string{"install", "restore"} {
 		store, err := policystore.NewWithOptions("gpdb_dev", options)
 		if err != nil {

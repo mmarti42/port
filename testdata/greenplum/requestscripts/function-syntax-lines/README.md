@@ -16,7 +16,7 @@ Go использует позиции ошибок закреплённого �
 | `fr-FR` | 40/40 в каждой фазе | DENY, DENY |
 | `zh-CN` | 40/40 в каждой фазе | DENY, DENY |
 
-В закреплённой Rhino 1.9.1 поставщик сообщений выбирает Java ResourceBundle с помощью `Context.getLocale()`. Новый контекст по умолчанию получает `Locale.getDefault()` JVM. Здесь локаль задают `-Duser.language` и `-Duser.country` до запуска JSR223. Без сведений о языке Ranger тот же снимок политик и тот же запрос допускают разные решения.
+В закреплённой Rhino 1.9.1 поставщик сообщений выбирает Java ResourceBundle с помощью `Context.getLocale()`. Новый контекст по умолчанию получает `Locale.getDefault()` JVM. Здесь локаль задают `-Duser.language` и `-Duser.country` до запуска JSR223. В Go флаг `-rhino-locale` задаёт ту же настройку сервера или автономной команды. [Проверка локализованного текста](../function-locale-messages/README.md)
 
 Воспроизвести из корня репозитория
 

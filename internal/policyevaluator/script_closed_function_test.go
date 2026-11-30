@@ -89,7 +89,7 @@ func TestClosedFunctionBoundaries(t *testing.T) {
 		"function make(){return Function('return true')};var key='arity';make()[key]",
 		"var f=Function('return typeof this');f.call(null)",
 		"var f=Function('return true');var o={ctx};o.ctx.getUser()",
-		"try {Function('return )');false} catch(e){e.message==='some text'}",
+		"try {Function('return 1 + ;');false} catch(e){e.message==='some text'}",
 		"try {Function('if(true){');false} catch(e){e.name==='SyntaxError'}",
 		"try {Function('return )');false} catch(e){var other=e;typeof other.message==='string'}",
 		"try {Function('return )');false} catch(undefined){undefined.message==='text'}",

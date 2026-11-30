@@ -118,14 +118,26 @@ func plainSyntaxInteger(literal string) bool {
 
 // Rhino's message is localized; its name and the type of its message are
 // stable. Prevent the caught value and locale-dependent text from escaping.
-func portableSyntaxCatch(body *ast.BlockStatement, binding *ast.Identifier, line int) bool {
+func portableSyntaxCatch(body *ast.BlockStatement, binding *ast.Identifier, line int, knownMessage bool) bool {
 	allowed := map[*ast.Identifier]bool{}
 	lineReads := map[ast.Expression]bool{}
+	messageReads := map[ast.Expression]bool{}
 	walkNodes(body, func(n ast.Node) bool {
 		var field *ast.DotExpression
 		switch node := n.(type) {
 		case *ast.BinaryExpression:
 			lineReads[node.Left], lineReads[node.Right] = true, true
+			if knownMessage {
+				switch node.Operator {
+				case token.EQUAL, token.NOT_EQUAL, token.STRICT_EQUAL, token.STRICT_NOT_EQUAL:
+					if _, ok := node.Left.(*ast.StringLiteral); ok {
+						messageReads[node.Right] = true
+					}
+					if _, ok := node.Right.(*ast.StringLiteral); ok {
+						messageReads[node.Left] = true
+					}
+				}
+			}
 		case *ast.ExpressionStatement:
 			lineReads[node.Expression] = true
 		case *ast.IfStatement:
@@ -133,7 +145,7 @@ func portableSyntaxCatch(body *ast.BlockStatement, binding *ast.Identifier, line
 		case *ast.ConditionalExpression:
 			lineReads[node.Test] = true
 		case *ast.DotExpression:
-			if node.Identifier.Name == "name" || node.Identifier.Name == "lineNumber" && line > 0 && lineReads[node] {
+			if node.Identifier.Name == "name" || node.Identifier.Name == "lineNumber" && line > 0 && lineReads[node] || node.Identifier.Name == "message" && messageReads[node] {
 				field = node
 			}
 		case *ast.UnaryExpression:

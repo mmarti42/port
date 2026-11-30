@@ -32,6 +32,25 @@ func TestEmbeddedAuthorizeCommand(t *testing.T) {
 	}
 }
 
+func TestRhinoLocaleCommand(t *testing.T) {
+	const policies = "../../testdata/greenplum/requestscripts/function-locale-messages/policies.json"
+	const request = `{"user":{"name":"alice","groups":["staff"]},"access":{"resource":{"name":"database:return-semicolon-close-en"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","additionalInfo":{"rhinoLocale":"fr-FR"}}}`
+	for _, tc := range []struct{ locale, decision string }{{"", "ALLOW"}, {"en-US", "ALLOW"}, {"fr-FR", "DENY"}, {"zh-CN", "DENY"}} {
+		args := []string{"-type", "authorize", "-service", "gpdb_dev", "-policies", policies}
+		if tc.locale != "" {
+			args = append(args, "-rhino-locale", tc.locale)
+		}
+		var out bytes.Buffer
+		if err := run(args, strings.NewReader(request), &out, io.Discard); err != nil {
+			t.Fatal(err)
+		}
+		var got struct{ Decision string }
+		if err := json.Unmarshal(out.Bytes(), &got); err != nil || got.Decision != tc.decision {
+			t.Fatalf("locale %q: %s, %v", tc.locale, out.Bytes(), err)
+		}
+	}
+}
+
 func TestGreenplumNameMappingCommand(t *testing.T) {
 	args := []string{"-service", "gpdb_dev", "-policies", filepath.Join("..", "..", "testdata", "greenplum", "requestprocessor", "surrogate_access.json")}
 	const input = `{"user":"😀x","resource":{"elements":{"database":"orders"}},"accessType":"select"}`

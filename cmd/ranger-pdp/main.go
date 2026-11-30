@@ -22,6 +22,7 @@ import (
 	"github.com/mmarti42/port/internal/pdprest"
 	"github.com/mmarti42/port/internal/policystore"
 	"github.com/mmarti42/port/internal/refresher"
+	"github.com/mmarti42/port/internal/rhino"
 )
 
 func run(ctx context.Context, args []string) error {
@@ -55,6 +56,7 @@ func run(ctx context.Context, args []string) error {
 	rangerGroups := flags.Bool("use-ranger-groups", false, "add Ranger group memberships")
 	dedupStrings := flags.Bool("dedup-strings", true, "apply Ranger's dedup.strings setting to users and tags")
 	disableCustomConditions := flags.Bool("disable-custom-conditions", false, "disable Ranger custom policy and item condition evaluators")
+	rhinoLocale := flags.String("rhino-locale", rhino.DefaultLocale, "Java default locale for Rhino syntax messages (language[-Script][-REGION])")
 	disableTagPolicies := flags.Bool("disable-tag-policy-evaluation", false, "disable the Ranger tag policy repository on full policy loads")
 	disableContext := flags.Bool("disable-context-enrichers", false, "disable Ranger request context enrichment")
 	disableTagRetriever := flags.Bool("disable-tag-retriever", false, "disable automatic tag retrieval and accept explicit tag assignments")
@@ -154,6 +156,7 @@ func run(ctx context.Context, args []string) error {
 	options := policystore.Options{EnableImplicitUserStoreEnricher: *implicitUsers, UseRangerGroups: *rangerGroups, UseOnlyRangerGroups: *onlyGroups, CacheFile: *cache, AuditExcludeUsers: names(*exUsers), AuditExcludeGroups: names(*exGroups), AuditExcludeRoles: names(*exRoles)}
 	options.DisableUserStoreStringDedup = !*dedupStrings
 	options.DisableCustomConditions = *disableCustomConditions
+	options.RhinoLocale = *rhinoLocale
 	options.DisableTagPolicyEvaluation = *disableTagPolicies
 	options.DisableContextEnrichers = *disableContext
 	options.DisableTagRetriever = *disableTagRetriever

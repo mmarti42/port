@@ -8,6 +8,7 @@ import java.util.Locale;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
 import java.util.zip.GZIPInputStream;
 
 /** Verify the same policy decisions after the authorizer is closed and only
@@ -25,6 +26,18 @@ public final class FunctionSyntaxCacheHTTP {
         JsonObject snapshot = JsonParser.parseString(Files.readString(suite.resolve("policies.json"))).getAsJsonObject();
         JsonObject contrast = JsonParser.parseString(Files.readString(suite.resolve("locale-contrast.json"))).getAsJsonObject();
         addLocaleControl(fixture, snapshot, contrast);
+        run(fixture, snapshot, results, (phase, observed) -> {
+            int count = fixture.getAsJsonArray("cases").size();
+            String actual = observed.get(count-1).getAsJsonObject().getAsJsonObject("json").get("decision").getAsString();
+            String expected = contrast.getAsJsonObject("decisions").get(locale).getAsString();
+            if (!actual.equals(expected))
+                throw new AssertionError(locale + " " + phase + ": locale decision " + actual + " != " + expected);
+            System.out.println("RHINO_SYNTAX_CACHE_HTTP locale=" + locale + " phase=" + phase
+                    + " responses=" + count + " localizedDecision=" + actual);
+        });
+    }
+
+    static void run(JsonObject fixture, JsonObject snapshot, Path results, BiConsumer<String,JsonArray> check) throws Exception {
         Path policies = results.resolve("policies.json"), requests = results.resolve("http.json");
         Files.writeString(requests, fixture.toString());
         byte[] doc = snapshot.toString().getBytes(StandardCharsets.UTF_8);
@@ -62,10 +75,8 @@ public final class FunctionSyntaxCacheHTTP {
                 Path output = results.resolve(phase + ".json");
                 EmbeddedHttpOracle.main(new String[]{requests.toString(), policies.toString(), output.toString(), config.toString()});
                 var observed = JsonParser.parseString(Files.readString(output)).getAsJsonArray();
-                String actual = observed.get(count-1).getAsJsonObject().getAsJsonObject("json").get("decision").getAsString();
-                String expected = contrast.getAsJsonObject("decisions").get(locale).getAsString();
-                if (observed.size() != count || !actual.equals(expected))
-                    throw new AssertionError(locale + " " + phase + ": locale decision " + actual + " != " + expected);
+                if (observed.size() != count) throw new AssertionError("HTTP response count " + observed.size() + " != " + count);
+                check.accept(phase, observed);
                 if (!restart.get()) {
                     if (delivered.get() == 0 || !containsSnapshot(cache, snapshot.getAsJsonArray("policies").size()))
                         throw new AssertionError("policy cache not seeded with this snapshot");
@@ -73,8 +84,6 @@ public final class FunctionSyntaxCacheHTTP {
                 } else if (unchanged.get() == 0) {
                     throw new AssertionError("restored authorizer did not poll the unchanged policy source");
                 }
-                System.out.println("RHINO_SYNTAX_CACHE_HTTP locale=" + locale + " phase=" + phase
-                        + " responses=" + count + " localizedDecision=" + actual);
             }
         } finally { admin.stop(0); }
     }

@@ -40,6 +40,7 @@ func (s *Store) compileZoneRepositories(incoming model.ServiceDef, doc *snapshot
 			}
 		}
 		def.DisableCustomConditions = s.options.DisableCustomConditions
+		def.RhinoLocale = s.rhinoLocale
 		zones.definitions[zoneName] = def
 		resourcePolicies := doc.Policies
 		if zoneName != "" {

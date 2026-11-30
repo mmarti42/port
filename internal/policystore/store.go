@@ -21,6 +21,7 @@ import (
 	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/policyevaluator"
 	"github.com/mmarti42/port/internal/requestprocessor"
+	"github.com/mmarti42/port/internal/rhino"
 	"github.com/mmarti42/port/internal/snapshot"
 	"github.com/mmarti42/port/internal/tagenricher"
 	"github.com/mmarti42/port/internal/transformpolicy"
@@ -29,10 +30,11 @@ import (
 var ErrNotReady = errors.New("no policy snapshot installed")
 
 type Store struct {
-	service string
-	options Options
-	writer  sync.Mutex
-	active  atomic.Pointer[generation]
+	rhinoLocale rhino.MessageLocale
+	service     string
+	options     Options
+	writer      sync.Mutex
+	active      atomic.Pointer[generation]
 }
 
 type generation struct {
@@ -82,6 +84,7 @@ func New(serviceName string) (*Store, error) {
 // Options correspond to local Ranger plugin configuration, including request
 // preprocessing, trusted identities, audit and cache behavior.
 type Options struct {
+	RhinoLocale                                                       string
 	DisableCustomConditions                                           bool
 	DisableTagPolicyEvaluation                                        bool
 	DisableContextEnrichers                                           bool
@@ -115,7 +118,11 @@ func NewWithOptions(serviceName string, options Options) (*Store, error) {
 	options.SuperGroups = slices.Clone(options.SuperGroups)
 	options.AuditExcludeGroups = slices.Clone(options.AuditExcludeGroups)
 	options.AuditExcludeRoles = slices.Clone(options.AuditExcludeRoles)
-	return &Store{service: serviceName, options: options}, nil
+	locale, err := rhino.ParseMessageLocale(options.RhinoLocale)
+	if err != nil {
+		return nil, err
+	}
+	return &Store{service: serviceName, options: options, rhinoLocale: locale}, nil
 }
 
 // Install publishes both documents after successful validation and compilation.
@@ -352,11 +359,13 @@ func (s *Store) installLocked(input Documents, install installation) error {
 		return err
 	}
 	def.DisableCustomConditions = s.options.DisableCustomConditions
+	def.RhinoLocale = s.rhinoLocale
 	compiledDoc := *doc
 	if doc.TagPolicies != nil {
 		tagRepo := *doc.TagPolicies
 		tagDefinition := *tagRepo.ServiceDef
 		tagDefinition.DisableCustomConditions = s.options.DisableCustomConditions
+		tagDefinition.RhinoLocale = s.rhinoLocale
 		tagDefinition.ContextEnrichers, err = consumeSnapshotEnrichers(tagDefinition.ContextEnrichers, s.options)
 		if err != nil {
 			return err

@@ -5,6 +5,7 @@ import (
 
 	"github.com/dop251/goja/ast"
 	"github.com/dop251/goja/token"
+	"github.com/mmarti42/port/internal/rhino"
 )
 
 // ClosedValue describes a verified constructor used as a first-class function.
@@ -13,6 +14,7 @@ type ClosedValue struct {
 	Body            *ast.Program
 	SyntaxError     bool
 	SyntaxLine      int
+	SyntaxMessage   rhino.MessageID
 	OrdinaryObject  bool
 	SourceArguments []string
 }
@@ -97,7 +99,11 @@ func (s *closedValueScope) caughtSyntax(n *ast.TryStatement) bool {
 		args = normalized
 	}
 	line, proven := knownFunctionSyntaxError(args)
-	if !proven || !portableSyntaxCatch(n.Catch.Body, id, line) {
+	if !proven {
+		return false
+	}
+	msg := functionSyntaxMessage(args, line)
+	if !portableSyntaxCatch(n.Catch.Body, id, line, msg != rhino.UnknownMessage) {
 		return false
 	}
 	for _, stmt := range n.Body.List[1:] {
@@ -106,7 +112,7 @@ func (s *closedValueScope) caughtSyntax(n *ast.TryStatement) bool {
 			return false
 		}
 	}
-	s.sites[first.Expression] = ClosedValue{Slot: slot, SyntaxError: true, SyntaxLine: line}
+	s.sites[first.Expression] = ClosedValue{Slot: slot, SyntaxError: true, SyntaxLine: line, SyntaxMessage: msg}
 	return true
 }
 

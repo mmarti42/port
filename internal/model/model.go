@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/mmarti42/port/internal/jtext"
+	"github.com/mmarti42/port/internal/rhino"
 	"strconv"
 	"time"
 )
@@ -57,7 +58,8 @@ type ServiceDef struct {
 
 	// Local plugin configuration, copied into the compiled service schema.
 	// The downloaded service definition cannot set this execution option.
-	DisableCustomConditions bool `json:"-"`
+	DisableCustomConditions bool                `json:"-"`
+	RhinoLocale             rhino.MessageLocale `json:"-"`
 }
 type ResourceDef struct {
 	Name                   string        `json:"name"`

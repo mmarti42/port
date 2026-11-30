@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mmarti42/port/internal/model"
+	"github.com/mmarti42/port/internal/rhino"
 )
 
 const defaultMatcher = "org.apache.ranger.plugin.resourcematcher.RangerDefaultResourceMatcher"
@@ -29,6 +30,7 @@ type ServiceSchema struct {
 	resourceOrder       []string
 
 	disableCustomConditions bool
+	rhinoLocale             rhino.MessageLocale
 }
 
 type resourceDef struct {
@@ -45,6 +47,7 @@ type resourceDef struct {
 func NewServiceSchema(def model.ServiceDef) (*ServiceSchema, error) {
 	s := &ServiceSchema{resources: map[string]resourceDef{}, grants: map[string][]string{}, conditions: map[string]model.ConditionDef{}, evalConditions: map[string]model.ConditionDef{}, enableDeny: true}
 	s.disableCustomConditions = def.DisableCustomConditions
+	s.rhinoLocale = def.RhinoLocale
 	if len(def.ContextEnrichers) != 0 {
 		return nil, fmt.Errorf("context enrichers are unsupported")
 	}

@@ -10,6 +10,7 @@ import (
 	"github.com/dop251/goja/ast"
 	"github.com/dop251/goja/parser"
 	"github.com/dop251/goja/unistring"
+	"github.com/mmarti42/port/internal/rhino"
 	"github.com/mmarti42/port/internal/scriptcheck"
 )
 
@@ -20,6 +21,7 @@ type compiledClosedFunction struct {
 	factory         *goja.Program
 	syntaxError     bool
 	syntaxLine      int
+	syntaxMessage   string
 	resultUse       scriptcheck.ClosedResultUse
 	sourceArguments []string
 	alternatives    []compiledClosedFunction
@@ -27,7 +29,7 @@ type compiledClosedFunction struct {
 
 // Compile independently of the policy's bindings. Replace only the callee
 // lookup, so Goja still evaluates the actual arguments in the caller, in order.
-func compileClosedFunctions(p *ast.Program, condition bool) ([]compiledClosedFunction, error) {
+func compileClosedFunctions(p *ast.Program, condition bool, locale rhino.MessageLocale) ([]compiledClosedFunction, error) {
 	source := p.File.Source()
 	if !strings.Contains(source, "Function") && !strings.Contains(source, "\\u") {
 		return nil, nil
@@ -47,6 +49,7 @@ func compileClosedFunctions(p *ast.Program, condition bool) ([]compiledClosedFun
 		var tree *ast.Program
 		var invalid bool
 		var syntaxLine int
+		var syntaxMessage string
 		var use scriptcheck.ClosedResultUse
 		var sourceArguments []string
 		var alternatives []scriptcheck.ClosedValue
@@ -54,6 +57,10 @@ func compileClosedFunctions(p *ast.Program, condition bool) ([]compiledClosedFun
 			if v, exists := values[expr]; exists {
 				slot, tree = v.Slot, v.Body
 				invalid, syntaxLine = v.SyntaxError, v.SyntaxLine
+				syntaxMessage = locale.Text(v.SyntaxMessage)
+				if v.SyntaxMessage != rhino.UnknownMessage && syntaxMessage == "" {
+					return nil, errors.New("unsupported Rhino locale for syntax message")
+				}
 				sourceArguments = v.SourceArguments
 			}
 		}
@@ -80,7 +87,7 @@ func compileClosedFunctions(p *ast.Program, condition bool) ([]compiledClosedFun
 		if slot == nil || scopes.binding("Function", (*slot).Idx0()) != nil {
 			continue
 		}
-		compiled := compiledClosedFunction{syntaxError: invalid, syntaxLine: syntaxLine, resultUse: use, sourceArguments: sourceArguments}
+		compiled := compiledClosedFunction{syntaxError: invalid, syntaxLine: syntaxLine, syntaxMessage: syntaxMessage, resultUse: use, sourceArguments: sourceArguments}
 		if len(alternatives) != 0 {
 			for _, choice := range alternatives {
 				item := compiledClosedFunction{sourceArguments: choice.SourceArguments}
@@ -204,7 +211,11 @@ func (state *scriptRuntime) bindClosedConstructor(intrinsic goja.Value) {
 				fail()
 			}
 			if program.syntaxError {
-				exception, err := vm.New(syntaxError)
+				var args []goja.Value
+				if program.syntaxMessage != "" {
+					args = []goja.Value{vm.ToValue(program.syntaxMessage)}
+				}
+				exception, err := vm.New(syntaxError, args...)
 				if err != nil {
 					fail()
 				}

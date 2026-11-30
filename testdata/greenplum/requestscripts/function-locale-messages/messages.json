@@ -1,0 +1,16 @@
+{
+  "messages": {
+    "missing": {"en":"missing ; before statement","fr":"il manque ';' avant une instruction","zh-CN":"在语句前面缺少 “;”"},
+    "syntax": {"en":"syntax error","fr":"erreur de syntaxe","zh-CN":"语法错误"}
+  },
+  "bodies": [
+    {"name":"return-close","body":"return )","message":"missing","line":1},
+    {"name":"return-semicolon-close","body":"return ; )","message":"syntax","line":1},
+    {"name":"return-newline-close","body":"return\n)","message":"syntax","line":2}
+  ],
+  "bundles": {
+    "en":"en","en-US":"en","fr":"fr","fr-FR":"fr","fr-CA":"fr","zh":"und","zh-CN":"zh-CN",
+    "zh-Hans":"zh-CN","zh-SG":"und","zh-Hans-SG":"und","zh-TW":"und","zh-Hant-CN":"zh-CN",
+    "ru-RU":"und","de-DE":"und","ja-JP":"und","es-ES":"und","it-IT":"und"
+  }
+}

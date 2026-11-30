@@ -15,6 +15,8 @@ docker compose --profile pdp run --rm pdp -h
 
 ## Локальный вызов embedded authorize
 
+Параметр `-rhino-locale` у `ranger-pdp` и `check-access` задаёт локаль JVM исходного Ranger для условий, сравнивающих текст синтаксической ошибки. Например, передайте `-rhino-locale fr-FR`, если JVM использует французскую локаль. Значение по умолчанию `en-US` соответствует образу Ranger, используемому для сверки. Формат параметра — язык с необязательными письменностью и регионом, например `fr`, `zh-Hans` или `zh-CN`. Проверить значение в исходном окружении можно через `java -XshowSettings:locale -version` с теми же параметрами запуска JVM. После перезапуска PDP компилирует политики из кеша с локалью текущего процесса. [Сравнение решений Ranger при разных локалях](../../testdata/greenplum/requestscripts/function-locale-messages/README.md)
+
 `check-access -type authorize` принимает один JSON-документ в формате типизированного `RangerAuthzRequest`. Поля `user.name` и `access.action` содержат строки. Команда возвращает полный результат embedded API, включая решения по разрешениям и идентификаторы политик.
 
 ```sh

@@ -12,6 +12,7 @@ import (
 	"github.com/dop251/goja"
 	"github.com/dop251/goja/parser"
 	"github.com/mmarti42/port/internal/model"
+	"github.com/mmarti42/port/internal/rhino"
 	"github.com/mmarti42/port/internal/scriptcheck"
 )
 
@@ -63,7 +64,7 @@ func compileConditions(raw []model.Condition, s *ServiceSchema) (conditions, err
 			}
 			continue
 		}
-		program, err := compileScript(c.Type, source)
+		program, err := compileScopedScript(c.Type, source, true, s.rhinoLocale)
 		if err != nil {
 			return nil, fmt.Errorf("compile %s: %w", c.Type, err)
 		}
@@ -88,10 +89,10 @@ type compiledScript struct {
 }
 
 func compileScript(name, source string) (*compiledScript, error) {
-	return compileScopedScript(name, source, true)
+	return compileScopedScript(name, source, true, rhino.English)
 }
 
-func compileScopedScript(name, source string, condition bool) (*compiledScript, error) {
+func compileScopedScript(name, source string, condition bool, locale rhino.MessageLocale) (*compiledScript, error) {
 	source = PrepareScript(source)
 	if strings.Contains(source, ".intersects(") {
 		source = `if (!Array.prototype.intersects) Object.defineProperty(Array.prototype, 'intersects', {
@@ -117,7 +118,7 @@ func compileScopedScript(name, source string, condition bool) (*compiledScript, 
 			return &compiledScript{}, nil
 		}
 	}
-	closed, err := compileClosedFunctions(p, condition)
+	closed, err := compileClosedFunctions(p, condition, locale)
 	if err != nil {
 		return nil, err
 	}
