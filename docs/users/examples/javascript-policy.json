@@ -1,0 +1,71 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 5,
+  "serviceDef": {
+    "name": "greenplum",
+    "id": 100,
+    "options": {
+      "enableImplicitConditionExpression": "true"
+    },
+    "resources": [
+      {
+        "itemId": 1,
+        "name": "database",
+        "type": "string",
+        "level": 1,
+        "mandatory": true,
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      }
+    ],
+    "policyConditions": [
+      {
+        "itemId": 1,
+        "name": "_expression",
+        "evaluator": "org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator",
+        "evaluatorOptions": {}
+      }
+    ]
+  },
+  "policies": [
+    {
+      "id": 3001,
+      "version": 2,
+      "name": "inventory-select-with-script",
+      "isAuditEnabled": true,
+      "resources": {
+        "database": {
+          "values": [
+            "inventory"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ],
+          "conditions": [
+            {
+              "type": "_expression",
+              "values": [
+                "true"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

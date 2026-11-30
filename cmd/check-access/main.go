@@ -34,7 +34,7 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 	rangerGroups := flags.Bool("use-ranger-groups", false, "add the user's Ranger groups to the request")
 	dedupStrings := flags.Bool("dedup-strings", true, "apply Ranger's dedup.strings setting to users and tags")
 	disableCustomConditions := flags.Bool("disable-custom-conditions", false, "disable Ranger custom policy and item condition evaluators")
-	rhinoLocale := flags.String("rhino-locale", rhino.DefaultLocale, "Java default locale for Rhino syntax messages (language[-Script][-REGION])")
+	rhinoLocale := flags.String("rhino-locale", rhino.DefaultLocale, "legacy Rhino locale accepted for compatibility (policy JavaScript is disabled)")
 	disableTagPolicies := flags.Bool("disable-tag-policy-evaluation", false, "disable the Ranger tag policy repository on full policy loads")
 	disableContext := flags.Bool("disable-context-enrichers", false, "disable Ranger request context enrichment")
 	disableTagRetriever := flags.Bool("disable-tag-retriever", false, "disable automatic tag retrieval and accept explicit tag assignments")

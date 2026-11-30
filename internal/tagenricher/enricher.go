@@ -23,10 +23,11 @@ var ErrTagDelta = errors.New("tag enricher requires a full ServiceTags snapshot"
 // Enricher is an immutable compiled full snapshot and is safe for concurrent
 // requests. Construction and returned tags do not retain mutable caller maps.
 type Enricher struct {
-	resources []serviceResourceMatcher
-	tags      map[int64]compiledTag
-	allTags   []compiledTag
-	active    bool
+	resources          []serviceResourceMatcher
+	hasScriptSelectors bool
+	tags               map[int64]compiledTag
+	allTags            []compiledTag
+	active             bool
 }
 
 type compiledTag struct {
@@ -79,9 +80,14 @@ func NewWithStringDedup(def model.ServiceDef, tags *model.ServiceTags, dedup boo
 		}
 		matcher.tagIDs = slices.Clone(tags.ResourceToTagIDs[*resource.ID])
 		enricher.resources = append(enricher.resources, matcher)
+		enricher.hasScriptSelectors = enricher.hasScriptSelectors || matcher.scriptSelector
 	}
 	return enricher, nil
 }
+
+// HasScriptSelectors reports whether an empty any-access request includes a
+// service resource whose selector cannot be evaluated.
+func (e *Enricher) HasScriptSelectors() bool { return e.hasScriptSelectors }
 
 // Enrich returns applicable tags annotated with the relationship between the
 // tagged resource and the requested resource. For a regular SELF request,
@@ -112,6 +118,9 @@ func (e *Enricher) Enrich(request model.AccessRequest) ([]model.TagForEval, erro
 		}
 	}
 	if len(request.Resource.Elements) == 0 && request.IsAny() {
+		if e.hasScriptSelectors {
+			return nil, model.ErrJavaScriptDisabled
+		}
 		for _, tag := range e.allTags {
 			add(tag, "DESCENDANT")
 		}
@@ -121,6 +130,7 @@ func (e *Enricher) Enrich(request model.AccessRequest) ([]model.TagForEval, erro
 	if request.AccessTime != nil {
 		at = request.AccessTime.Time
 	}
+	var restriction error
 	includeDescendants := request.IsAny() || request.ResourceMatchingScope == "SELF_OR_DESCENDANTS"
 	for _, resource := range e.resources {
 		matchType, err := resource.matchType(request)
@@ -130,13 +140,17 @@ func (e *Enricher) Enrich(request model.AccessRequest) ([]model.TagForEval, erro
 		if matchType == "NONE" || (matchType == "DESCENDANT" && !includeDescendants) {
 			continue
 		}
+		if resource.scriptSelector {
+			restriction = model.ErrJavaScriptDisabled
+			continue
+		}
 		for _, id := range resource.tagIDs {
 			if tag, ok := e.tags[id]; ok && tag.applicable(at) {
 				add(tag, matchType)
 			}
 		}
 	}
-	return result, nil
+	return result, restriction
 }
 
 func compileTag(tag model.Tag, dedup bool) (compiledTag, error) {

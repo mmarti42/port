@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -24,7 +25,8 @@ func testGreenplumSnapshot(t *testing.T, name string) {
 		t.Fatal(err)
 	}
 	var fixture struct {
-		Tests []struct {
+		Policies []model.Policy
+		Tests    []struct {
 			Name    string
 			Request model.AccessRequest
 			Result  model.AccessResult
@@ -42,6 +44,14 @@ func testGreenplumSnapshot(t *testing.T, name string) {
 	}
 	for _, tc := range fixture.Tests {
 		t.Run(tc.Name, func(t *testing.T) {
+			if name == "greenplum_programs" {
+				for _, policy := range fixture.Policies {
+					if slices.Contains(policy.Resources["database"].Values, tc.Request.Resource.Elements["database"]) {
+						expectPolicyScriptDenied(t, store, tc.Request, policy.ID, policy.Version)
+						return
+					}
+				}
+			}
 			got, err := store.Evaluate(tc.Request)
 			if err != nil || got.IsAllowed != tc.Result.IsAllowed || got.IsAudited != tc.Result.IsAudited {
 				t.Fatalf("got %+v, %v; expected allowed=%t audited=%t", got, err, tc.Result.IsAllowed, tc.Result.IsAudited)

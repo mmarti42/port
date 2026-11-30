@@ -65,9 +65,9 @@ func TestFirstRoleReplyNotModified(t *testing.T) {
 		for _, q := range []struct {
 			db    string
 			allow bool
-		}{{"direct", true}, {"member", version == 4}, {"outside", version == -1}} {
+		}{{"direct", true}, {"member", version == 4}, {"outside", false}} {
 			result, err := v.Evaluate(model.AccessRequest{User: "alice", AccessType: "select", Resource: model.AccessResource{Elements: map[string]string{"database": q.db}}})
-			if err != nil || result.IsAllowed != q.allow {
+			if err != nil || result.IsAllowed != q.allow || q.db == "outside" && (result.PolicyID != 7604 || result.Reason != "JavaScript execution is disabled") {
 				t.Fatalf("%s: result %+v, err %v", q.db, result, err)
 			}
 		}

@@ -4,6 +4,7 @@ package securityzone
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -27,9 +28,10 @@ type Matcher struct {
 // Primary until the first allow. Fallback applies only to empty-resource any
 // requests: it replaces the primary result only when a fallback allows access.
 type Selection struct {
-	Primary  []string
-	Fallback []string
-	Matched  []string
+	DisabledScript bool
+	Primary        []string
+	Fallback       []string
+	Matched        []string
 }
 
 // New compiles selectors from the securityZones map. Its map keys, rather than
@@ -87,6 +89,9 @@ func (m *Matcher) Names() []string { return slices.Clone(m.names) }
 // selector matches, matching Ranger's resource-trie retrieval behavior.
 func (m *Matcher) ZonesForResourceAndChildren(resource model.AccessResource) ([]string, error) {
 	if len(resource.Elements) == 0 {
+		if m.selectors.HasScriptSelectors() {
+			return nil, model.ErrJavaScriptDisabled
+		}
 		return nil, nil
 	}
 	tags, err := m.selectors.Enrich(model.AccessRequest{Resource: resource, AccessType: "_any"})
@@ -122,6 +127,9 @@ func (m *Matcher) Plan(request model.AccessRequest) (Selection, error) {
 		return Selection{}, fmt.Errorf("unsupported resource matching scope %q", request.ResourceMatchingScope)
 	}
 	zones, err := m.ZonesForResourceAndChildren(request.Resource)
+	if errors.Is(err, model.ErrJavaScriptDisabled) {
+		return Selection{DisabledScript: true}, nil
+	}
 	if err != nil {
 		return Selection{}, err
 	}

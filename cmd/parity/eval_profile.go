@@ -17,7 +17,7 @@ type evalExpectation struct {
 }
 
 func (p evalExpectation) checkReference(id string, java json.RawMessage) (json.RawMessage, error) {
-	const reason = "JavaScript eval is disabled"
+	const reason = "JavaScript execution is disabled"
 	response := func(decision string, policy authz.PolicyInfo, blocked bool) map[string]any {
 		access := map[string]any{"decision": decision, "policy": policy}
 		result := map[string]any{

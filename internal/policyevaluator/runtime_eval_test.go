@@ -133,7 +133,7 @@ func TestComputedEvalPropertyNames(t *testing.T) {
 }
 
 func TestDisabledEvalRequestExpression(t *testing.T) {
-	template, err := compileTemplate("${{ctx.getUser()}}/${{false && eval('1')}}")
+	template, err := compileLegacyTemplate("${{ctx.getUser()}}/${{false && eval('1')}}")
 	if err != nil {
 		t.Fatal(err)
 	}

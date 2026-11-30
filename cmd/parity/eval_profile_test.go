@@ -20,7 +20,7 @@ func TestEvalContractChecksBothCompleteResponses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const blocked = `{"requestId":"read","decision":"DENY","reason":"JavaScript eval is disabled","permissions":{"select":{"permission":"select","access":{"decision":"DENY","reason":"JavaScript eval is disabled","policy":{"id":23,"version":7}}}}}`
+	const blocked = `{"requestId":"read","decision":"DENY","reason":"JavaScript execution is disabled","permissions":{"select":{"permission":"select","access":{"decision":"DENY","reason":"JavaScript execution is disabled","policy":{"id":23,"version":7}}}}}`
 	got, want, err := comparisonJSON(projected, json.RawMessage(blocked))
 	if err != nil || !bytes.Equal(got, want) {
 		t.Fatalf("unexpected native contract: %s, %v", got, err)

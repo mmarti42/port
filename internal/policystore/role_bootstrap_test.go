@@ -84,6 +84,10 @@ func TestEmbeddedRoleBootstrap(t *testing.T) {
 							if err != nil {
 								t.Fatal(err)
 							}
+							if q.id >= 7603 {
+								expectProductEvalDenial(t, got, err, q.id, q.id-7599)
+								continue
+							}
 							decision, id := "DENY", int64(-1)
 							if q.matched {
 								decision, id = "ALLOW", q.id

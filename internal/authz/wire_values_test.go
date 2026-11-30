@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/mmarti42/port/internal/model"
@@ -76,6 +77,24 @@ func TestJavaWireValueDecisions(t *testing.T) {
 				want := "ALLOW"
 				if slices.Contains(suite.ExpectedDenials, req.RequestID) {
 					want = "DENY"
+				}
+				// The Java oracle executes policy scripts. The PDP denies the same
+				// scoped policy regardless of the operands delivered on the wire.
+				db := strings.TrimPrefix(req.Access.Resource.Name, "database:")
+				disabled := false
+				switch suite.Snapshot {
+				case "embedded/macro-boundaries.json", "embedded/script-time-zones.json":
+					disabled = true
+				case "embedded/script_options.json":
+					disabled = slices.Contains([]string{"configured", "positive", "negative", "nbsp_value", "trimmed_script", "first_script", "nbsp_script"}, db)
+				case "embedded/wire_values.json":
+					disabled = slices.Contains([]string{"epoch_clock", "empty_scalars", "null_scalars", "context", "request", "cluster"}, db)
+				}
+				if disabled {
+					if got.Decision != "DENY" || got.Reason != "JavaScript execution is disabled" {
+						t.Fatalf("expected script denial, got %+v", got)
+					}
+					return
 				}
 				if got.Decision != want {
 					t.Fatalf("got %s, want %s", got.Decision, want)

@@ -269,7 +269,7 @@ func TestDefaultMatcherOptions(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			matcher, err := schema.elements.CompileResource("field", model.PolicyResource{Values: []string{test.policy}, IsExcludes: test.excludes})
+			matcher, _, err := schema.elements.CompileResourceSelector("field", model.PolicyResource{Values: []string{test.policy}, IsExcludes: test.excludes})
 			if err != nil {
 				t.Fatal(err)
 			}

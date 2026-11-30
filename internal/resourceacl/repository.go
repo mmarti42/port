@@ -56,7 +56,7 @@ func (r *Repository) add(def model.ServiceDef, policies []model.Policy, componen
 		blocked := false
 		if tagDef != nil {
 			var keep bool
-			p, keep, blocked = policyengine.NormalizeTagPolicyWithEval(p, component, *tagDef)
+			p, keep, blocked = policyengine.NormalizeTagPolicyWithJavaScript(p, component, *tagDef)
 			if !keep {
 				continue
 			}
@@ -94,8 +94,8 @@ func (r *Repository) add(def model.ServiceDef, policies []model.Policy, componen
 }
 
 func (p *compiledPolicy) summary(policy model.Policy) ACLs {
-	if p.eval.EvalDisabled {
-		return disabledEvalSummary(policy, *p.definition, policyevaluator.ErrEvalDisabled.Error())
+	if p.eval.JavaScriptDisabled {
+		return disabledJavaScriptSummary(policy, *p.definition, policyevaluator.ErrJavaScriptDisabled.Error())
 	}
 	if policy.PolicyType == 0 {
 		return summarize(policy, *p.definition)
@@ -145,7 +145,7 @@ func (r *Repository) GetResourceACLsWithRoles(req model.AccessRequest, maskLeaf,
 		}
 		var lastPriority *int
 		for _, candidate := range policies {
-			if candidate.eval.EvalDisabled && len(candidate.policy.ValiditySchedules) != 0 {
+			if candidate.eval.JavaScriptDisabled && len(candidate.policy.ValiditySchedules) != 0 {
 				at := time.Now()
 				if req.AccessTime != nil {
 					at = req.AccessTime.Time
@@ -162,7 +162,7 @@ func (r *Repository) GetResourceACLsWithRoles(req model.AccessRequest, maskLeaf,
 				continue
 			}
 			p, access := candidate.forRoles(roles)
-			if candidate.eval.EvalDisabled {
+			if candidate.eval.JavaScriptDisabled {
 				mergeACLs(result.Users, access.Users, *p, false)
 				mergeACLs(result.Groups, access.Groups, *p, false)
 				mergeACLs(result.Roles, access.Roles, *p, false)

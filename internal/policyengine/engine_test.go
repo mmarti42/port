@@ -1,7 +1,6 @@
 package policyengine
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/mmarti42/port/internal/model"
@@ -57,39 +56,20 @@ func TestDecisionAndAuditAreIndependent(t *testing.T) {
 	}
 }
 
-func TestScriptRunsJavaScriptAndExposesBindingErrors(t *testing.T) {
+func TestScriptPolicyAlwaysDenies(t *testing.T) {
 	def := model.ServiceDef{Resources: []model.ResourceDef{{Name: "database"}}, AccessTypes: []model.AccessTypeDef{{Name: "select"}},
 		PolicyConditions: []model.ConditionDef{{Name: "expression", Evaluator: "org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator"}}}
 	request := model.AccessRequest{User: "user", UserGroups: []string{"readers"}, AccessType: "select", Resource: model.AccessResource{Elements: map[string]string{"database": "sales"}}}
-	for _, tc := range []struct {
-		script    string
-		allow     bool
-		errorText string
-	}{
-		{"['analyst','auditor'].some(role => IS_IN_ROLE(role)) && !IS_IN_GROUP('admins')", true, ""},
-		{"ctx.setResult(IS_IN_ROLE('analyst')); 100", true, ""},
-		{"ctx.setResult(true); false", false, ""},
-		{"try { ctx.getUnsupportedTag() } catch (err) {}; true", true, ""},
-		{"try { ctx.hashCode() } catch (err) {}; true", false, "unsupported Ranger script binding"},
-		{"try { ctx.logInfo('probe') } catch (err) {}; true", true, ""},
-		{"NOT_A_RANGER_METHOD()", false, ""},
-		{"Packages", false, "ReferenceError"},
-	} {
-		t.Run(tc.script, func(t *testing.T) {
+	for _, source := range []string{"true", "false", "ctx.setResult(true)", "NOT_A_RANGER_METHOD()", "Packages"} {
+		t.Run(source, func(t *testing.T) {
 			p := model.Policy{ID: 5, Resources: map[string]model.PolicyResource{"database": {Values: []string{"sales"}}}, IsDenyAllElse: true,
-				PolicyItems: []model.PolicyItem{{Accesses: []model.PolicyItemAccess{{Type: "select"}}, Groups: []string{"public"}, Conditions: []model.Condition{{Type: "expression", Values: []string{tc.script}}}}}}
+				PolicyItems: []model.PolicyItem{{Accesses: []model.PolicyItemAccess{{Type: "select"}}, Groups: []string{"public"}, Conditions: []model.Condition{{Type: "expression", Values: []string{source}}}}}}
 			engine, err := New(def, []model.Policy{p}, nil, map[string][]string{"readers": {"analyst"}})
 			if err != nil {
 				t.Fatal(err)
 			}
 			got, err := engine.Evaluate(request)
-			if tc.errorText != "" {
-				if err == nil || !strings.Contains(err.Error(), tc.errorText) {
-					t.Fatalf("expected %q in error, got %+v, %v", tc.errorText, got, err)
-				}
-				return
-			}
-			if err != nil || got.IsAllowed != tc.allow || got.PolicyID != 5 {
+			if err != nil || got.IsAllowed || !got.IsAccessDetermined || got.Reason != "JavaScript execution is disabled" || got.PolicyID != 5 {
 				t.Errorf("got %+v, %v", got, err)
 			}
 		})

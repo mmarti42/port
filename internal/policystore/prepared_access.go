@@ -17,6 +17,10 @@ func (v View) PrepareAccess(req model.AccessRequest) (PreparedAccess, error) {
 	if err != nil {
 		return PreparedAccess{}, err
 	}
+	prepared.DisabledServiceScript, err = v.state.restrictedServiceSelector(prepared, false)
+	if err != nil {
+		return PreparedAccess{}, err
+	}
 	return PreparedAccess{view: v, request: prepared}, nil
 }
 

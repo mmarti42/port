@@ -104,7 +104,7 @@ func TestApacheRequestScriptValues(t *testing.T) {
 	read("apache/requestscripts/resolver", &resolverCases)
 	for _, row := range resolverCases {
 		t.Run("RangerRequestExprResolver/"+row.Template, func(t *testing.T) {
-			template, err := compileTemplate(row.Template)
+			template, err := compileLegacyTemplate(row.Template)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -122,7 +122,7 @@ func TestApacheRequestScriptValues(t *testing.T) {
 	read("greenplum/requestscripts/outer-completion", &completions)
 	for _, row := range completions {
 		t.Run("outer-completion/"+row.Name, func(t *testing.T) {
-			template, err := compileTemplate(row.Template)
+			template, err := compileLegacyTemplate(row.Template)
 			if err == nil && template.evalDisabled {
 				if value, err := template.resolve(requestForProfile("attributes")); value != "" || !errors.Is(err, ErrEvalDisabled) {
 					t.Fatalf("eval template: %q, %v", value, err)
@@ -152,7 +152,7 @@ func TestApacheRequestScriptValues(t *testing.T) {
 	read("greenplum/requestscripts/templates", &templates)
 	for _, row := range templates {
 		t.Run(row.Method, func(t *testing.T) {
-			template, err := compileTemplate(row.Template)
+			template, err := compileLegacyTemplate(row.Template)
 			if err != nil {
 				t.Fatal(err)
 			}

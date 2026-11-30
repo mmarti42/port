@@ -29,7 +29,7 @@ func TestResourceTextAgainstCommonsLang(t *testing.T) {
 		}
 		for j, value := range suite.Strings {
 			for bit, kind := range []patternKind{exactPattern, prefixPattern, suffixPattern, exactPattern, prefixPattern, suffixPattern} {
-				p := resourcePattern{kind: kind, ignoreCase: bit >= 3, template: expressionTemplate{text: expected}}
+				p := resourcePattern{kind: kind, ignoreCase: bit >= 3, text: expected}
 				got, err := p.matches(value, model.AccessRequest{})
 				want := row[j]&(1<<bit) != 0
 				if err != nil || got != want {

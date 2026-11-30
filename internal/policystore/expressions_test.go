@@ -9,7 +9,7 @@ import (
 	"github.com/mmarti42/port/internal/model"
 )
 
-func TestGreenplumStoreEvaluatesApacheTransformExpressions(t *testing.T) {
+func TestGreenplumStoreDeniesApacheTransformExpressions(t *testing.T) {
 	data, err := os.ReadFile("../../testdata/apache/test_policyengine_hive_mask_filter_with_req_expressions.json")
 	if err != nil {
 		t.Fatal(err)
@@ -63,14 +63,8 @@ func TestGreenplumStoreEvaluatesApacheTransformExpressions(t *testing.T) {
 				kind, want = model.RowFilter, tc.RowFilterResult
 			}
 			got, err := store.EvaluateTransform(tc.Request, kind)
-			if err != nil || !got.IsAllowed || got.PolicyID != want.PolicyID {
-				t.Fatalf("%+v, %v", got, err)
-			}
-			if kind == model.DataMask && (got.MaskValue == nil || *got.MaskValue != want.AdditionalInfo.MaskedValue) {
-				t.Fatalf("unexpected mask %+v", got)
-			}
-			if kind == model.RowFilter && (got.FilterExpr == nil || *got.FilterExpr != want.AdditionalInfo.FilterExpr) {
-				t.Fatalf("unexpected filter %+v", got)
+			if err != nil || got.IsAllowed || !got.IsAccessDetermined || got.Reason != "JavaScript execution is disabled" || got.PolicyID != want.PolicyID || got.MaskValue != nil || got.MaskCondition != nil || got.MaskType != nil || got.FilterExpr != nil {
+				t.Fatalf("scripted transform returned %+v, %v", got, err)
 			}
 		})
 	}
@@ -84,12 +78,13 @@ func TestInstallChecksResourceExpressionsAndGroupBindings(t *testing.T) {
 	if err := store.InstallDocuments(Documents{Policies: []byte(policy), UserStore: users}); err != nil {
 		t.Fatal(err)
 	}
-	expectDecision(t, store, functionRequest(), true)
+	version := int64(1)
+	expectPolicyScriptDenied(t, store, functionRequest(), 11, &version)
 	for _, bad := range []string{"true || JavaImporter()", "ctx.hashCode()", "USER.constructor", "globalThis.USER.db"} {
 		replacement := strings.Replace(policy, "USER.db", bad, 1)
-		if err := store.Install([]byte(replacement), nil); err == nil {
-			t.Fatalf("accepted %s", bad)
+		if err := store.Install([]byte(replacement), nil); err != nil {
+			t.Fatal(err)
 		}
-		expectDecision(t, store, functionRequest(), true)
+		expectPolicyScriptDenied(t, store, functionRequest(), 11, &version)
 	}
 }

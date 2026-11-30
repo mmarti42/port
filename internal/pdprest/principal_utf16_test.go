@@ -96,23 +96,22 @@ func compareConfiguredEmbeddedHTTP(t *testing.T, root, suite string, want int, a
 		}
 		return data
 	}
-	type response struct {
-		Status      int
-		ContentType string
-		JSON        json.RawMessage
-	}
 	var f struct {
 		Snapshot, RolesFile, UserStoreFile, TagsFile                string
 		NameTransformation, UseRangerGroups, ConvertEmailToUsername bool
 		Cases                                                       []struct {
 			Name, Path, Caller, Body string
-			Expected                 response
-			ExpectedGo               *response
+			Expected                 fixtureReply
+			ExpectedGo               *fixtureReply
 		}
 	}
 	if err := json.Unmarshal(read(suite), &f); err != nil || len(f.Cases) != want {
 		t.Fatalf("fixture: %d cases, %v", len(f.Cases), err)
 	}
+	if f.Snapshot == "" {
+		f.Snapshot = "policies.json"
+	}
+	probes := fixtureScriptProbes(t, read(f.Snapshot), read(f.RolesFile))
 	options.NameTransformation, options.UseRangerGroups, options.ConvertEmailToUsername = f.NameTransformation, f.UseRangerGroups, f.ConvertEmailToUsername
 	options.CacheFile = filepath.Join(t.TempDir(), "cache.json")
 	for _, phase := range []string{"install", "restore"} {
@@ -132,7 +131,7 @@ func compareConfiguredEmbeddedHTTP(t *testing.T, root, suite string, want int, a
 		if err != nil {
 			t.Fatal(err)
 		}
-		mismatches, overrides := 0, 0
+		mismatches, overrides, blocked := 0, 0, 0
 		for _, c := range f.Cases {
 			req := httptest.NewRequest("POST", c.Path, strings.NewReader(c.Body))
 			req.Header.Set("Content-Type", "application/json")
@@ -144,11 +143,15 @@ func compareConfiguredEmbeddedHTTP(t *testing.T, root, suite string, want int, a
 				overrides++
 				expected = *c.ExpectedGo
 			}
+			if replacement, ok := probes.expected(t, c.Path, c.Body, c.Expected); ok {
+				expected = replacement
+				blocked++
+			}
 			if res.Code != expected.Status || res.Header().Get("Content-Type") != expected.ContentType || !reflect.DeepEqual(embeddedResponseTree(t, res.Body.Bytes()), embeddedResponseTree(t, expected.JSON)) {
 				mismatches++
 				t.Errorf("%s/%s: HTTP %d %s %s, expected HTTP %d %s %s", phase, c.Name, res.Code, res.Header().Get("Content-Type"), res.Body.Bytes(), expected.Status, expected.ContentType, expected.JSON)
 			}
 		}
-		t.Logf("%s: %d requests, %d matched the selected expectation, %d mismatches, %d Go-specific expectations", phase, len(f.Cases), len(f.Cases)-mismatches, mismatches, overrides)
+		t.Logf("%s: %d requests, %d matched the selected expectation, %d mismatches, %d legacy overrides, %d JavaScript denials", phase, len(f.Cases), len(f.Cases)-mismatches, mismatches, overrides, blocked)
 	}
 }

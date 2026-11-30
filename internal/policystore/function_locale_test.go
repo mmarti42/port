@@ -34,19 +34,17 @@ func TestFunctionMessageLocaleAfterRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	cache := filepath.Join(t.TempDir(), "cache.json")
-	check := func(store *policystore.Store, decision string) {
+	check := func(store *policystore.Store) {
 		t.Helper()
 		req := authz.Request{User: &authz.User{Name: "alice", Groups: []string{"staff"}}, Access: &authz.Access{Resource: &authz.Resource{Name: "database:return-semicolon-close-en"}, Permissions: []string{"select"}}, Context: &authz.Context{ServiceName: "gpdb_dev", AdditionalInfo: map[string]any{"rhinoLocale": "fr-FR"}}}
 		result, err := authz.Authorize(store.View(), "gpdb_dev", req)
-		if err != nil || result.Decision != decision {
-			t.Fatalf("want %s: %+v, %v", decision, result, err)
-		}
+		expectProductEvalDenial(t, result, err, 95203, 1)
 		req.Access.Resource.Name = "database:return-close-en"
 		result, err = authz.Authorize(store.View(), "gpdb_dev", req)
 		expectProductEvalDenial(t, result, err, 95200, 1)
 	}
-	for i, profile := range []struct{ locale, decision string }{{"en-US", "ALLOW"}, {"fr-FR", "DENY"}, {"zh-CN", "DENY"}, {"", "ALLOW"}} {
-		s, err := policystore.NewWithOptions("gpdb_dev", policystore.Options{CacheFile: cache, RhinoLocale: profile.locale})
+	for i, locale := range []string{"en-US", "fr-FR", "zh-CN", ""} {
+		s, err := policystore.NewWithOptions("gpdb_dev", policystore.Options{CacheFile: cache, RhinoLocale: locale})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -58,6 +56,6 @@ func TestFunctionMessageLocaleAfterRestart(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		check(s, profile.decision)
+		check(s)
 	}
 }

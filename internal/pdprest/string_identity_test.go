@@ -3,14 +3,16 @@ package pdprest
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/mmarti42/port/internal/model"
-	"github.com/mmarti42/port/internal/policystore"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/mmarti42/port/internal/authz"
+	"github.com/mmarti42/port/internal/model"
+	"github.com/mmarti42/port/internal/policystore"
 )
 
 func TestHTTPTokenStringOrigins(t *testing.T) {
@@ -44,9 +46,8 @@ func TestHTTPTokenStringOrigins(t *testing.T) {
 	}
 }
 
-// A new view can be selected after the body has started arriving. Only a
-// subsequent request has evidence that the new opaque name already existed.
-func TestMaterializedNameAcrossHTTPRead(t *testing.T) {
+// A name-mapping refresh can overlap the request body read.
+func TestJavaScriptDenialAcrossUserStoreRefresh(t *testing.T) {
 	raw, err := os.ReadFile("../../testdata/greenplum/requestscripts/email-origins/policies.json")
 	if err != nil {
 		t.Fatal(err)
@@ -101,11 +102,16 @@ func TestMaterializedNameAcrossHTTPRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	writer.Close()
-	if w := <-done; w.Code != 500 || !strings.Contains(w.Body.String(), "INTERNAL_SERVER_ERROR") {
-		t.Fatalf("overlapping publication: %d %s", w.Code, w.Body)
-	}
-	if w := post(strings.NewReader(body)); w.Code != 200 || !strings.Contains(w.Body.String(), `"decision":"DENY"`) {
-		t.Fatalf("subsequent read: %d %s", w.Code, w.Body)
+	for _, response := range []*httptest.ResponseRecorder{<-done, post(strings.NewReader(body))} {
+		var result authz.Result
+		if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		access := result.Permissions["select"].Access
+		if response.Code != http.StatusOK || result.Decision != "DENY" || result.Reason != "JavaScript execution is disabled" ||
+			access.Policy.ID != 62000 || access.Policy.Version == nil || *access.Policy.Version != 1 || access.Reason != result.Reason {
+			t.Fatalf("decision across user-store refresh: %d %s", response.Code, response.Body)
+		}
 	}
 }
 
@@ -120,7 +126,8 @@ func TestHTTPIdentityUsesBoundDTOOnly(t *testing.T) {
 	}
 	p := doc["policies"].([]any)[3].(map[string]any)
 	p["resources"].(map[string]any)["database"].(map[string]any)["values"] = []string{"identity"}
-	doc["policies"] = []any{p}
+	grant := model.Policy{ID: 61004, Resources: map[string]model.PolicyResource{"database": {Values: []string{"plain"}}}, PolicyItems: []model.PolicyItem{{Groups: []string{"public"}, Accesses: []model.PolicyItemAccess{{Type: "select"}}}}}
+	doc["policies"] = []any{p, grant}
 	raw, err = json.Marshal(doc)
 	if err != nil {
 		t.Fatal(err)
@@ -134,13 +141,14 @@ func TestHTTPIdentityUsesBoundDTOOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	const resource = `"resource":{"name":"database:identity"},"permissions":["select"]`
+	const plain = `"resource":{"name":"database:plain"},"permissions":["select"]`
 	for _, row := range []struct {
 		path, body, decision string
 		status               int
 	}{
-		{"authorize", `{"user":{"name":true},"access":{"action":true,` + resource + `},"accesses":[{"action":"true",` + resource + `}],"context":{"serviceName":"gpdb_dev"}}`, "ALLOW", 200},
-		{"authorize", `{"user":{"name":true},"access":{"action":"true",` + resource + `},"accesses":[{"action":true,` + resource + `}],"context":{"serviceName":"gpdb_dev"}}`, "DENY", 200},
-		{"authorizeMulti", `{"user":{"name":true},"access":{"action":"true",` + resource + `},"accesses":[{"action":true,` + resource + `}],"context":{"serviceName":"gpdb_dev"}}`, "ALLOW", 200},
+		{"authorize", `{"user":{"name":true},"access":{"action":true,` + resource + `},"accesses":[{"action":"true",` + plain + `}],"context":{"serviceName":"gpdb_dev"}}`, "DENY", 200},
+		{"authorize", `{"user":{"name":true},"access":{"action":"true",` + plain + `},"accesses":[{"action":true,` + resource + `}],"context":{"serviceName":"gpdb_dev"}}`, "ALLOW", 200},
+		{"authorizeMulti", `{"user":{"name":true},"access":{"action":"true",` + plain + `},"accesses":[{"action":true,` + resource + `}],"context":{"serviceName":"gpdb_dev"}}`, "DENY", 200},
 		{"authorize", `{"access":{"action":"delegate",` + resource + `},"context":{"serviceName":"gpdb_dev"}}`, "", 400},
 		{"authorize", `{"user":{"name":"delegate"},"access":{"action":"delegate",` + resource + `},"context":{"serviceName":"gpdb_dev"}}`, "DENY", 200},
 	} {
@@ -149,11 +157,11 @@ func TestHTTPIdentityUsesBoundDTOOnly(t *testing.T) {
 			request.Header.Set("Content-Type", "application/json")
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, request)
-			var actual struct{ Decision string }
+			var actual struct{ Decision, Reason string }
 			if err := json.Unmarshal(response.Body.Bytes(), &actual); err != nil {
 				t.Fatal(err)
 			}
-			if response.Code != row.status || actual.Decision != row.decision {
+			if response.Code != row.status || actual.Decision != row.decision || row.decision == "DENY" && actual.Reason != "JavaScript execution is disabled" {
 				t.Fatalf("%d %s", response.Code, response.Body.String())
 			}
 		})

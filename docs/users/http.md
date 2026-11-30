@@ -12,11 +12,9 @@ JSON-строка идентификатора сохраняет значени
 
 ## Авторизация одного доступа
 
-Если скрипт пытается перечислить Java-объект, например через `for each (var g in ctx.getUserGroups())`, Go сообщает об ошибке при выполнении запроса. Через HTTP в проверенном случае получен статус 500 с кодом `INTERNAL_SERVER_ERROR`. Обычный цикл по массиву JS и проверка через `ctx.isInGroup('staff')` дали HTTP 200. [Примеры и результаты](../../testdata/greenplum/requestscripts/foreach-controls.md)
+Для запроса, попавшего под политику с JavaScript, `/authz/v1/authorize` возвращает HTTP 200 и решение `DENY`. Текст `JavaScript execution is disabled` находится в `reason` и в `permissions.<право>.access.reason`. ID и версия политики указаны в `permissions.<право>.access.policy`. В `/authorizeMulti` причина находится в результате соответствующего доступа. В `/permissions` проверяйте запись субъекта и права. [Политика с условием `true` и пример запроса](policies.md#javascript-в-политиках-greenplum)
 
-Когда применимая политика обращается к встроенному JavaScript `eval`, `/authorize` возвращает HTTP 200 с решением `DENY`. Причина `JavaScript eval is disabled` доступна в `reason` и у отклонённого права в `permissions.<право>.access.reason`. Рядом в `access.policy` передаются ID и версия политики. В `/authorizeMulti` проверяйте `reason` у конкретного доступа. В `/permissions` причину можно получить в записи соответствующего субъекта и права. [Область запрета и пример политики](policies.md#запрет-javascript-eval)
-
-Поля `user.name`, `user.groups` и `user.roles` сохраняют исходные кодовые единицы UTF-16 из тела запроса. Например, имена `"n\ud800"` и `"n\ufffd"` могут получить разные решения. Имена субъектов в ответе `/permissions` также сохраняют различия. Для проверки передавайте файл через `curl --data-binary @request.json` и сохраняйте исходное тело ответа: терминал может показать одинаковый знак для двух разных имён. [Полные HTTP-запросы, ответы и настройки](../../testdata/greenplum/requestprocessor/utf16_principals/) · [Скриптовый пример ALLOW/DENY](policies.md#одиночная-кодовая-единица-в-имени)
+Поля `user.name`, `user.groups` и `user.roles` сохраняют исходные кодовые единицы UTF-16 из тела запроса. Например, имена `"n\ud800"` и `"n\ufffd"` могут получить разные решения. Для проверки передавайте файл через `curl --data-binary @request.json`. [Полные HTTP-запросы, ответы и настройки](../../testdata/greenplum/requestprocessor/utf16_principals/)
 
 Метод `POST /authz/v1/authorize` принимает следующий запрос.
 

@@ -54,8 +54,6 @@
 
 ## Роли, группы, владелец, теги и зоны
 
-В скрипте политики можно читать имя пользователя как `ctx.user` или `ctx.getUser()`, группы как `ctx.userGroups` или `ctx.getUserGroups()`. Проверены также `ctx.action`, `ctx.clientIPAddress`, `ctx.sessionId` и `ctx.resource`. Значение зависит от того, какие данные передала точка входа. В пяти проверенных профилях публичного HTTP-запроса `ctx.sessionId` и `ctx.resource` вернули `null`. [Примеры с заполненными и отсутствующими полями](../../testdata/greenplum/requestscripts/ctx-beans/README.md)
-
 - Роли приходят отдельным `RangerRoles`. Учитываются группы, вложенные роли и `public`. До первого документа членство пустое. Прямые разрешения пользователям продолжают действовать.
 - `-use-ranger-groups` добавляет группы из user store, `-use-only-ranger-groups` заменяет ими входные группы. Без этих флагов нативное приложение передаёт группы само. HTTP требует делегирования для присланных групп.
 - Атрибут `OWNER` ресурса участвует в политике `{OWNER}`. В HTTP присланные атрибуты ресурса требуют делегирования.
@@ -118,101 +116,43 @@ PDP выбирает и возвращает обязательство. Пот�
 
 При `-disable-role-resolution=false` роли раскрываются в пользователей и группы при первом чтении ACL каждой политики. Смена `RangerRoles` влияет на новые решения `/authorize`. Уже построенная ACL сохраняет прежний состав. Дельта пересоздаёт ACL затронутой политики, полная загрузка — всех. [Общие стадии проверки](../../testdata/greenplum/acl/role-resolution-checks.json)
 
-`-disable-custom-conditions` пропускает обычные условия при оценке ACCESS, масок и фильтров. Например, grant может сработать после пропуска его ограничивающего условия. Значение по умолчанию — `false`. Проверка политики на запрещённый `eval` действует при обоих значениях флага. [Тесты пропуска условий](../../testdata/greenplum/plugin_options/custom_conditions/cases.json)
+`-disable-custom-conditions` пропускает обычные условия при оценке ACCESS, масок и фильтров. Запрет JavaScript действует при обоих значениях флага.
 
-## Границы совместимости
+## JavaScript в политиках Greenplum
 
-JavaScript исполняет Goja. Объекты, функции, замыкания, массивы, `Map`, `Set` и выражения запросов описаны в [матрице поддержки](../GREENPLUM-6-COVERAGE.md).
+**Любой скрипт в применимой политике даёт `DENY` с причиной `JavaScript execution is disabled`.** Даже условие `true` приводит к отказу. PDP определяет тип условия по `serviceDef`. Правило охватывает условия политики и её записей, в том числе разрешения, запреты, исключения, маски и фильтры строк. Оно действует для `RangerScriptConditionEvaluator`, `RangerScriptTemplateConditionEvaluator` и выражений Ranger вида `${{…}}` в полях, где включена их подстановка.
 
-Выражение `String(ctx.getAction()).isWellFormed()` проверяет корректность пар UTF-16. Чтобы получить копию строки с заменой каждой непарной единицы на U+FFFD, используйте `toWellFormed()`. У поля `REQ.action` сохраняются исходные кодовые единицы. [Примеры политик на одинаковых запросах Java и Go](../../testdata/greenplum/requestscripts/well-formed/README.md)
+Снимок со скриптом в политике устанавливается. При проверке запроса учитываются статически определимые ресурс, расписание, субъект и право, для теговой политики также требуется подходящий тег. Динамическая часть имени ресурса может соответствовать любому значению. Например, при статической базе `analytics` и вычисляемом имени таблицы под запрет могут попасть разные таблицы этой базы. Пересекающийся grant не отменяет такой отказ. Независимые политики и права продолжают обрабатываться.
 
-Политики могут применять `Math.f16round` при сравнении с числовым порогом. Метод повторяет округление Rhino 1.9.1, включая знак нуля. Например, при входе `2 ** -15` результат равен `+0`. [Числовые примеры и 64 ответа Greenplum](../../testdata/greenplum/requestscripts/math-f16round/README.md)
+Например, запись для `SELECT` на базе `inventory` содержит следующее условие.
 
-Методы `ctx.isAccessTimeBefore`, `ctx.isAccessTimeAfter` и `ctx.isAccessTimeBetween` принимают часовой пояс Java. Например, `PST` обозначает `America/Los_Angeles` и учитывает переход на летнее время. Чтобы сохранить одно смещение круглый год, используйте `GMT-08:00`. Пояс зависит от регистра. `GMT+05:30` задаёт смещение, а для неизвестного `gmt+05:30` Ranger использует GMT. У `Between` начало включительно, конец исключительно. [Тестовые политики](../../testdata/greenplum/embedded/script-time-zones.json)
+```json
+{"type":"_expression","values":["true"]}
+```
 
-В условиях времени Ranger принимает поля переменной ширины и десятичные цифры BMP, например `２０２７/０２/０３ ４:５:６`. При системном поясе `America/New_York` метод `ctx.isAccessTimeAfter('2027/3/14 2:30:00')` переносит пропущенные часы на 03:30 и вернёт `true` сразу после 07:30 UTC. В осеннем повторе 01:30 соответствует более позднему моменту. Метод `ctx.getTagAttributeAsDate` строго проверяет дату тега и возвращает `null` для пропущенного местного времени. В стандартном формате Atlas окончание `Z` — литерал формата. [Запросы и политики календарной проверки](../../testdata/greenplum/requestscripts/date-calendar)
-
-Ranger раскрывает макрос `IS_IN_GROUP` по границам слова в исходном тексте JavaScript, в том числе внутри строкового литерала. Сочетание буквы и следующего за ней комбинируемого знака может быть частью одного слова. Обычный вызов `IS_IN_GROUP('staff')` проверяет членство в группе. [Примеры политик](../../testdata/greenplum/embedded/macro-boundaries.json)
-
-Следующие условия проверены в обоих движках без `eval`.
-
-| Условие | Ranger 2.9.0 с Rhino 1.9.1 | Go PDP |
-|---|---|---|
-| Внутри функции `ctx.getUser() === ctx.getAction()`, оба поля получены из HTTP JSON и содержат строку `alice` | DENY | DENY. Сохраняется происхождение двух объектов декодера |
-| `var c=0; for each(var x in ctx.getUserGroups()) c++; c>0` для пользователя с группой `staff` | ALLOW | ALLOW. Цикл получает 26 членов Java-множества, включая методы и признак пустоты |
-| `Function('return true')()` | ALLOW | ALLOW. Тело компилируется при загрузке снимка и исполняется изолированно. [Допустимые аргументы, примеры и ограничения](../../testdata/greenplum/requestscripts/closed-function-literals/README.md) |
-
-Повторное чтение того же строкового поля, например `ctx.getUser() === ctx.getUser()`, сохраняет идентичность. У двух разных полей с одинаковым текстом результат в Java зависит от того, передал ли вызывающий один объект `String` или два. Для проверки содержимого используйте `ctx.getUser().equals(ctx.getAction())` или `String(ctx.getUser()) === String(ctx.getAction())`. [Нативные и HTTP-примеры Apache](../../testdata/greenplum/requestscripts/string-identities/README.md)
-
-Отдельная [HTTP-проверка происхождения строк](../../oracle/experiments/http-string-identity/README.md) воспроизводит общую Java-ссылку при JSON Boolean и изменение идентичности после преобразования имени. В проверенных 621 запросах полные HTTP-ответы совпадают. Для обычного нативного входа сохранены 102 контрольные диагностики неизвестной Java-ссылки. Для email→name поддержаны свежий локальный UserStore, штатный Admin и восстановленный JSON-кэш этих источников. Сохраняются происхождение ключей и значений, порядок dedup и новое декодирование кэша. Материализованный MultiSource сохраняет unknown. [Проверка Admin/cache](../../oracle/experiments/http-string-identity/product-email/README.md). Для сравнения текста используйте `equals` или `String(value)`.
-
-При поиске пользователя по email результат `===` в самом Ranger может измениться после перезапуска с тем же текстом имени. У Admin на результат также влияет порядок дедупликации строк в UserStore. Для проверки, что имя и действие содержат один и тот же текст, `ctx.getUser().equals(ctx.getAction())` сохраняет результат в этих случаях. [Сравнение 15 способов загрузки и восстановления](../../oracle/experiments/http-string-identity/email-sources/README.md)
-
-В преобразовании имён поддержан значительный набор Java Pattern. Оставшиеся ограничения UTF-16, lookbehind и отдельных замен закреплены в [корпусе RegEx](../../testdata/apache/requestprocessor/README.md). Для неподдерживаемого правила возвращается диагностика.
-
-## Запрет JavaScript eval
-
-Автор политики может поместить JavaScript в условие `_expression`. При проверке доступа его выполняет PDP. Например, `ctx.isInGroup('staff')` читает группы из контекста запроса. Если условие обычно возвращает `true`, соответствующая запись политики участвует в решении. Эффект зависит также от её типа, ресурса, пользователя и права. Обычный запрос SQL передаёт сведения о доступе. Исходный текст условия приходит с политиками Ranger. [Динамические выражения в Apache Ranger](https://apache.github.io/ranger/blog/dynamic-expressions/)
-
-В Go-порте скрипт исполняется в Goja внутри процесса PDP. Ему доступны методы Ranger-контекста и явно добавленные объекты JavaScript. Порт не предоставляет скрипту файловый API, сетевой клиент и загрузку произвольных Java-классов. Для отдельного запуска программы установлен таймер прерывания в одну секунду. Общей квоты памяти на скрипт и общего бюджета всех скриптов запроса нет. Право изменять скриптовые политики позволяет менять логику доступа и влиять на нагрузку PDP. [Какие объекты получает скрипт и как он запускается](../../internal/policyevaluator/script.go)
-
-Если применимая политика Greenplum содержит JavaScript с обращением к встроенному `eval`, Go PDP возвращает `DENY` с причиной `JavaScript eval is disabled`. Это намеренное отличие от Apache Ranger. Решение содержит ID и версию политики. Посторонние политики в том же снимке продолжают работать.
-
-Например, замените `eval("ctx.isInGroup('staff')")` на `ctx.isInGroup('staff')`, если условие должно проверять группу. Текст `"eval()"` в строке или комментарии сам по себе доступу не препятствует. Для вызова `eval` в недостижимой ветви или внутри `try/catch` действует тот же запрет.
-
-Запрет охватывает и чтение встроенной функции как значения, включая присваивание псевдониму и `typeof eval`. Он также учитывает код в телах функций, которые скрипт не вызвал. Локальный параметр с именем `eval` или обычный метод пользовательского объекта проверяются по их собственному значению.
-
-Неподдерживаемая конструкция, которая вычисляет имя свойства глобального объекта только из данных запроса, может получить обычную диагностику при установке снимка. Этот путь отличается от явной ссылки на встроенный `eval`, для которой PDP принимает снимок и возвращает мотивированный отказ.
-
-Если `eval` найден в одном правиле, запрет распространяется на область всей этой политики. Пересекающееся разрешение другой политики его не отменяет. Для скрипта внутри имени ресурса PDP применяет запрет ко всем значениям динамической части и сохраняет остальные статически заданные уровни. Например, при статической базе `analytics` и вычисляемом имени таблицы ограничение остаётся в пределах `analytics`.
-
-Область запрета учитывает расписание политики, ресурс, пользователя, группу или роль и запрошенное право. Если в политике есть только настройка аудита и нет правил доступа, одно наличие `eval` в её условии не меняет разрешение из другой политики. Для теговой политики учитываются назначение тега и настройка загрузки теговых политик. Запрет действует и при пропуске пользовательских условий через `-disable-custom-conditions`.
-
-Для проверки подходит [политика 3001 версии 2](examples/eval-policy.json). Запросы с группой `staff` и без неё попадают под это правило. В ответе HTTP причина находится в `reason` и в `permissions.select.access.reason`. В CLI ей соответствует поле `reason` рядом с `isAllowed` и `policyId`.
+Команда читает полный снимок и запрос для пользователя `alice`.
 
 ```sh
-docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies docs/users/examples/eval-policy.json < docs/users/examples/eval-allow.json'
+docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies docs/users/examples/javascript-policy.json < docs/users/examples/eval-allow.json'
 ```
 
-### Синтаксическая ошибка условия
+Ожидаемые поля результата — `isAccessDetermined: true`, `isAllowed: false`, `policyId: 3001`, `policyVersion: 2`, `reason: "JavaScript execution is disabled"`. То же решение возвращается для скрипта с `eval()` и при `-disable-custom-conditions=true`. Настройки запуска для включения JavaScript нет. [Полный снимок](examples/javascript-policy.json) · [Поля HTTP-ответа](http.md#авторизация-одного-доступа)
 
-В проверенном наборе статическая ошибка разбора не запускает ни одной инструкции условия. Например, `ctx.setResult(true); let n = ;` получает false. Политика при этом загружается. Для шаблонного условия ожидаемые значения `no` или `false` инвертируют этот результат. При обновлениях такое поведение проверено вместе с ACCESS, маской и фильтром.
+Обычные значения, например SQL-фильтр `amount > 0`, SQL-выражение маски `'redacted'` и статические имена ресурсов, обрабатываются по правилам Ranger. Запись о принадлежности группе можно задать декларативно полем `groups` в элементе политики. Обычное упоминание слова `eval` в описании или SQL ничего не меняет. [Примеры маски и фильтра](#маски-и-фильтры-строк)
 
-Обычные функции Rhino с телом-выражением работают и в Go. Например, `function same(n) n; same(true)` разрешает доступ в обоих движках. Цикл `for each` перебирает значения перечислимых свойств JavaScript-объекта. Он пропускает пустые позиции разреженного массива и учитывает прототип.
+### Выражения в служебных селекторах
 
-Для проверки членства в группе используйте `ctx.isInGroup('staff')`, для подсчёта групп — `ctx.getUserGroups().size()`. Если условию нужны сами имена, их можно перебрать в массиве `UGNAMES`. В примере ниже доступ получает член группы `staff`.
+PDP принимает снимок с активной подстановкой `${{…}}` в ресурсе фильтра аудита (`ranger.plugin.audit.filters`), в назначении тегов `ServiceTags.serviceResources[].resourceElements` или в селекторе зоны `securityZones.*.resources`. В области такого селектора действует явный `DENY` с той же причиной. Если отказ определил сам селектор, `policyId` равен `-1`, версия политики отсутствует. При обновлении новые ограничения вступают в силу и для доступа, разрешённого предыдущим снимком. Через `/permissions` затронутые права отображаются как запрещённые.
 
-```js
-var found = false;
-for each (var name in UGNAMES) {
-    if (name === 'staff') found = true;
-}
-found
-```
-
-При обходе `ctx.getUserGroups()` оба PDP перечисляют 26 членов Java-множества даже при пустом списке групп. Это методы, булево свойство `empty` и значение `class`. Вызов `typeof` для последнего вызывает ошибку Rhino `InternalError`, которую Go воспроизводит. Для обхода самих имён подходит `ctx.getUserGroups().toArray()`. Этот новый массив сохраняет порядок множества Ranger. `UGNAMES` сортирует имена. Все 78 исходных ответов для коллекции и 129 ответов для массива совпали после установки и восстановления кеша. Вызовы и исследование непрозрачных Java-членов остаются диагностикой. [Политики и границы for each](../../oracle/experiments/group-enumeration/README.md) · [Массив групп](../../testdata/greenplum/requestscripts/group-array-acceptance/README.md)
-
-Для самого `ctx.getUserGroups()` поддержаны также обычные циклы. `for in` получает имена членов объекта, `for of` получает группы в порядке множества Ranger. В Rhino `let` здесь использует общую переменную цикла. Для сравнения имени с JS-литералом подходит `String(group) === 'staff'`. В отдельном наборе совпали все 429 полных HTTP-ответов после установки и восстановления кеша. Другие Java-контейнеры этим расширением не охвачены. [Примеры, типы переменных и команды](../../testdata/greenplum/requestscripts/group-ordinary/README.md)
-
-Обычное отсутствующее имя теперь даёт `ReferenceError` и допускает проверку через `typeof`. Для неизвестного метода `ctx` и недоступного API хоста снимок отклоняется при установке. [Общие условия и границы](../../testdata/greenplum/requestscripts/static-syntax.json) · [Условия с отсутствующими именами](../../testdata/greenplum/embedded/absent-identifiers.json)
-
-Ограничение распространяется и на [политику, передающую в eval текст из запроса](examples/runtime-eval-policy.json). Значение поля `code` не меняет отказ.
-
-### Отсутствующее имя в скрипте
-
-Если политика обращается к обычному необъявленному имени, например `test`, Rhino и Goja выбрасывают `ReferenceError`. Условие может перехватить его через `catch`. Выражение `typeof test === 'undefined'` возвращает `true`. При неперехваченном исключении Ranger использует последнее значение `ctx.setResult`, по умолчанию `false`. Для `missingCall(ctx.setResult(true))` ошибка возникает при поиске функции, до выполнения аргумента. Эти правила проверены для доступа, выбора маски и фильтра строк. [Политики Greenplum](../../testdata/greenplum/embedded/absent-identifiers.json)
-
-Для неподдерживаемого Java-класса, метода `ctx` или внешнего API, например `require`, проверка по-прежнему сообщает ошибку установки политики. Обращение к встроенному `eval` даёт явный отказ по правилам выше.
-
-## Последовательные фрагменты шаблона
-
-Фрагменты `${{...}}` одного шаблона используют общую область переменных. В шаблоне `A${{var n=4;}}B${{n}}` объявление даёт пустую подстановку, а следующий фрагмент читает `4`. Получается `AB4`.
-
-Подтверждённая синтаксическая ошибка фрагмента даёт пустую подстановку. Соседние фрагменты продолжают работу с прежними значениями. Обращение к отсутствующему свойству может дать текст `undefined`, поэтому оно отличается от фрагмента с одним объявлением. [Проверенные результаты](../../testdata/greenplum/requestscripts/outer-completion.json)
+Например, для фильтра аудита на `alice` и `select` зададим статические базу `analytics` и схему `public`, а в поле таблицы укажем `${{true}}`. PDP считает, что этому полю может соответствовать любая таблица. В примере `analytics.public.orders` попадает под запрет, а в базе `archive` разрешение по политике `101/7` продолжает действовать. Для ACL, где нет конкретного пользователя, ограничения применяются консервативно. Условие фильтра по результату доступа также не может сузить область до принятия решения.
 
 ```sh
-docker compose run --rm dev go test ./internal/policyevaluator -run TestApacheRequestScriptValues -count=1
+docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies docs/users/examples/javascript-audit-selector.json < docs/examples/access-select.json'
 ```
+
+В снимке тегов такое же ограничение по ресурсу задаётся, например, фрагментом `"resourceElements":{"database":{"values":["analytics"]},"schema":{"values":["public"]},"table":{"values":["${{true}}"]}}`. Статические уровни ресурса позволяют определить, какие запросы находятся вне области запрета. [Полный пример фильтра](examples/javascript-audit-selector.json) · [Обновление из Ranger Admin](operations.md#обновления-из-ranger-admin)
+
+В срезе `js-execution-baseline` сохранены реализация, ожидания Rhino и измеренные расхождения прежнего режима. [Результаты исполнения JavaScript](../agents/javascript-baseline.md)
 
 ## Регистр имени по JDK 17
 
@@ -252,25 +192,6 @@ docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev 
 
 Флаг `-name-transformation` есть у CLI и сервера. По умолчанию он выключен. Если последняя замена оставила одиночную кодовую единицу UTF-16, политика получает это имя полностью. Такое имя можно сразу передать как JSON escape в поле пользователя, группы или роли. [Политики, входные HTTP-запросы и ответы Ranger](../../testdata/greenplum/requestprocessor/utf16_principals/)
 
-### Одиночная кодовая единица в имени
-
-В [снимке политик](../../testdata/greenplum/requestscripts/principal-units/policies.json) условие для базы `script_0` вызывает `ctx.getUser().equals('n\ud800')`. Первый запрос получает SELECT по политике `57100` версии `1`. Во втором после `n` стоит символ замены U+FFFD, и PDP возвращает DENY с ID −1. В командах ниже CLI читает исходный JSON через stdin и получает escape-последовательность из файла.
-
-```sh
-docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies testdata/greenplum/requestscripts/principal-units/policies.json < docs/users/examples/utf16-user.json'
-docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies testdata/greenplum/requestscripts/principal-units/policies.json < docs/users/examples/utf16-replacement.json'
-```
-
-Скрипт сохраняет эти различия при чтении `ctx.getUser()`, `REQ.user`, массивов `UGNAMES` и `URNAMES`, а также при `JSON.parse(JSON.stringify(REQ.user))`. Строка результата `${{REQ.user}}` сохраняет исходные единицы. В исходном тексте скрипта одиночную единицу можно записать JS-экранированием, как в условии выше. [HTTP-примеры](../../testdata/greenplum/requestscripts/principal-units/http.json) · [Подстановки](../../testdata/greenplum/requestscripts/principal-units/templates.json)
-
-## Глобальные переменные скрипта
-
-Область переменной влияет на `.equals()`. Для пользователя `alice` выражение `ctx.getUser().equals({toString:function(){return 'alice'}})` даёт `false`. Строка из `ctx.getRequestContextAttribute('left')` при значении `"alice"` ведёт себя так же, в том числе внутри функции. Если записать результат этого getter в глобальную `var s`, сравнение `s.equals(...)` с тем же объектом даёт `true`. Для обычного аргумента-строки `'alice'` все три формы совпадают. [Контрольные решения Ranger](../../testdata/greenplum/requestscripts/host-string-equals/witnesses.json)
-
-Ranger хранит глобальные переменные скрипта в Java Bindings. В условии `var x; typeof x === 'string'` результат равен `true`. Чтение `x` даёт строку `'undefined'`. Внутри `function f(){var x; return typeof x}` вызов `f()` возвращает `'undefined'` как результат оператора `typeof` над локальным значением. После `var who=ctx.getUser()` выражение `who.equalsIgnoreCase('ALICE')` разрешает доступ пользователю `alice` в проверенной политике.
-
-Если штатный код сравнивает через `===` объекты двух разных Java-полей с одинаковым текстом, PDP может сообщить об отсутствии информации об идентичности этих объектов. Для проверки самого имени используйте `ctx.getUser().equals('alice')` или `String(ctx.getUser()) === 'alice'`. Из 50 публичных сценариев 49 воспроизвели решение Ranger, один закрепляет эту диагностику. [Условия и решения](../../testdata/greenplum/requestscripts/jsr223-policies.json) · [Последовательности фрагментов](../../testdata/greenplum/requestscripts/jsr223-bindings.json)
-
 ## Политики до первой выгрузки тегов
 
 Назначения тегов поступают отдельно от политик. При отсутствии документа, JSON `null`, `{}` или пустом снимке обработчик не находит назначений. Ресурсные политики продолжают оцениваться. Теговое разрешение срабатывает после получения подходящего назначения.
@@ -282,27 +203,3 @@ docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev 
 docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies testdata/greenplum/evaluator-state/full.json < docs/users/examples/tags-classified.json'
 docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies testdata/greenplum/evaluator-state/full.json -tags testdata/greenplum/evaluator-state/tags.json < docs/users/examples/tags-classified.json'
 ```
-
-## Null-группа в скриптовом условии
-
-Если условие ловит исключение и принимает решение по тексту `String(e)`, результат может зависеть от JVM. Go воспроизводит подробное сообщение JDK 17. В прогретой HotSpot оптимизация `OmitStackTraceInFastThrow` может убрать подробности повторяющегося `NullPointerException`. Для исходной политики `edge9` и групп `[null, ""]` подробное сообщение содержит `anotherString` и даёт ALLOW. На JVM, опустившей это сообщение, тот же запрос дал DENY. [Условие и запросы](../../testdata/greenplum/requestprocessor/null_group_scripts.json)
-
-`ctx.getUserGroups().contains(null)` проверяет настоящий null-элемент входного набора. В общем примере пользователь `reader` с `groups:[null]` получает ALLOW по `292000/3`. С `groups:[""]` та же запись получает DENY. Пустая строка остаётся отдельным именем.
-
-```json
-{"users":["reader"],"accesses":[{"type":"select","isAllowed":true}],"conditions":[{"type":"script","values":["ctx.getUserGroups().contains(null)"]}]}
-```
-
-[Общий снимок и 196 запросов](../../testdata/greenplum/requestprocessor/null_group_scripts.json) проверяются через настоящий публичный authorizer. В него также входят ленивые `IS_IN_GROUP` и JSON-привязки `UGNAMES`/`UGA`. Смешанный набор null и строк может вызвать ошибку сортировки при ранней подготовке JSON-контекста. Если подготовка выполняется лениво внутри проверки группы, Rhino позволяет перехватить `JavaException` и проверить `.name`. Эти два места ошибки имеют разные результаты.
-
-```sh
-docker compose run --rm dev go test ./internal/authz -run TestNullableGroupScripts -count=1
-```
-
-[Сравнение SpiderMonkey и Rhino на исходных тестах Greenplum](../../oracle/experiments/spidermonkey/README.md)
-
-### Порядок имён и значений тегов в JavaScript
-
-Для проверки даты из атрибута тега доступны `ctx.getTagAttributeAsDate()` и `ctx.getAsDate()`. Штатный Greenplum PDP принимает `yyyy/MM/dd` и `yyyy-MM-dd'T'HH:mm:ss.SSS'Z'`. Буква `Z` во втором формате буквальная, поэтому при сравнении таких дат имеет значение часовой пояс процесса PDP. Для исторических дат календарь Ranger переходит с 4 на 15 октября 1582 года. [Примеры политик, часовых поясов и конфигурации](../../testdata/greenplum/tag-dates/README.md)
-
-При нескольких назначенных тегах одного типа `ctx.getAttributeValueForAllMatchingTags` и `GET_TAG_ATTR_CSV` возвращают значения в порядке сравнения Java-строк по UTF-16. Тот же порядок используется для `TAG_NAMES_CSV` и `TAG_ATTR_NAMES_CSV`. Это важно, если условие сравнивает весь список с ожидаемой строкой. Например, U+10000 идёт перед U+E000. [Политики и 20 запросов Greenplum](../../testdata/greenplum/greenplum_tag_scripts.json)

@@ -40,7 +40,8 @@ func TestUserStoreDedupFlag(t *testing.T) {
 		if err = json.Unmarshal(output.Bytes(), &result); err != nil {
 			t.Fatal(err)
 		}
-		if result.IsAllowed != (flag == "-dedup-strings=false") {
+		if result.IsAllowed || !result.IsAccessDetermined || result.Reason != "JavaScript execution is disabled" ||
+			result.PolicyID != 851 || result.PolicyVersion == nil || *result.PolicyVersion != 2 {
 			t.Fatalf("%s: %s", flag, output.String())
 		}
 	}

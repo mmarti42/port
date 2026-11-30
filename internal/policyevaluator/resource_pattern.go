@@ -26,7 +26,7 @@ const (
 // '*' in a user attribute cannot turn an exact string matcher into a wildcard.
 type resourcePattern struct {
 	kind               patternKind
-	template           expressionTemplate
+	text               string
 	ignoreCase, tokens bool
 	wildcard           []filenameToken
 	quoteChars         string
@@ -71,22 +71,18 @@ func newResourcePattern(value string, def resourceDef, recursive bool) (resource
 			p.kind = wildcardPattern
 		}
 	}
-	p.template.text = value
-	if def.replaceExpressions {
-		var err error
-		p.template, err = compileTemplate(value)
-		if err != nil {
-			return p, err
-		}
+	p.text = value
+	if def.replaceExpressions && expressionPattern.MatchString(value) {
+		return p, ErrJavaScriptDisabled
 	}
-	p.tokens = def.replaceTokens && (len(p.template.parts) > 0 || p.delimiters.hasToken(value))
+	p.tokens = def.replaceTokens && p.delimiters.hasToken(value)
 	if (p.kind == wildcardPattern || p.kind == recursiveWildcardPattern) && !p.dynamic() {
 		p.wildcard = filenameTokens(value)
 	}
 	return p, nil
 }
 
-func (p resourcePattern) dynamic() bool { return p.tokens || len(p.template.parts) > 0 }
+func (p resourcePattern) dynamic() bool { return p.tokens }
 
 func wildcardRegex(value string, ignoreCase bool) (*regexp.Regexp, error) {
 	flags := "(?s)"
@@ -104,10 +100,7 @@ func (p resourcePattern) matches(value string, r model.AccessRequest) (bool, err
 	if p.kind == wildcardPattern && p.wildcard != nil {
 		return matchesFilename(p.wildcard, value, ignoreCase), nil
 	}
-	expected, err := p.template.resolve(r)
-	if err != nil {
-		return false, err
-	}
+	expected := p.text
 	if p.tokens {
 		expected = p.delimiters.replace(expected, r, false)
 	}

@@ -134,9 +134,15 @@ func mergeACLs(target, source PrincipalACLs, p model.Policy, conditional bool) {
 	}
 }
 
+// DeniedServiceACLs reports final denials when a service selector cannot be
+// evaluated. Service tag assignments and audit filters have no policy ID.
+func DeniedServiceACLs(def model.ServiceDef, reason string) ACLs {
+	return disabledJavaScriptSummary(model.Policy{ID: -1, IsDenyAllElse: true}, def, reason)
+}
+
 // A blocked policy describes a denial for each base item's principal and right.
 // The REST permissions endpoint enumerates principals without a requesting user.
-func disabledEvalSummary(p model.Policy, def model.ServiceDef, reason string) ACLs {
+func disabledJavaScriptSummary(p model.Policy, def model.ServiceDef, reason string) ACLs {
 	out := emptyACLs()
 	add := func(item model.PolicyItem) {
 		item.Conditions = nil
@@ -158,10 +164,8 @@ func disabledEvalSummary(p model.Policy, def model.ServiceDef, reason string) AC
 		for _, item := range p.PolicyItems {
 			add(item)
 		}
-		if setting := def.Options["enableDenyAndExceptionsInPolicies"]; setting == "" || strings.EqualFold(setting, "true") {
-			for _, item := range p.DenyPolicyItems {
-				add(item)
-			}
+		for _, item := range p.DenyPolicyItems {
+			add(item)
 		}
 	}
 	if p.IsDenyAllElse {

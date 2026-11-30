@@ -6,6 +6,7 @@
 
 - Эталон — Apache Ranger 2.9.0, commit `0aad6958efb0bd40b1fcac28a7cab2837e80e20e`.
 - Рабочие точки входа находятся в `cmd/check-access`, `cmd/ranger-pdp`, `internal/policystore`.
+- Для применимой политики с любым JavaScript ожидается `DENY` с точной причиной `JavaScript execution is disabled`. Сохранять реальные ID и версию политики. Ожидания исполнения JS закреплены в `js-execution-baseline`. [Контракт](docs/users/policies.md#javascript-в-политиках-greenplum) · [Как воспроизвести срез](docs/agents/javascript-baseline.md)
 - Этот комплект относится к PDP. Пользовательское SQL-расширение формирует запрос и применяет ответ в базе. Экспериментальный `greenplum/` хранит отдельную историю интеграции.
 
 ## До изменения поведения

@@ -3,9 +3,9 @@ package pdprest
 import (
 	"encoding/json"
 	"os"
-	"strings"
 	"testing"
 
+	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/policystore"
 	"github.com/mmarti42/port/internal/snapshot"
 )
@@ -14,7 +14,7 @@ func TestCrossFieldStringIdentity(t *testing.T) {
 	compareEmbeddedHTTP(t, "../../testdata/greenplum/requestscripts/cross-field-identity", "http.json", 122, false)
 }
 
-func TestReservedContextFieldsDoNotAcquireCallerIdentities(t *testing.T) {
+func TestScriptsReadingReservedContextFieldsAreDenied(t *testing.T) {
 	data, err := os.ReadFile("../../testdata/greenplum/requestscripts/cross-field-identity/policies.json")
 	if err != nil {
 		t.Fatal(err)
@@ -37,9 +37,13 @@ func TestReservedContextFieldsDoNotAcquireCallerIdentities(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = store.Install(raw, nil)
-			if err == nil || !strings.Contains(err.Error(), "comparing identities of two Java string objects is unsupported") {
-				t.Fatalf("expected reserved reference diagnostic, got %v", err)
+			if err := store.Install(raw, nil); err != nil {
+				t.Fatal(err)
+			}
+			got, err := store.Evaluate(model.AccessRequest{User: "alice", AccessType: "select", Resource: model.AccessResource{Elements: map[string]string{"database": "identity_10"}}})
+			if err != nil || got.IsAllowed || !got.IsAccessDetermined || got.Reason != "JavaScript execution is disabled" ||
+				got.PolicyID != 61010 || got.PolicyVersion == nil || *got.PolicyVersion != 1 {
+				t.Fatalf("unexpected decision for %s: %+v, %v", key, got, err)
 			}
 		})
 	}

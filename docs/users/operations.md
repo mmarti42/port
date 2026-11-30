@@ -15,7 +15,7 @@ docker compose --profile pdp run --rm pdp -h
 
 ## Локальный вызов embedded authorize
 
-Параметр `-rhino-locale` у `ranger-pdp` и `check-access` задаёт локаль JVM исходного Ranger для условий, сравнивающих текст синтаксической ошибки. Например, передайте `-rhino-locale fr-FR`, если JVM использует французскую локаль. Значение по умолчанию `en-US` соответствует образу Ranger, используемому для сверки. Формат параметра — язык с необязательными письменностью и регионом, например `fr`, `zh-Hans` или `zh-CN`. Проверить значение в исходном окружении можно через `java -XshowSettings:locale -version` с теми же параметрами запуска JVM. После перезапуска PDP компилирует политики из кеша с локалью текущего процесса. [Сравнение решений Ranger при разных локалях](../../testdata/greenplum/requestscripts/function-locale-messages/README.md)
+`ranger-pdp` и `check-access` принимают `-rhino-locale` для совместимости с существующими командами запуска. Значение параметра не влияет на отказ по политике с JavaScript. [Текущий контракт](policies.md#javascript-в-политиках-greenplum)
 
 `check-access -type authorize` принимает один JSON-документ в формате типизированного `RangerAuthzRequest`. Поля `user.name` и `access.action` содержат строки. Команда возвращает полный результат embedded API, включая решения по разрешениям и идентификаторы политик.
 
@@ -26,7 +26,7 @@ docker compose run --rm -T dev go run ./cmd/check-access -service gpdb_dev \
 JSON
 ```
 
-Для этого запроса решение `DENY`, ID политики `-1`. Правило сравнивает ссылки. При декодировании двух непустых JSON-строк получаются два отдельных объекта. Формат низкоуровневого запроса с `resource.elements` выбирается через `-type access`. HTTP PDP сохраняет свой контракт преобразования JSON-чисел и Boolean к строковым полям. [Сравнение с Ranger и программный Go API](../../testdata/greenplum/requestscripts/string-identities/README.md)
+Для этого запроса Go возвращает `DENY`, причину `JavaScript execution is disabled` и политику `61002/1`. Формат низкоуровневого запроса с `resource.elements` выбирается через `-type access`. [Контракт и пример политики](policies.md#javascript-в-политиках-greenplum)
 
 ## Источники снимков
 
@@ -45,19 +45,17 @@ JSON
 
 ### Отсутствующий UserStore и пустой JSON
 
-Чтобы условие политики могло прочитать атрибут `USER.dept`, у службы должен быть активен `RangerUserStoreEnricher`. Источник его данных задаётся, например, через `-userstore FILE`. Если служба не объявила обработчик в `serviceDef.contextEnrichers`, флаг `-enable-implicit-userstore-enricher` разрешает добавить его при обнаружении ссылки на атрибуты. По умолчанию флаг выключен. Параметры `-use-ranger-groups` и `-convert-email-to-user` включают добавление обработчика и без такой ссылки. Явное объявление обработчика сохраняет свой параметр включения.
+Сведения о группах, пользователях и их атрибутах загружает `RangerUserStoreEnricher`. Один из источников данных — `-userstore FILE`. Если служба не объявила обработчик в `serviceDef.contextEnrichers`, флаг `-enable-implicit-userstore-enricher` разрешает добавить его при обнаружении ссылки на атрибуты. По умолчанию флаг выключен. Параметры `-use-ranger-groups` и `-convert-email-to-user` могут включить обработчик и без такой ссылки.
 
-В примере для пользователя `reader` и базы `attr` один и тот же снимок даёт DENY при настройках по умолчанию и ALLOW по политике `58001` версии `1` с `-enable-implicit-userstore-enricher`. Если ссылка на атрибут впервые появилась при частичном обновлении, новое объявление уже попадает в кеш. Текущий обработчик меняется при полной загрузке либо при создании нового движка из этого кеша. [Политика, UserStore и результаты по этапам](../../testdata/greenplum/plugin_options/implicit_users/README.md)
+В примере `reader` запрашивает SELECT на базе `attr`. Политика `58001/1` содержит скрипт, поэтому PDP вернёт `DENY` с причиной `JavaScript execution is disabled` при обоих значениях `-enable-implicit-userstore-enricher`. [Снимки и параметры](../../testdata/greenplum/plugin_options/implicit_users/README.md)
 
 ```sh
 docker compose run --rm dev sh -ec 'd=testdata/greenplum/plugin_options/implicit_users; go run ./cmd/check-access -service gpdb_dev -policies "$d/referenced.json" -userstore "$d/users.json" -enable-implicit-userstore-enricher < "$d/request.json"'
 ```
 
-При холодном старте без сохранённого документа отсутствие UserStore-файла и JSON `null` дают отсутствие атрибута и отказ политики с условием `USER.team == 'ops'`. Присутствующий `{}` не содержит `userAttrMapping` и приводит к ошибке вычисления `null attribute mapping`. Это поведение отличается от пустых документов ролей и тегов.
+Версия UserStore влияет на выбор документа при восстановлении. Явно переданный на старте файл с версией −1 используется во время работы. После перезапуска PDP может использовать ранее сохранённый документ с версией 7. [Входы и проверяемые переходы](../../testdata/greenplum/userstore/dedup.json)
 
-Версия также влияет на перезапуск. Явно переданный на старте файл UserStore с версией −1 используется во время работы и не заменяет сохранённый документ. Например, кеш v7 с `team=ops` разрешает `853/2`, временный документ −1 с `team=sales` отказывает, а перезапуск с `null` возвращает сохранённое разрешение v7. Пустые карты версии 0 сначала дают отказ. Java сохраняет такой документ без пустых полей, поэтому после перезапуска чтение `USER.team` приводит к ошибке. [Входы и ожидаемые переходы](../../testdata/greenplum/userstore/dedup.json)
-
-Следующая команда использует положительный документ v7 и возвращает ALLOW по `853/2`. Вторая проверяет переходы перезапуска.
+Первая команда возвращает мотивированный `DENY` по скриптовой политике `853/2`. Вторая запускает проверку перезапуска.
 
 ```sh
 docker compose run --rm dev sh -ec 'go run ./cmd/check-access -service gpdb_dev -policies testdata/greenplum/userstore/dedup-policies.json -userstore docs/users/examples/userstore-assigned.json < docs/users/examples/userstore-attribute.json'
@@ -92,6 +90,7 @@ docker compose run --rm dev go test ./internal/refresher -run 'TestPublicUserSto
 
 - HTTP 304 сохраняет ранее принятый компонент. Для политик и ролей также учтён штатный 204.
 - Пока скачивается следующий набор, запросы используют последнее опубликованное поколение.
+- Снимок с JavaScript в селекторе зоны, фильтра аудита или назначения тега принимается при обновлении. Запрос в его области получает `DENY` с причиной `JavaScript execution is disabled`. Для отказа по самому селектору ID равен −1. [Пример селектора](policies.md#выражения-в-служебных-селекторах)
 - Кандидат с ошибкой проверки не заменяет рабочее состояние. У отдельных внешних user-store источников могут сохраняться последние принятые документы согласно retriever-семантике.
 - `-policy-deltas` и `-tag-deltas` включают инкрементальные запросы после полного bootstrap. При необходимости повторной синхронизации выполняется полная загрузка.
 - Сообщение Ranger об удалении сервиса снимает состояние и оставляет в кеше метку удаления. Обычный HTTP 404 не равен этому сообщению.
@@ -159,7 +158,7 @@ curl -sS -i --negotiate -u : -G \
 | `-cluster-name`, `-cluster-type` | Значения кластера по умолчанию. В `cluster_name` события аудита попадает имя из `context.additionalInfo.clusterName`, в том числе пустая строка. При отсутствии имени или при `null` используется `-cluster-name`, по умолчанию `""`. [Настройка в Ranger Embedded](../../testdata/greenplum/audit/README.md#имя-кластера) |
 | `-super-users`, `-super-groups` | Штатные суперсубъекты плагина |
 | `-fallback-supported` | Вернуть NOT_DETERMINED там, где включён штатный fallback |
-| `-disable-custom-conditions` | По умолчанию `false`. Пропустить условия политик и записей |
+| `-disable-custom-conditions` | По умолчанию `false`. При `true` пропускает обычные условия. Запрет JavaScript действует при любом значении |
 | `-disable-context-enrichers` | С `3df4178`. По умолчанию `false`. `true` отключает объявленные обработчики контекста |
 | `-disable-tag-retriever` | По умолчанию `false`. Остановить автоматическое получение назначений тегов |
 | `-disable-userstore-retriever` | По умолчанию `false`. Остановить автоматическое получение пользовательских атрибутов |
@@ -180,7 +179,7 @@ curl -sS -i --negotiate -u : -G \
 
 Файловый аудит Ranger на JDK 17 с UTF-8 заменяет каждую непарную суррогатную единицу на `?`. Сервер повторяет это для файла и stdout. Поэтому пользователь `x\uD800` и пользователь с именем `x?` могут выглядеть одинаково в JSONL, даже если их права различаются. Символ `�` и корректная пара, например `😀`, записываются без замены. Приложение, которому нужны точные имена для последующей сверки, может передать `audit.NewJSONSink(writer)` в `policystore.Options.Audit`. [Примеры входов и событий](../../testdata/greenplum/audit/README.md)
 
-Для запроса к политике с запрещённым `eval` событие аудита содержит `"result":0`, ID и версию политики и `"reason":"JavaScript eval is disabled"`. У обычного разрешения поле события `reason` равно `null`. [Проверка работающего сервера](../../cmd/ranger-pdp/audit_test.go)
+При включённом аудите отказ по политике с JavaScript записывается с `"result":0`, ID и версией политики и `"reason":"JavaScript execution is disabled"`. У обычного разрешения поле события `reason` равно `null`. [Проверка сервера](../../cmd/ranger-pdp/audit_test.go)
 
 ### Email и итоговые группы
 

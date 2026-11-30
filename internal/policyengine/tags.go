@@ -2,7 +2,6 @@ package policyengine
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -38,7 +37,7 @@ func NewWithTags(def model.ServiceDef, policies []model.Policy, userRoles, group
 		if p.IsEnabled != nil && !*p.IsEnabled {
 			continue
 		}
-		p, keep, blocked := NormalizeTagPolicyWithEval(p, def.Name, rawTagDef)
+		p, keep, blocked := NormalizeTagPolicyWithJavaScript(p, def.Name, rawTagDef)
 		if !keep {
 			continue
 		}
@@ -50,7 +49,7 @@ func NewWithTags(def model.ServiceDef, policies []model.Policy, userRoles, group
 	}
 	slices.SortStableFunc(e.tagPolicies, policyevaluator.Compare)
 	e.hasTagRepository = true
-	e.indexEvalPolicies()
+	e.indexScriptPolicies()
 	return e, nil
 }
 
@@ -96,10 +95,10 @@ func NormalizeTagPolicy(p model.Policy, component string) (model.Policy, bool) {
 	return p, keep
 }
 
-// NormalizeTagPolicyWithEval retains the whole-policy restriction before
+// NormalizeTagPolicyWithJavaScript retains the whole-policy restriction before
 // component pruning can remove the item containing the disabled construct.
-func NormalizeTagPolicyWithEval(p model.Policy, component string, def model.ServiceDef) (model.Policy, bool, bool) {
-	blocked := policyevaluator.PolicyUsesDisabledEval(p, def)
+func NormalizeTagPolicyWithJavaScript(p model.Policy, component string, def model.ServiceDef) (model.Policy, bool, bool) {
+	blocked := policyevaluator.PolicyUsesJavaScript(p, def)
 	p, keep := NormalizeTagPolicy(p, component)
 	return p, keep, blocked
 }
@@ -230,9 +229,6 @@ func (e *RangerPolicyEngine) evaluateTags(r *model.AccessRequest, anyAccess *any
 			tagRequest := TagRequest(*r, t)
 			candidate, err := p.ResourceMatch(tagRequest)
 			if err != nil {
-				if errors.Is(err, policyevaluator.ErrEvalDisabled) {
-					return p.EvalDenied(), p.Priority, nil
-				}
 				return model.AccessResult{}, 0, err
 			}
 			if candidate == policyevaluator.None {
@@ -248,9 +244,6 @@ func (e *RangerPolicyEngine) evaluateTags(r *model.AccessRequest, anyAccess *any
 			}
 			tagMatch, err := p.Applies(tagRequest)
 			if err != nil {
-				if errors.Is(err, policyevaluator.ErrEvalDisabled) {
-					return p.EvalDenied(), p.Priority, nil
-				}
 				return model.AccessResult{}, 0, err
 			}
 			if tagMatch == policyevaluator.None {
@@ -262,9 +255,6 @@ func (e *RangerPolicyEngine) evaluateTags(r *model.AccessRequest, anyAccess *any
 			}
 			out, err := evaluateItemAccess(p, tagRequest, match, anyAccess)
 			if err != nil {
-				if errors.Is(err, policyevaluator.ErrEvalDisabled) {
-					return p.EvalDenied(), p.Priority, nil
-				}
 				return model.AccessResult{}, 0, err
 			}
 			applyDecision(&result, &priority, p, out, anyAccess != nil)

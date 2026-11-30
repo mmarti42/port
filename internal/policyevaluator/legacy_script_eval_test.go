@@ -1,7 +1,6 @@
 package policyevaluator
 
 import (
-	"errors"
 	"strings"
 
 	"github.com/dop251/goja"
@@ -11,8 +10,8 @@ import (
 	"github.com/dop251/goja/token"
 )
 
-// ErrEvalDisabled signals an explicit authorization denial from a policy script.
-var ErrEvalDisabled = errors.New("JavaScript eval is disabled")
+// ErrEvalDisabled is retained by the historical engine tests.
+var ErrEvalDisabled = ErrJavaScriptDisabled
 
 // UsesDisabledEval checks the prepared Ranger script, including nested functions
 // and branches that will not be executed for a particular request.

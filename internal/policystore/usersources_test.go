@@ -122,12 +122,12 @@ func TestMixedUserStorePublicationsContextAndCache(t *testing.T) {
 	}
 	old := s.View()
 	checkPreparedUser(t, old, "multi", "multi-group", "ctx-multi")
-	expectDecision(t, s, usersRequest(), true)
+	expectPolicyScriptDenied(t, s, usersRequest(), 1, nil)
 	if err = s.InstallDocuments(Documents{UserStore: adminUsers(6, "admin-new"), MultiUserStores: map[string]json.RawMessage{key: multiUsers(100000)}}); err != nil {
 		t.Fatal(err)
 	}
 	checkPreparedUser(t, s.View(), "admin", "admin-group", "ctx-multi")
-	expectDecision(t, s, usersRequest(), true)
+	expectPolicyScriptDenied(t, s, usersRequest(), 1, nil)
 	checkPreparedUser(t, old, "multi", "multi-group", "ctx-multi")
 	if version := s.View().AdminUserStoreVersion(); version != 6 {
 		t.Fatal(version)
@@ -365,6 +365,6 @@ func TestEmptyUserStoreContextIsJavaNull(t *testing.T) {
 		if err != nil || prepared.Context["USERSTORE"] != nil {
 			t.Fatalf("typed null escaped: %#v %v", prepared.Context["USERSTORE"], err)
 		}
-		expectDecision(t, s, request, true)
+		expectPolicyScriptDenied(t, s, request, 1, nil)
 	}
 }

@@ -83,7 +83,7 @@ func TestTagResourcePriorityAndAudit(t *testing.T) {
 	}
 }
 
-func TestExpiryTemplateAtBoundary(t *testing.T) {
+func TestDisabledExpiryTemplateAtBoundary(t *testing.T) {
 	def := model.ServiceDef{Name: "greenplum", Resources: []model.ResourceDef{{Name: "table"}}, AccessTypes: []model.AccessTypeDef{{Name: "select"}}}
 	tagDef := model.ServiceDef{Name: "tag", Resources: []model.ResourceDef{{Name: "tag"}}, AccessTypes: def.AccessTypes, PolicyConditions: []model.ConditionDef{
 		{Name: "expired", Evaluator: "org.apache.ranger.plugin.conditionevaluator.RangerScriptTemplateConditionEvaluator", EvaluatorOptions: model.StringOptions{"scriptTemplate": "ctx.isAccessedAfter('expiry_date');"}},
@@ -98,16 +98,15 @@ func TestExpiryTemplateAtBoundary(t *testing.T) {
 	for _, tc := range []struct {
 		date  string
 		delta time.Duration
-		deny  bool
 	}{
-		{"2031/01/02", -time.Millisecond, false}, {"2031/01/02", 0, true}, {"2031-01-02T00:00:00.000Z", time.Millisecond, true}, {"bogus", -time.Hour, true}, {"", -time.Hour, true},
+		{"2031/01/02", -time.Millisecond}, {"2031/01/02", 0}, {"2031-01-02T00:00:00.000Z", time.Millisecond}, {"bogus", -time.Hour}, {"", -time.Hour},
 	} {
 		// Equivalent to Java getUTCDateForLocalDate with both local offsets.
 		_, offset := time.Now().In(time.Local).Zone()
 		at := time.Date(2031, 1, 2, 0, 0, 0, 0, time.Local).Add(-time.Duration(offset)*time.Second + tc.delta)
 		r := model.AccessRequest{User: "alice", AccessType: "select", AccessTime: &model.AccessTime{Time: at}, Resource: model.AccessResource{Elements: map[string]string{"table": "orders"}}}
 		got, err := e.EvaluateWithTags(r, []model.TagForEval{{Type: "expires", MatchType: "ANCESTOR", Attributes: map[string]string{"expiry_date": tc.date}}})
-		if err != nil || got.IsAllowed || got.IsAccessDetermined != tc.deny || (got.PolicyID == 17) != tc.deny || !got.IsAudited {
+		if err != nil || got.IsAllowed || !got.IsAccessDetermined || got.PolicyID != 17 || got.Reason != "JavaScript execution is disabled" || !got.IsAudited {
 			t.Errorf("%s/%s: %+v, error %v", tc.date, tc.delta, got, err)
 		}
 	}

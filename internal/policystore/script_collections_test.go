@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/mmarti42/port/internal/authz"
@@ -31,7 +30,6 @@ func TestGreenplumCollectionPolicies(t *testing.T) {
 	read("requestscripts/collections.json", &rows)
 	read("requestscripts/group-key-origins.json", &origins)
 	rows = append(rows, origins...)
-	boundaryStart := len(rows)
 	read("requestscripts/group-key-boundaries.json", &boundaries)
 	rows = append(rows, boundaries...)
 	var locals []struct {
@@ -92,26 +90,7 @@ func TestGreenplumCollectionPolicies(t *testing.T) {
 				t.Fatal(err)
 			}
 			result, err := authz.Authorize(store.View(), "gpdb_dev", req)
-			if i >= boundaryStart && row.Diagnostic != "" {
-				if err == nil || !strings.Contains(err.Error(), row.Diagnostic) || result.Decision == "ALLOW" {
-					t.Fatalf("expected %q, got %+v, %v", row.Diagnostic, result, err)
-				}
-				if os.Getenv("GP6_STRICT_ACCEPTANCE") == "1" {
-					t.Errorf("STRICT_MISMATCH %s: Ranger returned allow=%t; Go returned %v", row.Name, row.Allow, err)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			decision, id := "DENY", int64(-1)
-			if row.Allow {
-				decision, id = "ALLOW", int64(2000+i)
-			}
-			access := result.Permissions["select"].Access
-			if result.Decision != decision || access.Decision != decision || access.Policy.ID != id || row.Allow && (access.Policy.Version == nil || *access.Policy.Version != 2) {
-				t.Fatalf("expected %s policy %d, got %+v", decision, id, result)
-			}
+			expectProductEvalDenial(t, result, err, int64(2000+i), 2)
 		})
 	}
 }

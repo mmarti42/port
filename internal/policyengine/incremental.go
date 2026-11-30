@@ -11,7 +11,7 @@ func (e *RangerPolicyEngine) InheritEvaluators(resources, tags *RangerPolicyEngi
 	if tags != nil {
 		ReuseUnchangedEvaluators(e.tagPolicies, tags.tagPolicies, changedTags)
 	}
-	e.indexEvalPolicies()
+	e.indexScriptPolicies()
 }
 
 // ReuseUnchangedEvaluators applies the same rule to ACCESS, DATAMASK and

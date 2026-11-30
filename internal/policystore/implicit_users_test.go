@@ -53,10 +53,9 @@ func TestImplicitUserStoreEmbeddedProfiles(t *testing.T) {
 		Steps                  []string
 	}
 	type observation struct {
-		Profile, Phase            string
-		PolicyVersion             int64
-		CachedDeclaration         bool
-		Always, Attr, None, Store string
+		Profile, Phase    string
+		PolicyVersion     int64
+		CachedDeclaration bool
 	}
 	var oracle []observation
 	for name, target := range map[string]any{"profiles.json": &profiles, "results.json": &oracle} {
@@ -84,6 +83,8 @@ func TestImplicitUserStoreEmbeddedProfiles(t *testing.T) {
 			if profile.UserStore != "" {
 				users = readImplicitFixture(t, profile.UserStore)
 			}
+			hasAttr := profile.Start != "plain.json"
+			hasNone := hasAttr
 			for _, phase := range append([]string{"initial"}, profile.Steps...) {
 				row, ok := expected[profile.Name+"/"+phase]
 				if !ok {
@@ -138,11 +139,26 @@ func TestImplicitUserStoreEmbeddedProfiles(t *testing.T) {
 				if phase != "cache" && profile.Name == "conditional-history" && (phase == "add-ref.json" || phase == "delete-ref.json" || phase == "unrelated.json") && len(active) != 0 {
 					t.Error("live delta unexpectedly scheduled a user-store download")
 				}
-				for name, want := range map[string]string{"always": row.Always, "attr": row.Attr, "none": row.None, "store": row.Store} {
-					result, err := s.Evaluate(model.AccessRequest{User: "reader", AccessType: "select", Resource: model.AccessResource{Elements: map[string]string{"database": name}}})
-					if err != nil || result.IsAllowed != (want == "ALLOW") {
-						t.Errorf("%s/%s allowed=%v Java=%s err=%v", phase, name, result.IsAllowed, want, err)
+				switch phase {
+				case "add-ref.json", "referenced6.json":
+					hasAttr = true
+				case "plain5.json", "delete-ref.json":
+					hasAttr = false
+				}
+				if phase == "plain5.json" || phase == "referenced6.json" {
+					hasNone = phase == "referenced6.json"
+				}
+				for name, id := range map[string]int64{"always": 58000, "attr": 58001, "none": 58002, "store": 58003} {
+					req := model.AccessRequest{User: "reader", AccessType: "select", Resource: model.AccessResource{Elements: map[string]string{"database": name}}}
+					if name == "attr" && !hasAttr || name == "none" && !hasNone {
+						got, err := s.Evaluate(req)
+						if err != nil || got.IsAllowed || got.PolicyID != -1 || got.Reason != "" {
+							t.Fatalf("%s/%s unexpected match: %+v %v", phase, name, got, err)
+						}
+						continue
 					}
+					version := int64(1)
+					expectPolicyScriptDenied(t, s, req, id, &version)
 				}
 			}
 		})

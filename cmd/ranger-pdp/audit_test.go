@@ -193,14 +193,15 @@ func TestAuditFilePreservesDecisionReason(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "events.jsonl")
 	base, stop := startAuditPDP(t, policies, path)
 	cases := []struct {
-		resource, decision, reason string
-		policy, result             int
+		resource, permission, decision, reason string
+		policy, result                         int
 	}{
-		{"eval_true", "DENY", "JavaScript eval is disabled", 4100, 0},
-		{"safe", "ALLOW", "", 4105, 1},
+		{"eval_true", "select", "DENY", "JavaScript execution is disabled", 4100, 0},
+		{"safe", "select", "DENY", "JavaScript execution is disabled", 4105, 0},
+		{"overlap", "insert", "ALLOW", "", 4108, 1},
 	}
 	for _, sample := range cases {
-		request := fmt.Sprintf(`{"user":{"name":"reader"},"access":{"resource":{"name":"database:%s"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}}`, sample.resource)
+		request := fmt.Sprintf(`{"user":{"name":"reader"},"access":{"resource":{"name":"database:%s"},"permissions":[%q]},"context":{"serviceName":"gpdb_dev","accessTime":1738368000000}}`, sample.resource, sample.permission)
 		var response struct {
 			Decision, Reason string
 			Permissions      map[string]struct {
@@ -211,7 +212,7 @@ func TestAuditFilePreservesDecisionReason(t *testing.T) {
 		if err := json.Unmarshal(body, &response); err != nil {
 			t.Fatal(err)
 		}
-		access := response.Permissions["select"].Access
+		access := response.Permissions[sample.permission].Access
 		if response.Decision != sample.decision || response.Reason != sample.reason || access.Decision != sample.decision || access.Reason != sample.reason {
 			t.Fatalf("%s response: %s", sample.resource, body)
 		}

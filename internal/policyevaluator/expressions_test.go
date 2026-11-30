@@ -18,7 +18,7 @@ func TestExpressionBindingsAndReplacement(t *testing.T) {
 		{"${{UGNAMES.join(',')}}/${{URNAMES.includes('sales')}}/${{HAS_UG_ATTR('area') && ctx.hasUserAttr('dept')}}", "a,z/true/true"},
 		{"before ${{\nUSER._name}} after {col}", "before ${{\nUSER._name}} after {col}"},
 	} {
-		expr, err := compileTemplate(test.input)
+		expr, err := compileLegacyTemplate(test.input)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -42,6 +42,12 @@ func TestResourceSubstitutionPreservesMatcherClass(t *testing.T) {
 		{"{unknown}", "{unknown}", true},
 	} {
 		p, err := newResourcePattern(test.policy, def, false)
+		if expressionPattern.MatchString(test.policy) {
+			if err != ErrJavaScriptDisabled {
+				t.Fatalf("resource %q: %v", test.policy, err)
+			}
+			continue
+		}
 		if err != nil {
 			t.Fatal(err)
 		}

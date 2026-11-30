@@ -1,14 +1,10 @@
 package policystore_test
 
 import (
-	"bytes"
-	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
-	"slices"
-	"strings"
 	"testing"
 
 	"github.com/mmarti42/port/internal/authz"
@@ -40,46 +36,9 @@ func TestGreenplumLocalStringCounts(t *testing.T) {
 	checkEvalPolicies(t, "local-string-counts.json")
 }
 
-// These fixture files also drive unmodified Ranger behavior in DirectEvalOracle
-// and the standalone Rhino/SpiderMonkey comparison. Record the native profile
-// independently of the evaluator. A changed upstream input needs review here.
-type evalFixtureProfile struct {
-	digest          string
-	defaultDenyEval bool
-	exceptions      []string
-}
-
-var evalFixtureProfiles = map[string]evalFixtureProfile{
-	"static-function-sources/unresolved.json": {
-		"f2ea9c3b008aa7a1aaf57265389c24024397d8f1b1a5715367aa80e9eade521a", false, nil,
-	},
-	"closed-function-values/outside-profile.json": {
-		"f800edd355ebeffad7ee425b4a80be2f024117bddaa790233e43403e05f1b211", false, nil,
-	},
-	"local-string-counts.json":     {"567ccc73a5372d6e41728ecae1f17747629638be290ea9856ca342edf8bd83b5", false, nil},
-	"string-role-enumeration.json": {"9877e12141b633be585688a5d9ba2510484dd9eb6a36409078f480afc1488c15", false, nil},
-	"function-literals.json":       {"5ee64d093ff702741dfcd39d74b2392b1e9db9ad16423c0eb9d46b35425cbe47", false, nil},
-	"foreach-controls.json":        {"1f8662aa7b39a777c2f9e3de2cb4fbb5e51ff4241599ec332841adc9fd9f2e28", false, []string{"eval loop source", "eval opt-in stays independent", "eval in variable initializer", "eval in let initializer"}},
-	"group-host-controls.json":     {"5fcce9b5d2fc509f4c5471941cfee56e8d2fd162353528cb81394b60ce38acb6", false, nil},
-	"group-host-values.json":       {"5b5da4daa9c0b7fedbecb628f0f96d9ff37080f443a378b9ba5f285e2569c516", false, nil},
-	"legacy-loops.json":            {"b1378b315567661ea63470f01b4e3704b063746fa2d87b7dcc85d6cf5d2baa52", false, []string{"eval inside closure banned by Go", "eval inside for each banned by Go"}},
-	"legacy-closure-if.json":       {"d0f99a71c24558a10a01b6c8b04fd91cf0eedc9f5ba3d32680295d6a8f8726ae", false, []string{"eval in invalid body"}},
-	"ctx-missing.json": {"fed92ed79b1507ff019f9f0bade05b02aeef1dea0e2b53d2a9724983df201edb", false,
-		[]string{"disabled eval in missing call argument", "disabled eval before short circuit"}},
-	"direct-eval.json": {"9d7c1489efad11cb8610da7b417870223cc89d4748e36bcab994cc4377d7c04c", true,
-		[]string{"Function constructor", "Function does not capture locals", "local shadow eval function"}},
-	"eval-arguments.json":    {"1df86a827852f414471677c2305dfad4171e1f97afcd2e39b4f8c8bba5ab0f84", true, nil},
-	"eval-declarations.json": {"fcfedf4d652b9d903f36f165666a4e721ce0c8a0265d6771591d755a55741dcc", true, nil},
-	"runtime-eval.json":      {"babb9dd77a87e9e6c62c6f19b34c23a11043d8000837ed6fbf6f1118b9beafa4", true, nil},
-	"static-syntax.json": {"a2e5f86c04918dc77431f61fd5cb32219abc005bf62aa213c67ef1f22301ff45", false,
-		[]string{"malformed expr inside literal eval is a different parse boundary"}},
-	"jsr223-policies.json": {"423275f44005c40e1fdcbe7e2c874397a67460b3b0abf8fce1cb7b2a0a618216", false,
-		[]string{"conditional permission with var and direct eval", "local direct eval with var"}},
-}
-
 func expectProductEvalDenial(t *testing.T, result authz.Result, err error, id, version int64) {
 	t.Helper()
-	const reason = "JavaScript eval is disabled"
+	const reason = "JavaScript execution is disabled"
 	access := result.Permissions["select"].Access
 	if err != nil || result.Decision != "DENY" || result.Reason != reason || access.Decision != "DENY" ||
 		access.Reason != reason || access.Policy.ID != id || access.Policy.Version == nil || *access.Policy.Version != version {
@@ -106,19 +65,15 @@ func checkEvalPolicies(t *testing.T, suiteName string) {
 func checkScriptPolicies(t *testing.T, suiteName string, authorize func(policystore.View, string, authz.Request) (authz.Result, error)) {
 	t.Helper()
 	var cases []struct {
-		Name, Script, Diagnostic, RuntimeDiagnostic, RequestUser string
-		Code                                                     *string
-		JSON                                                     *bool
-		Allow, Roles, UnconditionalItem                          bool
-		UserGroups                                               []string
+		Name, Script, RequestUser string
+		Code                      *string
+		JSON                      *bool
+		Roles, UnconditionalItem  bool
+		UserGroups                []string
 	}
 	suite, err := os.ReadFile("../../testdata/greenplum/requestscripts/" + suiteName)
 	if err != nil {
 		t.Fatal(err)
-	}
-	profile := evalFixtureProfiles[suiteName]
-	if fmt.Sprintf("%x", sha256.Sum256(bytes.ReplaceAll(suite, []byte("\r\n"), []byte("\n")))) != profile.digest {
-		t.Fatalf("%s changed: review which scenarios exercise the native eval restriction", suiteName)
 	}
 	if err = json.Unmarshal(suite, &cases); err != nil {
 		t.Fatal(err)
@@ -168,22 +123,6 @@ func checkScriptPolicies(t *testing.T, suiteName string, authorize func(policyst
 				}
 			}
 			err = store.Install(snapshot, roles)
-			blocked := profile.defaultDenyEval != slices.Contains(profile.exceptions, row.Name)
-			// These frozen fixtures retain the original Go install diagnostics.
-			if suiteName == "static-syntax.json" && (row.Diagnostic == "Unexpected identifier" || row.Diagnostic == "unsupported ctx method" || row.Name == "syntax failure beside an unsupported binding stays explicit") ||
-				suiteName == "legacy-loops.json" && (row.Diagnostic == "Unexpected identifier" || row.Name == "body has invalid if") {
-				row.Diagnostic = ""
-			}
-			if suiteName == "foreach-controls.json" && (row.Name == "host methods as source" || row.Name == "nested plain source from Java getter as value" || row.Name == "host wrapper via plain prototype") {
-				row.Diagnostic = ""
-			}
-			if !blocked && row.Diagnostic != "" {
-				if err == nil || !strings.Contains(err.Error(), row.Diagnostic) {
-					t.Fatalf("want %q, got %v", row.Diagnostic, err)
-				}
-				strictScriptMismatch(t, suiteName, row.Name, id, row.Allow, "install", row.Diagnostic)
-				return
-			}
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -204,49 +143,7 @@ func checkScriptPolicies(t *testing.T, suiteName string, authorize func(policyst
 				req.Context.AdditionalInfo = map[string]any{"code": *row.Code}
 			}
 			got, err := authorize(store.View(), "gpdb_dev", req)
-			if blocked {
-				expectProductEvalDenial(t, got, err, id, 2)
-				return
-			}
-			if suiteName == "foreach-controls.json" && (row.RuntimeDiagnostic == "use of enumerated Java group member" || row.Name == "host string in loop") {
-				row.RuntimeDiagnostic = ""
-			}
-			if row.RuntimeDiagnostic != "" {
-				plain, plainErr := authz.Authorize(store.View(), "gpdb_dev", req)
-				if plainErr == nil || !strings.Contains(plainErr.Error(), row.RuntimeDiagnostic) || plain.Decision == "ALLOW" {
-					t.Fatalf("ordinary native DTO: expected %q, got %v %v", row.RuntimeDiagnostic, plain, plainErr)
-				}
-				if err != nil && strings.Contains(err.Error(), row.RuntimeDiagnostic) && got.Decision != "ALLOW" {
-					strictScriptMismatch(t, suiteName, row.Name, id, row.Allow, "request", row.RuntimeDiagnostic)
-					return
-				}
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			want := "ALLOW"
-			if !row.Allow {
-				want, id = "DENY", -1
-			}
-			policy := got.Permissions["select"].Access.Policy
-			if got.Decision != want || got.Reason != "" || got.Permissions["select"].Access.Reason != "" || policy.ID != id || row.Allow && (policy.Version == nil || *policy.Version != 2) || !row.Allow && policy.Version != nil {
-				t.Fatalf("want %s policy %d, got %+v", want, id, got)
-			}
+			expectProductEvalDenial(t, got, err, id, 2)
 		})
 	}
-}
-
-// Diagnostics preserve the ordinary regression contract, but never count as
-// a matched Apache decision in strict acceptance. The caller has already
-// excluded the product's explicit eval-denial profile and obsolete metadata.
-func strictScriptMismatch(t *testing.T, suite, name string, id int64, allow bool, phase, diagnostic string) {
-	t.Helper()
-	if os.Getenv("GP6_STRICT_ACCEPTANCE") != "1" {
-		return
-	}
-	decision := "DENY"
-	if allow {
-		decision = "ALLOW"
-	}
-	t.Errorf("STRICT_MISMATCH suite=%s policy=%d/2 name=%q Java=%s Go=%s diagnostic %q", suite, id, name, decision, phase, diagnostic)
 }

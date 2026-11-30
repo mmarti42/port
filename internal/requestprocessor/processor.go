@@ -220,7 +220,9 @@ func (p *Processor) PreProcess(request model.AccessRequest) (model.AccessRequest
 	}
 	if p.environment.Zones != nil {
 		zones, err := p.environment.Zones.ZonesForResourceAndChildren(request.Resource)
-		if err != nil {
+		if errors.Is(err, model.ErrJavaScriptDisabled) {
+			request.DisabledServiceScript = true
+		} else if err != nil {
 			return model.AccessRequest{}, err
 		}
 		request.ResourceZones = slices.Clone(zones)

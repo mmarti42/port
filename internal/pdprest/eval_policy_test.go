@@ -13,7 +13,7 @@ import (
 	"github.com/mmarti42/port/internal/policystore"
 )
 
-func TestAuthorizeReturnsDisabledEvalAsPolicyDenial(t *testing.T) {
+func TestAuthorizeReturnsDisabledJavaScriptAsPolicyDenial(t *testing.T) {
 	var events bytes.Buffer
 	store, err := policystore.NewWithOptions("gpdb_dev", policystore.Options{Audit: audit.NewJSONSink(&events)})
 	if err != nil {
@@ -40,38 +40,45 @@ func TestAuthorizeReturnsDisabledEvalAsPolicyDenial(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	const wantReason = "JavaScript eval is disabled"
+	const wantReason = "JavaScript execution is disabled"
 	const common = `"user":{"name":"reader"},"context":{"serviceName":"gpdb_dev"}`
-	const matched = `{"resource":{"name":"database:eval_true"},"permissions":["select"]}`
-	const other = `{"resource":{"name":"database:unrelated"},"permissions":["select"]}`
+	const matched = `{"resource":{"name":"database:safe"},"permissions":["select"]}`
+	const other = `{"resource":{"name":"database:overlap"},"permissions":["insert"]}`
 	var single authz.Result
 	post("authorize", "{"+common+`,"access":`+matched+"}", &single)
 	right := single.Permissions["select"].Access
 	if single.Decision != "DENY" || single.Reason != wantReason || right.Decision != "DENY" ||
-		right.Reason != wantReason || right.Policy.ID != 4100 || right.Policy.Version == nil || *right.Policy.Version != 7 {
+		right.Reason != wantReason || right.Policy.ID != 4105 || right.Policy.Version == nil || *right.Policy.Version != 7 {
 		t.Fatalf("single response: %+v", single)
 	}
 	var event audit.Event
 	if err := json.Unmarshal(events.Bytes(), &event); err != nil {
 		t.Fatal(err)
 	}
-	if event.Result != 0 || event.Reason == nil || *event.Reason != wantReason || event.Policy != 4100 {
+	if event.Result != 0 || event.Reason == nil || *event.Reason != wantReason || event.Policy != 4105 || event.PolicyVersion == nil || *event.PolicyVersion != 7 {
 		t.Fatalf("audit event: %+v", event)
 	}
 	var multi authz.MultiResult
 	post("authorizeMulti", "{"+common+`,"accesses":[`+other+","+matched+"]}", &multi)
-	if multi.Decision != "DENY" || multi.Reason != wantReason || len(multi.Accesses) != 2 {
+	if multi.Decision != "PARTIAL" || multi.Reason != "" || len(multi.Accesses) != 2 {
 		t.Fatalf("multi response: %+v", multi)
 	}
 	outside, inside := multi.Accesses[0], multi.Accesses[1]
-	if outside.Reason != "" || outside.Permissions["select"].Access.Policy.ID != -1 ||
-		inside.Reason != wantReason || inside.Permissions["select"].Access.Reason != wantReason {
+	grant, denial := outside.Permissions["insert"].Access, inside.Permissions["select"].Access
+	if outside.Decision != "ALLOW" || outside.Reason != "" || grant.Decision != "ALLOW" || grant.Policy.ID != 4108 ||
+		inside.Decision != "DENY" || inside.Reason != wantReason || denial.Decision != "DENY" || denial.Reason != wantReason ||
+		denial.Policy.ID != right.Policy.ID || denial.Policy.Version == nil || *denial.Policy.Version != *right.Policy.Version {
 		t.Fatalf("multi results: %+v", multi.Accesses)
 	}
+	var allDenied authz.MultiResult
+	post("authorizeMulti", "{"+common+`,"accesses":[`+matched+","+matched+"]}", &allDenied)
+	if allDenied.Decision != "DENY" || allDenied.Reason != wantReason || len(allDenied.Accesses) != 2 {
+		t.Fatalf("all denied: %+v", allDenied)
+	}
 	var perms authz.ResourcePermissions
-	post("permissions", `{"resource":{"name":"database:eval_true"},"context":{"serviceName":"gpdb_dev"}}`, &perms)
+	post("permissions", `{"resource":{"name":"database:safe"},"context":{"serviceName":"gpdb_dev"}}`, &perms)
 	acl := perms.Users["reader"]["select"].Access
-	if acl.Decision != "DENY" || acl.Reason != wantReason || acl.Policy.ID != 4100 || acl.Policy.Version == nil || *acl.Policy.Version != 7 {
+	if acl.Decision != "DENY" || acl.Reason != wantReason || acl.Policy.ID != 4105 || acl.Policy.Version == nil || *acl.Policy.Version != 7 {
 		t.Fatalf("permissions response: %+v", perms)
 	}
 }

@@ -62,3 +62,46 @@ func TestFilterOnlyAppliesWithMatchingTag(t *testing.T) {
 		}
 	}
 }
+
+func TestScriptSelectorCannotGrantOrSuppressAudit(t *testing.T) {
+	def := model.ServiceDef{Resources: []model.ResourceDef{{Name: "database"}, {Name: "table", Parent: "database"}}}
+	config := `[{"resources":{"database":{"values":["sales"]},"table":{"values":["${{broken(}}"]}},"users":["reader"],"accessTypes":["select"],"accessResult":"ALLOWED","isAudited":false}]`
+	f, err := Compile(def, map[string]*string{ConfigKey: &config})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		db, user, access string
+		acl, blocked     bool
+	}{
+		{"sales", "reader", "select", false, true}, {"sales", "reader", "insert", false, false},
+		{"sales", "other", "select", false, false}, {"other", "reader", "select", false, false},
+		{"sales", "", "_any", true, true}, {"other", "", "_any", true, false},
+	} {
+		r := model.AccessRequest{User: tc.user, AccessType: tc.access, Resource: model.AccessResource{Elements: map[string]string{"database": tc.db, "table": "orders"}}}
+		if blocked, err := f.RestrictsResource(r, tc.acl); err != nil || blocked != tc.blocked {
+			t.Errorf("%+v: %t, %v", tc, blocked, err)
+		}
+		if decision, err := f.Resource(r, model.AccessResult{IsAccessDetermined: true, IsAllowed: true}); err != nil || decision != nil {
+			t.Errorf("unsafe audit override %v, %v", decision, err)
+		}
+	}
+	config = `[{"resources":{"tag":{"values":["${{bad(}}"]}},"roles":["analyst"],"isAudited":false}]`
+	f, err = Compile(model.ServiceDef{Resources: []model.ResourceDef{{Name: "tag"}}}, map[string]*string{ConfigKey: &config})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := model.AccessRequest{AccessType: "select", UserRoles: []string{"analyst"}}
+	for _, tc := range []struct {
+		match string
+		want  bool
+	}{{"SELF", true}, {"ANCESTOR", true}, {"DESCENDANT", false}, {"", false}} {
+		var tags []model.TagForEval
+		if tc.match != "" {
+			tags = []model.TagForEval{{Type: "PRIVATE", MatchType: tc.match}}
+		}
+		if got, err := f.RestrictsTags(r, tags, false); err != nil || got != tc.want {
+			t.Errorf("tag %q: %t, %v", tc.match, got, err)
+		}
+	}
+}

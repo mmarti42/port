@@ -5,10 +5,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"github.com/mmarti42/port/internal/jtext"
 	"slices"
 	"strings"
 
+	"github.com/mmarti42/port/internal/jtext"
 	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/policyevaluator"
 )
@@ -27,20 +27,12 @@ type filter struct {
 	matcher      *policyevaluator.RangerDefaultPolicyEvaluator
 }
 
-type Filters struct{ rules []filter }
-
-func (f Filters) HasFilters() bool { return len(f.rules) != 0 }
-
-// ValidateResources lets the snapshot installer apply its script checks to the
-// same decoded resources used by each audit rule.
-func (f Filters) ValidateResources(check func(map[string]model.PolicyResource) error) error {
-	for i, rule := range f.rules {
-		if err := check(rule.Resources); err != nil {
-			return fmt.Errorf("%s[%d]: %w", ConfigKey, i, err)
-		}
-	}
-	return nil
+type Filters struct {
+	rules       []filter
+	scriptRules []filter
 }
+
+func (f Filters) HasFilters() bool { return len(f.rules)+len(f.scriptRules) != 0 }
 
 func Compile(def model.ServiceDef, config map[string]*string) (Filters, error) {
 	var ret Filters
@@ -48,12 +40,12 @@ func Compile(def model.ServiceDef, config map[string]*string) (Filters, error) {
 	if value == nil || strings.TrimSpace(*value) == "" {
 		return ret, nil
 	}
-	if err := json.Unmarshal(allowSingleQuotes(*value), &ret.rules); err != nil {
+	var configured []filter
+	if err := json.Unmarshal(allowSingleQuotes(*value), &configured); err != nil {
 		return Filters{}, fmt.Errorf("%s: %w", ConfigKey, err)
 	}
 	var schema *policyevaluator.ServiceSchema
-	for i := range ret.rules {
-		rule := &ret.rules[i]
+	for i, rule := range configured {
 		switch rule.AccessResult {
 		case "", "DENIED", "ALLOWED", "NOT_DETERMINED":
 		default:
@@ -72,7 +64,12 @@ func Compile(def model.ServiceDef, config map[string]*string) (Filters, error) {
 			if err != nil {
 				return Filters{}, fmt.Errorf("%s[%d]: %w", ConfigKey, i, err)
 			}
+			if rule.matcher.JavaScriptDisabled {
+				ret.scriptRules = append(ret.scriptRules, rule)
+				continue
+			}
 		}
+		ret.rules = append(ret.rules, rule)
 	}
 	return ret, nil
 }
@@ -122,6 +119,10 @@ func (f filter) matchesItem(r model.AccessRequest, result model.AccessResult) bo
 			return false
 		}
 	}
+	return f.matchesRequest(r)
+}
+
+func (f filter) matchesRequest(r model.AccessRequest) bool {
 	if len(f.Actions)+len(f.AccessTypes) != 0 && !slices.Contains(f.Actions, r.Action) && !slices.Contains(f.AccessTypes, r.AccessType) {
 		return false
 	}
@@ -152,6 +153,45 @@ func (f filter) matchesResource(r model.AccessRequest) (bool, error) {
 	return match != policyevaluator.None, err
 }
 
+func (f filter) matchesTags(r model.AccessRequest, tags []model.TagForEval) (bool, error) {
+	for _, tag := range tags {
+		if f.matcher != nil && tag.MatchType == "DESCENDANT" && !(r.IsAny() || r.ResourceMatchingScope == "SELF_OR_DESCENDANTS") {
+			continue
+		}
+		req := r
+		req.Resource.Elements = map[string]string{"tag": tag.Type}
+		ok, err := f.matchesResource(req)
+		if err != nil || ok {
+			return ok, err
+		}
+	}
+	return false, nil
+}
+
+// Check before granting access. The result-dependent predicate of an unsafe
+// rule cannot narrow its scope at this point. ACL enumeration has no subject.
+func (f Filters) RestrictsResource(r model.AccessRequest, acl bool) (bool, error) {
+	for _, rule := range f.scriptRules {
+		if acl || rule.matchesRequest(r) {
+			if ok, err := rule.matchesResource(r); err != nil || ok {
+				return ok, err
+			}
+		}
+	}
+	return false, nil
+}
+
+func (f Filters) RestrictsTags(r model.AccessRequest, tags []model.TagForEval, acl bool) (bool, error) {
+	for _, rule := range f.scriptRules {
+		if acl || rule.matchesRequest(r) {
+			if ok, err := rule.matchesTags(r, tags); err != nil || ok {
+				return ok, err
+			}
+		}
+	}
+	return false, nil
+}
+
 // Resource and Tags return nil when Ranger would retain the previous audit decision.
 func (f Filters) Resource(r model.AccessRequest, result model.AccessResult) (*bool, error) {
 	for _, rule := range f.rules {
@@ -174,19 +214,12 @@ func (f Filters) Tags(r model.AccessRequest, result model.AccessResult, tags []m
 		if rule.IsAudited == nil || !rule.matchesItem(r, result) {
 			continue
 		}
-		for _, tag := range tags {
-			if rule.matcher != nil && tag.MatchType == "DESCENDANT" && !(r.IsAny() || r.ResourceMatchingScope == "SELF_OR_DESCENDANTS") {
-				continue
-			}
-			req := r
-			req.Resource.Elements = map[string]string{"tag": tag.Type}
-			ok, err := rule.matchesResource(req)
-			if err != nil {
-				return nil, err
-			}
-			if ok {
-				return rule.IsAudited, nil
-			}
+		ok, err := rule.matchesTags(r, tags)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			return rule.IsAudited, nil
 		}
 	}
 	return nil, nil

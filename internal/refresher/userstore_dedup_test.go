@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -30,19 +29,15 @@ func TestPublicUserStoreDedup(t *testing.T) {
 	var suite struct {
 		Store     json.RawMessage
 		Bootstrap []struct {
-			Name                                   string
-			Document                               json.RawMessage
-			Version                                int64
-			RestoredVersion                        *int64
-			SeedAssigned                           bool
-			Allow                                  []string
-			RestoredAllow                          []string
-			AttributeError, RestoredAttributeError bool
+			Name            string
+			Document        json.RawMessage
+			Version         int64
+			RestoredVersion *int64
+			SeedAssigned    bool
 		}
 		Cases []struct {
-			Source                           string
-			Dedup                            bool
-			Allow, RestoreTrue, RestoreFalse []string
+			Source string
+			Dedup  bool
 		}
 	}
 	if err := json.Unmarshal(read("dedup.json"), &suite); err != nil {
@@ -50,7 +45,7 @@ func TestPublicUserStoreDedup(t *testing.T) {
 	}
 	policies := read("dedup-policies.json")
 	const service = "gpdb_dev"
-	check := func(t *testing.T, store *policystore.Store, allow []string, attributeError bool) {
+	check := func(t *testing.T, store *policystore.Store) {
 		t.Helper()
 		for i, resource := range []string{"names", "membership", "attribute"} {
 			body := fmt.Sprintf(`{"user":{"name":"z"},"access":{"resource":{"name":"database:%s"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev"}}`, resource)
@@ -59,23 +54,13 @@ func TestPublicUserStoreDedup(t *testing.T) {
 				t.Fatal(err)
 			}
 			result, err := authz.Authorize(store.View(), service, request)
-			if attributeError && resource == "attribute" {
-				if err == nil || !strings.Contains(err.Error(), "null attribute mapping") {
-					t.Fatalf("expected null user attribute map error, got %v, %v", result, err)
-				}
-				continue
-			}
 			if err != nil {
 				t.Fatal(err)
 			}
-			expected, id := "DENY", int64(-1)
-			if slices.Contains(allow, resource) {
-				expected, id = "ALLOW", int64(851+i)
-			}
+			id := int64(851 + i)
 			access := result.Permissions["select"].Access
-			if result.Decision != expected || access.Decision != expected || access.Policy.ID != id ||
-				id == -1 && access.Policy.Version != nil || id != -1 && (access.Policy.Version == nil || *access.Policy.Version != 2) {
-				t.Errorf("%s: expected %s policy %d, got %+v", resource, expected, id, access)
+			if result.Decision != "DENY" || access.Decision != "DENY" || access.Reason != "JavaScript execution is disabled" || access.Policy.ID != id || access.Policy.Version == nil || *access.Policy.Version != 2 {
+				t.Errorf("%s: expected disabled policy %d, got %+v", resource, id, access)
 			}
 		}
 	}
@@ -88,7 +73,7 @@ func TestPublicUserStoreDedup(t *testing.T) {
 			if row.Name == "assigned" {
 				packet = suite.Store
 			}
-			start := func(data []byte, version int64, allow []string, attributeError bool) {
+			start := func(data []byte, version int64) {
 				t.Helper()
 				path := ""
 				if data != nil {
@@ -110,20 +95,17 @@ func TestPublicUserStoreDedup(t *testing.T) {
 				if got := s.View().Versions().UserStore; got != version {
 					t.Fatalf("user store version %d, want %d", got, version)
 				}
-				check(t, s, allow, attributeError)
+				check(t, s)
 			}
-			allow, version := row.Allow, row.Version
-			if row.RestoredAllow != nil {
-				allow = row.RestoredAllow
-			}
+			version := row.Version
 			if row.RestoredVersion != nil {
 				version = *row.RestoredVersion
 			}
 			if row.SeedAssigned {
-				start(suite.Store, version, allow, false)
+				start(suite.Store, version)
 			}
-			start(packet, row.Version, row.Allow, row.AttributeError)
-			start([]byte("null"), version, allow, row.RestoredAttributeError)
+			start(packet, row.Version)
+			start([]byte("null"), version)
 		})
 	}
 	for _, row := range suite.Cases {
@@ -170,7 +152,7 @@ func TestPublicUserStoreDedup(t *testing.T) {
 			default:
 				t.Fatal("unrecognized source", row.Source)
 			}
-			check(t, store, row.Allow, false)
+			check(t, store)
 			original, err := os.ReadFile(cache)
 			if err != nil {
 				t.Fatal(err)
@@ -183,17 +165,13 @@ func TestPublicUserStoreDedup(t *testing.T) {
 				if err = restored.RestoreCache(); err != nil {
 					t.Fatal(err)
 				}
-				expected := row.RestoreFalse
-				if mode {
-					expected = row.RestoreTrue
-				}
-				check(t, restored, expected, false)
+				check(t, restored)
 				if mode {
 					again := open(false)
 					if err = again.RestoreCache(); err != nil {
 						t.Fatal(err)
 					}
-					check(t, again, row.RestoreTrue, false)
+					check(t, again)
 				}
 			}
 		})
@@ -223,7 +201,7 @@ func TestPublicUserStoreDedup(t *testing.T) {
 		if err = store.RestoreCache(); err != nil {
 			t.Fatal(err)
 		}
-		check(t, store, []string{"attribute"}, false)
+		check(t, store)
 		if !store.View().HasUserStoreDocument(suite.Store) {
 			t.Fatal("restoring the old cache lost the fingerprint of the source document")
 		}

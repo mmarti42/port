@@ -40,6 +40,7 @@ func newResourceSchema(def model.ServiceDef) (*resourceSchema, error) {
 }
 
 type serviceResourceMatcher struct {
+	scriptSelector bool
 	matchers       map[string]policyevaluator.ResourceMatcher
 	hierarchies    [][]string
 	validHierarchy []string
@@ -81,10 +82,11 @@ func (schema *resourceSchema) compile(resource model.ServiceResource) (serviceRe
 		return result, false, nil
 	}
 	for name, element := range resource.ResourceElements {
-		matcher, err := schema.elements.CompileResource(name, element)
+		matcher, blocked, err := schema.elements.CompileResourceSelector(name, element)
 		if err != nil {
 			return result, false, err
 		}
+		result.scriptSelector = result.scriptSelector || blocked
 		result.matchers[name] = matcher
 	}
 	// getMatchingHierarchy may need a branch absent from the tagged resource.

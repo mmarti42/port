@@ -1,0 +1,396 @@
+{
+  "greenplum_programs.json": [
+    {
+      "kind": 0,
+      "policyId": 851,
+      "version": 2,
+      "audited": true,
+      "cases": {
+        "0": "branch alice",
+        "1": "branch bob"
+      }
+    },
+    {
+      "kind": 0,
+      "policyId": 852,
+      "version": 2,
+      "audited": true,
+      "cases": {
+        "2": "loop alice",
+        "3": "loop bob"
+      }
+    },
+    {
+      "kind": 0,
+      "policyId": 853,
+      "version": 2,
+      "audited": true,
+      "cases": {
+        "4": "function alice",
+        "5": "function bob"
+      }
+    },
+    {
+      "kind": 0,
+      "policyId": 854,
+      "version": 2,
+      "audited": true,
+      "cases": {
+        "6": "callback alice",
+        "7": "callback bob"
+      }
+    },
+    {
+      "kind": 0,
+      "policyId": 855,
+      "version": 2,
+      "audited": true,
+      "cases": {
+        "8": "switch alice",
+        "9": "switch bob"
+      }
+    },
+    {
+      "kind": 0,
+      "policyId": 856,
+      "version": 2,
+      "audited": true,
+      "cases": {
+        "10": "while alice",
+        "11": "while bob"
+      }
+    },
+    {
+      "kind": 0,
+      "policyId": 857,
+      "version": 2,
+      "audited": true,
+      "cases": {
+        "12": "scalar alice",
+        "13": "scalar bob"
+      }
+    },
+    {
+      "kind": 0,
+      "policyId": 858,
+      "version": 2,
+      "audited": true,
+      "cases": {
+        "14": "hoisted alice",
+        "15": "hoisted bob"
+      }
+    },
+    {
+      "kind": 0,
+      "policyId": 859,
+      "version": 2,
+      "audited": true,
+      "cases": {
+        "16": "ternary alice",
+        "17": "ternary bob"
+      }
+    },
+    {
+      "kind": 0,
+      "policyId": 860,
+      "version": 2,
+      "audited": true,
+      "cases": {
+        "18": "explicit alice",
+        "19": "explicit bob"
+      }
+    },
+    {
+      "kind": 0,
+      "policyId": 861,
+      "version": 2,
+      "audited": true,
+      "cases": {
+        "20": "arithmetic alice",
+        "21": "arithmetic bob"
+      }
+    }
+  ],
+  "greenplum_tag_scripts.json": [
+    {
+      "kind": 0,
+      "policyId": 8100,
+      "version": 3,
+      "audited": true,
+      "cases": {
+        "0": "tag-names",
+        "1": "attribute-names",
+        "2": "pii-values",
+        "3": "pci-values",
+        "4": "pii-missing-kind",
+        "5": "pci-missing-type",
+        "6": "missing-tag",
+        "7": "null-attribute",
+        "8": "null-tag",
+        "9": "undefined-variable",
+        "10": "no-tag-types",
+        "11": "one-tag-type",
+        "12": "distinct-tag-types",
+        "13": "no-assignment",
+        "14": "wrong-set",
+        "15": "duplicate-values",
+        "16": "utf16-values",
+        "17": "utf16-values-csv",
+        "18": "utf16-tag-names",
+        "19": "utf16-attribute-names"
+      }
+    }
+  ],
+  "greenplum_tags.json": [
+    {
+      "kind": 0,
+      "policyId": 201,
+      "version": 1,
+      "audited": true,
+      "cases": {
+        "6": "Before expiry the resource grants",
+        "7": "At expiry the tag denies and audit filter records the denial",
+        "8": "After expiry the tag beats the normal grant",
+        "9": "Resource override beats an expired tag",
+        "14": "Malformed expiry attribute denies",
+        "15": "Missing expiry attribute denies"
+      }
+    }
+  ],
+  "test_policyengine_hive_mask_filter_with_req_expressions.json": [
+    {
+      "kind": 1,
+      "policyId": 101,
+      "version": null,
+      "audited": true,
+      "cases": {
+        "0": "'select ssn from employee.personal;' for user1 - maskType=CUSTOM",
+        "1": "'select ssn from employee.personal;' for user2 - maskType=CUSTOM"
+      }
+    },
+    {
+      "kind": 2,
+      "policyId": 201,
+      "version": null,
+      "audited": true,
+      "cases": {
+        "2": "'select ssn from employee.personal;' for user1 - filterExpr=dept='engg'",
+        "3": "'select ssn from employee.personal;' for user2 - filterExpr=dept='r&d'"
+      }
+    }
+  ],
+  "test_policyengine_resource_with_req_expressions.json": [
+    {
+      "kind": 0,
+      "policyId": 30,
+      "version": null,
+      "audited": true,
+      "cases": {
+        "2": "ALLOW 'write /home/scott' for u=scott for scope SELF_OR_CHILD",
+        "3": "DENY 'ANY /home/scott' for u=joe for scope SELF_OR_CHILD",
+        "4": "DENY 'ANY /home/scott' for u=scot for scope SELF_OR_CHILD",
+        "5": "DENY 'ANY /home/sscott' for u=scott for scope SELF_OR_CHILD",
+        "6": "ALLOW 'write /home/scott/scott.data/test.txt' for u=scott",
+        "7": "ALLOW 'write /home/scott/scott.data/test.txt' for u=scott",
+        "8": "ALLOW 'write /test/x_scott_y/test.txt' for u=scott"
+      }
+    }
+  ],
+  "test_policyengine_with_roles.json": [
+    {
+      "kind": 0,
+      "policyId": 3,
+      "version": null,
+      "audited": true,
+      "cases": {
+        "6": "ALLOW 'create database hr-fin;' for user=admin-user",
+        "7": "ALLOW 'create database hr-fin;' for group=admin-group",
+        "8": "DENY 'create database hr-fin;' for fin-user",
+        "9": "DENY 'create database hr-fin;' for hr-user"
+      }
+    }
+  ],
+  "test_policyengine_geo.json": [
+    {
+      "kind": 0,
+      "policyId": 3,
+      "version": null,
+      "audited": true,
+      "cases": {
+        "0": "ALLOW 'read /finance/restricted/sales.db' for g=finance; valid clientIPAddress",
+        "1": "DENY 'read /finance/restricted/sales.db' for g=finance; invalid clientIPAddress",
+        "2": "ALLOW 'read /finance/restricted/sales.db' for g=finance; no clientIPAddress",
+        "3": "ALLOW 'read /finance/restricted/hr/payroll.db' for g=finance"
+      }
+    }
+  ],
+  "test_policyengine_hdfs.json": [
+    {
+      "kind": 0,
+      "policyId": 30,
+      "version": null,
+      "audited": true,
+      "cases": {
+        "0": "DENY 'read /test/restricted/sales.db' for u=user2",
+        "1": "ALLOW 'read /test/restricted/sales.db' for u=user1",
+        "3": "DENY 'read /test/restricted/sales.db' for u=user3"
+      }
+    },
+    {
+      "kind": 0,
+      "policyId": 3,
+      "version": null,
+      "audited": true,
+      "cases": {
+        "4": "ALLOW 'read /finance/restricted/sales.db' for g=finance; valid clientIPAddress",
+        "5": "DENY 'read /finance/restricted/sales.db' for g=finance; invalid clientIPAddress",
+        "6": "ALLOW 'read /finance/restricted/sales.db' for g=finance; no clientIPAddress",
+        "7": "ALLOW 'read /finance/restricted/hr/payroll.db' for g=finance"
+      }
+    }
+  ],
+  "test_policyengine_hdfs_allaudit.json": [
+    {
+      "kind": 0,
+      "policyId": 3,
+      "version": null,
+      "audited": true,
+      "cases": {
+        "0": "ALLOW 'read /finance/restricted/sales.db' for g=finance; valid clientIPAddress",
+        "1": "DENY 'read /finance/restricted/sales.db' for g=finance; invalid clientIPAddress",
+        "2": "ALLOW 'read /finance/restricted/sales.db' for g=finance; no clientIPAddress",
+        "3": "ALLOW 'read /finance/restricted/hr/payroll.db' for g=finance"
+      }
+    }
+  ],
+  "test_policyengine_hdfs_noaudit.json": [
+    {
+      "kind": 0,
+      "policyId": 3,
+      "version": null,
+      "audited": false,
+      "cases": {
+        "0": "ALLOW 'read /finance/restricted/sales.db' for g=finance; valid clientIPAddress",
+        "1": "DENY 'read /finance/restricted/sales.db' for g=finance; invalid clientIPAddress",
+        "2": "ALLOW 'read /finance/restricted/sales.db' for g=finance; no clientIPAddress",
+        "3": "ALLOW 'read /finance/restricted/hr/payroll.db' for g=finance"
+      }
+    }
+  ],
+  "test_policyengine_resource_hierarchy_tags.json": [
+    {
+      "kind": 0,
+      "policyId": 101,
+      "version": null,
+      "audited": true,
+      "cases": {
+        "0": "table: db1.tbl1, user=test-user",
+        "1": "column: db1.tbl1.SSN, user=test-user",
+        "2": "column: db1.tbl1.Age, user=test-user",
+        "3": "column: db1.tbl1.Name, user=test-user",
+        "4": "database: db2, user=test-user",
+        "5": "table: db2.tbl1, user=test-user",
+        "6": "column: db2.tbl1.Name, user=test-user"
+      }
+    },
+    {
+      "kind": 1,
+      "policyId": 101,
+      "version": null,
+      "audited": true,
+      "cases": {
+        "0": "table: db1.tbl1, user=test-user",
+        "1": "column: db1.tbl1.SSN, user=test-user",
+        "2": "column: db1.tbl1.Age, user=test-user",
+        "3": "column: db1.tbl1.Name, user=test-user",
+        "4": "database: db2, user=test-user",
+        "5": "table: db2.tbl1, user=test-user",
+        "6": "column: db2.tbl1.Name, user=test-user"
+      }
+    }
+  ],
+  "test_policyengine_tag_hive.json": [
+    {
+      "kind": 0,
+      "policyId": 5,
+      "version": null,
+      "audited": true,
+      "cases": {
+        "2": "ALLOW 'select ssn from employee.personal;' for user1 using EXPIRES_ON tag",
+        "3": "DENY 'select ssn from employee.personal;' for user1 using EXPIRES_ON tag",
+        "4": "DENY 'select ssn from employee.personal;' for user1 using EXPIRES_ON tag with multiple policyItems",
+        "5": "ALLOW 'select ssn from employee.personal;' for dataloader using EXPIRES_ON tag with multiple policyItems"
+      }
+    },
+    {
+      "kind": 0,
+      "policyId": 1,
+      "version": null,
+      "audited": true,
+      "cases": {
+        "6": "ALLOW 'select ssn from employee.personal;' for user1"
+      }
+    },
+    {
+      "kind": 0,
+      "policyId": 4,
+      "version": null,
+      "audited": true,
+      "cases": {
+        "7": "DENY 'select ssn from employee.personal;' for user2"
+      }
+    }
+  ],
+  "test_policyengine_tag_hive_filebased.json": [
+    {
+      "kind": 0,
+      "policyId": 5,
+      "version": null,
+      "audited": true,
+      "cases": {
+        "0": "ALLOW 'select from employee.personal;' for user1 using EXPIRES_ON tag",
+        "1": "DENY 'select from employee.personal;' for user1 using EXPIRES_ON tag with isDescendantDenyIgnored=false",
+        "2": "ALLOW 'use employee;' for user1 using EXPIRES_ON tag",
+        "3": "DENY 'use employee;' for user1 using EXPIRES_ON tag with isDescendantDenyIgnored=false",
+        "4": "ALLOW 'select ssn from employee.personal;' for user1 using EXPIRES_ON tag",
+        "5": "DENY 'select id from employee.personal;' for user1 using EXPIRES_ON tag",
+        "6": "ALLOW 'select emp-number from employee.personal;' for dataloader using EXPIRES_ON tag",
+        "7": "DENY 'select salary from employee.personal;' for user1 using EXPIRES_ON tag"
+      }
+    },
+    {
+      "kind": 0,
+      "policyId": 1,
+      "version": null,
+      "audited": true,
+      "cases": {
+        "8": "ALLOW 'select city from employee.personal;' for user1 using RESTRICTED tag"
+      }
+    },
+    {
+      "kind": 0,
+      "policyId": 4,
+      "version": null,
+      "audited": true,
+      "cases": {
+        "9": "DENY 'select address from employee.personal;' for user2 using RESTRICTED-FINAL tag",
+        "10": "ALLOW 'select address from employee.personal;' for user2, the {OWNER}, using RESTRICTED-FINAL tag",
+        "11": "DENY 'select address from employee.personal;' for user3, owner=user2, using RESTRICTED-FINAL tag"
+      }
+    }
+  ],
+  "test_policyengine_tag_hive_for_show_databases.json": [
+    {
+      "kind": 0,
+      "policyId": 1,
+      "version": null,
+      "audited": true,
+      "cases": {
+        "0": "DENY 'show databases;' for hive",
+        "2": "DENY 'use employee;' for hive",
+        "3": "DENY 'select ssn from employee.personal;' for hive",
+        "4": "DENY 'use vendors;' for hive"
+      }
+    }
+  ]
+}

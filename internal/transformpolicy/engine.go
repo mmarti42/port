@@ -3,7 +3,6 @@ package transformpolicy
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -15,13 +14,13 @@ import (
 )
 
 type Engine struct {
-	schema          *policyevaluator.ServiceSchema
-	roles           model.RoleMappings
-	hasPolicies     bool
-	policies        map[int][]*policyevaluator.TransformPolicy
-	tagPolicies     map[int][]*policyevaluator.TransformPolicy
-	evalPolicies    map[int][]*policyevaluator.TransformPolicy
-	evalTagPolicies map[int][]*policyevaluator.TransformPolicy
+	schema            *policyevaluator.ServiceSchema
+	roles             model.RoleMappings
+	hasPolicies       bool
+	policies          map[int][]*policyevaluator.TransformPolicy
+	tagPolicies       map[int][]*policyevaluator.TransformPolicy
+	scriptPolicies    map[int][]*policyevaluator.TransformPolicy
+	scriptTagPolicies map[int][]*policyevaluator.TransformPolicy
 }
 
 func New(def model.ServiceDef, policies []model.Policy, userRoles, groupRoles map[string][]string) (*Engine, error) {
@@ -46,7 +45,7 @@ func newMarked(def model.ServiceDef, policies []model.Policy, userRoles, groupRo
 					return nil, fmt.Errorf("policy type %d: %w", kind, err)
 				}
 			}
-			cp, err := policyevaluator.CompileTransformMarked(p, schema, blocked[p.ID] || policyevaluator.PolicyUsesDisabledEval(p, def))
+			cp, err := policyevaluator.CompileTransformMarked(p, schema, blocked[p.ID])
 			if err != nil {
 				return nil, fmt.Errorf("policy %d (%s): %w", p.ID, p.Name, err)
 			}
@@ -54,7 +53,7 @@ func newMarked(def model.ServiceDef, policies []model.Policy, userRoles, groupRo
 		}
 		slices.SortStableFunc(e.policies[kind], policyevaluator.CompareTransform)
 	}
-	e.indexEvalPolicies()
+	e.indexScriptPolicies()
 	return e, nil
 }
 
@@ -131,7 +130,7 @@ func (e *Engine) EvaluateWithTags(r model.AccessRequest, policyType int, tags []
 	r.AccessTime = &model.AccessTime{Time: at}
 	r.Tags = tags
 	r.CurrentTag = nil
-	if denied, blocked, err := e.DisabledEvalResult(r, policyType, tags); err != nil {
+	if denied, blocked, err := e.DisabledJavaScriptResult(r, policyType, tags); err != nil {
 		return model.TransformResult{}, err
 	} else if blocked {
 		return model.TransformResult{AccessResult: denied}, nil
@@ -148,9 +147,6 @@ func (e *Engine) EvaluateWithTags(r model.AccessRequest, policyType int, tags []
 	if err != nil {
 		return model.TransformResult{}, err
 	}
-	if result.Reason == policyevaluator.ErrEvalDisabled.Error() {
-		return result, nil
-	}
 	if !e.hasPolicies {
 		if e.tagPolicies == nil {
 			result.IsAudited = true
@@ -165,9 +161,6 @@ func (e *Engine) EvaluateWithTags(r model.AccessRequest, policyType int, tags []
 		}
 		match, err := p.Applies(r)
 		if err != nil {
-			if errors.Is(err, policyevaluator.ErrEvalDisabled) {
-				return model.TransformResult{AccessResult: p.EvalDenied()}, nil
-			}
 			return model.TransformResult{}, err
 		}
 		if match == policyevaluator.None {
@@ -180,9 +173,6 @@ func (e *Engine) EvaluateWithTags(r model.AccessRequest, policyType int, tags []
 		if !final {
 			got, err := composite.matchItem(p, r)
 			if err != nil {
-				if errors.Is(err, policyevaluator.ErrEvalDisabled) {
-					return model.TransformResult{AccessResult: p.EvalDenied()}, nil
-				}
 				return model.TransformResult{}, err
 			}
 			if got != nil {
@@ -215,7 +205,7 @@ func NewWithTags(def model.ServiceDef, policies []model.Policy, userRoles, group
 	var selected []model.Policy
 	blockedPolicies := map[int64]bool{}
 	for _, p := range tagPolicies {
-		if p, keep, blocked := policyengine.NormalizeTagPolicyWithEval(p, def.Name, rawTagDef); keep {
+		if p, keep, blocked := policyengine.NormalizeTagPolicyWithJavaScript(p, def.Name, rawTagDef); keep {
 			selected = append(selected, p)
 			blockedPolicies[p.ID] = blocked
 		}
@@ -225,7 +215,7 @@ func NewWithTags(def model.ServiceDef, policies []model.Policy, userRoles, group
 		return nil, err
 	}
 	e.tagPolicies = tagEngine.policies
-	e.indexEvalPolicies()
+	e.indexScriptPolicies()
 	return e, nil
 }
 
@@ -250,9 +240,6 @@ func (e *Engine) evaluateTags(r *model.AccessRequest, kind int, at time.Time, co
 			}
 			match, err := p.ResourceMatch(tr)
 			if err != nil {
-				if errors.Is(err, policyevaluator.ErrEvalDisabled) {
-					return model.TransformResult{AccessResult: p.EvalDenied()}, p.Priority, nil
-				}
 				return model.TransformResult{}, 0, err
 			}
 			if match != policyevaluator.None {
@@ -284,9 +271,6 @@ func (e *Engine) evaluateTags(r *model.AccessRequest, kind int, at time.Time, co
 		}
 		match, err := p.Applies(tr)
 		if err != nil {
-			if errors.Is(err, policyevaluator.ErrEvalDisabled) {
-				return model.TransformResult{AccessResult: p.EvalDenied()}, p.Priority, nil
-			}
 			return model.TransformResult{}, 0, err
 		}
 		if match == policyevaluator.None {
@@ -298,9 +282,6 @@ func (e *Engine) evaluateTags(r *model.AccessRequest, kind int, at time.Time, co
 		}
 		got, err := composite.matchItem(p, tr)
 		if err != nil {
-			if errors.Is(err, policyevaluator.ErrEvalDisabled) {
-				return model.TransformResult{AccessResult: p.EvalDenied()}, p.Priority, nil
-			}
 			return model.TransformResult{}, 0, err
 		}
 		if got != nil {

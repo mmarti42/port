@@ -9,7 +9,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/mmarti42/port/internal/model"
-	"github.com/mmarti42/port/internal/rhino"
 )
 
 const defaultMatcher = "org.apache.ranger.plugin.resourcematcher.RangerDefaultResourceMatcher"
@@ -23,14 +22,12 @@ type ServiceSchema struct {
 	resources           map[string]resourceDef
 	grants              map[string][]string
 	conditions          map[string]model.ConditionDef
-	evalConditions      map[string]model.ConditionDef
 	enableDeny          bool
 	accessOrder         []string
 	implyingAccessOrder []string
 	resourceOrder       []string
 
 	disableCustomConditions bool
-	rhinoLocale             rhino.MessageLocale
 }
 
 type resourceDef struct {
@@ -45,9 +42,8 @@ type resourceDef struct {
 }
 
 func NewServiceSchema(def model.ServiceDef) (*ServiceSchema, error) {
-	s := &ServiceSchema{resources: map[string]resourceDef{}, grants: map[string][]string{}, conditions: map[string]model.ConditionDef{}, evalConditions: map[string]model.ConditionDef{}, enableDeny: true}
+	s := &ServiceSchema{resources: map[string]resourceDef{}, grants: map[string][]string{}, conditions: map[string]model.ConditionDef{}, enableDeny: true}
 	s.disableCustomConditions = def.DisableCustomConditions
-	s.rhinoLocale = def.RhinoLocale
 	if len(def.ContextEnrichers) != 0 {
 		return nil, fmt.Errorf("context enrichers are unsupported")
 	}
@@ -139,7 +135,7 @@ func NewServiceSchema(def model.ServiceDef) (*ServiceSchema, error) {
 	}
 	sortAccessTypes(s.implyingAccessOrder)
 	for _, condition := range def.PolicyConditions {
-		s.evalConditions[condition.Name] = condition
+		s.conditions[condition.Name] = condition
 		if s.disableCustomConditions {
 			continue
 		}
@@ -147,15 +143,11 @@ func NewServiceSchema(def model.ServiceDef) (*ServiceSchema, error) {
 			return nil, fmt.Errorf("condition %q requires Hive native requested resources", condition.Name)
 		}
 		if IsStandardCondition(condition.Evaluator) {
-			s.conditions[condition.Name] = condition
 			continue
 		}
 		if condition.Evaluator != scriptEvaluator && condition.Evaluator != templateEvaluator {
 			return nil, fmt.Errorf("unsupported condition evaluator for %q", condition.Name)
 		}
-		// Ranger selects the script engine by service type. It logs engineName
-		// and reads only enableJsonCtx and (for templates) scriptTemplate.
-		s.conditions[condition.Name] = condition
 	}
 	return s, nil
 }
@@ -234,12 +226,14 @@ type ResourceMatcher struct {
 	parent        string
 }
 
-func (s *ServiceSchema) CompileResource(name string, resource model.PolicyResource) (ResourceMatcher, error) {
+// CompileResourceSelector preserves the static scope of a service tag assignment
+// and reports whether one of its selector values would require JavaScript.
+func (s *ServiceSchema) CompileResourceSelector(name string, resource model.PolicyResource) (ResourceMatcher, bool, error) {
 	def, ok := s.resources[name]
 	if !ok {
-		return ResourceMatcher{}, fmt.Errorf("unknown resource %q", name)
+		return ResourceMatcher{}, false, fmt.Errorf("unknown resource %q", name)
 	}
-	return compileResource(def, resource)
+	return compileResourceSelector(def, resource)
 }
 
 func compileResource(def resourceDef, resource model.PolicyResource) (ResourceMatcher, error) {

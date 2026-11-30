@@ -3,6 +3,7 @@ package policystore
 import (
 	"encoding/json"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -51,6 +52,10 @@ func TestOriginalApacheGeoThroughStore(t *testing.T) {
 	}
 	for _, tc := range doc.Tests {
 		t.Run(tc.Name, func(t *testing.T) {
+			if strings.HasPrefix(tc.Request.Resource.Elements["path"], "/finance/restricted/") && tc.Request.AccessType == "read" && slices.Contains(tc.Request.UserGroups, "finance") {
+				expectPolicyScriptDenied(t, s, tc.Request, 3, nil)
+				return
+			}
 			got, err := s.Evaluate(tc.Request)
 			if err != nil || got.IsAllowed != tc.Result.IsAllowed || got.IsAudited != tc.Result.IsAudited || got.PolicyID != tc.Result.PolicyID {
 				t.Fatalf("got %+v %v; want %+v", got, err, tc.Result)
@@ -101,12 +106,12 @@ func TestTagRepositoryGeoAndOriginalDefinitionSurviveReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	request := model.AccessRequest{User: "alice", AccessType: "select", ClientIPAddress: "10.0.0.255", Resource: model.AccessResource{Elements: map[string]string{"database": "db"}}}
-	expectDecision(t, s, request, true)
+	expectPolicyScriptDenied(t, s, request, 12, nil)
 	if len(s.View().state.policySource.TagPolicies.ServiceDef.ContextEnrichers) != 1 {
 		t.Fatal("consuming known enrichers mutated snapshot metadata")
 	}
 	if err := s.InstallDocuments(Documents{UserStore: []byte(`{"userStoreVersion":1}`)}); err != nil {
 		t.Fatal(err)
 	}
-	expectDecision(t, s, request, true)
+	expectPolicyScriptDenied(t, s, request, 12, nil)
 }

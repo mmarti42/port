@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mmarti42/port/internal/authz"
 	"github.com/mmarti42/port/internal/model"
 )
 
@@ -18,35 +19,35 @@ func TestEmbeddedAuthorizeCommand(t *testing.T) {
 	if err := run(args, strings.NewReader(input), &out, io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	var got struct {
-		Decision    string
-		Permissions map[string]struct {
-			Access struct{ Policy struct{ ID int64 } }
-		}
+	var got authz.Result
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatal(err)
 	}
-	if err := json.Unmarshal(out.Bytes(), &got); err != nil || got.Decision != "DENY" || got.Permissions["select"].Access.Policy.ID != -1 {
-		t.Fatalf("embedded authorize: %s, %v", out.Bytes(), err)
+	right := got.Permissions["select"].Access
+	if got.Decision != "DENY" || got.Reason != "JavaScript execution is disabled" || right.Decision != "DENY" ||
+		right.Reason != got.Reason || right.Policy.ID != 61002 || right.Policy.Version == nil || *right.Policy.Version != 1 {
+		t.Fatalf("embedded authorize: %s", out.Bytes())
 	}
 	if err := run(args, strings.NewReader(input+input), io.Discard, io.Discard); err == nil {
 		t.Fatal("accepted two embedded documents as one request")
 	}
 }
 
-func TestRhinoLocaleCommand(t *testing.T) {
+func TestRhinoLocaleDoesNotEnableJavaScript(t *testing.T) {
 	const policies = "../../testdata/greenplum/requestscripts/function-locale-messages/policies.json"
 	const request = `{"user":{"name":"alice","groups":["staff"]},"access":{"resource":{"name":"database:return-semicolon-close-en"},"permissions":["select"]},"context":{"serviceName":"gpdb_dev","additionalInfo":{"rhinoLocale":"fr-FR"}}}`
-	for _, tc := range []struct{ locale, decision string }{{"", "ALLOW"}, {"en-US", "ALLOW"}, {"fr-FR", "DENY"}, {"zh-CN", "DENY"}} {
+	for _, locale := range []string{"", "en-US", "fr-FR", "zh-CN"} {
 		args := []string{"-type", "authorize", "-service", "gpdb_dev", "-policies", policies}
-		if tc.locale != "" {
-			args = append(args, "-rhino-locale", tc.locale)
+		if locale != "" {
+			args = append(args, "-rhino-locale", locale)
 		}
 		var out bytes.Buffer
 		if err := run(args, strings.NewReader(request), &out, io.Discard); err != nil {
 			t.Fatal(err)
 		}
-		var got struct{ Decision string }
-		if err := json.Unmarshal(out.Bytes(), &got); err != nil || got.Decision != tc.decision {
-			t.Fatalf("locale %q: %s, %v", tc.locale, out.Bytes(), err)
+		var got authz.Result
+		if err := json.Unmarshal(out.Bytes(), &got); err != nil || got.Decision != "DENY" || got.Reason != "JavaScript execution is disabled" {
+			t.Fatalf("locale %q: %s, %v", locale, out.Bytes(), err)
 		}
 	}
 }

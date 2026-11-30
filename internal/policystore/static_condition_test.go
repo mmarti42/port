@@ -1,10 +1,8 @@
 package policystore_test
 
 import (
-	"bytes"
 	"encoding/json"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/mmarti42/port/internal/authz"
@@ -46,10 +44,16 @@ func TestStaticConditionAcrossDeltas(t *testing.T) {
 				Resource: &authz.Resource{Name: "database:" + resource}, Permissions: []string{"select"},
 			}, Context: &authz.Context{ServiceName: "gpdb_dev"}}
 			r, err := authz.Authorize(v, "gpdb_dev", req)
-			if resource == "changing" && v.Versions().Policies == 2 {
-				// The second version calls eval with a spread argument. Its
-				// original Apache observation remains in the shared fixture.
-				expectProductEvalDenial(t, r, err, 7101, 2)
+			scripts := map[string]int64{"changing": 7101, "invalid": 7103, "positive": 7104, "reverse": 7105, "both": 7106, "mixed": 7107, "stable": 7109}
+			if id, scripted := scripts[resource]; scripted {
+				version := int64(1)
+				if resource == "changing" {
+					version = v.Versions().Policies
+				}
+				if resource == "reverse" && v.Versions().Policies == 3 {
+					version = 3
+				}
+				expectProductEvalDenial(t, r, err, id, version)
 				continue
 			}
 			if err != nil {
@@ -84,7 +88,6 @@ func TestStaticConditionAcrossDeltas(t *testing.T) {
 	}
 	var firstView policystore.View
 	var firstChecks, lastChecks json.RawMessage
-	var initial []byte
 	for i, stage := range suite.Stages {
 		checks := stage["checks"]
 		delete(stage, "checks")
@@ -102,13 +105,10 @@ func TestStaticConditionAcrossDeltas(t *testing.T) {
 		lastChecks = checks
 		if i == 0 {
 			firstView, firstChecks = store.View(), checks
-			initial = policy
 		}
 	}
-	invalid := bytes.Replace(initial, []byte("ctx.setResult(true); var n = ;"), []byte("ctx.hashCode()"), 1)
-	invalid = bytes.Replace(invalid, []byte(`"policyVersion":1`), []byte(`"policyVersion":4`), 1)
-	if err := store.Install(invalid, nil); err == nil || !strings.Contains(err.Error(), "unsupported ctx method") {
-		t.Fatalf("expected the unsupported binding in the template, got %v", err)
+	if err := store.Install([]byte(`{"serviceName":"unrelated-service"}`), nil); err == nil {
+		t.Fatal("published another service's snapshot")
 	}
 	check(store.View(), lastChecks)
 	check(firstView, firstChecks)

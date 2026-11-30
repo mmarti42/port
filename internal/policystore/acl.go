@@ -1,8 +1,10 @@
 package policystore
 
 import (
+	"errors"
 	"fmt"
 	"github.com/mmarti42/port/internal/model"
+	"github.com/mmarti42/port/internal/policyevaluator"
 	"github.com/mmarti42/port/internal/resourceacl"
 	"github.com/mmarti42/port/internal/snapshot"
 )
@@ -49,12 +51,20 @@ func (v View) GetResourceACLs(req model.AccessRequest) (resourceacl.ACLs, error)
 		return resourceacl.ACLs{}, err
 	}
 	zones, err := v.state.zones.matcher.ZonesForResourceAndChildren(req.Resource)
+	if errors.Is(err, model.ErrJavaScriptDisabled) {
+		return resourceacl.DeniedServiceACLs(v.state.zones.definitions[""], model.ErrJavaScriptDisabled.Error()), nil
+	}
 	if err != nil {
 		return resourceacl.ACLs{}, err
 	}
 	zone := ""
 	if len(zones) == 1 {
 		zone = zones[0]
+	}
+	if restricted, err := v.state.restrictedServiceSelector(req, true); err != nil {
+		return resourceacl.ACLs{}, err
+	} else if restricted {
+		return resourceacl.DeniedServiceACLs(v.state.zones.definitions[zone], policyevaluator.ErrJavaScriptDisabled.Error()), nil
 	}
 	var roles *model.RoleIndex
 	if v.state.options.ResolveACLRoles {

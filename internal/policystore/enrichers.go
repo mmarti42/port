@@ -3,11 +3,13 @@ package policystore
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/mmarti42/port/internal/geolocation"
 	"github.com/mmarti42/port/internal/model"
+	"github.com/mmarti42/port/internal/policyevaluator"
 	"github.com/mmarti42/port/internal/requestprocessor"
 	"github.com/mmarti42/port/internal/snapshot"
 	"github.com/mmarti42/port/internal/tagenricher"
@@ -204,7 +206,9 @@ func (stage tagStage) EnrichContext(request *model.AccessRequest) error {
 		return nil
 	}
 	tags, err := stage.enricher.Enrich(*request)
-	if err != nil {
+	if errors.Is(err, policyevaluator.ErrJavaScriptDisabled) {
+		request.DisabledServiceScript = true
+	} else if err != nil {
 		return err
 	}
 	request.Tags = tags

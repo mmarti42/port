@@ -24,29 +24,28 @@ const (
 
 // RangerDefaultPolicyEvaluator compiles the resource sets, conditions and items of one policy.
 type RangerDefaultPolicyEvaluator struct {
-	// EvalDisabled quarantines the whole policy while retaining its scope.
-	EvalDisabled                                    bool
-	EvalPotential                                   bool
-	Priority                                        int
-	Audit, HasDeny                                  bool
-	id                                              int64
-	version                                         *int64
-	name                                            string
-	order                                           int
-	accessPerms                                     map[string]bool
-	allPerms                                        bool
-	candidates                                      items
-	allReady                                        atomic.Bool
-	denyAllElse                                     bool
-	resources                                       []resourceSet
-	evalResources                                   []resourceSet
+	// JavaScriptDisabled quarantines the whole policy while retaining its scope.
+	JavaScriptDisabled bool
+
+	Priority       int
+	Audit, HasDeny bool
+	id             int64
+	version        *int64
+	name           string
+	order          int
+	accessPerms    map[string]bool
+	allPerms       bool
+	candidates     items
+	allReady       atomic.Bool
+	denyAllElse    bool
+	resources      []resourceSet
+
 	aclWildcards                                    []resourceSet
 	schedules                                       []*validityschedule.Evaluator
 	conditions                                      conditions
 	allows, denies, allowExceptions, denyExceptions items
-	evalItems                                       items
-	evalAccess                                      []string
-	evalProbes                                      []conditions
+	scriptItems                                     items
+	scriptAccess                                    []string
 }
 
 func Compile(p model.Policy, schema *ServiceSchema) (*RangerDefaultPolicyEvaluator, error) {
@@ -60,26 +59,15 @@ func compilePolicy(p model.Policy, schema *ServiceSchema, forced bool) (*RangerD
 	if p.ZoneName != "" {
 		return nil, fmt.Errorf("zoned policies are unsupported")
 	}
-	blocked := policyUsesDisabledEval(p, schema)
-	if forced {
-		blocked = true
-	}
-	potential := policyHasEval(p, schema, UsesPotentialDisabledEval)
+	blocked := forced || policyUsesJavaScript(p, schema)
 	if blocked {
-		p = quarantineEvalPolicy(p)
+		p = quarantineScriptPolicy(p)
 	}
 	e := &RangerDefaultPolicyEvaluator{
-		EvalDisabled: blocked, EvalPotential: potential, evalAccess: schema.AccessTypes(),
+		JavaScriptDisabled: blocked, scriptAccess: schema.AccessTypes(),
 		id: p.ID, version: copyVersion(p.Version), name: p.Name, Priority: p.PolicyPriority,
 		Audit:   p.IsAuditEnabled == nil || *p.IsAuditEnabled,
 		HasDeny: p.IsDenyAllElse || len(p.DenyPolicyItems) != 0, denyAllElse: p.IsDenyAllElse,
-	}
-	if potential && !blocked {
-		var err error
-		e.evalProbes, err = compileEvalProbes(p, schema)
-		if err != nil {
-			return nil, err
-		}
 	}
 	e.initializeOrder(p, schema)
 	for _, raw := range p.ValiditySchedules {
@@ -112,7 +100,7 @@ resourceSets:
 		setDynamic := false
 		for name, resource := range fields {
 			if blocked {
-				set[name], err = compileQuarantinedResource(schema.resources[name], resource)
+				set[name], _, err = compileResourceSelector(schema.resources[name], resource)
 			} else {
 				set[name], err = compileResource(schema.resources[name], resource)
 			}
@@ -124,16 +112,6 @@ resourceSets:
 			}
 		}
 		e.resources = append(e.resources, set)
-		if blocked || potential {
-			guard := resourceSet{}
-			for name, resource := range fields {
-				guard[name], err = compileQuarantinedResource(schema.resources[name], resource)
-				if err != nil {
-					return nil, err
-				}
-			}
-			e.evalResources = append(e.evalResources, guard)
-		}
 		var wildcard resourceSet
 		if setDynamic {
 			dynamic = true
@@ -166,15 +144,15 @@ resourceSets:
 		}
 	}
 	e.registerItems(e.allows, e.denies, e.allowExceptions, e.denyExceptions)
-	e.evalItems = append(append(items{}, e.allows...), e.denies...)
-	if (blocked || potential) && !schema.enableDeny {
+	e.scriptItems = append(append(items{}, e.allows...), e.denies...)
+	if blocked && !schema.enableDeny {
 		// The explicit restriction uses both base item lists. A standard
 		// evaluator flag cannot turn its deny-item scope into an alternative grant.
-		denyScope, err := compileItems(quarantineEvalPolicy(p).DenyPolicyItems, schema)
+		denyScope, err := compileItems(p.DenyPolicyItems, schema)
 		if err != nil {
 			return nil, err
 		}
-		e.evalItems = append(e.evalItems, denyScope...)
+		e.scriptItems = append(e.scriptItems, denyScope...)
 	}
 	return e, nil
 }
@@ -256,8 +234,8 @@ func (e *RangerDefaultPolicyEvaluator) Applies(r model.AccessRequest) (MatchType
 }
 
 func (e *RangerDefaultPolicyEvaluator) Decide(r model.AccessRequest) (Decision, error) {
-	if e.EvalDisabled {
-		matched, err := e.MatchesDisabledEval(r)
+	if e.JavaScriptDisabled {
+		matched, err := e.MatchesDisabledJavaScript(r)
 		if matched {
 			return Deny, err
 		}

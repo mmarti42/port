@@ -44,6 +44,10 @@ func compareAuthorization(manifest, oracle string, out io.Writer) error {
 }
 
 func compareWireCases(manifest, oracle string, out io.Writer, evalProfile bool) error {
+	return compareProfiledWireCases(manifest, oracle, out, evalProfile, nil)
+}
+
+func compareProfiledWireCases(manifest, oracle string, out io.Writer, evalProfile bool, scripts wireScriptProfile) error {
 	var suites []wireSuite
 	if err := readJSON(manifest, &suites); err != nil {
 		return err
@@ -66,6 +70,7 @@ func compareWireCases(manifest, oracle string, out io.Writer, evalProfile bool) 
 	}
 	root := filepath.Dir(filepath.Dir(manifest))
 	var count, restricted int
+	used := map[[2]string]bool{}
 	var failures []error
 	for _, suite := range suites {
 		if !evalProfile && len(suite.EvalDenials) > 0 {
@@ -77,7 +82,8 @@ func compareWireCases(manifest, oracle string, out io.Writer, evalProfile bool) 
 		var apacheDenials int
 		store, service, err := wireStore(root, suite)
 		if err != nil {
-			return fmt.Errorf("%s: %w", suite.Snapshot, err)
+			failures = append(failures, fmt.Errorf("%s: %w", suite.Snapshot, err))
+			continue
 		}
 		testCases := suite.Cases
 		if suite.ApacheExpected != "" {
@@ -122,6 +128,15 @@ func compareWireCases(manifest, oracle string, out io.Writer, evalProfile bool) 
 			}
 			want := row.Result
 			label := "Java"
+			projection, profileKey, err := scripts[suite.Snapshot].expectation(test.RequestID, raw)
+			if err != nil {
+				return err
+			}
+			if projection != nil {
+				used[[2]string{suite.Snapshot, profileKey}] = true
+				want, label = projection, "Go JavaScript restriction"
+				restricted++
+			}
 			if profile, ok := suite.EvalDenials[test.RequestID]; ok {
 				want, err = profile.checkReference(test.RequestID, row.Result)
 				if err != nil {
@@ -129,7 +144,7 @@ func compareWireCases(manifest, oracle string, out io.Writer, evalProfile bool) 
 				}
 				delete(suite.EvalDenials, test.RequestID)
 				restricted++
-				label = "Go eval restriction"
+				label = "Go JavaScript restriction"
 			}
 			var got any
 			if len(test.Accesses) > 0 {
@@ -176,11 +191,22 @@ func compareWireCases(manifest, oracle string, out io.Writer, evalProfile bool) 
 	if count == 0 || len(byRequest) > 0 {
 		return fmt.Errorf("compared %d requests, %d unconsumed Java authorizations", count, len(byRequest))
 	}
+	for name, profile := range scripts {
+		for _, keys := range [][]string{slices.Collect(maps.Keys(profile.Resources)), slices.Collect(maps.Keys(profile.Batches))} {
+			for _, key := range keys {
+				if !used[[2]string{name, key}] {
+					return fmt.Errorf("unused JavaScript expectation: %s / %s", name, key)
+				}
+			}
+		}
+	}
 	if evalProfile {
 		if restricted == 0 || count == restricted {
 			return errors.New("eval profile requires both product-specific denials and unchanged controls")
 		}
-		fmt.Fprintf(out, "Eval restriction: %d exact Go denials with policy ID/version and reason, %d unchanged Apache controls\n", restricted, count-restricted)
+		fmt.Fprintf(out, "JavaScript restriction: %d exact Go denials with policy ID/version and reason, %d unchanged Apache controls\n", restricted, count-restricted)
+	} else if restricted > 0 {
+		fmt.Fprintf(out, "Embedded authorization: %d exact Java responses, %d exact JavaScript denials\n", count-restricted, restricted)
 	} else {
 		fmt.Fprintf(out, "%d/%d Java and Go embedded authorization responses match\n", count, count)
 	}

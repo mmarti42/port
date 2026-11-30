@@ -103,8 +103,7 @@ func checkEvalGeneration(t *testing.T, name string, expected int) {
 	}
 	// An unrelated invalid policy still aborts publication and preserves the
 	// previous generation's product-specific denials.
-	invalid := stage{Version: 4, Script: "ctx.hashCode()"}
-	if err := s.Install(policy(invalid), nil); err == nil {
+	if err := s.Install([]byte(`{"serviceName":"another-service"}`), nil); err == nil {
 		t.Fatal("invalid outer policy published")
 	}
 	check(s.View(), stages[len(stages)-1])

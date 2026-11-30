@@ -5,23 +5,23 @@ import (
 	"github.com/mmarti42/port/internal/policyevaluator"
 )
 
-// DisabledEvalResult runs before priority, superuser and repository short
+// DisabledJavaScriptResult runs before priority, superuser and repository short
 // circuits. A quarantined applicable policy cannot be bypassed by a grant.
-func (e *RangerPolicyEngine) DisabledEvalResult(r model.AccessRequest, tags []model.TagForEval) (model.AccessResult, bool, error) {
-	if !e.HasEvalRestrictions() {
+func (e *RangerPolicyEngine) DisabledJavaScriptResult(r model.AccessRequest, tags []model.TagForEval) (model.AccessResult, bool, error) {
+	if !e.HasJavaScriptRestrictions() {
 		return model.AccessResult{}, false, nil
 	}
 	r = e.roles.Resolve(r)
 	r.Tags = tags
 	r.CurrentTag = nil
-	for _, p := range e.evalPolicies {
-		if ok, err := p.CheckDisabledEval(r); err != nil {
+	for _, p := range e.scriptPolicies {
+		if ok, err := p.MatchesDisabledJavaScript(r); err != nil {
 			return model.AccessResult{}, false, err
 		} else if ok {
-			return p.EvalDenied(), true, nil
+			return p.JavaScriptDenied(), true, nil
 		}
 	}
-	for _, p := range e.evalTagPolicies {
+	for _, p := range e.scriptTagPolicies {
 		for i := range tags {
 			scope, err := TagScope(r, tags[i])
 			if err != nil {
@@ -30,30 +30,30 @@ func (e *RangerPolicyEngine) DisabledEvalResult(r model.AccessRequest, tags []mo
 			if scope == policyevaluator.None {
 				continue
 			}
-			if ok, err := p.CheckDisabledEval(TagRequest(r, &tags[i])); err != nil {
+			if ok, err := p.MatchesDisabledJavaScript(TagRequest(r, &tags[i])); err != nil {
 				return model.AccessResult{}, false, err
 			} else if ok {
-				return p.EvalDenied(), true, nil
+				return p.JavaScriptDenied(), true, nil
 			}
 		}
 	}
 	return model.AccessResult{}, false, nil
 }
 
-func (e *RangerPolicyEngine) HasEvalRestrictions() bool {
-	return len(e.evalPolicies)+len(e.evalTagPolicies) > 0
+func (e *RangerPolicyEngine) HasJavaScriptRestrictions() bool {
+	return len(e.scriptPolicies)+len(e.scriptTagPolicies) > 0
 }
-func (e *RangerPolicyEngine) indexEvalPolicies() {
-	e.evalPolicies = nil
-	e.evalTagPolicies = nil
+func (e *RangerPolicyEngine) indexScriptPolicies() {
+	e.scriptPolicies = nil
+	e.scriptTagPolicies = nil
 	for _, p := range e.policies {
-		if p.EvalDisabled || p.EvalPotential {
-			e.evalPolicies = append(e.evalPolicies, p)
+		if p.JavaScriptDisabled {
+			e.scriptPolicies = append(e.scriptPolicies, p)
 		}
 	}
 	for _, p := range e.tagPolicies {
-		if p.EvalDisabled || p.EvalPotential {
-			e.evalTagPolicies = append(e.evalTagPolicies, p)
+		if p.JavaScriptDisabled {
+			e.scriptTagPolicies = append(e.scriptTagPolicies, p)
 		}
 	}
 }

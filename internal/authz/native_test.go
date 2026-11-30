@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/mmarti42/port/internal/model"
@@ -29,19 +28,19 @@ func TestNativeRequestOwnership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	check := func(r NativeRequest, decision string) {
+	check := func(r NativeRequest) {
 		t.Helper()
 		got, err := r.Authorize(store.View(), "gpdb_dev")
-		if err != nil || got.Decision != decision {
-			t.Fatalf("expected %s, got %+v %v", decision, got, err)
+		if err != nil || got.Decision != "DENY" || got.Reason != "JavaScript execution is disabled" || got.Permissions["select"].Access.Policy.ID != 61002 {
+			t.Fatalf("expected a script policy denial, got %+v %v", got, err)
 		}
 	}
 	clear(raw)
 	shared := request.WithStrings(NativeStrings{Action: request.UserName()})
-	check(shared, "ALLOW")
-	check(request, "DENY")
-	check(shared.WithStrings(NativeStrings{Action: NewNativeString("alice")}), "DENY")
-	check(shared, "ALLOW")
+	check(shared)
+	check(request)
+	check(shared.WithStrings(NativeStrings{Action: NewNativeString("alice")}))
+	check(shared)
 
 	encoded, err := json.Marshal(shared)
 	if err != nil || bytes.Contains(encoded, []byte("Identity")) {
@@ -51,12 +50,12 @@ func TestNativeRequestOwnership(t *testing.T) {
 	if err := json.Unmarshal(encoded, &rebuilt); err != nil {
 		t.Fatal(err)
 	}
-	check(rebuilt, "DENY")
+	check(rebuilt)
 	if err := json.Unmarshal([]byte(`{"access":{"action":[]}}`), &rebuilt); err == nil {
 		t.Fatal("expected invalid typed DTO")
 	}
-	check(rebuilt, "DENY")
-	check(shared, "ALLOW")
+	check(rebuilt)
+	check(shared)
 
 	var dto Request
 	if err := json.Unmarshal([]byte(body), &dto); err != nil {
@@ -64,12 +63,12 @@ func TestNativeRequestOwnership(t *testing.T) {
 	}
 	value := NewNativeString("alice")
 	got, err := AuthorizeWithStrings(store.View(), "gpdb_dev", dto, NativeStrings{UserName: value, Action: value})
-	if err != nil || got.Decision != "ALLOW" {
+	if err != nil || got.Decision != "DENY" || got.Reason != "JavaScript execution is disabled" {
 		t.Fatalf("explicit programmatic assignment: %+v %v", got, err)
 	}
 	dto.Access.Action = dto.User.Name
-	if _, err := Authorize(store.View(), "gpdb_dev", dto); err == nil || !strings.Contains(err.Error(), "indistinguishable reference identities") {
-		t.Fatalf("mutable DTO retained evidence from a prior call: %v", err)
+	if got, err := Authorize(store.View(), "gpdb_dev", dto); err != nil || got.Reason != "JavaScript execution is disabled" || got.Decision != "DENY" {
+		t.Fatalf("mutable DTO: %+v %v", got, err)
 	}
 }
 

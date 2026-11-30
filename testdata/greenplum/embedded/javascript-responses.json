@@ -1,0 +1,52 @@
+{
+  "embedded/macro-boundaries.json": {"resources": {
+    "database:trailing-mark": {"id":9701,"version":4},
+    "database:leading-letter-mark": {"id":9702,"version":4},
+    "database:leading-mark": {"id":9703,"version":4},
+    "database:underscore-mark": {"id":9704,"version":4},
+    "database:two-marks": {"id":9705,"version":4},
+    "database:supplementary-mark": {"id":9706,"version":4},
+    "database:fullwidth-letter": {"id":9707,"version":4},
+    "database:plain": {"id":9708,"version":4},
+    "database:trailing-negative": {"id":9709,"version":4}
+  }},
+  "embedded/absent-identifiers.json": {"resources": {
+    "table:analytics/public/access_0": {"id":10000,"version":2},
+    "column:analytics/public/mask_0/account": {"id":10003,"version":3},
+    "table:analytics/public/rowfilter_0": {"id":10004,"version":4}
+  }},
+  "embedded/script-time-zones.json": {"resources": {
+    "database:winter": {"id":9001,"version":3}, "database:summer": {"id":9002,"version":3},
+    "database:after": {"id":9003,"version":3}, "database:before": {"id":9004,"version":3}
+  }},
+  "embedded/script_options.json": {"resources": {
+    "database:configured": {"id":2130,"version":2},
+    "database:positive": {"id":2131,"version":2},
+    "database:negative": {"id":2132,"version":2},
+    "database:nbsp_value": {"id":2137,"version":2},
+    "database:trimmed_script": {"id":2138,"version":2},
+    "database:first_script": {"id":2139,"version":2},
+    "database:nbsp_script": {"id":2140,"version":2}
+  }},
+  "embedded/wire_values.json": {"resources": {
+    "database:epoch_clock": {"id":1812,"version":1},
+    "database:empty_scalars": {"id":1806,"version":3},
+    "database:null_scalars": {"id":1807,"version":3},
+    "database:context": {"id":1801,"version":3},
+    "database:request": {"id":1802,"version":3},
+    "database:cluster": {"id":1803,"version":3}
+  }},
+  "embedded/dynamic_tags.json": {"resources": {
+    "database:token_tag_reader": {"id":-1}, "database:token_outsider": {"id":-1},
+    "database:expr_tag_reader": {"id":-1}, "database:expr_outsider": {"id":-1}
+  }},
+  "acl/greenplum_permissions.json": {"batches": {
+    "multi group and deny policy": {
+      "requestId":"multi group and deny policy","decision":"DENY","reason":"JavaScript execution is disabled",
+      "accesses":[
+        {"decision":"DENY","reason":"JavaScript execution is disabled","permissions":{"select":{"permission":"select","access":{"decision":"DENY","policy":{"id":509,"version":6},"reason":"JavaScript execution is disabled"}}}},
+        {"decision":"DENY","permissions":{"select":{"permission":"select","access":{"decision":"DENY","policy":{"id":502,"version":4}}}}}
+      ]
+    }
+  }}
+}

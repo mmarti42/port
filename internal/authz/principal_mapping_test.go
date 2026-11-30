@@ -63,6 +63,22 @@ func checkGreenplumPrincipalMapping(t *testing.T, name string) {
 			if err := store.InstallDocuments(policystore.Documents{Policies: policies, Roles: fixture.Roles, UserStore: fixture.Stores[profile.Store]}); err != nil {
 				t.Fatal(err)
 			}
+			// The null-group suite binds each database to a script item for reader.
+			scriptIDs := map[string]int64{}
+			if name == "null_group_scripts.json" {
+				var scripts []struct {
+					ID        int64
+					Resources map[string]struct{ Values []string }
+				}
+				if err := json.Unmarshal(snapshot["policies"], &scripts); err != nil {
+					t.Fatal(err)
+				}
+				for _, p := range scripts {
+					for _, db := range p.Resources["database"].Values {
+						scriptIDs[db] = p.ID
+					}
+				}
+			}
 			for _, row := range profile.Tests {
 				wire, err := json.Marshal(struct {
 					Name   string          `json:"name"`
@@ -81,6 +97,13 @@ func checkGreenplumPrincipalMapping(t *testing.T, name string) {
 					Context: &Context{ServiceName: "gpdb_dev"},
 				}
 				result, err := Authorize(store.View(), "gpdb_dev", req)
+				if id, ok := scriptIDs[row.Database]; ok {
+					got := result.Permissions["select"].Access
+					if err != nil || result.Decision != "DENY" || got.Reason != "JavaScript execution is disabled" || got.Policy.ID != id || got.Policy.Version == nil || *got.Policy.Version != version {
+						t.Fatalf("script policy %d: %+v, %v", id, result, err)
+					}
+					continue
+				}
 				if row.Error {
 					if err == nil {
 						t.Errorf("%+v: expected Ranger NullPointerException", row)

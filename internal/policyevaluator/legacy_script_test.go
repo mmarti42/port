@@ -23,62 +23,6 @@ type scriptCondition struct {
 	needsJSON bool
 	invert    bool
 }
-type conditionMatcher func(model.AccessRequest) (bool, error)
-type conditions []conditionMatcher
-
-// ConditionScript mirrors getScript and the template evaluator's reverseResult.
-func ConditionScript(def model.ConditionDef, values []string) (source string, invert bool) {
-	if len(values) == 0 || model.JavaBlank(values[0]) {
-		return "", false
-	}
-	source = values[0]
-	if def.Evaluator == templateEvaluator {
-		invert = strings.EqualFold(source, "no") || strings.EqualFold(source, "false")
-		source = def.EvaluatorOptions["scriptTemplate"]
-	}
-	return model.JavaTrim(source), invert
-}
-
-func compileConditions(raw []model.Condition, s *ServiceSchema) (conditions, error) {
-	if s.disableCustomConditions {
-		return nil, nil
-	}
-	var result conditions
-	for _, c := range raw {
-		def, ok := s.conditions[c.Type]
-		if !ok {
-			return nil, fmt.Errorf("undeclared condition %q", c.Type)
-		}
-		if IsStandardCondition(def.Evaluator) {
-			m, err := compileStandardCondition(def, c.Values)
-			if err != nil {
-				return nil, fmt.Errorf("condition %s: %w", c.Type, err)
-			}
-			result = append(result, m)
-			continue
-		}
-		source, reverse := ConditionScript(def, c.Values)
-		if model.JavaBlank(source) {
-			if reverse {
-				result = append(result, func(model.AccessRequest) (bool, error) { return false, nil })
-			}
-			continue
-		}
-		program, err := compileScopedScript(c.Type, source, true, s.rhinoLocale)
-		if err != nil {
-			return nil, fmt.Errorf("compile %s: %w", c.Type, err)
-		}
-		script := scriptCondition{program: program, needsJSON: jsonVariables.MatchString(source), invert: reverse}
-		if value := def.EvaluatorOptions["enableJsonCtx"]; value != "" {
-			script.needsJSON = strings.EqualFold(value, "true")
-		}
-		result = append(result, func(r model.AccessRequest) (bool, error) {
-			got, err := runScript(script, r)
-			return got != script.invert, err
-		})
-	}
-	return result, nil
-}
 
 // Java installs its array extension only when the script uses the method.
 type compiledScript struct {
@@ -131,16 +75,6 @@ func compileScopedScript(name, source string, condition bool, locale rhino.Messa
 		return nil, err
 	}
 	return &compiledScript{locale: locale, code: code, closedFunctions: closed, inspectIntrinsics: mayInspectIntrinsics(source)}, nil
-}
-
-func (c conditions) match(r model.AccessRequest) (bool, error) {
-	for _, test := range c {
-		matched, err := test(r)
-		if err != nil || !matched {
-			return false, err
-		}
-	}
-	return true, nil
 }
 
 // scriptContext exposes the implemented methods of RangerRequestScriptEvaluator.

@@ -93,6 +93,25 @@ func TestDisableCustomConditionsMatchesEmbedded(t *testing.T) {
 					for _, f := range raw.RowFilters {
 						filters = append(filters, f.IsConditional)
 					}
+					// These fixture tables have a real script evaluator in the initial and delta snapshots.
+					scriptIDs := map[string]int64{"policy": 1101, "item": 1102, "deny": 1103, "allow_exception": 1104, "deny_exception": 1105, "order": 1201,
+						"mask_policy": 1301, "mask_item": 1302, "filter_policy": 1303, "filter_item": 1304, "mask_choice": 1351, "filter_choice": 1352}
+					if id, ok := scriptIDs[q.Name]; ok && phase != "unknown-class" {
+						version := int64(1)
+						if phase == "delta" && q.Name == "item" {
+							version = 2
+						}
+						expectProductEvalDenial(t, decision, nil, id, version)
+						granted := permissions.Users["alice"]["select"]
+						entry := raw.Users["alice"]["select"]
+						if granted.Access.Decision != "DENY" || granted.Access.Reason != "JavaScript execution is disabled" || granted.Access.Policy.ID != id ||
+							granted.Access.Policy.Version == nil || *granted.Access.Policy.Version != version || granted.DataMask != nil || granted.RowFilter != nil ||
+							entry.Reason != granted.Access.Reason || entry.Result != -1 || !entry.IsFinal || entry.PolicyID != id || entry.PolicyVersion == nil || *entry.PolicyVersion != version ||
+							len(masks) != 0 || len(filters) != 0 {
+							t.Fatalf("script denial lost in ACL or permissions: %+v %+v", raw, permissions)
+						}
+						return
+					}
 					row := map[string]any{"mode": mode.Name, "disabled": mode.Disabled, "phase": phase, "name": q.Name, "authorization": decision, "permissions": permissions, "acls": map[string]any{"users": raw.Users, "groups": raw.Groups, "roles": raw.Roles, "masks": masks, "filters": filters}}
 					encoded, err := json.Marshal(row)
 					if err != nil {
@@ -137,7 +156,7 @@ func TestDisableCustomConditionsCacheAndDelta(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if result.IsAllowed != disabled {
+		if result.IsAllowed || result.PolicyID != 1102 || result.Reason != "JavaScript execution is disabled" {
 			t.Fatalf("raw condition or local option was lost on cache restore: disabled=%v, result=%+v", disabled, result)
 		}
 	}
@@ -153,7 +172,7 @@ func TestDisableCustomConditionsCacheAndDelta(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !before.IsAllowed || !after.IsAllowed || before.PolicyVersion == nil || after.PolicyVersion == nil || *before.PolicyVersion != 1 || *after.PolicyVersion != 2 {
+	if before.IsAllowed || after.IsAllowed || before.Reason != "JavaScript execution is disabled" || after.Reason != before.Reason || before.PolicyID != 1102 || after.PolicyID != 1102 || before.PolicyVersion == nil || after.PolicyVersion == nil || *before.PolicyVersion != 1 || *after.PolicyVersion != 2 {
 		t.Fatalf("delta changed the pinned generation: before=%+v after=%+v", before, after)
 	}
 	cached, err := os.ReadFile(cache)

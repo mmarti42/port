@@ -24,7 +24,7 @@ func TestScriptPrincipalTemplateUnits(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, source := range fixture.Templates {
-		template, err := compileTemplate(source)
+		template, err := compileLegacyTemplate(source)
 		if err != nil {
 			t.Fatal(err)
 		}

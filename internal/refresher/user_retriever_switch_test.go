@@ -36,15 +36,11 @@ func TestUserRetrieverSwitch(t *testing.T) {
 	if err = os.WriteFile(policies, data, 0600); err != nil {
 		t.Fatal(err)
 	}
-	check := func(store *policystore.Store, allow bool) {
+	check := func(store *policystore.Store) {
 		t.Helper()
 		result, err := store.Evaluate(model.AccessRequest{User: "z", AccessType: "select", Resource: model.AccessResource{Elements: map[string]string{"database": "attribute"}}})
-		id := int64(-1)
-		if allow {
-			id = 853
-		}
-		if err != nil || result.IsAllowed != allow || result.PolicyID != id {
-			t.Fatalf("allow=%v wantID=%d result=%+v err=%v", allow, id, result, err)
+		if err != nil || result.IsAllowed || result.PolicyID != 853 || result.Reason != "JavaScript execution is disabled" {
+			t.Fatalf("expected a script policy denial, got %+v, %v", result, err)
 		}
 	}
 	for _, disabled := range []bool{false, true} {
@@ -58,7 +54,11 @@ func TestUserRetrieverSwitch(t *testing.T) {
 		if diagnostic != nil || fatal != nil {
 			t.Fatal(diagnostic, fatal)
 		}
-		check(store, !disabled)
+		check(store)
+		sources, err := store.View().UserStoreSources(nil)
+		if err != nil || len(sources) != 1 || sources[0].MaterializedOnly != disabled {
+			t.Fatalf("retriever selection: %+v, %v", sources, err)
+		}
 		if !disabled {
 			opts := options
 			opts.DisableUserStoreRetriever = true
@@ -66,7 +66,7 @@ func TestUserRetrieverSwitch(t *testing.T) {
 			if err := cold.RestoreCache(); err != nil {
 				t.Fatal(err)
 			}
-			check(cold, false)
+			check(cold)
 			if cold.Versions().UserStore != -1 {
 				t.Fatal("stale normalization store", cold.Versions())
 			}
@@ -76,12 +76,15 @@ func TestUserRetrieverSwitch(t *testing.T) {
 			if err := store.InstallDocuments(policystore.Documents{UserStore: users, MaterializedUserStore: true}); err != nil {
 				t.Fatal(err)
 			}
-			check(store, team == "ops")
+			if !store.View().HasUserStoreDocument(users) {
+				t.Fatal("lost materialized user store")
+			}
+			check(store)
 		}
 		cold, _ := policystore.NewWithOptions("gpdb_dev", options)
 		if err := cold.RestoreCache(); err != nil {
 			t.Fatal(err)
 		}
-		check(cold, true)
+		check(cold)
 	}
 }

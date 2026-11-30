@@ -15,12 +15,12 @@ import (
 // service definition and the appropriate subset of tag policies. The empty key
 // is the default resource repository. It is immutable after compilation.
 type zoneRepositories struct {
-	hasEvalRestrictions bool
-	matcher             *securityzone.Matcher
-	repositories        map[string]*policyengine.RangerPolicyEngine
-	transforms          map[string]*transformpolicy.Engine
-	acls                map[string]*resourceacl.Repository
-	definitions         map[string]model.ServiceDef
+	hasJavaScriptRestrictions bool
+	matcher                   *securityzone.Matcher
+	repositories              map[string]*policyengine.RangerPolicyEngine
+	transforms                map[string]*transformpolicy.Engine
+	acls                      map[string]*resourceacl.Repository
+	definitions               map[string]model.ServiceDef
 }
 
 // compileZoneRepositories is the installation hook for Store. The caller
@@ -99,7 +99,7 @@ func (s *Store) compileZoneRepositories(incoming model.ServiceDef, doc *snapshot
 		}
 		zones.repositories[zoneName] = engine
 		zones.transforms[zoneName] = transforms
-		zones.hasEvalRestrictions = zones.hasEvalRestrictions || engine.HasEvalRestrictions() || transforms.HasEvalRestrictions()
+		zones.hasJavaScriptRestrictions = zones.hasJavaScriptRestrictions || engine.HasJavaScriptRestrictions() || transforms.HasJavaScriptRestrictions()
 	}
 	return zones, nil
 }
@@ -143,12 +143,12 @@ func (z *zoneRepositories) evaluateTransform(request model.AccessRequest, kind i
 	if kind != model.DataMask && kind != model.RowFilter {
 		return model.TransformResult{}, "", fmt.Errorf("unsupported transform policy type %d", kind)
 	}
-	if denied, zone, blocked, err := z.disabledEvalResult(request); err != nil || blocked {
-		return model.TransformResult{AccessResult: denied}, zone, err
-	}
 	selection, err := z.matcher.Plan(request)
 	if err != nil {
 		return model.TransformResult{}, "", err
+	}
+	if denied, zone, blocked, err := z.disabledJavaScriptResult(request, selection); err != nil || blocked {
+		return model.TransformResult{AccessResult: denied}, zone, err
 	}
 	var result model.TransformResult
 	request.ResourceZones = selection.Matched
@@ -180,12 +180,12 @@ func (z *zoneRepositories) evaluateTransform(request model.AccessRequest, kind i
 // as for a non-zoned engine. A failed evaluation never returns a permit result.
 func (z *zoneRepositories) evaluate(request model.AccessRequest, tags []model.TagForEval) (model.AccessResult, string, error) {
 	request.Tags = tags
-	if denied, zone, blocked, err := z.disabledEvalResult(request); err != nil || blocked {
-		return denied, zone, err
-	}
 	selection, err := z.matcher.Plan(request)
 	if err != nil {
 		return model.AccessResult{}, "", err
+	}
+	if denied, zone, blocked, err := z.disabledJavaScriptResult(request, selection); err != nil || blocked {
+		return denied, zone, err
 	}
 	var result model.AccessResult
 	request.ResourceZones = selection.Matched

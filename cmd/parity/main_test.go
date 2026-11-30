@@ -72,6 +72,51 @@ func TestRepeatedUpstreamTestNameUsesFixturePosition(t *testing.T) {
 	}
 }
 
+func TestRawScriptContractPreservesJavaAndChecksNativeDenial(t *testing.T) {
+	target := key{"greenplum_programs.json", "branch alice", 0, 0}
+	// Stock fixtures assert access independently of the native product profile.
+	allowed := true
+	version := int64(2)
+	ref := observation{TransformResult: model.TransformResult{AccessResult: model.AccessResult{
+		IsAllowed: true, IsAccessDetermined: true, IsAudited: true, PolicyID: 851, PolicyVersion: &version,
+	}}}
+	denial := model.AccessResult{IsAccessDetermined: true, IsAudited: true, PolicyID: 851, PolicyVersion: &version, Reason: "JavaScript execution is disabled"}
+	ref.productDenial = &denial
+	for _, sample := range []struct {
+		name   string
+		native model.AccessResult
+		stock  bool
+		valid  bool
+	}{
+		{"both contracts", denial, allowed, true},
+		{"unrestricted native", ref.AccessResult, allowed, false},
+		{"wrong stock expectation", denial, false, false},
+	} {
+		t.Run(sample.name, func(t *testing.T) {
+			var log bytes.Buffer
+			n, err := compareResult(&log, target, expected{Allowed: &sample.stock}, ref, model.TransformResult{AccessResult: sample.native})
+			if err != nil || (n == 0) != sample.valid {
+				t.Fatalf("differences %d, err %v: %s", n, err, &log)
+			}
+		})
+	}
+	wrong := denial
+	wrong.Reason = ""
+	if n, err := compareResult(&bytes.Buffer{}, target, expected{Allowed: &allowed}, ref, model.TransformResult{AccessResult: wrong}); err != nil || n == 0 {
+		t.Fatalf("missing DENY reason: differences %d, err %v", n, err)
+	}
+	mask := "CUSTOM"
+	typed := key{"example.json", "mask with script", model.DataMask, 0}
+	if n, err := compareResult(&bytes.Buffer{}, typed, expected{}, ref, model.TransformResult{AccessResult: denial, MaskType: &mask}); err != nil || n == 0 {
+		t.Fatalf("denial with a SQL obligation: differences %d, err %v", n, err)
+	}
+	// A partial or renamed original corpus cannot silently use indexed exceptions.
+	ref.productDenial = nil
+	if _, err := applyRawScriptContract(map[key]observation{target: ref}); err == nil {
+		t.Fatal("accepted incomplete original script corpus")
+	}
+}
+
 func TestRunRejectsMismatchedPolicyIDEvenWhenAccessMatches(t *testing.T) {
 	dir := t.TempDir()
 	fixture := filepath.Join(dir, "fixture.json")

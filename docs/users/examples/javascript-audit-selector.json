@@ -1,0 +1,27 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 6,
+  "serviceDef": {
+    "name": "greenplum",
+    "resources": [
+      {"name": "database", "level": 1},
+      {"name": "schema", "parent": "database", "level": 2},
+      {"name": "table", "parent": "schema", "level": 3, "isValidLeaf": true}
+    ],
+    "accessTypes": [{"name": "select"}]
+  },
+  "serviceConfig": {
+    "ranger.plugin.audit.filters": "[{\"users\":[\"alice\"],\"accessTypes\":[\"select\"],\"resources\":{\"database\":{\"values\":[\"analytics\"]},\"schema\":{\"values\":[\"public\"]},\"table\":{\"values\":[\"${{true}}\"]}},\"isAudited\":true}]"
+  },
+  "policies": [
+    {
+      "id": 101, "version": 7, "name": "read orders",
+      "resources": {
+        "database": {"values": ["analytics", "archive"]},
+        "schema": {"values": ["public"]},
+        "table": {"values": ["orders"]}
+      },
+      "policyItems": [{"users": ["alice"], "accesses": [{"type": "select", "isAllowed": true}]}]
+    }
+  ]
+}

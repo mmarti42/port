@@ -19,12 +19,10 @@ import (
 	"github.com/mmarti42/port/internal/auditfilter"
 	"github.com/mmarti42/port/internal/geolocation"
 	"github.com/mmarti42/port/internal/model"
-	"github.com/mmarti42/port/internal/policyevaluator"
 	"github.com/mmarti42/port/internal/requestprocessor"
 	"github.com/mmarti42/port/internal/rhino"
 	"github.com/mmarti42/port/internal/snapshot"
 	"github.com/mmarti42/port/internal/tagenricher"
-	"github.com/mmarti42/port/internal/transformpolicy"
 )
 
 var ErrNotReady = errors.New("no policy snapshot installed")
@@ -377,7 +375,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 		tagRepo.ServiceDef = &tagDefinition
 		compiledDoc.TagPolicies = &tagRepo
 	}
-	next.audit, err = compileAuditFilters(def, doc.ServiceConfig, next.roles != nil)
+	next.audit, err = auditfilter.Compile(def, doc.ServiceConfig)
 	if err != nil {
 		return err
 	}
@@ -391,7 +389,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 		if tagRepo.ServiceDef.Name != "tag" {
 			return fmt.Errorf("tagPolicies has unsupported service type %q", tagRepo.ServiceDef.Name)
 		}
-		next.tagAudit, err = compileAuditFilters(tagRepo.ServiceDef.ServiceDef, tagRepo.ServiceConfig, next.roles != nil)
+		next.tagAudit, err = auditfilter.Compile(tagRepo.ServiceDef.ServiceDef, tagRepo.ServiceConfig)
 		if err != nil {
 			return err
 		}
@@ -479,16 +477,6 @@ func (s *Store) repositoryDefinition(def model.ServiceDef) (model.ServiceDef, er
 	return def, err
 }
 
-func compileAuditFilters(def model.ServiceDef, config map[string]*string, haveRoles bool) (auditfilter.Filters, error) {
-	filters, err := auditfilter.Compile(def, config)
-	if err == nil {
-		err = filters.ValidateResources(func(resources map[string]model.PolicyResource) error {
-			return validateResourceExpressions(resources, def, haveRoles)
-		})
-	}
-	return filters, err
-}
-
 func checkVersion(component string, candidate, current *int64) error {
 	if current == nil {
 		return nil
@@ -538,43 +526,11 @@ func validatePolicy(p snapshot.Policy, haveRoles bool, service string, def model
 	if p.PolicyType < 0 || p.PolicyType > model.RowFilter {
 		return fmt.Errorf("unknown policy type %d", p.PolicyType)
 	}
-	// Quarantined policies retain their structural scope in the compiled
-	// evaluators. Their scripts must neither execute nor reject the snapshot.
-	if policyevaluator.PolicyUsesDisabledEval(p.Policy, def) {
-		return nil
-	}
-	resourceDef := transformpolicy.DefinitionForPolicyType(def, p.PolicyType)
-	for _, fields := range append([]map[string]model.PolicyResource{p.Resources}, p.AdditionalResources...) {
-		if err := validateResourceExpressions(fields, resourceDef, haveRoles); err != nil {
-			return err
-		}
-	}
-	if err := validateConditions(p.Conditions, haveRoles, def); err != nil {
-		return err
-	}
 	itemsByKind := [][]model.PolicyItem{p.PolicyItems, p.DenyPolicyItems, p.AllowExceptions, p.DenyExceptions}
 	for _, typed := range [][]model.TransformItem{p.DataMaskPolicyItems, p.RowFilterPolicyItems} {
 		var items []model.PolicyItem
 		for _, it := range typed {
 			items = append(items, it.PolicyItem)
-			var values []*string
-			if info := it.DataMaskInfo; info != nil && p.PolicyType == model.DataMask {
-				values = []*string{info.ValueExpr, info.ConditionExpr}
-			}
-			if info := it.RowFilterInfo; info != nil && p.PolicyType == model.RowFilter {
-				values = []*string{info.FilterExpr}
-			}
-			for _, v := range values {
-				if v != nil {
-					expression := *v
-					if p.PolicyType == model.RowFilter {
-						expression = policyevaluator.ExpandRowFilter(expression)
-					}
-					if err := validateRequestExpressions(expression, haveRoles); err != nil {
-						return err
-					}
-				}
-			}
 		}
 		itemsByKind = append(itemsByKind, items)
 	}
@@ -582,9 +538,6 @@ func validatePolicy(p snapshot.Policy, haveRoles bool, service string, def model
 		for _, item := range items {
 			if len(item.Roles) != 0 && !haveRoles {
 				return errors.New("a role snapshot is required for role membership")
-			}
-			if err := validateConditions(item.Conditions, haveRoles, def); err != nil {
-				return err
 			}
 		}
 	}

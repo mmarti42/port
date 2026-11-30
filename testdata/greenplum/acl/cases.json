@@ -1,10 +1,47 @@
 [
   {"snapshot":"test_hive/dev_hive.json","tags":"test_hive/dev_hive_tag.json","apacheExpected":"test_hive/tests_resource_permissions.json"},
-  {"snapshot":"acl/greenplum_permissions.json","resources":["table:lab/acl/basic","table:lab/acl/priority","table:lab/acl/exception","table:lab/acl/except_user","table:lab/acl/restricted","table:lab/acl/public_table","table:lab/private/example","table:lab/acl/condition","table:lab/acl/nested","table:lab/acl/none","schema:lab/acl"]},
-  {"snapshot":"greenplum_tags.json","resources":["table:lab/public/plain","table:lab/public/published","table:lab/public/scheduled","table:lab/public/release_window"],"accessTime":1738368000000},
+  {"snapshot":"acl/greenplum_permissions.json",
+  "disabledJavaScript": {
+    "table:lab/acl/condition": {
+      "acls": {"users":{"reader":{"select":{"result":-1,"isFinal":true,"policyId":509,"policyVersion":6,"reason":"JavaScript execution is disabled"}}},"groups":{},"roles":{},"dataMasks":[],"rowFilters":[]},
+      "permissions": {"resource":{"name":"table:lab/acl/condition"},"users":{"reader":{"select":{"permission":"select","access":{"decision":"DENY","policy":{"id":509,"version":6},"reason":"JavaScript execution is disabled"}}}}}
+    }
+  },
+  "resources":["table:lab/acl/basic","table:lab/acl/priority","table:lab/acl/exception","table:lab/acl/except_user","table:lab/acl/restricted","table:lab/acl/public_table","table:lab/private/example","table:lab/acl/condition","table:lab/acl/nested","table:lab/acl/none","schema:lab/acl"]},
+  {"snapshot":"greenplum_tags.json",
+  "disabledJavaScript": {
+    "table:lab/public/scheduled": {
+      "acls": {"users":{},"groups":{"public":{"select":{"result":-1,"isFinal":true,"policyId":201,"policyVersion":1,"reason":"JavaScript execution is disabled"}}},"roles":{},"dataMasks":[],"rowFilters":[]},
+      "permissions": {"resource":{"name":"table:lab/public/scheduled"},"groups":{"public":{"select":{"permission":"select","access":{"decision":"DENY","policy":{"id":201,"version":1},"reason":"JavaScript execution is disabled"}}}}}
+    }
+  },
+  "resources":["table:lab/public/plain","table:lab/public/published","table:lab/public/scheduled","table:lab/public/release_window"],"accessTime":1738368000000},
   {"snapshot":"greenplum_transforms.json","resources":["column:analytics/public/invoices/account","table:analytics/public/invoices","column:analytics/public/equal_priority/account","table:analytics/public/equal_priority"]},
   {"snapshot":"zones/greenplum_zones.json","resources":["table:analytics/sales/orders","table:analytics/classified/orders","table:analytics/conflict/orders","table:archive/public/orders"]},
-  {"snapshot":"policyengine/test_aclprovider_mask_filter.json","greenplumSnapshot":"acl-stock-mask-filter.json","tags":"policyengine/ACLResourceTags.json","resources":[
+  {"snapshot":"policyengine/test_aclprovider_mask_filter.json",
+  "disabledJavaScript": {
+    "column:hr/employee/date_of_birth": {
+      "acls": {"users":{"user1":{"select":{"result":-1,"isFinal":true,"policyId":102,"policyVersion":null,"reason":"JavaScript execution is disabled"}},"user2":{"select":{"result":-1,"isFinal":true,"policyId":102,"policyVersion":null,"reason":"JavaScript execution is disabled"}},"user3":{"select":{"result":-1,"isFinal":true,"policyId":102,"policyVersion":null,"reason":"JavaScript execution is disabled"}}},"groups":{},"roles":{},"dataMasks":[],"rowFilters":[]},
+      "permissions": {"resource":{"name":"column:hr/employee/date_of_birth"},"users":{"user1":{"select":{"permission":"select","access":{"decision":"DENY","policy":{"id":102},"reason":"JavaScript execution is disabled"}}},"user2":{"select":{"permission":"select","access":{"decision":"DENY","policy":{"id":102},"reason":"JavaScript execution is disabled"}}},"user3":{"select":{"permission":"select","access":{"decision":"DENY","policy":{"id":102},"reason":"JavaScript execution is disabled"}}}}}
+    },
+    "column:employee/personal/mrn": {
+      "acls": {"users":{"user1":{"select":{"result":-1,"isFinal":true,"policyId":102,"policyVersion":null,"reason":"JavaScript execution is disabled"}},"user2":{"select":{"result":-1,"isFinal":true,"policyId":102,"policyVersion":null,"reason":"JavaScript execution is disabled"}}},"groups":{},"roles":{},"dataMasks":[],"rowFilters":[]},
+      "permissions": {"resource":{"name":"column:employee/personal/mrn"},"users":{"user1":{"select":{"permission":"select","access":{"decision":"DENY","policy":{"id":102},"reason":"JavaScript execution is disabled"}}},"user2":{"select":{"permission":"select","access":{"decision":"DENY","policy":{"id":102},"reason":"JavaScript execution is disabled"}}}}}
+    },
+    "column:test_db/dept_hr/col1": {
+      "acls": {"users":{},"groups":{"public":{"select":{"result":-1,"isFinal":true,"policyId":104,"policyVersion":null,"reason":"JavaScript execution is disabled"}}},"roles":{},"dataMasks":[{"users":[],"groups":["public"],"roles":[],"accessTypes":["select"],"isConditional":false,"maskInfo":{"dataMaskType":"MASK_HASH","conditionExpr":null,"valueExpr":null}}],"rowFilters":[]},
+      "permissions": {"resource":{"name":"column:test_db/dept_hr/col1"},"groups":{"public":{"select":{"permission":"select","access":{"decision":"DENY","policy":{"id":104},"reason":"JavaScript execution is disabled"}}}}}
+    },
+    "table:hr/employee": {
+      "acls": {"users":{"user1":{"select":{"result":-1,"isFinal":true,"policyId":202,"policyVersion":null,"reason":"JavaScript execution is disabled"}},"user2":{"select":{"result":-1,"isFinal":true,"policyId":202,"policyVersion":null,"reason":"JavaScript execution is disabled"}},"user3":{"select":{"result":-1,"isFinal":true,"policyId":202,"policyVersion":null,"reason":"JavaScript execution is disabled"}}},"groups":{},"roles":{},"dataMasks":[],"rowFilters":[]},
+      "permissions": {"resource":{"name":"table:hr/employee"},"users":{"user1":{"select":{"permission":"select","access":{"decision":"DENY","policy":{"id":202},"reason":"JavaScript execution is disabled"}}},"user2":{"select":{"permission":"select","access":{"decision":"DENY","policy":{"id":202},"reason":"JavaScript execution is disabled"}}},"user3":{"select":{"permission":"select","access":{"decision":"DENY","policy":{"id":202},"reason":"JavaScript execution is disabled"}}}}}
+    },
+    "table:test_db/dept_hr": {
+      "acls": {"users":{},"groups":{"public":{"select":{"result":-1,"isFinal":true,"policyId":204,"policyVersion":null,"reason":"JavaScript execution is disabled"}}},"roles":{},"dataMasks":[],"rowFilters":[{"users":[],"groups":["public"],"roles":[],"accessTypes":["select"],"isConditional":false,"filterInfo":{"filterExpr":"dept != 'hr'"}}]},
+      "permissions": {"resource":{"name":"table:test_db/dept_hr"},"groups":{"public":{"select":{"permission":"select","access":{"decision":"DENY","policy":{"id":204},"reason":"JavaScript execution is disabled"}}}}}
+    }
+  },
+  "greenplumSnapshot":"acl-stock-mask-filter.json","tags":"policyengine/ACLResourceTags.json","resources":[
     "column:employee/personal/ssn","column:hr/employee/date_of_birth","column:hr/employee/project",
     "column:employee/personal/city","column:employee/personal/mrn","column:employee/personal/address",
     "column:finance/forecast/revenue","column:test_db/dept_hr/col1","table:employee/personal",

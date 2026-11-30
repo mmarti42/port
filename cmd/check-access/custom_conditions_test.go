@@ -6,9 +6,11 @@ import (
 	"io"
 	"strings"
 	"testing"
+
+	"github.com/mmarti42/port/internal/model"
 )
 
-func TestDisableCustomConditionsFlag(t *testing.T) {
+func TestDisableCustomConditionsFlagCannotBypassScriptDenial(t *testing.T) {
 	for _, disabled := range []bool{false, true} {
 		args := []string{"-service", "gpdb_dev", "-policies", "../../testdata/greenplum/plugin_options/custom_conditions/snapshot.json"}
 		if disabled {
@@ -18,11 +20,12 @@ func TestDisableCustomConditionsFlag(t *testing.T) {
 		if err := run(args, strings.NewReader(`{"user":"alice","accessType":"select","resource":{"elements":{"database":"analytics","schema":"public","table":"item"}}}`), &output, io.Discard); err != nil {
 			t.Fatal(err)
 		}
-		var result struct{ IsAllowed bool }
+		var result model.AccessResult
 		if err := json.Unmarshal(output.Bytes(), &result); err != nil {
 			t.Fatal(err)
 		}
-		if result.IsAllowed != disabled {
+		if result.IsAllowed || !result.IsAccessDetermined || result.Reason != "JavaScript execution is disabled" ||
+			result.PolicyID != 1102 || result.PolicyVersion == nil || *result.PolicyVersion != 1 {
 			t.Fatalf("flag disabled=%v, result=%s", disabled, output.Bytes())
 		}
 	}

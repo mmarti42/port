@@ -23,6 +23,7 @@ cat "$report"
 awk -v expected=7636 '
     ($2 == "install:" || $2 == "restore:") && $4 == "requests," {
         cases[$2] += $3
+        script_denials[$2] += $15
         runs[$2]++
         if ($3 != $5 || $10 != 0 || $12 != 0) failed = 1
     }
@@ -30,6 +31,7 @@ awk -v expected=7636 '
         printf "Greenplum rights: %d/%d on install, %d/%d on restore, %d full HTTP comparisons\n",
             cases["install:"], expected, cases["restore:"], expected, cases["install:"] + cases["restore:"]
         if (failed || cases["install:"] != expected || cases["restore:"] != expected ||
-                runs["install:"] != 14 || runs["restore:"] != 14) exit 1
+                runs["install:"] != 14 || runs["restore:"] != 14 ||
+                script_denials["install:"] != 53 || script_denials["restore:"] != 53) exit 1
     }
 ' "$report"

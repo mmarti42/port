@@ -24,6 +24,7 @@ type aclSuite struct {
 	Resources                                         []string
 	Cases                                             []authz.ResourcePermissionsRequest
 	AccessTime                                        int64
+	DisabledJavaScript                                map[string]struct{ ACLs, Permissions json.RawMessage }
 }
 type aclObservation struct {
 	Snapshot    string
@@ -55,7 +56,7 @@ func compareACLs(manifest, observations string, out io.Writer) error {
 		index[key] = row
 	}
 	var failures []error
-	total := 0
+	total, product := 0, 0
 	for _, suite := range suites {
 		lookup, err := compileACLSuite(root, filepath.Dir(observations), suite)
 		if err != nil {
@@ -82,6 +83,16 @@ func compareACLs(manifest, observations string, out io.Writer) error {
 				return fmt.Errorf("missing Java ACL observation for %v", key)
 			}
 			delete(index, key)
+			comparison := "Java"
+			if fixed, blocked := suite.DisabledJavaScript[name]; blocked {
+				if len(fixed.ACLs) == 0 || len(fixed.Permissions) == 0 {
+					return fmt.Errorf("incomplete disabled-JavaScript ACL expectation for %v", key)
+				}
+				want.ACLs, want.Permissions = fixed.ACLs, fixed.Permissions
+				comparison = "Go contract"
+				product++
+				delete(suite.DisabledJavaScript, name)
+			}
 			raw, wire, err := lookup(want.Request)
 			if err != nil {
 				failures = append(failures, fmt.Errorf("%s: %w", name, err))
@@ -99,10 +110,13 @@ func compareACLs(manifest, observations string, out io.Writer) error {
 					return err
 				}
 				if !bytes.Equal(expected, actual) {
-					failures = append(failures, fmt.Errorf("%s %s %s\n Java %s\n Go   %s", suite.Snapshot, name, field.name, expected, actual))
+					failures = append(failures, fmt.Errorf("%s %s %s\n %s %s\n Go   %s", suite.Snapshot, name, field.name, comparison, expected, actual))
 				}
 			}
 			total++
+		}
+		if len(suite.DisabledJavaScript) != 0 {
+			return fmt.Errorf("%s: unmatched disabled-JavaScript ACL expectations: %v", suite.Snapshot, suite.DisabledJavaScript)
 		}
 	}
 	if err := errors.Join(failures...); err != nil {
@@ -114,7 +128,7 @@ func compareACLs(manifest, observations string, out io.Writer) error {
 	if total == 0 {
 		return errors.New("empty ACL manifest")
 	}
-	fmt.Fprintf(out, "%d/%d Java and Go resource ACLs and permission responses match\n", total, total)
+	fmt.Fprintf(out, "Resource ACLs and permission responses: %d Java matches and %d exact JavaScript denials (%d total)\n", total-product, product, total)
 	return nil
 }
 

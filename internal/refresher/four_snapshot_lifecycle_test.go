@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -210,6 +211,27 @@ func checkFourSnapshots(t *testing.T, profile, golden string, phases, heldCount 
 			t.Errorf("%s: versions %+v, Java %+v", step.ID, view.Versions(), want.Versions)
 		}
 		versions++
+		// Policy 5001 is the fixture's script policy. Read the scope from the
+		// independently recorded snapshot versions in the Java observation.
+		var policyDoc struct{ Policies []model.Policy }
+		var roleDoc model.RangerRoles
+		read(fmt.Sprintf("p%d.json", want.Versions.Policies), &policyDoc)
+		read(fmt.Sprintf("r%d.json", want.Versions.Roles), &roleDoc)
+		var scriptPolicy model.Policy
+		for _, p := range policyDoc.Policies {
+			if p.ID == 5001 {
+				scriptPolicy = p
+				break
+			}
+		}
+		var reviewers []string
+		for _, role := range roleDoc.RangerRoles {
+			if role.Name == "role-1" {
+				for _, member := range role.Users {
+					reviewers = append(reviewers, member.Name)
+				}
+			}
+		}
 		for _, q := range suite.Queries {
 			req := authz.Request{RequestID: q.ID, User: &authz.User{Name: q.User, Groups: []string{}},
 				Access:  &authz.Access{Resource: &authz.Resource{Name: q.Resource}, Permissions: []string{q.Permission}},
@@ -231,7 +253,13 @@ func checkFourSnapshots(t *testing.T, profile, golden string, phases, heldCount 
 			if err := json.Unmarshal(actual, &b); err != nil {
 				t.Fatal(err)
 			}
-			if !reflect.DeepEqual(a, b) {
+			table := strings.TrimPrefix(q.Resource, "table:warehouse/checks/")
+			if slices.Contains(reviewers, q.User) && slices.Contains(scriptPolicy.Resources["table"].Values, table) && q.Permission == "select" {
+				access := got.Permissions[q.Permission].Access
+				if got.Decision != "DENY" || got.Reason != "JavaScript execution is disabled" || access.Policy.ID != 5001 || !reflect.DeepEqual(access.Policy.Version, scriptPolicy.Version) {
+					t.Errorf("%s/%s: expected script policy denial, got %s", step.ID, q.ID, actual)
+				}
+			} else if !reflect.DeepEqual(a, b) {
 				t.Errorf("%s/%s: native %s, Java %s", step.ID, q.ID, actual, expected)
 			}
 			responses++

@@ -12,7 +12,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -121,9 +120,8 @@ func TestJavaAdminEmailOriginsAcrossRefresh(t *testing.T) {
 			if err := json.Unmarshal([]byte(strings.Replace(suite.Cases[0].Body, `"action":true`, `"action":"true"`, 1)), &native); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := authz.Authorize(held, "gpdb_dev", native); err == nil || !strings.Contains(err.Error(), "independent Java strings have indistinguishable reference identities") {
-				t.Fatalf("native action reference inferred from text: %v", err)
-			}
+			nativeResult, err := authz.Authorize(held, "gpdb_dev", native)
+			expectProductEvalDenial(t, nativeResult, err, 62000, 1)
 			h, err := pdprest.New(store, "gpdb_dev", func(*http.Request) string { return "delegate" }, map[string][]string{"gpdb_dev": {"delegate"}})
 			if err != nil {
 				t.Fatal(err)
@@ -170,17 +168,51 @@ func TestJavaAdminEmailOriginsAcrossRefresh(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				var actual any
-				if err := json.Unmarshal(body, &actual); err != nil {
-					t.Fatal(err)
-				}
 				want := expected[i]
-				if want.Name != row.Name || response.StatusCode != want.Status || response.Header.Get("Content-Type") != "application/json" || !reflect.DeepEqual(actual, want.JSON) {
-					t.Fatalf("%s Java %d %v Go %d %s", row.Name, want.Status, want.JSON, response.StatusCode, body)
+				if want.Name != row.Name || response.StatusCode != want.Status || response.Header.Get("Content-Type") != "application/json" {
+					t.Fatalf("%s HTTP %d: %s", row.Name, response.StatusCode, body)
+				}
+				id := int64(62000)
+				if strings.HasSuffix(row.Name, "/equals") {
+					id = 62001
+				}
+				if strings.HasSuffix(row.Name, "/value") {
+					id = 62002
+				}
+				if strings.HasSuffix(row.Name, "/multi") {
+					var multi authz.MultiResult
+					if err := json.Unmarshal(body, &multi); err != nil {
+						t.Fatal(err)
+					}
+					if len(multi.Accesses) != 2 || multi.Decision != "DENY" {
+						t.Fatalf("unexpected multi response %s", body)
+					}
+					for _, access := range multi.Accesses {
+						expectProductEvalDenial(t, access, nil, id, 1)
+					}
+				} else {
+					var access authz.Result
+					if err := json.Unmarshal(body, &access); err != nil {
+						t.Fatal(err)
+					}
+					expectProductEvalDenial(t, access, nil, id, 1)
+					if strings.HasSuffix(row.Name, "/permissions-and-children") {
+						for _, right := range []string{"select", "update"} {
+							p := access.Permissions[right]
+							if p.Access.Reason != access.Reason || len(p.SubResources) != 2 {
+								t.Fatalf("missing scoped denial: %s", body)
+							}
+							for _, child := range p.SubResources {
+								if child.Access.Decision != "DENY" || child.Access.Policy.ID != id || child.Access.Reason != access.Reason {
+									t.Fatalf("missing child denial: %s", body)
+								}
+							}
+						}
+					}
 				}
 				// An old pinned View keeps its own UserStore reference metadata.
 				pinned, err := held.Evaluate(model.AccessRequest{User: "alias@example.test", Action: "true", AccessType: "select", Resource: model.AccessResource{Elements: map[string]string{"database": "identity"}}, UserStringIdentity: model.FreshJavaString("alias@example.test"), ActionStringIdentity: model.JSONBooleanString(true)})
-				if err != nil || !pinned.IsAllowed {
+				if err != nil || pinned.IsAllowed || pinned.PolicyID != 62000 || pinned.Reason != "JavaScript execution is disabled" {
 					t.Fatalf("held origin changed: %+v %v", pinned, err)
 				}
 			}
@@ -194,10 +226,10 @@ func TestJavaAdminEmailOriginsAcrossRefresh(t *testing.T) {
 				t.Fatal(err)
 			}
 			result, err := restored.View().Evaluate(model.AccessRequest{User: "alias@example.test", Action: "true", AccessType: "select", Resource: model.AccessResource{Elements: map[string]string{"database": "identity"}}, UserStringIdentity: model.FreshJavaString("alias@example.test"), ActionStringIdentity: model.JSONBooleanString(true)})
-			if err != nil || !result.IsAllowed {
+			if err != nil || result.IsAllowed || result.PolicyID != 62000 || result.Reason != "JavaScript execution is disabled" {
 				t.Fatalf("restored canonical key missing: %+v %v", result, err)
 			}
-			t.Log("56 full genuine Java HTTP responses, source version polling, 304/500, held View and restore matched")
+			t.Log("56 HTTP script denials, source version polling, 304/500, held view and restore verified")
 		})
 	}
 }

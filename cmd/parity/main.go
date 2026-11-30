@@ -330,6 +330,10 @@ func run(oraclePath string, paths []string, w io.Writer) error {
 	if err != nil {
 		return err
 	}
+	restricted, err := applyRawScriptContract(results)
+	if err != nil {
+		return err
+	}
 	total, diffs := 0, 0
 	var failures []error
 	for _, path := range paths {
@@ -351,7 +355,7 @@ func run(oraclePath string, paths []string, w io.Writer) error {
 	if diffs != 0 {
 		return fmt.Errorf("%d differences in %d cases", diffs, total)
 	}
-	fmt.Fprintf(w, "%d/%d Java and Go decisions match\n", total, total)
+	fmt.Fprintf(w, "%d native decisions match Java, %d match the JavaScript-disabled contract (%d total)\n", total-restricted, restricted, total)
 	return nil
 }
 
@@ -364,8 +368,9 @@ func main() {
 	aclOracle := flag.String("acl-oracle", "/results/java-acls.json", "raw ACL and permission responses from Ranger")
 	authzFixture := flag.String("authz-fixture", "", "manifest of single and multi embedded authorization requests")
 	authzOracle := flag.String("authz-oracle", "/results/java-authz.json", "embedded authorization responses from Ranger")
-	evalFixture := flag.String("eval-fixture", "", "public requests for the Go eval restriction")
-	evalOracle := flag.String("eval-oracle", "/results/java-eval-profile.json", "original Ranger responses for the eval restriction")
+	authzScripts := flag.String("authz-js-profile", "", "expected denials for JavaScript in the embedded fixtures")
+	evalFixture := flag.String("eval-fixture", "", "public requests for the Go JavaScript restriction")
+	evalOracle := flag.String("eval-oracle", "/results/java-eval-profile.json", "original Ranger responses for those requests")
 	typedFixture := flag.String("typed-fixture", "", "manifest of public typed-policy refresh and cache scenarios")
 	typedOracle := flag.String("typed-oracle", "/results/java-typed-obligations.json", "original typed and embedded decisions")
 	flag.Parse()
@@ -400,7 +405,14 @@ func main() {
 		}
 	}
 	if *authzFixture != "" {
-		if err := compareAuthorization(*authzFixture, *authzOracle, os.Stdout); err != nil {
+		var profile wireScriptProfile
+		if *authzScripts != "" {
+			if err := readJSON(*authzScripts, &profile); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+		}
+		if err := compareProfiledWireCases(*authzFixture, *authzOracle, os.Stdout, false, profile); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}

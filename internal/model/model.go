@@ -4,12 +4,16 @@ package model
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/mmarti42/port/internal/jtext"
 	"github.com/mmarti42/port/internal/rhino"
 	"strconv"
 	"time"
 )
+
+// ErrJavaScriptDisabled marks a policy or a service selector requiring JavaScript.
+var ErrJavaScriptDisabled = errors.New("JavaScript execution is disabled")
 
 // StringOptions holds the string-valued maps on RangerServiceDef. Both Ranger
 // JSON readers coerce scalar values to text. Null selects the option's default.
@@ -140,6 +144,7 @@ type TagForEval struct {
 	MatchType          string                     `json:"matchType"`
 }
 type AccessRequest struct {
+	DisabledServiceScript   bool               `json:"-"`
 	SuperUser               bool               `json:"-"`
 	FallbackSupported       bool               `json:"-"`
 	ClientIPAddress         string             `json:"clientIPAddress,omitempty"`
