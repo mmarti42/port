@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/dop251/goja"
+	"github.com/mmarti42/port/internal/requestprocessor"
 )
 
 //go:embed rhino_array_source.js
@@ -26,14 +27,40 @@ func (c *scriptContext) installArraySource(install goja.Value) {
 		o, ok := v.(*goja.Object)
 		return ok && o.IsRhinoScriptArray()
 	}
+	isObject := func(v goja.Value) bool {
+		o, ok := v.(*goja.Object)
+		return ok && o.IsRhinoScriptObject()
+	}
 	unsupported := func(kind string) {
-		c.err = fmt.Errorf("unsupported Ranger Rhino Array.prototype.toSource %s", kind)
+		c.err = fmt.Errorf("unsupported Ranger Rhino %s", kind)
 		panic(vm.NewTypeError(c.err.Error()))
 	}
-	_, err = bind(goja.Undefined(), install, vm.ToValue(isArray), vm.ToValue(rhinoSourceNumber), vm.ToValue(unsupported))
+	_, err = bind(goja.Undefined(), install, vm.ToValue(isArray), vm.ToValue(isObject), vm.ToValue(rhinoSourceNumber), vm.ToValue(rhinoSourceKey), vm.ToValue(unsupported))
 	if err != nil {
 		panic(err)
 	}
+	obj := vm.Get("Object").ToObject(vm).Get("prototype").ToObject(vm)
+	vm.GuardRhinoObjectSource(obj.Get("toSource").ToObject(vm), func() { unsupported("intrinsic Object.prototype.toSource") })
+}
+
+// TokenStream.stringToKeywordForES in the pinned Rhino. Seven keywords
+// depend on the strictness of the calling frame.
+func rhinoSourceKey(value goja.Value) string {
+	key := scriptText(value)
+	switch key {
+	case "implements", "interface", "package", "private", "protected", "public", "static":
+		return "mode"
+	case "await", "break", "case", "catch", "class", "const", "continue", "debugger",
+		"default", "delete", "do", "else", "enum", "export", "extends", "false",
+		"finally", "for", "function", "if", "import", "in", "instanceof", "let", "new",
+		"null", "return", "super", "switch", "this", "throw", "true", "try", "typeof",
+		"undefined", "var", "void", "while", "with", "yield":
+		return "quoted"
+	}
+	if requestprocessor.JavaIdentifierName(key) {
+		return "bare"
+	}
+	return "quoted"
 }
 
 // Rhino DoubleFormatter selects the closest round-tripping decimal with a

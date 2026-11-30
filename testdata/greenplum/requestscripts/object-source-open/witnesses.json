@@ -1,0 +1,38 @@
+{
+  "custom-printer/absent": {
+    "decision": "ALLOW"
+  },
+  "object-getter/absent": {
+    "decision": "ALLOW"
+  },
+  "borrow-array-on-object/absent": {
+    "decision": "ALLOW"
+  },
+  "borrow-object-on-array/absent": {
+    "decision": "ALLOW"
+  },
+  "group-array/absent": {
+    "decision": "DENY"
+  },
+  "role-array/absent": {
+    "decision": "ALLOW"
+  },
+  "java-collection/absent": {
+    "decision": "ALLOW"
+  },
+  "java-text/absent": {
+    "decision": "DENY"
+  },
+  "wide-index-order/absent": {
+    "decision": "ALLOW"
+  },
+  "mode-key-loose/absent": {
+    "decision": "ALLOW"
+  },
+  "mode-key-strict/absent": {
+    "decision": "ALLOW"
+  },
+  "null-prototype-child/absent": {
+    "decision": "ALLOW"
+  }
+}

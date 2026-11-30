@@ -142,6 +142,9 @@ codec restores Goja's upstream decoding behavior.
 `IsRhinoScriptArray` identifies native script arrays for the data-only array
 printer. `MarkRhinoCollection` preserves the observed absence of `toSource`
 on Java collections represented by a JS array facade.
+`IsRhinoScriptObject` identifies unmarked ordinary objects for the data
+printer. `GuardRhinoObjectSource` preserves the unsupported-intrinsic
+diagnostic for other receivers that would inherit the new printer.
 
 `Program.RhinoBindingDefaults` selects the assignment emitted by Rhino 1.9.1
 for a destructuring initializer. `Parser.processDestructuringDefaults` checks

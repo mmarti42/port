@@ -1,0 +1,410 @@
+{
+  "empty-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "empty-matches/east": {
+    "decision": "ALLOW"
+  },
+  "empty-different/absent": {
+    "decision": "DENY"
+  },
+  "empty-different/east": {
+    "decision": "DENY"
+  },
+  "data-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "data-matches/east": {
+    "decision": "ALLOW"
+  },
+  "data-different/absent": {
+    "decision": "DENY"
+  },
+  "data-different/east": {
+    "decision": "DENY"
+  },
+  "array-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "array-matches/east": {
+    "decision": "ALLOW"
+  },
+  "array-different/absent": {
+    "decision": "DENY"
+  },
+  "array-different/east": {
+    "decision": "DENY"
+  },
+  "nested-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "nested-matches/east": {
+    "decision": "ALLOW"
+  },
+  "nested-different/absent": {
+    "decision": "DENY"
+  },
+  "nested-different/east": {
+    "decision": "DENY"
+  },
+  "names-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "names-matches/east": {
+    "decision": "ALLOW"
+  },
+  "names-different/absent": {
+    "decision": "DENY"
+  },
+  "names-different/east": {
+    "decision": "DENY"
+  },
+  "shared-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "shared-matches/east": {
+    "decision": "ALLOW"
+  },
+  "shared-different/absent": {
+    "decision": "DENY"
+  },
+  "shared-different/east": {
+    "decision": "DENY"
+  },
+  "shared-siblings-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "shared-siblings-matches/east": {
+    "decision": "ALLOW"
+  },
+  "shared-siblings-different/absent": {
+    "decision": "DENY"
+  },
+  "shared-siblings-different/east": {
+    "decision": "DENY"
+  },
+  "self-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "self-matches/east": {
+    "decision": "ALLOW"
+  },
+  "self-different/absent": {
+    "decision": "DENY"
+  },
+  "self-different/east": {
+    "decision": "DENY"
+  },
+  "shared-arrays-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "shared-arrays-matches/east": {
+    "decision": "ALLOW"
+  },
+  "shared-arrays-different/absent": {
+    "decision": "DENY"
+  },
+  "shared-arrays-different/east": {
+    "decision": "DENY"
+  },
+  "mutual-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "mutual-matches/east": {
+    "decision": "ALLOW"
+  },
+  "mutual-different/absent": {
+    "decision": "DENY"
+  },
+  "mutual-different/east": {
+    "decision": "DENY"
+  },
+  "mixed-shared-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "mixed-shared-matches/east": {
+    "decision": "ALLOW"
+  },
+  "mixed-shared-different/absent": {
+    "decision": "DENY"
+  },
+  "mixed-shared-different/east": {
+    "decision": "DENY"
+  },
+  "inherit-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "inherit-matches/east": {
+    "decision": "ALLOW"
+  },
+  "inherit-different/absent": {
+    "decision": "DENY"
+  },
+  "inherit-different/east": {
+    "decision": "DENY"
+  },
+  "nonenum-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "nonenum-matches/east": {
+    "decision": "ALLOW"
+  },
+  "nonenum-different/absent": {
+    "decision": "DENY"
+  },
+  "nonenum-different/east": {
+    "decision": "DENY"
+  },
+  "null-proto-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "null-proto-matches/east": {
+    "decision": "ALLOW"
+  },
+  "null-proto-different/absent": {
+    "decision": "DENY"
+  },
+  "null-proto-different/east": {
+    "decision": "DENY"
+  },
+  "prototype-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "prototype-matches/east": {
+    "decision": "ALLOW"
+  },
+  "prototype-different/absent": {
+    "decision": "DENY"
+  },
+  "prototype-different/east": {
+    "decision": "DENY"
+  },
+  "proto-object-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "proto-object-matches/east": {
+    "decision": "ALLOW"
+  },
+  "proto-object-different/absent": {
+    "decision": "DENY"
+  },
+  "proto-object-different/east": {
+    "decision": "DENY"
+  },
+  "order-simple-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "order-simple-matches/east": {
+    "decision": "ALLOW"
+  },
+  "order-simple-different/absent": {
+    "decision": "DENY"
+  },
+  "order-simple-different/east": {
+    "decision": "DENY"
+  },
+  "key-control-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "key-control-matches/east": {
+    "decision": "ALLOW"
+  },
+  "key-control-different/absent": {
+    "decision": "DENY"
+  },
+  "key-control-different/east": {
+    "decision": "DENY"
+  },
+  "escape-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "escape-matches/east": {
+    "decision": "ALLOW"
+  },
+  "escape-different/absent": {
+    "decision": "DENY"
+  },
+  "escape-different/east": {
+    "decision": "DENY"
+  },
+  "policy-shape-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "policy-shape-matches/east": {
+    "decision": "ALLOW"
+  },
+  "policy-shape-different/absent": {
+    "decision": "DENY"
+  },
+  "policy-shape-different/east": {
+    "decision": "DENY"
+  },
+  "metadata-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "metadata-matches/east": {
+    "decision": "ALLOW"
+  },
+  "metadata-different/absent": {
+    "decision": "DENY"
+  },
+  "metadata-different/east": {
+    "decision": "DENY"
+  },
+  "named-and-small-indices-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "named-and-small-indices-matches/east": {
+    "decision": "ALLOW"
+  },
+  "named-and-small-indices-different/absent": {
+    "decision": "DENY"
+  },
+  "named-and-small-indices-different/east": {
+    "decision": "DENY"
+  },
+  "keywords-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "keywords-matches/east": {
+    "decision": "ALLOW"
+  },
+  "keywords-different/absent": {
+    "decision": "DENY"
+  },
+  "keywords-different/east": {
+    "decision": "DENY"
+  },
+  "data-literal-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "data-literal-matches/east": {
+    "decision": "ALLOW"
+  },
+  "data-literal-different/absent": {
+    "decision": "DENY"
+  },
+  "data-literal-different/east": {
+    "decision": "DENY"
+  },
+  "symbols-only-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "symbols-only-matches/east": {
+    "decision": "ALLOW"
+  },
+  "symbols-only-different/absent": {
+    "decision": "DENY"
+  },
+  "symbols-only-different/east": {
+    "decision": "DENY"
+  },
+  "delete-reinsert-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "delete-reinsert-matches/east": {
+    "decision": "ALLOW"
+  },
+  "delete-reinsert-different/absent": {
+    "decision": "DENY"
+  },
+  "delete-reinsert-different/east": {
+    "decision": "DENY"
+  },
+  "request/absent": {
+    "decision": "DENY"
+  },
+  "request/east": {
+    "decision": "ALLOW"
+  },
+  "nested-request/absent": {
+    "decision": "DENY"
+  },
+  "nested-request/east": {
+    "decision": "ALLOW"
+  },
+  "array-printer-record-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "array-printer-record-matches/east": {
+    "decision": "ALLOW"
+  },
+  "array-printer-record-different/absent": {
+    "decision": "DENY"
+  },
+  "array-printer-record-different/east": {
+    "decision": "DENY"
+  },
+  "array-printer-fraction-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "array-printer-fraction-matches/east": {
+    "decision": "ALLOW"
+  },
+  "array-printer-fraction-different/absent": {
+    "decision": "DENY"
+  },
+  "array-printer-fraction-different/east": {
+    "decision": "DENY"
+  },
+  "array-printer-inherited-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "array-printer-inherited-matches/east": {
+    "decision": "ALLOW"
+  },
+  "array-printer-inherited-different/absent": {
+    "decision": "DENY"
+  },
+  "array-printer-inherited-different/east": {
+    "decision": "DENY"
+  },
+  "array-printer-empty-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "array-printer-empty-matches/east": {
+    "decision": "ALLOW"
+  },
+  "array-printer-empty-different/absent": {
+    "decision": "DENY"
+  },
+  "array-printer-empty-different/east": {
+    "decision": "DENY"
+  },
+  "object-printer-array-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "object-printer-array-matches/east": {
+    "decision": "ALLOW"
+  },
+  "object-printer-array-different/absent": {
+    "decision": "DENY"
+  },
+  "object-printer-array-different/east": {
+    "decision": "DENY"
+  },
+  "object-printer-shared-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "object-printer-shared-matches/east": {
+    "decision": "ALLOW"
+  },
+  "object-printer-shared-different/absent": {
+    "decision": "DENY"
+  },
+  "object-printer-shared-different/east": {
+    "decision": "DENY"
+  },
+  "null-prototype-child-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "null-prototype-child-matches/east": {
+    "decision": "ALLOW"
+  },
+  "null-prototype-child-different/absent": {
+    "decision": "DENY"
+  },
+  "null-prototype-child-different/east": {
+    "decision": "DENY"
+  }
+}

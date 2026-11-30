@@ -393,6 +393,29 @@ func (o *Object) IsRhinoScriptArray() bool {
 	return false
 }
 
+// IsRhinoScriptObject accepts ordinary object-literal storage and the native
+// Object prototype. Java facade storage, proxies and native class instances
+// are distinct even when JS has changed their prototype chains.
+func (o *Object) IsRhinoScriptObject() bool {
+	if o.runtime.rhinoHostValues.get(o) != nil {
+		return false
+	}
+	if o == o.runtime.global.ObjectPrototype {
+		return true
+	}
+	b, ok := o.self.(*baseObject)
+	return ok && b.class == classObject
+}
+
+func (o *Object) rhinoSourceLookupAllowed() bool {
+	for ; o != nil; o = o.Prototype() {
+		if !o.IsRhinoScriptObject() {
+			return false
+		}
+	}
+	return true
+}
+
 func (o *baseObject) hasPropertyStr(name unistring.String) bool {
 	if o.val.self.hasOwnPropertyStr(name) {
 		return true

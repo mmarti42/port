@@ -1,0 +1,19 @@
+{
+  "values": {
+    "absent": null
+  },
+  "conditions": {
+    "custom-printer": "var o={toSource:function(){return 'selected'}};[o].toSource()==='[selected]'",
+    "object-getter": "var o={get region(){return 'west'}};[o].toSource()===\"\\x5b{region:\\\"west\\\"}]\"",
+    "borrow-array-on-object": "Array.prototype.toSource.call({0:1,length:2})==='[1, , ]'",
+    "borrow-object-on-array": "Object.prototype.toSource.call(['a'])===\"({0:\\\"a\\\"})\"",
+    "group-array": "typeof Array.prototype.toSource.call(ctx.getUserGroups().toArray())==='string'",
+    "role-array": "typeof Array.prototype.toSource.call(ctx.getUserRoles().toArray())==='string'",
+    "java-collection": "typeof Object.prototype.toSource.call(ctx.getUserGroups())==='string'",
+    "java-text": "typeof [ctx.getUser()].toSource()==='string'",
+    "wide-index-order": "var x={k:'x'};x['2147483648']=1;x['2']=2;x['4294967294']=3;Object.keys(x);x.toSource()===\"({2:2, k:\\\"x\\\", '2147483648':1, '4294967294':3})\"",
+    "mode-key-loose": "(function(){return ({public:1}).toSource()})()===\"({public:1})\"",
+    "mode-key-strict": "(function(){'use strict';return ({public:1}).toSource()})()===\"({'public':1})\"",
+    "null-prototype-child": "var x=Object.create(null);x.k=1;try{[x].toSource();false}catch(e){e.name==='TypeError'}"
+  }
+}

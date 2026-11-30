@@ -1708,7 +1708,7 @@
  type iterNextFunc func() (propIterItem, iterNextFunc)
  
  type PropertyDescriptor struct {
-@@ -283,10 +372,34 @@
+@@ -283,10 +372,57 @@
  	return stringObjectC
  }
  
@@ -1733,6 +1733,29 @@
 +	return false
 +}
 +
++// IsRhinoScriptObject accepts ordinary object-literal storage and the native
++// Object prototype. Java facade storage, proxies and native class instances
++// are distinct even when JS has changed their prototype chains.
++func (o *Object) IsRhinoScriptObject() bool {
++	if o.runtime.rhinoHostValues.get(o) != nil {
++		return false
++	}
++	if o == o.runtime.global.ObjectPrototype {
++		return true
++	}
++	b, ok := o.self.(*baseObject)
++	return ok && b.class == classObject
++}
++
++func (o *Object) rhinoSourceLookupAllowed() bool {
++	for ; o != nil; o = o.Prototype() {
++		if !o.IsRhinoScriptObject() {
++			return false
++		}
++	}
++	return true
++}
++
  func (o *baseObject) hasPropertyStr(name unistring.String) bool {
  	if o.val.self.hasOwnPropertyStr(name) {
  		return true
@@ -1743,7 +1766,7 @@
  	if o.prototype != nil {
  		return o.prototype.self.hasPropertyStr(name)
  	}
-@@ -325,6 +438,9 @@
+@@ -325,6 +461,9 @@
  
  func (o *baseObject) getStrWithOwnProp(prop Value, name unistring.String, receiver Value) Value {
  	if prop == nil && o.prototype != nil {
@@ -1753,7 +1776,7 @@
  		if receiver == nil {
  			return o.prototype.self.getStr(name, o.val)
  		}
-@@ -875,6 +991,9 @@
+@@ -875,6 +1014,9 @@
  }
  
  func (o *Object) tryExoticToPrimitive(hint Value) Value {
@@ -1763,7 +1786,7 @@
  	exoticToPrimitive := toMethod(o.self.getSym(SymToPrimitive, nil))
  	if exoticToPrimitive != nil {
  		ret := exoticToPrimitive(FunctionCall{
-@@ -1426,6 +1545,9 @@
+@@ -1426,6 +1568,9 @@
  		}).ToBoolean()
  	}
  
@@ -1973,13 +1996,19 @@
 +func (o *rhinoOpaqueHost) keys(bool, []Value) []Value          { o.reject(); return nil }
 --- a/object_template.go
 +++ b/object_template.go
-@@ -93,7 +93,22 @@
+@@ -93,7 +93,28 @@
  	if ownProp == nil {
  		o.materialiseProto()
  	}
 -	return o.getStrWithOwnProp(ownProp, name, receiver)
 +	value := o.getStrWithOwnProp(ownProp, name, receiver)
 +	r := o.val.runtime
++	if name == "toSource" && r.rhinoObjectSource != nil && value == r.rhinoObjectSource &&
++		o.val == r.global.ObjectPrototype && receiver != nil {
++		if obj, ok := receiver.(*Object); !ok || !obj.rhinoSourceLookupAllowed() {
++			r.rhinoSourceUnsupported()
++		}
++	}
 +	if o.val == r.globalObject && ownProp != nil && r.bindingNames[name] {
 +		if IsUndefined(value) {
 +			return asciiString("undefined")
@@ -2180,7 +2209,7 @@
  	}
 --- a/runtime.go
 +++ b/runtime.go
-@@ -178,13 +178,24 @@
+@@ -178,13 +178,26 @@
  type Now func() time.Time
  
  type Runtime struct {
@@ -2195,6 +2224,8 @@
 +	rhinoContextObject     *Object
 +	rhinoStopIteration     *Object
 +	rhinoHostValues        weakMap
++	rhinoObjectSource      *Object
++	rhinoSourceUnsupported func()
 +	rhinoHostEnumeration   func()
 +	rhinoStringEnumeration func(*Object, String)
 +	global                 global
@@ -2212,7 +2243,7 @@
  
  	symbolRegistry map[unistring.String]*Symbol
  
-@@ -203,6 +214,76 @@
+@@ -203,6 +216,82 @@
  	asyncContextTracker     AsyncContextTracker
  }
  
@@ -2258,6 +2289,12 @@
 +	return o
 +}
 +
++// GuardRhinoObjectSource retains the embedding's diagnostic when another
++// native class would inherit its ordinary-object serializer.
++func (r *Runtime) GuardRhinoObjectSource(fn *Object, unsupported func()) {
++	r.rhinoObjectSource, r.rhinoSourceUnsupported = fn, unsupported
++}
++
 +func (r *Runtime) checkRhinoEnumeration(o *Object) {
 +	if r.rhinoHostEnumeration != nil && r.rhinoHostValues.get(o) != nil {
 +		r.rhinoHostEnumeration()
@@ -2289,7 +2326,7 @@
  type StackFrame struct {
  	prg      *Program
  	funcName unistring.String
-@@ -309,8 +390,9 @@
+@@ -309,8 +398,9 @@
  }
  
  type Exception struct {
@@ -2301,7 +2338,7 @@
  }
  
  type baseUncatchableException struct {
-@@ -406,6 +488,17 @@
+@@ -406,6 +496,17 @@
  	return e.val
  }
  
@@ -2319,7 +2356,7 @@
  func (e *Exception) Unwrap() error {
  	if obj, ok := e.val.(*Object); ok {
  		if obj.runtime.getGoError().self.hasInstance(obj) {
-@@ -476,6 +569,11 @@
+@@ -476,6 +577,11 @@
  }
  
  func (r *Runtime) newReferenceError(name unistring.String) Value {
@@ -2331,7 +2368,7 @@
  	return r.newError(r.getReferenceError(), "%s is not defined", name)
  }
  
-@@ -834,6 +932,10 @@
+@@ -834,6 +940,10 @@
  }
  
  func (r *Runtime) builtin_Number(call FunctionCall) Value {
@@ -2342,7 +2379,7 @@
  	if len(call.Arguments) > 0 {
  		switch t := call.Arguments[0].(type) {
  		case *Object:
-@@ -915,7 +1017,33 @@
+@@ -915,7 +1025,33 @@
  	return nil
  }
  
@@ -2377,7 +2414,7 @@
  	src := escapeInvalidUtf16(srcVal)
  	vm := r.vm
  	inGlobal := true
-@@ -937,7 +1065,14 @@
+@@ -937,7 +1073,14 @@
  			funcObj = vm.stack[sb-1]
  		}
  	}
@@ -2393,7 +2430,7 @@
  	if err != nil {
  		panic(err)
  	}
-@@ -956,6 +1091,11 @@
+@@ -956,6 +1099,11 @@
  		panic(ex)
  	}
  	vm.sp -= 2
@@ -2405,7 +2442,7 @@
  	return retval
  }
  
-@@ -964,7 +1104,7 @@
+@@ -964,7 +1112,7 @@
  		return _undefined
  	}
  	if str, ok := call.Arguments[0].(String); ok {
@@ -2414,7 +2451,7 @@
  	}
  	return call.Arguments[0]
  }
-@@ -1215,7 +1355,7 @@
+@@ -1215,7 +1363,7 @@
  func (r *Runtime) toLengthUint32(v Value) uint32 {
  	var intVal int64
  repeat:
@@ -2423,7 +2460,7 @@
  	case valueInt:
  		intVal = int64(num)
  	case valueFloat:
-@@ -1377,6 +1517,11 @@
+@@ -1377,6 +1525,11 @@
  
  func (r *Runtime) compile(name, src string, strict, inGlobal bool, evalVm *vm) (p *Program, err error) {
  	p, err = compile(name, src, strict, inGlobal, evalVm, r.parserOptions...)
@@ -2435,7 +2472,7 @@
  	if err != nil {
  		switch x1 := err.(type) {
  		case *CompilerSyntaxError:
-@@ -1389,7 +1534,7 @@
+@@ -1389,7 +1542,7 @@
  			} // TODO proper message
  		}
  	}
@@ -2444,7 +2481,7 @@
  }
  
  // RunString executes the given string in the global context.
-@@ -2394,6 +2539,12 @@
+@@ -2394,6 +2547,12 @@
  	r.globalObject = object
  }
  
@@ -2457,7 +2494,7 @@
  // Set the specified variable in the global context.
  // Equivalent to running "name = value" in non-strict mode.
  // The value is first converted using ToValue().
-@@ -2548,7 +2699,7 @@
+@@ -2548,7 +2707,7 @@
  }
  
  func IsNumber(v Value) bool {

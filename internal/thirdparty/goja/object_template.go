@@ -95,6 +95,12 @@ func (o *templatedObject) getStr(name unistring.String, receiver Value) Value {
 	}
 	value := o.getStrWithOwnProp(ownProp, name, receiver)
 	r := o.val.runtime
+	if name == "toSource" && r.rhinoObjectSource != nil && value == r.rhinoObjectSource &&
+		o.val == r.global.ObjectPrototype && receiver != nil {
+		if obj, ok := receiver.(*Object); !ok || !obj.rhinoSourceLookupAllowed() {
+			r.rhinoSourceUnsupported()
+		}
+	}
 	if o.val == r.globalObject && ownProp != nil && r.bindingNames[name] {
 		if IsUndefined(value) {
 			return asciiString("undefined")

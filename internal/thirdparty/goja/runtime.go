@@ -182,6 +182,8 @@ type Runtime struct {
 	rhinoContextObject     *Object
 	rhinoStopIteration     *Object
 	rhinoHostValues        weakMap
+	rhinoObjectSource      *Object
+	rhinoSourceUnsupported func()
 	rhinoHostEnumeration   func()
 	rhinoStringEnumeration func(*Object, String)
 	global                 global
@@ -254,6 +256,12 @@ func (o *Object) MarkRhinoHost() *Object {
 	}
 	r.rhinoHostValues.set(o, valueTrue)
 	return o
+}
+
+// GuardRhinoObjectSource retains the embedding's diagnostic when another
+// native class would inherit its ordinary-object serializer.
+func (r *Runtime) GuardRhinoObjectSource(fn *Object, unsupported func()) {
+	r.rhinoObjectSource, r.rhinoSourceUnsupported = fn, unsupported
 }
 
 func (r *Runtime) checkRhinoEnumeration(o *Object) {

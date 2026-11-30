@@ -39,6 +39,10 @@ java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     ContextAttributeCorpus verify /fixtures /results/acceptance host-string-equals
 java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     ContextAttributeCorpus verify /fixtures /results/acceptance array-source
+for suite in object-source object-source-open; do
+    java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+        ContextAttributeCorpus verify /fixtures /results/acceptance "$suite"
+done
 array_source=/fixtures/requestscripts/array-source/historical
 java -cp "$cp" ArraySourceNumbers /fixtures/requestscripts/array-source/number-digest.txt
 java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \

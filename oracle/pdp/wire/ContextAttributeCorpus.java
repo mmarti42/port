@@ -65,9 +65,9 @@ public final class ContextAttributeCorpus {
   public static void main(String[] args) throws Exception {
     boolean equalsSuite = args.length == 4 && args[3].equals("host-string-equals");
     boolean localMethods = args.length == 4 && args[3].equals("local-js-methods");
-    boolean scriptSuite = args.length == 4 && List.of("closed-function-literals", "closed-function-values", "closed-function-objects", "closed-function-object-results", "static-function-sources", "finite-function-sources", "function-syntax-lines", "binding-rest", "binding-defaults", "array-source").contains(args[3]);
+    boolean scriptSuite = args.length == 4 && List.of("closed-function-literals", "closed-function-values", "closed-function-objects", "closed-function-object-results", "static-function-sources", "finite-function-sources", "function-syntax-lines", "binding-rest", "binding-defaults", "array-source", "object-source", "object-source-open").contains(args[3]);
     if ((args.length != 3 && !equalsSuite && !localMethods && !scriptSuite) || !List.of("record", "verify").contains(args[0]))
-      throw new IllegalArgumentException("record|verify <greenplum-fixtures> <output-directory> [host-string-equals|local-js-methods|closed-function-literals|closed-function-values|closed-function-objects|closed-function-object-results|static-function-sources|finite-function-sources|function-syntax-lines|binding-rest|binding-defaults|array-source]");
+      throw new IllegalArgumentException("record|verify <greenplum-fixtures> <output-directory> [host-string-equals|local-js-methods|closed-function-literals|closed-function-values|closed-function-objects|closed-function-object-results|static-function-sources|finite-function-sources|function-syntax-lines|binding-rest|binding-defaults|array-source|object-source|object-source-open]");
     checkCanonicalReferences();
     String suiteName = args.length == 4 ? args[3] : "context-attribute-values";
     Path root = Path.of(args[1]), suite = root.resolve("requestscripts").resolve(suiteName);
@@ -116,7 +116,7 @@ public final class ContextAttributeCorpus {
       if (responses.size() != 576 || !allowed.equals(conditions.keySet()))
         throw new AssertionError("incomplete binding defaults matrix");
     }
-    if (args[0].equals("verify") && List.of("binding-defaults", "binding-rest", "array-source").contains(suiteName)) {
+    if (args[0].equals("verify") && List.of("binding-defaults", "binding-rest", "array-source", "object-source", "object-source-open").contains(suiteName)) {
       Path results = Files.createDirectories(dest.resolve("cache"));
       FunctionSyntaxCacheHTTP.run(inputs, policies, results, (phase, observed) ->
           System.out.println("RANGER_SCRIPT_CACHE " + suiteName + " " + phase + " responses=" + observed.size()));
