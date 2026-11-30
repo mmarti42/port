@@ -30,6 +30,9 @@ func ParseRetrievedRoles(raw []byte, reader RoleReader) (*RangerRoles, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := decodeRoleOptionNumbers(raw, doc.RangerRoles, reader); err != nil {
+		return nil, err
+	}
 	var packet struct {
 		RangerRoles []struct{ Users, Groups, Roles json.RawMessage }
 	}

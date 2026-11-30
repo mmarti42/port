@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/mmarti42/port/internal/adminclient"
+	"github.com/mmarti42/port/internal/model"
 	"github.com/mmarti42/port/internal/policystore"
 )
 
@@ -105,7 +106,16 @@ func (r *Refresher) Refresh(ctx context.Context) (result error) {
 	if errs[0] != nil || errs[2] != nil {
 		return errors.Join(componentError("policies", errs[0]), componentError("tags", errs[2]))
 	}
+	// RangerRolesProvider retains the last roles after a rejected Admin
+	// document. The policy provider can publish independently, including on
+	// startup when there is no cached role version.
+	var roleDiagnostic error
+	if errors.Is(errs[1], model.ErrRoleOptionNumber) {
+		roleDiagnostic = componentError("roles", errs[1])
+		errs[1] = nil
+	}
 	diagnostic, err := r.fetchUsers(ctx, base, &docs, errs[1])
+	diagnostic = errors.Join(roleDiagnostic, diagnostic)
 	if err != nil {
 		return err
 	}

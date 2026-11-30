@@ -148,7 +148,7 @@ func (c *Client) PolicyChanges(ctx context.Context, version, activation int64) (
 }
 
 func (c *Client) Roles(ctx context.Context, lastKnownVersion, lastActivationTime int64) (Result[model.RangerRoles], error) {
-	return download(ctx, c, roleEndpoint, lastKnownVersion, lastActivationTime, model.ParseRangerRoles)
+	return download(ctx, c, roleEndpoint, lastKnownVersion, lastActivationTime, model.ParseAdminRoles)
 }
 
 func (c *Client) Tags(ctx context.Context, lastKnownVersion, lastActivationTime int64) (Result[model.ServiceTags], error) {

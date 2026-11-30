@@ -1,5 +1,7 @@
 # Проверки и добавление паритета
 
+Для граничных чисел в `rangerRoles[].options` запускайте `TestRoleOptionNumberLimits` и `TestRoleOptionNumberAdminLifecycle`. В Java проверяется и реальный загрузчик, удерживающий номер последней принятой версии. [Команды и данные для воспроизведения](../../testdata/greenplum/userstore/role-option-numbers.md)
+
 Для изменений декодирования ролей проверяйте оба источника (`EmbeddedResourcePolicySource` и `RangerAdminRESTClient`), восстановление кеша и повторный 304 без перезапуска. Зафиксируйте хеш роли и владельца общего email до и после `dedupStrings()`. Эталоны формирует Java из исходных байтов JSON, чтобы сохранить разные ключи UTF-16 и точное представление чисел. [Команды запуска и контрольные профили](../../testdata/greenplum/userstore/role-readers.md)
 
 Все команды выполняются из каталога проекта с `compose.yaml`. Go/JDK на хосте не используются.

@@ -63,7 +63,7 @@ func (r *Refresher) fetchRoleUserMapping(ctx context.Context, version, activatio
 	if err != nil || reply.NotModified {
 		return nil, err
 	}
-	return model.ParseRetrievedRoles(reply.RawJSON, model.AdminRoleReader)
+	return reply.Document, nil
 }
 
 // fetchUsers returns a recoverable source diagnostic separately from a fatal

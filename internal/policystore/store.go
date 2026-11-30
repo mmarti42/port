@@ -314,7 +314,11 @@ func (s *Store) installLocked(input Documents, install installation) error {
 		}
 	}
 	if input.Roles != nil {
-		roles, err := model.ParseRangerRoles(input.Roles)
+		parse := model.ParseRangerRoles
+		if install.fromAdmin && !install.restoring {
+			parse = model.ParseAdminRoles
+		}
+		roles, err := parse(input.Roles)
 		if err != nil {
 			return err
 		}
