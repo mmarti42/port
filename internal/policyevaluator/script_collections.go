@@ -65,6 +65,7 @@ func (c *scriptContext) installCollectionMethods() {
 	if err != nil {
 		panic(err)
 	}
+	c.installArraySource(vm.ToValue(install))
 	// Keep native method inspection from exposing the adapter source.
 	proto := c.functionConstructor.Get("prototype").ToObject(vm)
 	original, _ := goja.AssertFunction(proto.Get("toString"))

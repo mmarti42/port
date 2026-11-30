@@ -1,0 +1,302 @@
+{
+  "method-present-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "method-present-matches/east": {
+    "decision": "ALLOW"
+  },
+  "method-present-different/absent": {
+    "decision": "DENY"
+  },
+  "method-present-different/east": {
+    "decision": "DENY"
+  },
+  "method-metadata-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "method-metadata-matches/east": {
+    "decision": "ALLOW"
+  },
+  "method-metadata-different/absent": {
+    "decision": "DENY"
+  },
+  "method-metadata-different/east": {
+    "decision": "DENY"
+  },
+  "method-descriptor-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "method-descriptor-matches/east": {
+    "decision": "ALLOW"
+  },
+  "method-descriptor-different/absent": {
+    "decision": "DENY"
+  },
+  "method-descriptor-different/east": {
+    "decision": "DENY"
+  },
+  "method-text-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "method-text-matches/east": {
+    "decision": "ALLOW"
+  },
+  "method-text-different/absent": {
+    "decision": "DENY"
+  },
+  "method-text-different/east": {
+    "decision": "DENY"
+  },
+  "empty-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "empty-matches/east": {
+    "decision": "ALLOW"
+  },
+  "empty-different/absent": {
+    "decision": "DENY"
+  },
+  "empty-different/east": {
+    "decision": "DENY"
+  },
+  "primitives-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "primitives-matches/east": {
+    "decision": "ALLOW"
+  },
+  "primitives-different/absent": {
+    "decision": "DENY"
+  },
+  "primitives-different/east": {
+    "decision": "DENY"
+  },
+  "holes-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "holes-matches/east": {
+    "decision": "ALLOW"
+  },
+  "holes-different/absent": {
+    "decision": "DENY"
+  },
+  "holes-different/east": {
+    "decision": "DENY"
+  },
+  "undefined-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "undefined-matches/east": {
+    "decision": "ALLOW"
+  },
+  "undefined-different/absent": {
+    "decision": "DENY"
+  },
+  "undefined-different/east": {
+    "decision": "DENY"
+  },
+  "nested-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "nested-matches/east": {
+    "decision": "ALLOW"
+  },
+  "nested-different/absent": {
+    "decision": "DENY"
+  },
+  "nested-different/east": {
+    "decision": "DENY"
+  },
+  "ascii-and-utf16-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "ascii-and-utf16-matches/east": {
+    "decision": "ALLOW"
+  },
+  "ascii-and-utf16-different/absent": {
+    "decision": "DENY"
+  },
+  "ascii-and-utf16-different/east": {
+    "decision": "DENY"
+  },
+  "numbers-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "numbers-matches/east": {
+    "decision": "ALLOW"
+  },
+  "numbers-different/absent": {
+    "decision": "DENY"
+  },
+  "numbers-different/east": {
+    "decision": "DENY"
+  },
+  "rounded-decimals-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "rounded-decimals-matches/east": {
+    "decision": "ALLOW"
+  },
+  "rounded-decimals-different/absent": {
+    "decision": "DENY"
+  },
+  "rounded-decimals-different/east": {
+    "decision": "DENY"
+  },
+  "bigints-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "bigints-matches/east": {
+    "decision": "ALLOW"
+  },
+  "bigints-different/absent": {
+    "decision": "DENY"
+  },
+  "bigints-different/east": {
+    "decision": "DENY"
+  },
+  "symbols-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "symbols-matches/east": {
+    "decision": "ALLOW"
+  },
+  "symbols-different/absent": {
+    "decision": "DENY"
+  },
+  "symbols-different/east": {
+    "decision": "DENY"
+  },
+  "self-reference-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "self-reference-matches/east": {
+    "decision": "ALLOW"
+  },
+  "self-reference-different/absent": {
+    "decision": "DENY"
+  },
+  "self-reference-different/east": {
+    "decision": "DENY"
+  },
+  "mutual-reference-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "mutual-reference-matches/east": {
+    "decision": "ALLOW"
+  },
+  "mutual-reference-different/absent": {
+    "decision": "DENY"
+  },
+  "mutual-reference-different/east": {
+    "decision": "DENY"
+  },
+  "shared-array-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "shared-array-matches/east": {
+    "decision": "ALLOW"
+  },
+  "shared-array-different/absent": {
+    "decision": "DENY"
+  },
+  "shared-array-different/east": {
+    "decision": "DENY"
+  },
+  "inherited-slot-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "inherited-slot-matches/east": {
+    "decision": "ALLOW"
+  },
+  "inherited-slot-different/absent": {
+    "decision": "DENY"
+  },
+  "inherited-slot-different/east": {
+    "decision": "DENY"
+  },
+  "live-length-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "live-length-matches/east": {
+    "decision": "ALLOW"
+  },
+  "live-length-different/absent": {
+    "decision": "DENY"
+  },
+  "live-length-different/east": {
+    "decision": "DENY"
+  },
+  "string-data-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "string-data-matches/east": {
+    "decision": "ALLOW"
+  },
+  "string-data-different/absent": {
+    "decision": "DENY"
+  },
+  "string-data-different/east": {
+    "decision": "DENY"
+  },
+  "null-receiver-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "null-receiver-matches/east": {
+    "decision": "ALLOW"
+  },
+  "null-receiver-different/absent": {
+    "decision": "DENY"
+  },
+  "null-receiver-different/east": {
+    "decision": "DENY"
+  },
+  "local-alias-matches/absent": {
+    "decision": "ALLOW"
+  },
+  "local-alias-matches/east": {
+    "decision": "ALLOW"
+  },
+  "local-alias-different/absent": {
+    "decision": "DENY"
+  },
+  "local-alias-different/east": {
+    "decision": "DENY"
+  },
+  "request-value/absent": {
+    "decision": "DENY"
+  },
+  "request-value/east": {
+    "decision": "ALLOW"
+  },
+  "mutual-ranger-source-rewrite/absent": {
+    "decision": "DENY"
+  },
+  "mutual-ranger-source-rewrite/east": {
+    "decision": "DENY"
+  },
+  "set-members/absent": {
+    "decision": "ALLOW"
+  },
+  "set-members/east": {
+    "decision": "ALLOW"
+  },
+  "array-members/absent": {
+    "decision": "ALLOW"
+  },
+  "array-members/east": {
+    "decision": "ALLOW"
+  },
+  "has-set-member/absent": {
+    "decision": "DENY"
+  },
+  "has-set-member/east": {
+    "decision": "DENY"
+  },
+  "has-array-member/absent": {
+    "decision": "ALLOW"
+  },
+  "has-array-member/east": {
+    "decision": "ALLOW"
+  }
+}

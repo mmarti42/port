@@ -139,6 +139,10 @@ names containing unpaired UTF-16 code units. The native JSON parser builds
 the values, reports syntax errors and invokes the reviver. Passing a nil
 codec restores Goja's upstream decoding behavior.
 
+`IsRhinoScriptArray` identifies native script arrays for the data-only array
+printer. `MarkRhinoCollection` preserves the observed absence of `toSource`
+on Java collections represented by a JS array facade.
+
 `upstream.sha256` lists every copied file before patching. To reproduce the
 comparison offline, run `sh scripts/verify-goja.sh /path/to/goja-module`
 from the project directory. The image build reads these vendored sources.

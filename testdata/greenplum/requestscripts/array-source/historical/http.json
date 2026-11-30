@@ -1,0 +1,30 @@
+{
+  "cases": [
+    {
+      "name": "array-source-present",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\"},\"access\":{\"resource\":{\"name\":\"database:analytics\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 96405,
+                  "version": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "snapshot": "policies.json"
+}

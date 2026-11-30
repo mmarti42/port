@@ -365,6 +365,11 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 				if err != nil {
 					return void, err
 				}
+				if node.Operator == token.IN && e == node.Right && (k == javaSet || k == javaGroupSet) {
+					if name, ok := node.Left.(*ast.StringLiteral); ok && name.Value.String() == "toSource" {
+						return boolean, nil
+					}
+				}
 				if !c.portable(k) {
 					return void, fmt.Errorf("unsupported Java operand to %s", node.Operator)
 				}
@@ -444,6 +449,11 @@ func (c scriptCheck) property(left ast.Expression, key string) (valueKind, error
 		}
 	}
 	switch parent {
+	case javaSet, javaGroupSet:
+		if key == "toSource" {
+			// NativeJavaObject's Set has no Array.prototype member.
+			return jsValue, nil
+		}
 	case javaTag:
 		switch key {
 		case "type":

@@ -14,7 +14,6 @@ import (
 // extension prevents its absence in Goja from determining a permit/deny.
 var rhinoOnlyMembers = map[string][]string{
 	"Array":                 {"join", "reverse", "sort", "push", "pop", "shift", "unshift", "splice", "concat", "slice", "indexOf", "lastIndexOf", "every", "filter", "forEach", "map", "some", "find", "findIndex", "findLast", "findLastIndex", "reduce", "reduceRight"},
-	"Array.prototype":       {"toSource"},
 	"Object":                {"groupBy"},
 	"Object.prototype":      {"__lookupGetter__", "__lookupSetter__", "__defineGetter__", "__defineSetter__", "toSource"},
 	"Boolean.prototype":     {"toSource"},

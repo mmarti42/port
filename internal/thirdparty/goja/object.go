@@ -372,9 +372,33 @@ func (o *baseObject) typeOf() String {
 	return stringObjectC
 }
 
+// MarkRhinoCollection marks a facade of a Java collection, whose Java members
+// do not include the JS Array.prototype.toSource used by its backing array.
+func (o *Object) MarkRhinoCollection() *Object {
+	o.MarkRhinoHost()
+	o.runtime.rhinoHostValues.set(o, valueFalse)
+	return o
+}
+
+func (o *Object) omitsRhinoArraySource(name unistring.String) bool {
+	return name == "toSource" && o.runtime.rhinoHostValues.get(o) == valueFalse
+}
+
+// IsRhinoScriptArray excludes Java facades, proxies and Go-backed slices.
+func (o *Object) IsRhinoScriptArray() bool {
+	switch o.self.(type) {
+	case *arrayObject, *sparseArrayObject, *templatedArrayObject:
+		return o.runtime.rhinoHostValues.get(o) == nil
+	}
+	return false
+}
+
 func (o *baseObject) hasPropertyStr(name unistring.String) bool {
 	if o.val.self.hasOwnPropertyStr(name) {
 		return true
+	}
+	if o.val.omitsRhinoArraySource(name) {
+		return false
 	}
 	if o.prototype != nil {
 		return o.prototype.self.hasPropertyStr(name)
@@ -414,6 +438,9 @@ func (o *baseObject) getWithOwnProp(prop, p, receiver Value) Value {
 
 func (o *baseObject) getStrWithOwnProp(prop Value, name unistring.String, receiver Value) Value {
 	if prop == nil && o.prototype != nil {
+		if o.val.omitsRhinoArraySource(name) {
+			return nil
+		}
 		if receiver == nil {
 			return o.prototype.self.getStr(name, o.val)
 		}

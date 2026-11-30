@@ -63,14 +63,13 @@ func TestExtensionDiagnostics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Java exposes this method. An access decision must never treat it as
-	// absent merely because the Go runtime lacks the implementation.
+	// Rhino exposes the same array method through a computed property.
 	if err := store.Install(scriptPolicy("var key='to'+'Source'; typeof [1,2][key]==='undefined'"), nil); err != nil {
 		t.Fatal(err)
 	}
 	got, err := store.Evaluate(functionRequest())
-	if err == nil || got.IsAllowed {
-		t.Fatalf("expected diagnostic, got %+v, %v", got, err)
+	if err != nil || got.IsAllowed || got.PolicyID != -1 {
+		t.Fatalf("absent-method condition must deny without a matching policy: %+v, %v", got, err)
 	}
 	for _, source := range []string{
 		"if (false) { var module = java.time.LocalDate; } true",
