@@ -5332,6 +5332,52 @@ func (jmp iterNext) exec(vm *vm) {
 
 type iterGetNextOrUndef struct{}
 
+// Rhino's IR for array parameters keeps the iterator and its last result.
+// For each non-hole it looks up next, obtains value once, and only after the
+// final binding reads done and optionally calls return.call(iterator).
+type openRhinoParameterIterator struct{}
+type nextRhinoParameterValue struct{}
+type closeRhinoParameterIterator struct{}
+
+func (openRhinoParameterIterator) exec(vm *vm) {
+	source := vm.stack[vm.sp-1]
+	method := toMethod(vm.r.getV(source, SymIterator))
+	if method == nil {
+		panic(vm.r.NewTypeError("Cannot find function Symbol(Symbol.iterator)."))
+	}
+	vm.push(method(FunctionCall{This: source}))
+	vm.push(_undefined)
+	vm.pc++
+}
+
+func (nextRhinoParameterValue) exec(vm *vm) {
+	iterator := vm.stack[vm.sp-2]
+	next := toMethod(vm.r.getV(iterator, asciiString("next")))
+	if next == nil {
+		panic(vm.r.NewTypeError("Cannot find function next."))
+	}
+	result := next(FunctionCall{This: iterator})
+	vm.stack[vm.sp-1] = result
+	vm.push(nilSafe(vm.r.getV(result, asciiString("value"))))
+	vm.pc++
+}
+
+func (closeRhinoParameterIterator) exec(vm *vm) {
+	iterator, last := vm.stack[vm.sp-2], vm.stack[vm.sp-1]
+	if !nilSafe(vm.r.getV(last, asciiString("done"))).ToBoolean() {
+		method := nilSafe(vm.r.getV(iterator, asciiString("return")))
+		if method != _undefined && method != _null {
+			call := toMethod(vm.r.getV(method, asciiString("call")))
+			if call == nil {
+				panic(vm.r.NewTypeError("Cannot find function call."))
+			}
+			call(FunctionCall{This: method, Arguments: []Value{iterator}})
+		}
+	}
+	vm.sp -= 2
+	vm.pc++
+}
+
 func (iterGetNextOrUndef) exec(vm *vm) {
 	l := len(vm.iterStack) - 1
 	iter := vm.iterStack[l].iter

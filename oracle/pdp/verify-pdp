@@ -63,6 +63,8 @@ java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     ContextAttributeCorpus verify /fixtures /results/acceptance binding-rest
 java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     ContextAttributeCorpus verify /fixtures /results/acceptance binding-defaults
+java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" FunctionSyntaxCacheHTTP \
+    /fixtures/requestscripts/binding-effects /results/binding-effects http.json
 for profile in 'en US' 'fr FR' 'zh CN'; do
     set -- $profile
     java -Duser.language="$1" -Duser.country="$2" -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \

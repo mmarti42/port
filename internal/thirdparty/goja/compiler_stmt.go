@@ -157,9 +157,7 @@ func (c *compiler) compileTryStatement(v *ast.TryStatement, needResult bool) {
 			c.emit(enter)
 			if pattern, ok := v.Catch.Parameter.(ast.Pattern); ok {
 				c.scope.bindings[0].emitGet()
-				c.emitPattern(pattern, func(target, init compiledExpr) {
-					c.emitPatternLexicalAssign(target, init)
-				}, false)
+				c.emitBindingPattern(pattern, c.emitPatternLexicalAssign, false, rhinoLexical)
 			}
 			for _, decl := range funcs {
 				c.scope.bindNameLexical(decl.Function.Name.Name, true, int(decl.Function.Name.Idx1())-1)
@@ -390,9 +388,7 @@ func (c *compiler) compileForInto(into ast.ForInto, needResult bool) (enter *ent
 		case ast.Pattern:
 			c.createLexicalBinding(target, into.IsConst)
 			c.emit(enumGet)
-			c.emitPattern(target, func(target, init compiledExpr) {
-				c.emitPatternLexicalAssign(target, init)
-			}, false)
+			c.emitBindingPattern(target, c.emitPatternLexicalAssign, false, rhinoLexical)
 		default:
 			c.assert(false, int(into.Idx)-1, "Unsupported ForBinding: %T", into.Target)
 		}
@@ -889,9 +885,7 @@ func (c *compiler) compileLexicalBinding(expr *ast.Binding) {
 		c.emitLexicalAssign(target.Name, int(target.Idx)-1, c.compileExpression(expr.Initializer))
 	case ast.Pattern:
 		c.compileExpression(expr.Initializer).emitGetter(true)
-		c.emitPattern(target, func(target, init compiledExpr) {
-			c.emitPatternLexicalAssign(target, init)
-		}, false)
+		c.emitBindingPattern(target, c.emitPatternLexicalAssign, false, rhinoLexical)
 	default:
 		c.throwSyntaxError(int(target.Idx0()-1), "unsupported lexical binding target: %T", target)
 	}

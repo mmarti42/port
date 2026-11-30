@@ -29,6 +29,7 @@ func compileRangerAST(program *ast.Program, condition bool) (*goja.Program, erro
 	}
 	program.GlobalBindings = true
 	program.RhinoGroupKeys = true
+	program.RhinoBindingDefaults = true
 	scriptcheck.AnnotateLocalNumbers(program)
 	var countedStrings map[ast.Expression]bool
 	if condition {

@@ -2,6 +2,7 @@ package goja
 
 import (
 	"math/big"
+	"strconv"
 
 	"github.com/dop251/goja/ast"
 	"github.com/dop251/goja/file"
@@ -1589,9 +1590,7 @@ func (e *compiledFunctionLiteral) compile() (prg *Program, name unistring.String
 						e.c.emit(loadStackLex(-i - 1))
 					}
 				}, item.Initializer, item.Target.Idx0()).emitGetter(true)
-				e.c.emitPattern(pattern, func(target, init compiledExpr) {
-					e.c.emitPatternLexicalAssign(target, init)
-				}, false)
+				e.c.emitBindingPattern(pattern, e.c.emitPatternLexicalAssign, false, rhinoParameter)
 			} else if item.Initializer != nil {
 				markGet := len(e.c.p.code)
 				e.c.emit(nil)
@@ -3511,6 +3510,14 @@ func (e *compiledClassLiteral) emitNamed(name unistring.String) {
 }
 
 func (c *compiler) emitPattern(pattern ast.Pattern, emitter func(target, init compiledExpr), putOnStack bool) {
+	c.emitBindingPattern(pattern, emitter, putOnStack, rhinoAssignment)
+}
+
+func (c *compiler) emitBindingPattern(pattern ast.Pattern, emitter func(target, init compiledExpr), putOnStack bool, mode rhinoBindingMode) {
+	if c.rhinoBindingDefaults && ast.HasBindingDefault(pattern) {
+		c.emitRhinoPattern(pattern, emitter, putOnStack, mode)
+		return
+	}
 	switch pattern := pattern.(type) {
 	case *ast.ObjectPattern:
 		c.emitObjectPattern(pattern, emitter, putOnStack)
@@ -3529,6 +3536,109 @@ func (c *compiler) emitAssign(target ast.Expression, init compiledExpr, emitAssi
 		c.emitPattern(pattern, emitAssignSimple, false)
 	} else {
 		emitAssignSimple(c.compileExpression(target), init)
+	}
+}
+
+type rhinoBindingMode uint8
+
+const (
+	rhinoAssignment rhinoBindingMode = iota
+	rhinoLexical
+	rhinoParameter
+)
+
+// Rhino Parser.processDestructuringDefaults builds two HOOKs. Both the
+// existing identifier and the source property are read again on their
+// non-undefined branch. The latter is observable with accessor properties.
+func (c *compiler) emitRhinoPattern(pattern ast.Pattern, assign func(target, init compiledExpr), keep bool, mode rhinoBindingMode) {
+	item := func(target, fallback ast.Expression, read func()) {
+		if assignment, ok := target.(*ast.AssignExpression); ok {
+			target, fallback = assignment.Left, assignment.Right
+		}
+		id, named := target.(*ast.Identifier)
+		if mode != rhinoAssignment && named && fallback != nil {
+			b := c.scope.boundNames[id.Name]
+			if b != nil && !(c.p.globalBindings && b.isConst) {
+				c.emit(loadUndef)
+				b.emitInitP()
+			}
+		}
+		value := c.compileEmitterExpr(func() {
+			if fallback == nil {
+				read()
+				return
+			}
+			markOld := -1
+			if named {
+				c.compileIdentifierExpression(id).emitGetter(true)
+				markOld = len(c.p.code)
+				c.emit(nil)
+			}
+			read()
+			markPresent := len(c.p.code)
+			c.emit(nil)
+			c.compileExpression(fallback).emitGetter(true)
+			markDefaultEnd := len(c.p.code)
+			c.emit(nil)
+			c.p.code[markPresent] = jdefP(len(c.p.code) - markPresent)
+			read()
+			c.p.code[markDefaultEnd] = jump(len(c.p.code) - markDefaultEnd)
+			if named {
+				markEnd := len(c.p.code)
+				c.emit(nil)
+				c.p.code[markOld] = jdefP(len(c.p.code) - markOld)
+				c.compileIdentifierExpression(id).emitGetter(true)
+				c.p.code[markEnd] = jump(len(c.p.code) - markEnd)
+			}
+		}, target.Idx0())
+		if child, ok := target.(ast.Pattern); ok {
+			value.emitGetter(true)
+			c.emitRhinoPattern(child, assign, false, mode)
+		} else {
+			assign(c.compileExpression(target), value)
+		}
+	}
+	// The original right-hand value remains on the stack throughout. Rhino
+	// reads array indexes as properties and skips holes without iteration.
+	switch node := pattern.(type) {
+	case *ast.ArrayPattern:
+		iteratorOpen := false
+		for index, element := range node.Elements {
+			if element == nil {
+				continue
+			}
+			if mode == rhinoParameter {
+				if !iteratorOpen {
+					c.emit(openRhinoParameterIterator{})
+					iteratorOpen = true
+				}
+				c.emit(nextRhinoParameterValue{})
+				item(element, nil, func() { c.emit(dup) })
+				c.emit(pop)
+				continue
+			}
+			key := unistring.NewFromString(strconv.Itoa(index))
+			item(element, nil, func() { c.emit(dup, getProp(key)) })
+		}
+		if iteratorOpen {
+			c.emit(closeRhinoParameterIterator{})
+		}
+	case *ast.ObjectPattern:
+		for _, entry := range node.Properties {
+			switch prop := entry.(type) {
+			case *ast.PropertyShort:
+				item(&prop.Name, prop.Initializer, func() { c.emit(dup, getProp(prop.Name.Name)) })
+			case *ast.PropertyKeyed:
+				item(prop.Value, nil, func() {
+					c.emit(dup)
+					c.compileExpression(prop.Key).emitGetter(true)
+					c.emit(_toPropertyKey{}, getKey)
+				})
+			}
+		}
+	}
+	if !keep {
+		c.emit(pop)
 	}
 }
 
@@ -3606,12 +3716,12 @@ func (c *compiler) emitArrayPattern(pattern *ast.ArrayPattern, emitAssign func(t
 
 func (e *compiledObjectAssignmentPattern) emitSetter(valueExpr compiledExpr, putOnStack bool) {
 	valueExpr.emitGetter(true)
-	e.c.emitObjectPattern(e.expr, e.c.emitPatternAssign, putOnStack)
+	e.c.emitPattern(e.expr, e.c.emitPatternAssign, putOnStack)
 }
 
 func (e *compiledArrayAssignmentPattern) emitSetter(valueExpr compiledExpr, putOnStack bool) {
 	valueExpr.emitGetter(true)
-	e.c.emitArrayPattern(e.expr, e.c.emitPatternAssign, putOnStack)
+	e.c.emitPattern(e.expr, e.c.emitPatternAssign, putOnStack)
 }
 
 type compiledPatternInitExpr struct {

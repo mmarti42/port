@@ -1,0 +1,1641 @@
+{
+  "snapshot": "policies.json",
+  "cases": [
+    {
+      "name": "global-var-skips-source-key/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:global-var-skips-source-key\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 98100,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "global-var-skips-source-key/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:global-var-skips-source-key\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "global-let-skips-source-key/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:global-let-skips-source-key\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 98101,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "global-let-skips-source-key/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:global-let-skips-source-key\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "ordinary-own-property/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:ordinary-own-property\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 98102,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "ordinary-own-property/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:ordinary-own-property\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "inherited-property/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:inherited-property\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 98103,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "inherited-property/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:inherited-property\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "original-condition/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:original-condition\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "original-condition/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:original-condition\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "existing-target-nulls/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:existing-target-nulls\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 98105,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "existing-target-nulls/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:existing-target-nulls\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "assignment-result/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:assignment-result\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 98106,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "assignment-result/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:assignment-result\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "array-reads-twice/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:array-reads-twice\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 98107,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "array-reads-twice/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:array-reads-twice\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "object-reads-twice/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:object-reads-twice\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 98108,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "object-reads-twice/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:object-reads-twice\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "getter-changes/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:getter-changes\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 98109,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "getter-changes/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:getter-changes\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "getter-missing/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:getter-missing\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 98110,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "getter-missing/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:getter-missing\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "prototype/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:prototype\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 98111,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "prototype/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:prototype\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "array-holes/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:array-holes\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 98112,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "array-holes/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:array-holes\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "source-once/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:source-once\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 98113,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "source-once/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:source-once\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "null-plain-sibling/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:null-plain-sibling\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 98114,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "null-plain-sibling/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:null-plain-sibling\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "throwing-getter/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:throwing-getter\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 98115,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "throwing-getter/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:throwing-getter\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "shadow/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:shadow\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 98116,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "shadow/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:shadow\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "parameter/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:parameter\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "parameter/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:parameter\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "parameter-iterator/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:parameter-iterator\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 98118,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "parameter-iterator/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:parameter-iterator\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "parameter-done/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:parameter-done\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 98119,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "parameter-done/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:parameter-done\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "parameter-array-index/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:parameter-array-index\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 98120,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "parameter-array-index/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:parameter-array-index\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "loop/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:loop\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 98121,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "loop/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:loop\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "nested/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:nested\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 98122,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "nested/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:nested\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "catch/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:catch\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 98123,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "catch/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:catch\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "global-const/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:global-const\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 98124,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "global-const/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:global-const\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "first-item-initializes-other/yes",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:first-item-initializes-other\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"yes\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 98125,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "first-item-initializes-other/no",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\": {\"name\": \"alice\"}, \"access\": {\"resource\": {\"name\": \"database:first-item-initializes-other\"}, \"permissions\": [\"select\"]}, \"context\": {\"serviceName\": \"gpdb_dev\", \"additionalInfo\": {\"left\": \"no\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    }
+  ]
+}

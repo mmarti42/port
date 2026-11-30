@@ -93,7 +93,7 @@
  	}
  
  	ForIntoExpression struct {
-@@ -630,7 +642,18 @@
+@@ -630,7 +642,20 @@
  // ==== //
  
  type Program struct {
@@ -103,6 +103,8 @@
 +	GlobalBindings bool
 +	// RhinoGroupKeys retains Java numeric provenance at boxed literal sites.
 +	RhinoGroupKeys bool
++	// RhinoBindingDefaults uses the pinned Rhino destructuring IR for patterns containing default values.
++	RhinoBindingDefaults bool
 +	// RhinoLocalNumbers identifies local reads and numeric constants whose
 +	// Java representation was established by the host's data-flow analysis.
 +	RhinoLocalNumbers map[Expression]bool
@@ -113,6 +115,38 @@
  
  	DeclarationList []*VariableDeclaration
  
+@@ -874,3 +899,31 @@
+ func (self *ForDeclaration) Idx1() file.Idx    { return self.Target.Idx1() }
+ func (self *ForIntoVar) Idx1() file.Idx        { return self.Binding.Idx1() }
+ func (self *ForIntoExpression) Idx1() file.Idx { return self.Expression.Idx1() }
++
++// HasBindingDefault reports whether a destructuring pattern contains an initializer.
++func HasBindingDefault(target Expression) bool {
++	switch node := target.(type) {
++	case *AssignExpression:
++		return true
++	case *ArrayPattern:
++		for _, element := range node.Elements {
++			if HasBindingDefault(element) {
++				return true
++			}
++		}
++	case *ObjectPattern:
++		for _, entry := range node.Properties {
++			switch prop := entry.(type) {
++			case *PropertyKeyed:
++				if HasBindingDefault(prop.Value) {
++					return true
++				}
++			case *PropertyShort:
++				if prop.Initializer != nil {
++					return true
++				}
++			}
++		}
++	}
++	return false
++}
 --- a/builtin_array.go
 +++ b/builtin_array.go
 @@ -90,7 +90,7 @@
@@ -714,22 +748,23 @@
  
  	funcName unistring.String
  	src      *file.File
-@@ -75,9 +78,11 @@
+@@ -75,9 +78,12 @@
  }
  
  type compiler struct {
 -	p     *Program
 -	scope *scope
 -	block *block
-+	rhinoGroupKeys    bool
-+	rhinoLocalNumbers map[ast.Expression]bool
-+	p                 *Program
-+	scope             *scope
-+	block             *block
++	rhinoGroupKeys       bool
++	rhinoBindingDefaults bool
++	rhinoLocalNumbers    map[ast.Expression]bool
++	p                    *Program
++	scope                *scope
++	block                *block
  
  	classScope *classScope
  
-@@ -392,6 +397,9 @@
+@@ -392,6 +398,9 @@
  	}
  	internVal := c.stringCache[key]
  	if internVal == nil {
@@ -739,17 +774,18 @@
  		c.stringCache[key] = s
  		internVal = s
  	}
-@@ -909,6 +917,9 @@
+@@ -909,6 +918,10 @@
  
  func (c *compiler) compile(in *ast.Program, strict, inGlobal bool, evalVm *vm) {
  	c.ctxVM = evalVm
 +	c.rhinoGroupKeys = in.RhinoGroupKeys
++	c.rhinoBindingDefaults = in.RhinoBindingDefaults
 +	c.rhinoLocalNumbers = in.RhinoLocalNumbers
 +	c.p.preserveStatementResult = in.PreserveStatementResult
  
  	eval := evalVm != nil
  	c.p.src = in.File
-@@ -935,6 +946,10 @@
+@@ -935,6 +948,10 @@
  			}
  		}
  	}
@@ -760,7 +796,7 @@
  	funcs := c.extractFunctions(in.Body)
  	c.createFunctionBindings(funcs)
  	numFuncs := len(scope.bindings)
-@@ -1007,6 +1022,56 @@
+@@ -1007,6 +1024,56 @@
  	for _, value := range v {
  		c.createVarBindings(value, inFunc)
  	}
@@ -819,7 +855,15 @@
  func (c *compiler) extractLabelled(st ast.Statement) ast.Statement {
 --- a/compiler_expr.go
 +++ b/compiler_expr.go
-@@ -25,9 +25,11 @@
+@@ -2,6 +2,7 @@
+ 
+ import (
+ 	"math/big"
++	"strconv"
+ 
+ 	"github.com/dop251/goja/ast"
+ 	"github.com/dop251/goja/file"
+@@ -25,9 +26,11 @@
  }
  
  type compiledCallExpr struct {
@@ -833,7 +877,7 @@
  
  	isVariadic bool
  }
-@@ -112,7 +114,8 @@
+@@ -112,7 +115,8 @@
  
  type compiledIdentifierExpr struct {
  	baseCompiledExpr
@@ -843,7 +887,7 @@
  }
  
  type compiledAwaitExpression struct {
-@@ -139,6 +142,7 @@
+@@ -139,6 +143,7 @@
  )
  
  type compiledFunctionLiteral struct {
@@ -851,7 +895,7 @@
  	baseCompiledExpr
  	name            *ast.Identifier
  	parameterList   *ast.ParameterList
-@@ -207,6 +211,7 @@
+@@ -207,6 +212,7 @@
  	baseCompiledExpr
  	left, right compiledExpr
  	operator    token.Token
@@ -859,7 +903,7 @@
  }
  
  type compiledEnumGetExpr struct {
-@@ -241,6 +246,37 @@
+@@ -241,6 +247,37 @@
  }
  
  func (c *compiler) compileExpression(v ast.Expression) compiledExpr {
@@ -897,7 +941,7 @@
  	// log.Printf("compileExpression: %T", v)
  	switch v := v.(type) {
  	case nil:
-@@ -398,6 +434,9 @@
+@@ -398,6 +435,9 @@
  			e.c.emit(pop)
  		}
  	}
@@ -907,7 +951,7 @@
  }
  
  func (e *compiledIdentifierExpr) emitGetterOrRef() {
-@@ -1191,6 +1230,16 @@
+@@ -1191,6 +1231,16 @@
  	}
  }
  
@@ -924,7 +968,7 @@
  func (e *compiledAssignExpr) emitGetter(putOnStack bool) {
  	switch e.operator {
  	case token.ASSIGN:
-@@ -1198,62 +1247,62 @@
+@@ -1198,62 +1248,62 @@
  	case token.PLUS:
  		e.left.emitUnary(nil, func() {
  			e.right.emitGetter(true)
@@ -999,7 +1043,7 @@
  		}, false, putOnStack)
  	case token.LOGICAL_AND, token.LOGICAL_OR, token.COALESCE:
  		e.left.emitRef()
-@@ -1342,6 +1391,9 @@
+@@ -1342,6 +1392,9 @@
  				e.c.emit(concatStrings(stringCount))
  			}
  		}
@@ -1009,7 +1053,7 @@
  	} else {
  		cooked := make([]Value, len(e.elements))
  		raw := make([]Value, len(e.elements))
-@@ -1413,9 +1465,10 @@
+@@ -1413,9 +1466,10 @@
  	savedPrg := e.c.p
  	preambleLen := 8 // enter, boxThis, loadStack(0), initThis, createArgs, set, loadCallee, init
  	e.c.p = &Program{
@@ -1023,7 +1067,18 @@
  	}
  	e.c.newScope()
  	s := e.c.scope
-@@ -1838,16 +1891,17 @@
+@@ -1536,9 +1590,7 @@
+ 						e.c.emit(loadStackLex(-i - 1))
+ 					}
+ 				}, item.Initializer, item.Target.Idx0()).emitGetter(true)
+-				e.c.emitPattern(pattern, func(target, init compiledExpr) {
+-					e.c.emitPatternLexicalAssign(target, init)
+-				}, false)
++				e.c.emitBindingPattern(pattern, e.c.emitPatternLexicalAssign, false, rhinoParameter)
+ 			} else if item.Initializer != nil {
+ 				markGet := len(e.c.p.code)
+ 				e.c.emit(nil)
+@@ -1838,16 +1890,17 @@
  		c.throwSyntaxError(int(v.Function)-1, "Async generators are not supported yet")
  	}
  	r := &compiledFunctionLiteral{
@@ -1051,7 +1106,7 @@
  	}
  	r.init(c, v.Idx0())
  	return r
-@@ -2591,6 +2645,9 @@
+@@ -2591,6 +2644,9 @@
  	case token.PLUS:
  		e.c.emitExpr(e.operand, true)
  		e.c.emit(plus)
@@ -1061,7 +1116,7 @@
  		goto end
  	case token.INCREMENT:
  		prepare = toNumber
-@@ -2778,7 +2835,7 @@
+@@ -2778,7 +2834,7 @@
  }
  
  func (e *compiledBinaryExpr) constant() bool {
@@ -1070,7 +1125,7 @@
  }
  
  func (e *compiledBinaryExpr) emitGetter(putOnStack bool) {
-@@ -2805,6 +2862,9 @@
+@@ -2805,6 +2861,9 @@
  		e.c.emit(op_strict_neq)
  	case token.PLUS:
  		e.c.emit(add)
@@ -1080,7 +1135,7 @@
  	case token.MINUS:
  		e.c.emit(sub)
  	case token.MULTIPLY:
-@@ -2836,6 +2896,13 @@
+@@ -2836,6 +2895,13 @@
  		panic("unreachable")
  	}
  
@@ -1094,7 +1149,7 @@
  	if !putOnStack {
  		e.c.emit(pop)
  	}
-@@ -2857,9 +2924,10 @@
+@@ -2857,9 +2923,10 @@
  	}
  
  	r := &compiledBinaryExpr{
@@ -1108,7 +1163,7 @@
  	}
  	r.init(c, v.Idx0())
  	return r
-@@ -2928,7 +2996,7 @@
+@@ -2928,7 +2995,7 @@
  		switch prop := prop.(type) {
  		case *ast.PropertyKeyed:
  			key, computed := e.c.processKey(prop.Key)
@@ -1117,7 +1172,7 @@
  			var ne namedEmitter
  			if fn, ok := valueExpr.(*compiledFunctionLiteral); ok {
  				if fn.name == nil {
-@@ -3041,7 +3109,7 @@
+@@ -3041,7 +3108,7 @@
  			e.c.emit(pushArraySpread)
  		} else {
  			if v != nil {
@@ -1126,7 +1181,7 @@
  			} else {
  				e.c.emit(loadNil)
  			}
-@@ -3168,7 +3236,9 @@
+@@ -3168,7 +3235,9 @@
  			sc.dynLookup = true
  		}
  
@@ -1137,7 +1192,7 @@
  			if e.isVariadic {
  				e.c.emit(callEvalVariadicStrict)
  			} else {
-@@ -3184,6 +3254,8 @@
+@@ -3184,6 +3253,8 @@
  	} else {
  		if e.isVariadic {
  			e.c.emit(callVariadic)
@@ -1146,7 +1201,7 @@
  		} else {
  			e.c.emit(call(len(e.args)))
  		}
-@@ -3239,9 +3311,11 @@
+@@ -3239,9 +3310,11 @@
  	}
  
  	r := &compiledCallExpr{
@@ -1161,12 +1216,10 @@
  	}
  	r.init(c, v.LeftParenthesis)
  	return r
-@@ -3258,6 +3332,35 @@
- 	r.offset = int(v.Idx) - 1
- 	r.init(c, v.Idx0())
+@@ -3260,6 +3333,35 @@
  	return r
-+}
-+
+ }
+ 
 +// Rhino boxes int32 literals stored in a JS array/object or directly returned
 +// from a function as Integer. Other local expressions may undergo Rhino's own
 +// numeric data-flow optimization and are deliberately left unclassified.
@@ -1194,12 +1247,165 @@
 +		e.alternate = c.markBoxedLiterals(e.alternate)
 +	}
 +	return expr
++}
++
+ func (c *compiler) compileNumberLiteral(v *ast.NumberLiteral) compiledExpr {
+ 	if c.scope.strict && len(v.Literal) > 1 && v.Literal[0] == '0' && v.Literal[1] <= '7' && v.Literal[1] >= '0' {
+ 		c.throwSyntaxError(int(v.Idx)-1, "Octal literals are not allowed in strict mode")
+@@ -3408,6 +3510,14 @@
  }
  
- func (c *compiler) compileNumberLiteral(v *ast.NumberLiteral) compiledExpr {
+ func (c *compiler) emitPattern(pattern ast.Pattern, emitter func(target, init compiledExpr), putOnStack bool) {
++	c.emitBindingPattern(pattern, emitter, putOnStack, rhinoAssignment)
++}
++
++func (c *compiler) emitBindingPattern(pattern ast.Pattern, emitter func(target, init compiledExpr), putOnStack bool, mode rhinoBindingMode) {
++	if c.rhinoBindingDefaults && ast.HasBindingDefault(pattern) {
++		c.emitRhinoPattern(pattern, emitter, putOnStack, mode)
++		return
++	}
+ 	switch pattern := pattern.(type) {
+ 	case *ast.ObjectPattern:
+ 		c.emitObjectPattern(pattern, emitter, putOnStack)
+@@ -3429,6 +3539,109 @@
+ 	}
+ }
+ 
++type rhinoBindingMode uint8
++
++const (
++	rhinoAssignment rhinoBindingMode = iota
++	rhinoLexical
++	rhinoParameter
++)
++
++// Rhino Parser.processDestructuringDefaults builds two HOOKs. Both the
++// existing identifier and the source property are read again on their
++// non-undefined branch. The latter is observable with accessor properties.
++func (c *compiler) emitRhinoPattern(pattern ast.Pattern, assign func(target, init compiledExpr), keep bool, mode rhinoBindingMode) {
++	item := func(target, fallback ast.Expression, read func()) {
++		if assignment, ok := target.(*ast.AssignExpression); ok {
++			target, fallback = assignment.Left, assignment.Right
++		}
++		id, named := target.(*ast.Identifier)
++		if mode != rhinoAssignment && named && fallback != nil {
++			b := c.scope.boundNames[id.Name]
++			if b != nil && !(c.p.globalBindings && b.isConst) {
++				c.emit(loadUndef)
++				b.emitInitP()
++			}
++		}
++		value := c.compileEmitterExpr(func() {
++			if fallback == nil {
++				read()
++				return
++			}
++			markOld := -1
++			if named {
++				c.compileIdentifierExpression(id).emitGetter(true)
++				markOld = len(c.p.code)
++				c.emit(nil)
++			}
++			read()
++			markPresent := len(c.p.code)
++			c.emit(nil)
++			c.compileExpression(fallback).emitGetter(true)
++			markDefaultEnd := len(c.p.code)
++			c.emit(nil)
++			c.p.code[markPresent] = jdefP(len(c.p.code) - markPresent)
++			read()
++			c.p.code[markDefaultEnd] = jump(len(c.p.code) - markDefaultEnd)
++			if named {
++				markEnd := len(c.p.code)
++				c.emit(nil)
++				c.p.code[markOld] = jdefP(len(c.p.code) - markOld)
++				c.compileIdentifierExpression(id).emitGetter(true)
++				c.p.code[markEnd] = jump(len(c.p.code) - markEnd)
++			}
++		}, target.Idx0())
++		if child, ok := target.(ast.Pattern); ok {
++			value.emitGetter(true)
++			c.emitRhinoPattern(child, assign, false, mode)
++		} else {
++			assign(c.compileExpression(target), value)
++		}
++	}
++	// The original right-hand value remains on the stack throughout. Rhino
++	// reads array indexes as properties and skips holes without iteration.
++	switch node := pattern.(type) {
++	case *ast.ArrayPattern:
++		iteratorOpen := false
++		for index, element := range node.Elements {
++			if element == nil {
++				continue
++			}
++			if mode == rhinoParameter {
++				if !iteratorOpen {
++					c.emit(openRhinoParameterIterator{})
++					iteratorOpen = true
++				}
++				c.emit(nextRhinoParameterValue{})
++				item(element, nil, func() { c.emit(dup) })
++				c.emit(pop)
++				continue
++			}
++			key := unistring.NewFromString(strconv.Itoa(index))
++			item(element, nil, func() { c.emit(dup, getProp(key)) })
++		}
++		if iteratorOpen {
++			c.emit(closeRhinoParameterIterator{})
++		}
++	case *ast.ObjectPattern:
++		for _, entry := range node.Properties {
++			switch prop := entry.(type) {
++			case *ast.PropertyShort:
++				item(&prop.Name, prop.Initializer, func() { c.emit(dup, getProp(prop.Name.Name)) })
++			case *ast.PropertyKeyed:
++				item(prop.Value, nil, func() {
++					c.emit(dup)
++					c.compileExpression(prop.Key).emitGetter(true)
++					c.emit(_toPropertyKey{}, getKey)
++				})
++			}
++		}
++	}
++	if !keep {
++		c.emit(pop)
++	}
++}
++
+ func (c *compiler) emitObjectPattern(pattern *ast.ObjectPattern, emitAssign func(target, init compiledExpr), putOnStack bool) {
+ 	if pattern.Rest != nil {
+ 		c.emit(createDestructSrc)
+@@ -3503,12 +3716,12 @@
+ 
+ func (e *compiledObjectAssignmentPattern) emitSetter(valueExpr compiledExpr, putOnStack bool) {
+ 	valueExpr.emitGetter(true)
+-	e.c.emitObjectPattern(e.expr, e.c.emitPatternAssign, putOnStack)
++	e.c.emitPattern(e.expr, e.c.emitPatternAssign, putOnStack)
+ }
+ 
+ func (e *compiledArrayAssignmentPattern) emitSetter(valueExpr compiledExpr, putOnStack bool) {
+ 	valueExpr.emitGetter(true)
+-	e.c.emitArrayPattern(e.expr, e.c.emitPatternAssign, putOnStack)
++	e.c.emitPattern(e.expr, e.c.emitPatternAssign, putOnStack)
+ }
+ 
+ type compiledPatternInitExpr struct {
 --- a/compiler_stmt.go
 +++ b/compiler_stmt.go
-@@ -386,7 +386,7 @@
+@@ -157,9 +157,7 @@
+ 			c.emit(enter)
+ 			if pattern, ok := v.Catch.Parameter.(ast.Pattern); ok {
+ 				c.scope.bindings[0].emitGet()
+-				c.emitPattern(pattern, func(target, init compiledExpr) {
+-					c.emitPatternLexicalAssign(target, init)
+-				}, false)
++				c.emitBindingPattern(pattern, c.emitPatternLexicalAssign, false, rhinoLexical)
+ 			}
+ 			for _, decl := range funcs {
+ 				c.scope.bindNameLexical(decl.Function.Name.Name, true, int(decl.Function.Name.Idx1())-1)
+@@ -386,13 +384,11 @@
  		case *ast.Identifier:
  			b := c.createLexicalIdBinding(target.Name, into.IsConst, int(into.Idx)-1)
  			c.emit(enumGet)
@@ -1208,7 +1414,14 @@
  		case ast.Pattern:
  			c.createLexicalBinding(target, into.IsConst)
  			c.emit(enumGet)
-@@ -404,7 +404,7 @@
+-			c.emitPattern(target, func(target, init compiledExpr) {
+-				c.emitPatternLexicalAssign(target, init)
+-			}, false)
++			c.emitBindingPattern(target, c.emitPatternLexicalAssign, false, rhinoLexical)
+ 		default:
+ 			c.assert(false, int(into.Idx)-1, "Unsupported ForBinding: %T", into.Target)
+ 		}
+@@ -404,7 +400,7 @@
  	return
  }
  
@@ -1217,7 +1430,7 @@
  	c.block = &block{
  		typ:        blockLoopEnum,
  		outer:      c.block,
-@@ -451,6 +451,8 @@
+@@ -451,6 +447,8 @@
  	}
  	if iter {
  		c.emit(iterateP)
@@ -1226,7 +1439,7 @@
  	} else {
  		c.emit(enumerate)
  	}
-@@ -480,8 +482,41 @@
+@@ -480,8 +478,41 @@
  	c.emit(enumPopClose)
  }
  
@@ -1269,7 +1482,7 @@
  }
  
  func (c *compiler) compileForOfStatement(v *ast.ForOfStatement, needResult bool) {
-@@ -489,7 +524,10 @@
+@@ -489,7 +520,10 @@
  }
  
  func (c *compiler) compileLabeledForOfStatement(v *ast.ForOfStatement, needResult bool, label unistring.String) {
@@ -1281,7 +1494,7 @@
  }
  
  func (c *compiler) compileWhileStatement(v *ast.WhileStatement, needResult bool) {
-@@ -732,7 +770,7 @@
+@@ -732,7 +766,7 @@
  		c.throwSyntaxError(int(v.Return)-1, "Illegal return statement")
  	}
  	if v.Argument != nil {
@@ -1290,7 +1503,7 @@
  	} else {
  		c.emit(loadUndef)
  	}
-@@ -804,6 +842,16 @@
+@@ -804,6 +838,16 @@
  		}
  		c.emit(loadUndef)
  	}
@@ -1307,7 +1520,18 @@
  	b.emitInitP()
  }
  
-@@ -984,6 +1032,7 @@
+@@ -841,9 +885,7 @@
+ 		c.emitLexicalAssign(target.Name, int(target.Idx)-1, c.compileExpression(expr.Initializer))
+ 	case ast.Pattern:
+ 		c.compileExpression(expr.Initializer).emitGetter(true)
+-		c.emitPattern(target, func(target, init compiledExpr) {
+-			c.emitPatternLexicalAssign(target, init)
+-		}, false)
++		c.emitBindingPattern(target, c.emitPatternLexicalAssign, false, rhinoLexical)
+ 	default:
+ 		c.throwSyntaxError(int(target.Idx0()-1), "unsupported lexical binding target: %T", target)
+ 	}
+@@ -984,6 +1026,7 @@
  }
  
  func (c *compiler) compileExpressionStatement(v *ast.ExpressionStatement, needResult bool) {
@@ -3012,3 +3236,56 @@
  	iter := vm.iterStack[l].iter
  	value, ex := iter.step()
  	if ex == nil {
+@@ -5091,6 +5331,52 @@
+ }
+ 
+ type iterGetNextOrUndef struct{}
++
++// Rhino's IR for array parameters keeps the iterator and its last result.
++// For each non-hole it looks up next, obtains value once, and only after the
++// final binding reads done and optionally calls return.call(iterator).
++type openRhinoParameterIterator struct{}
++type nextRhinoParameterValue struct{}
++type closeRhinoParameterIterator struct{}
++
++func (openRhinoParameterIterator) exec(vm *vm) {
++	source := vm.stack[vm.sp-1]
++	method := toMethod(vm.r.getV(source, SymIterator))
++	if method == nil {
++		panic(vm.r.NewTypeError("Cannot find function Symbol(Symbol.iterator)."))
++	}
++	vm.push(method(FunctionCall{This: source}))
++	vm.push(_undefined)
++	vm.pc++
++}
++
++func (nextRhinoParameterValue) exec(vm *vm) {
++	iterator := vm.stack[vm.sp-2]
++	next := toMethod(vm.r.getV(iterator, asciiString("next")))
++	if next == nil {
++		panic(vm.r.NewTypeError("Cannot find function next."))
++	}
++	result := next(FunctionCall{This: iterator})
++	vm.stack[vm.sp-1] = result
++	vm.push(nilSafe(vm.r.getV(result, asciiString("value"))))
++	vm.pc++
++}
++
++func (closeRhinoParameterIterator) exec(vm *vm) {
++	iterator, last := vm.stack[vm.sp-2], vm.stack[vm.sp-1]
++	if !nilSafe(vm.r.getV(last, asciiString("done"))).ToBoolean() {
++		method := nilSafe(vm.r.getV(iterator, asciiString("return")))
++		if method != _undefined && method != _null {
++			call := toMethod(vm.r.getV(method, asciiString("call")))
++			if call == nil {
++				panic(vm.r.NewTypeError("Cannot find function call."))
++			}
++			call(FunctionCall{This: method, Arguments: []Value{iterator}})
++		}
++	}
++	vm.sp -= 2
++	vm.pc++
++}
+ 
+ func (iterGetNextOrUndef) exec(vm *vm) {
+ 	l := len(vm.iterStack) - 1

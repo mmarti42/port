@@ -4,7 +4,8 @@
 
 ## Где остановились
 
-- [ ] Воспроизвести значения по умолчанию при деструктуризации. На 576 запросах исходный Ranger разрешил по одному значению для каждой из 96 политик. Строгий тест фиксирует ошибку установки снимка в Go. [Матрица и способ воспроизведения](testdata/greenplum/requestscripts/binding-defaults/README.md)
+- [x] Для 96 политик с деструктуризацией Go совпал с Ranger на 576 запросах, включая исходное `var [n=3]=[]; n===3` в дополнительном наборе. Для побочных эффектов, свойств прототипа и итераторов проверены ещё 52 запроса. Оба набора входят в обычный и строгий запуск. [Матрица](testdata/greenplum/requestscripts/binding-defaults/README.md) · [Дополнительные условия](testdata/greenplum/requestscripts/binding-effects/README.md)
+- [ ] Остаются открыты вычисляемые ключи в объектных шаблонах со значениями по умолчанию и некоторые аргументы `Array.prototype.toSource`. Отдельный строгий прогон показывает 11 расхождений при ручной передаче готового UserStore без сведений об источнике. [Шаблоны](testdata/greenplum/requestscripts/binding-effects/README.md) · [Массивы](testdata/greenplum/requestscripts/array-source/README.md) · [UserStore](oracle/experiments/http-string-identity/product-email/README.md)
 
 - [x] Все 26 исходных политик `Function` прошли строгую проверку. Для немедленного вызова и хранения функций сверены дополнительные наборы на 114 и 37 HTTP-запросах. [Решения и команды](testdata/greenplum/requestscripts/closed-function-values/README.md)
 - [x] Все первоначальные 12 дополнительных политик `Function` воспроизводят решения Java. Сверены 68 HTTP-запросов для объектного результата и 44 для статического текста, ошибок синтаксиса и повторных параметров. [Контрольные входы](testdata/greenplum/requestscripts/closed-function-values/outside-profile.json)

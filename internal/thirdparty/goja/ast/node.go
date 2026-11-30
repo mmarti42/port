@@ -647,6 +647,8 @@ type Program struct {
 	GlobalBindings bool
 	// RhinoGroupKeys retains Java numeric provenance at boxed literal sites.
 	RhinoGroupKeys bool
+	// RhinoBindingDefaults uses the pinned Rhino destructuring IR for patterns containing default values.
+	RhinoBindingDefaults bool
 	// RhinoLocalNumbers identifies local reads and numeric constants whose
 	// Java representation was established by the host's data-flow analysis.
 	RhinoLocalNumbers map[Expression]bool
@@ -897,3 +899,31 @@ func (self *YieldExpression) Idx1() file.Idx {
 func (self *ForDeclaration) Idx1() file.Idx    { return self.Target.Idx1() }
 func (self *ForIntoVar) Idx1() file.Idx        { return self.Binding.Idx1() }
 func (self *ForIntoExpression) Idx1() file.Idx { return self.Expression.Idx1() }
+
+// HasBindingDefault reports whether a destructuring pattern contains an initializer.
+func HasBindingDefault(target Expression) bool {
+	switch node := target.(type) {
+	case *AssignExpression:
+		return true
+	case *ArrayPattern:
+		for _, element := range node.Elements {
+			if HasBindingDefault(element) {
+				return true
+			}
+		}
+	case *ObjectPattern:
+		for _, entry := range node.Properties {
+			switch prop := entry.(type) {
+			case *PropertyKeyed:
+				if HasBindingDefault(prop.Value) {
+					return true
+				}
+			case *PropertyShort:
+				if prop.Initializer != nil {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}

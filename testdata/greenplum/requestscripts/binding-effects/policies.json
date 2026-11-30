@@ -1,0 +1,922 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 5,
+  "serviceDef": {
+    "name": "greenplum",
+    "id": 100,
+    "options": {
+      "enableImplicitConditionExpression": "true"
+    },
+    "resources": [
+      {
+        "itemId": 1,
+        "name": "database",
+        "type": "string",
+        "level": 1,
+        "mandatory": true,
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      }
+    ],
+    "policyConditions": [
+      {
+        "itemId": 1,
+        "name": "_expression",
+        "evaluator": "org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator",
+        "evaluatorOptions": {}
+      }
+    ],
+    "updateTime": "2026-11-28T18:00:01Z"
+  },
+  "policies": [
+    {
+      "name": "global-var-skips-source-key",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var reads=0,fills=0,bag={get value(){reads++;return 4},tag:8};var {value:x=++fills,tag:y}=bag;var observed=(typeof x==='string' && String(x)==='undefined' && y===8 && reads===0 && fills===0); observed===(String(ctx.getRequestContextAttribute('left'))==='yes')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98100,
+      "resources": {
+        "database": {
+          "values": [
+            "global-var-skips-source-key"
+          ]
+        }
+      }
+    },
+    {
+      "name": "global-let-skips-source-key",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var reads=0;let [x=3,y]={get 0(){reads++;return 4},1:8};var observed=(typeof x==='string' && String(x)==='undefined' && y===8 && reads===0); observed===(String(ctx.getRequestContextAttribute('left'))==='yes')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98101,
+      "resources": {
+        "database": {
+          "values": [
+            "global-let-skips-source-key"
+          ]
+        }
+      }
+    },
+    {
+      "name": "ordinary-own-property",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var observed=(function(){var bag={x:9,tag:5},reads=0;var {x=++reads,tag:plain}=bag;return Object.prototype.hasOwnProperty.call(bag,'x') && x===9 && plain===5 && reads===0})(); observed===(String(ctx.getRequestContextAttribute('left'))==='yes')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98102,
+      "resources": {
+        "database": {
+          "values": [
+            "ordinary-own-property"
+          ]
+        }
+      }
+    },
+    {
+      "name": "inherited-property",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var observed=(function(){var bag=Object.create({x:9});var {x=3}=bag;return !Object.prototype.hasOwnProperty.call(bag,'x') && x===9})(); observed===(String(ctx.getRequestContextAttribute('left'))==='yes')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98103,
+      "resources": {
+        "database": {
+          "values": [
+            "inherited-property"
+          ]
+        }
+      }
+    },
+    {
+      "name": "original-condition",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var [n=3]=[]; n===3"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98104,
+      "resources": {
+        "database": {
+          "values": [
+            "original-condition"
+          ]
+        }
+      }
+    },
+    {
+      "name": "existing-target-nulls",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var observed=(function(){var x=null,reads=0;var [x=4]= {get 0(){reads++;return 8}};return x===null && reads===0})(); observed===(String(ctx.getRequestContextAttribute('left'))==='yes')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98105,
+      "resources": {
+        "database": {
+          "values": [
+            "existing-target-nulls"
+          ]
+        }
+      }
+    },
+    {
+      "name": "assignment-result",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var observed=(function(){var x=9,bag={get 0(){throw 'unexpected'}};var got=([x=3]=bag);return got===bag && x===9})(); observed===(String(ctx.getRequestContextAttribute('left'))==='yes')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98106,
+      "resources": {
+        "database": {
+          "values": [
+            "assignment-result"
+          ]
+        }
+      }
+    },
+    {
+      "name": "array-reads-twice",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var observed=(function(){var reads=0,fills=0;var [x=++fills]={get 0(){return ++reads}};return reads===2 && x===2 && fills===0})(); observed===(String(ctx.getRequestContextAttribute('left'))==='yes')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98107,
+      "resources": {
+        "database": {
+          "values": [
+            "array-reads-twice"
+          ]
+        }
+      }
+    },
+    {
+      "name": "object-reads-twice",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var observed=(function(){var reads=0,fills=0;var {v:x=++fills}={get v(){return ++reads}};return reads===2 && x===2 && fills===0})(); observed===(String(ctx.getRequestContextAttribute('left'))==='yes')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98108,
+      "resources": {
+        "database": {
+          "values": [
+            "object-reads-twice"
+          ]
+        }
+      }
+    },
+    {
+      "name": "getter-changes",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var observed=(function(){var reads=0;var {x=8}={get x(){reads++;return reads===1?5:undefined}};return reads===2 && typeof x==='undefined'})(); observed===(String(ctx.getRequestContextAttribute('left'))==='yes')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98109,
+      "resources": {
+        "database": {
+          "values": [
+            "getter-changes"
+          ]
+        }
+      }
+    },
+    {
+      "name": "getter-missing",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var observed=(function(){var reads=0,fills=0;var {v:x=++fills}={get v(){reads++;return undefined}};return reads===1 && fills===1 && x===1})(); observed===(String(ctx.getRequestContextAttribute('left'))==='yes')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98110,
+      "resources": {
+        "database": {
+          "values": [
+            "getter-missing"
+          ]
+        }
+      }
+    },
+    {
+      "name": "prototype",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var observed=(function(){var reads=0,fills=0;var bag=Object.create({get x(){return ++reads},other:18});var {x=++fills,other}=bag;return x===2 && other===18 && reads===2 && fills===0})(); observed===(String(ctx.getRequestContextAttribute('left'))==='yes')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98111,
+      "resources": {
+        "database": {
+          "values": [
+            "prototype"
+          ]
+        }
+      }
+    },
+    {
+      "name": "array-holes",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var observed=(function(){var reads=0,fills=0;var bag={get 0(){reads++;return 9},get 2(){return ++reads}};var [,x=++fills,plain]=bag;return x===1 && plain===1 && reads===1 && fills===1})(); observed===(String(ctx.getRequestContextAttribute('left'))==='yes')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98112,
+      "resources": {
+        "database": {
+          "values": [
+            "array-holes"
+          ]
+        }
+      }
+    },
+    {
+      "name": "source-once",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var observed=(function(){var calls=0,x=9;function source(){calls++;return null}var [x=12]=source();return x===9 && calls===1})(); observed===(String(ctx.getRequestContextAttribute('left'))==='yes')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98113,
+      "resources": {
+        "database": {
+          "values": [
+            "source-once"
+          ]
+        }
+      }
+    },
+    {
+      "name": "null-plain-sibling",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var observed=(function(){var x=42;try{var [x=9,y]=null;return false}catch(e){return x===42 && e.name==='TypeError'}})(); observed===(String(ctx.getRequestContextAttribute('left'))==='yes')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98114,
+      "resources": {
+        "database": {
+          "values": [
+            "null-plain-sibling"
+          ]
+        }
+      }
+    },
+    {
+      "name": "throwing-getter",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var observed=(function(){var calls=0,fills=0;try{var {x=++fills}={get x(){if(++calls===2)throw 'again';return 2}};return false}catch(e){return e==='again' && calls===2 && fills===0}})(); observed===(String(ctx.getRequestContextAttribute('left'))==='yes')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98115,
+      "resources": {
+        "database": {
+          "values": [
+            "throwing-getter"
+          ]
+        }
+      }
+    },
+    {
+      "name": "shadow",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var observed=(function(){var x=42; {let [x=8]=[];if(x!==8)return false}return x===42})(); observed===(String(ctx.getRequestContextAttribute('left'))==='yes')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98116,
+      "resources": {
+        "database": {
+          "values": [
+            "shadow"
+          ]
+        }
+      }
+    },
+    {
+      "name": "parameter",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var observed=(function(){var calls=0;function f([x=3,ordinary]){return x===2 && ordinary===7}return f({get 0(){return ++calls},1:7}) && calls===2})(); observed===(String(ctx.getRequestContextAttribute('left'))==='yes')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98117,
+      "resources": {
+        "database": {
+          "values": [
+            "parameter"
+          ]
+        }
+      }
+    },
+    {
+      "name": "parameter-iterator",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var observed=(function(){var seen=[],i=0;var bag={[Symbol.iterator](){seen.push('open');return {next(){seen.push('next');return {get value(){seen.push('value');return ++i},get done(){seen.push('done');return false}}},return(){seen.push('close');return {}}}}};function f([,x=3,y]){return x===1 && y===2};return f(bag) && seen.join(',')==='open,next,value,next,value,done,close'})(); observed===(String(ctx.getRequestContextAttribute('left'))==='yes')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98118,
+      "resources": {
+        "database": {
+          "values": [
+            "parameter-iterator"
+          ]
+        }
+      }
+    },
+    {
+      "name": "parameter-done",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var observed=(function(){var seen=0;var bag={[Symbol.iterator](){return {next(){return {done:true,value:++seen}}}}};return (function([a=1,b]){return a===1 && b===2})(bag) && seen===2})(); observed===(String(ctx.getRequestContextAttribute('left'))==='yes')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98119,
+      "resources": {
+        "database": {
+          "values": [
+            "parameter-done"
+          ]
+        }
+      }
+    },
+    {
+      "name": "parameter-array-index",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var observed=(function(){var reads=0;var a=[0];Object.defineProperty(a,'0',{get(){return ++reads}});return (function([x=4]){return x===1})(a) && reads===1})(); observed===(String(ctx.getRequestContextAttribute('left'))==='yes')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98120,
+      "resources": {
+        "database": {
+          "values": [
+            "parameter-array-index"
+          ]
+        }
+      }
+    },
+    {
+      "name": "loop",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var observed=(function(){var r=[],calls=0; for(var [x=++calls,y] of [[undefined,9],[2,4]]){r.push(x,y)}return r.join(',')==='1,9,1,4' && calls===1})(); observed===(String(ctx.getRequestContextAttribute('left'))==='yes')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98121,
+      "resources": {
+        "database": {
+          "values": [
+            "loop"
+          ]
+        }
+      }
+    },
+    {
+      "name": "nested",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var observed=(function(){var calls=0;var [{q:x=++calls}={q:7},other]=[undefined,2];return calls===0 && x===7 && other===2})(); observed===(String(ctx.getRequestContextAttribute('left'))==='yes')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98122,
+      "resources": {
+        "database": {
+          "values": [
+            "nested"
+          ]
+        }
+      }
+    },
+    {
+      "name": "catch",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var observed=(function(){var calls=0;try{throw {get x(){return ++calls}}}catch({x=4}){return calls===2 && x===2}})(); observed===(String(ctx.getRequestContextAttribute('left'))==='yes')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98123,
+      "resources": {
+        "database": {
+          "values": [
+            "catch"
+          ]
+        }
+      }
+    },
+    {
+      "name": "global-const",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var observed;try{const [x=3]=[];observed=false}catch(e){observed=e.name==='ReferenceError'}; observed===(String(ctx.getRequestContextAttribute('left'))==='yes')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98124,
+      "resources": {
+        "database": {
+          "values": [
+            "global-const"
+          ]
+        }
+      }
+    },
+    {
+      "name": "first-item-initializes-other",
+      "version": 1,
+      "policyItems": [
+        {
+          "groups": [
+            "public"
+          ],
+          "accesses": [
+            {
+              "isAllowed": true,
+              "type": "select"
+            }
+          ],
+          "conditions": [
+            {
+              "values": [
+                "var observed=(function(){var calls=0;var [x,y=++calls]=[2,undefined];return x===2 && y===1 && calls===1})(); observed===(String(ctx.getRequestContextAttribute('left'))==='yes')"
+              ],
+              "type": "_expression"
+            }
+          ]
+        }
+      ],
+      "isAuditEnabled": true,
+      "id": 98125,
+      "resources": {
+        "database": {
+          "values": [
+            "first-item-initializes-other"
+          ]
+        }
+      }
+    }
+  ]
+}

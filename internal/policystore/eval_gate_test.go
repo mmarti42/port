@@ -74,6 +74,9 @@ func TestDisabledEvalPolicyScopeAndPriority(t *testing.T) {
 		{"eval inside literal constructor", func(p *model.Policy, _ *model.AccessRequest) {
 			p.PolicyItems[0] = evalGateItem("alice", "select", "true || Function(\"return eval('true')\")()")
 		}, true},
+		{"eval in an unused binding default", func(p *model.Policy, _ *model.AccessRequest) {
+			p.PolicyItems[0] = evalGateItem("alice", "select", "var [x=eval('true')]=[5]; true")
+		}, true},
 		{"another principal", func(_ *model.Policy, r *model.AccessRequest) { r.User = "bob" }, false},
 		{"another access", func(_ *model.Policy, r *model.AccessRequest) { r.AccessType = "insert" }, false},
 		{"another resource", func(_ *model.Policy, r *model.AccessRequest) { r.Resource.Elements["database"] = "other" }, false},

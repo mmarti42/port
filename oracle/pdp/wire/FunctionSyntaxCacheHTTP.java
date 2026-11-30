@@ -18,12 +18,18 @@ public final class FunctionSyntaxCacheHTTP {
         Path suite = Path.of(args[0]);
         String locale = Locale.getDefault().toLanguageTag();
         Path results = Files.createDirectories(Path.of(args[1]).resolve(locale));
+        JsonObject snapshot = JsonParser.parseString(Files.readString(suite.resolve("policies.json"))).getAsJsonObject();
+        if (args.length == 3 && args[2].equals("http.json")) {
+            JsonObject cases = JsonParser.parseString(Files.readString(suite.resolve("http.json"))).getAsJsonObject();
+            run(cases, snapshot, results, (phase, observed) ->
+                System.out.println("RANGER_CACHE_HTTP "+phase+" "+observed.size()+" responses"));
+            return;
+        }
         JsonObject fixture;
         try (var in = new GZIPInputStream(Files.newInputStream(suite.resolve("http.json.gz")));
              var reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
             fixture = JsonParser.parseReader(reader).getAsJsonObject();
         }
-        JsonObject snapshot = JsonParser.parseString(Files.readString(suite.resolve("policies.json"))).getAsJsonObject();
         JsonObject contrast = JsonParser.parseString(Files.readString(suite.resolve("locale-contrast.json"))).getAsJsonObject();
         addLocaleControl(fixture, snapshot, contrast);
         run(fixture, snapshot, results, (phase, observed) -> {

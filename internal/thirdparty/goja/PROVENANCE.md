@@ -143,6 +143,13 @@ codec restores Goja's upstream decoding behavior.
 printer. `MarkRhinoCollection` preserves the observed absence of `toSource`
 on Java collections represented by a JS array facade.
 
+`Program.RhinoBindingDefaults` selects the assignment emitted by Rhino 1.9.1
+for a destructuring initializer. `Parser.processDestructuringDefaults` checks
+the current target before reading the property and evaluates its selected
+operand again. Array declarations use numeric properties. For an array
+parameter, `Parser.destructuringArray` instead reads one iterator value per
+non-hole and checks the final result during close. [Policy cases and HTTP responses](../../../testdata/greenplum/requestscripts/binding-effects/README.md)
+
 `upstream.sha256` lists every copied file before patching. To reproduce the
 comparison offline, run `sh scripts/verify-goja.sh /path/to/goja-module`
 from the project directory. The image build reads these vendored sources.

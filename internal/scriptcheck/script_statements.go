@@ -123,6 +123,27 @@ func (c scriptCheck) assignment(a *ast.AssignExpression) (valueKind, error) {
 		}
 	}
 	switch target := a.Left.(type) {
+	case ast.Pattern:
+		if !ast.HasBindingDefault(target) {
+			return void, errors.New("assignment requires a declared local variable")
+		}
+		if a.Operator != token.ASSIGN {
+			return void, errors.New("expected a simple assignment for a binding pattern")
+		}
+		kind, err := c.expression(a.Right)
+		if err != nil || !c.portable(kind) {
+			if err == nil {
+				err = errors.New("destructuring requires JavaScript data")
+			}
+			return void, err
+		}
+		return kind, c.visitPattern(target, func(id *ast.Identifier) error {
+			name, err := c.localTarget(id)
+			if err == nil {
+				c.scope.owner(name).vars[name] = jsValue
+			}
+			return err
+		})
 	case *ast.DotExpression:
 		if forbiddenMember(target.Identifier.Name.String()) {
 			return void, errors.New("unsupported assignment target")
@@ -310,19 +331,26 @@ func (c scriptCheck) declarePattern(target ast.Expression, varScoped bool) error
 }
 
 func (c scriptCheck) visitPattern(target ast.Expression, bind func(*ast.Identifier) error) error {
+	return c.visitBindingTarget(target, bind, ast.HasBindingDefault(target))
+}
+
+func (c scriptCheck) visitBindingTarget(target ast.Expression, bind func(*ast.Identifier) error, hasDefault bool) error {
 	switch n := target.(type) {
 	case nil:
 		return nil
 	case *ast.Identifier:
 		return bind(n)
 	case *ast.AssignExpression:
-		return errors.New("binding pattern defaults differ in Ranger Rhino")
+		if _, err := c.expression(n.Right); err != nil {
+			return err
+		}
+		return c.visitBindingTarget(n.Left, bind, hasDefault)
 	case *ast.ArrayPattern:
 		if n.Rest != nil {
 			return errors.New("the Ranger Rhino parser does not support rest elements in array binding patterns")
 		}
 		for _, p := range n.Elements {
-			if err := c.visitPattern(p, bind); err != nil {
+			if err := c.visitBindingTarget(p, bind, hasDefault); err != nil {
 				return err
 			}
 		}
@@ -335,13 +363,18 @@ func (c scriptCheck) visitPattern(target ast.Expression, bind func(*ast.Identifi
 			switch prop := p.(type) {
 			case *ast.PropertyShort:
 				if prop.Initializer != nil {
-					return errors.New("binding pattern defaults differ in Ranger Rhino")
+					if _, err := c.expression(prop.Initializer); err != nil {
+						return err
+					}
 				}
 				if err := bind(&prop.Name); err != nil {
 					return err
 				}
 			case *ast.PropertyKeyed:
 				if prop.Computed {
+					if hasDefault {
+						return errors.New("Rhino rejects computed object keys in binding patterns with defaults")
+					}
 					if _, err := c.expression(prop.Key); err != nil {
 						return err
 					}
@@ -349,7 +382,7 @@ func (c scriptCheck) visitPattern(target ast.Expression, bind func(*ast.Identifi
 				if key, ok := prop.Key.(*ast.StringLiteral); ok && forbiddenMember(key.Value.String()) {
 					return fmt.Errorf("unsupported destructuring key %q", key.Value)
 				}
-				if err := c.visitPattern(prop.Value, bind); err != nil {
+				if err := c.visitBindingTarget(prop.Value, bind, hasDefault); err != nil {
 					return err
 				}
 			default:

@@ -74,7 +74,7 @@ func TestExtensionDiagnostics(t *testing.T) {
 	for _, source := range []string{
 		"if (false) { var module = java.time.LocalDate; } true",
 		"function unused() { return ctx.hashCode(); } true",
-		"var [n=3]=[]; n===3",
+		"var key='x'; var {[key]:n=3}={x:12}; true",
 	} {
 		if err := store.Install(scriptPolicy(source), nil); err == nil {
 			t.Errorf("published unsupported %s", source)
