@@ -108,7 +108,7 @@ func bindScriptObjects(c *scriptContext, r model.AccessRequest, globals map[stri
 		if r.ContextResource == "" {
 			return goja.Null()
 		}
-		return vm.ToValue(r.ContextResource)
+		return vmText(vm, r.ContextResource)
 	})
 	bind("getResourceZone", func() string {
 		if len(r.ResourceZones) == 1 {

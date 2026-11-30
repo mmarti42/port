@@ -149,6 +149,7 @@ type AccessRequest struct {
 	ClientType              string             `json:"clientType,omitempty"`
 	ClientTypeSpecified     bool               `json:"-"`
 	SessionID               string             `json:"sessionId,omitempty"`
+	SessionIDSpecified      bool               `json:"-"`
 	ClusterName             string             `json:"clusterName,omitempty"`
 	ClusterType             string             `json:"clusterType,omitempty"`
 	ClusterNameSpecified    bool               `json:"-"`
@@ -203,8 +204,10 @@ func (r *AccessRequest) decodeJSON(data []byte, strict bool) error {
 	var decoded struct {
 		wire
 		Resource      principalResourceWire `json:"resource"`
-		Address       *string               `json:"clientIPAddress"`
-		Remote        *string               `json:"remoteIPAddress"`
+		Address       *jtext.String         `json:"clientIPAddress"`
+		Remote        *jtext.String         `json:"remoteIPAddress"`
+		Session       *jtext.String         `json:"sessionId"`
+		Forwarded     jtext.Names           `json:"forwardedAddresses"`
 		Cluster       *string               `json:"clusterName"`
 		ClusterKind   *string               `json:"clusterType"`
 		ContextValues json.RawMessage       `json:"context"`
@@ -223,6 +226,10 @@ func (r *AccessRequest) decodeJSON(data []byte, strict bool) error {
 		return err
 	}
 	*r = AccessRequest(decoded.wire)
+	r.ForwardedIPAddresses = []string(decoded.Forwarded)
+	if decoded.Session != nil {
+		r.SessionID, r.SessionIDSpecified = string(*decoded.Session), true
+	}
 	r.Resource = decoded.Resource.model()
 	r.User, r.UserRoles = string(decoded.Principal), decoded.Roles
 	r.UserGroups, r.NullGroupAt = DecodeGroupNames(decoded.Groups)
@@ -245,11 +252,11 @@ func (r *AccessRequest) decodeJSON(data []byte, strict bool) error {
 		r.RequestDataSpecified = true
 	}
 	if decoded.Address != nil {
-		r.ClientIPAddress = *decoded.Address
+		r.ClientIPAddress = string(*decoded.Address)
 		r.ClientIPSpecified = true
 	}
 	if decoded.Remote != nil {
-		r.RemoteIPAddress = *decoded.Remote
+		r.RemoteIPAddress = string(*decoded.Remote)
 		r.RemoteIPSpecified = true
 	}
 	if decoded.Cluster != nil {

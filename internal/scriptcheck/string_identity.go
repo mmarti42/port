@@ -48,6 +48,10 @@ func RuntimeStringIdentity(expr *ast.BinaryExpression) bool {
 // The same request field retains its Java String reference. This does not infer
 // identity between different fields merely because their texts are equal.
 func stableStringRead(expr ast.Expression) (string, bool) {
+	if key, ok := ctxLiteralMember(expr); ok {
+		getter := ContextBeanGetter(key)
+		return getter, getter != "" && getter != "getUserGroups"
+	}
 	call, ok := expr.(*ast.CallExpression)
 	if !ok {
 		return "", false
@@ -62,7 +66,7 @@ func stableStringRead(expr ast.Expression) (string, bool) {
 	}
 	name := member.Identifier.Name.String()
 	switch name {
-	case "getUser", "getAction", "getClientType", "getClientIPAddress", "getSessionId", "getRequestData", "getCurrentTagType":
+	case "getUser", "getAction", "getClientType", "getClientIPAddress", "getSessionId", "getRequestData", "getCurrentTagType", "getResource":
 		return name, len(call.ArgumentList) == 0
 	case "getRequestContextAttribute":
 		if len(call.ArgumentList) != 1 {

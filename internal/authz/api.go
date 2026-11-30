@@ -179,9 +179,10 @@ func (ctx *Context) UnmarshalJSON(data []byte) error {
 	type plain Context
 	var decoded struct {
 		plain
-		IP   *string         `json:"clientIpAddress"`
-		Info json.RawMessage `json:"additionalInfo"`
-		Time *int64          `json:"accessTime"`
+		IP        *jtext.String   `json:"clientIpAddress"`
+		Forwarded jtext.Names     `json:"forwardedIpAddresses"`
+		Info      json.RawMessage `json:"additionalInfo"`
+		Time      *int64          `json:"accessTime"`
 	}
 	// The Java no-argument constructor supplies the time when the field is absent.
 	created := time.Now().UnixMilli()
@@ -190,6 +191,7 @@ func (ctx *Context) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	*ctx = Context(decoded.plain)
+	ctx.ForwardedIPAddresses = []string(decoded.Forwarded)
 	if decoded.Time != nil {
 		ctx.AccessTime = *decoded.Time
 	}
@@ -199,7 +201,7 @@ func (ctx *Context) UnmarshalJSON(data []byte) error {
 	}
 	ctx.AdditionalInfo = info
 	if decoded.IP != nil {
-		ctx.ClientIPAddress, ctx.clientIPSpecified = *decoded.IP, true
+		ctx.ClientIPAddress, ctx.clientIPSpecified = string(*decoded.IP), true
 	}
 	return nil
 }
@@ -227,8 +229,10 @@ func (ctx Context) MarshalJSON() ([]byte, error) {
 	}
 	return json.Marshal(struct {
 		plain
-		Info json.RawMessage `json:"additionalInfo,omitempty"`
-	}{plain(ctx), info})
+		IP        *jtext.String   `json:"clientIpAddress,omitempty"`
+		Forwarded jtext.Names     `json:"forwardedIpAddresses,omitempty"`
+		Info      json.RawMessage `json:"additionalInfo,omitempty"`
+	}{plain(ctx), jtext.OptionalString(ctx.ClientIPAddress, ctx.clientIPSpecified), jtext.Names(ctx.ForwardedIPAddresses), info})
 }
 
 type Request struct {

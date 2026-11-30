@@ -26,7 +26,7 @@ func scriptGroupSet(c *scriptContext, request model.AccessRequest) *goja.Object 
 		c.err = fmt.Errorf("unsupported operation on the Ranger group array: %s", operation)
 		panic(vm.NewTypeError(c.err.Error()))
 	}
-	return scriptListWithArray(vm, values, func(items []any, call goja.FunctionCall) *goja.Object {
+	set := scriptListWithArray(vm, values, func(items []any, call goja.FunctionCall) *goja.Object {
 		if len(call.Arguments) != 0 {
 			unsupported("toArray with arguments")
 		}
@@ -36,4 +36,10 @@ func scriptGroupSet(c *scriptContext, request model.AccessRequest) *goja.Object 
 		}
 		return vm.NewRhinoGroupArray(entries, unsupported)
 	})
+	// Rhino coerces a NativeJavaObject backed by Set through the Java
+	// collection's string representation. Ordered values include null.
+	_ = set.DefineDataPropertySymbol(goja.SymToPrimitive, vm.ToValue(func() goja.Value {
+		return vmText(vm, model.JavaValueString(values))
+	}), goja.FLAG_FALSE, goja.FLAG_FALSE, goja.FLAG_FALSE)
+	return set
 }

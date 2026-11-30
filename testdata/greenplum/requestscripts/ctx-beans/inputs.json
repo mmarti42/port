@@ -1,0 +1,107 @@
+{
+  "conditions": {
+    "user-null": "ctx.user === null",
+    "user-object": "typeof ctx.user === 'object'",
+    "user-value": "String(ctx.user) === String(ctx.getUser())",
+    "user-identity": "ctx.user === ctx.getUser()",
+    "user-bracket": "ctx['user'] === ctx.user",
+    "user-getter": "typeof ctx.getUser === 'function'",
+    "action-null": "ctx.action === null",
+    "action-object": "typeof ctx.action === 'object'",
+    "action-value": "String(ctx.action) === String(ctx.getAction())",
+    "action-identity": "ctx.action === ctx.getAction()",
+    "action-bracket": "ctx['action'] === ctx.action",
+    "action-getter": "typeof ctx.getAction === 'function'",
+    "sessionId-null": "ctx.sessionId === null",
+    "sessionId-object": "typeof ctx.sessionId === 'object'",
+    "sessionId-value": "String(ctx.sessionId) === String(ctx.getSessionId())",
+    "sessionId-identity": "ctx.sessionId === ctx.getSessionId()",
+    "sessionId-bracket": "ctx['sessionId'] === ctx.sessionId",
+    "sessionId-getter": "typeof ctx.getSessionId === 'function'",
+    "clientIPAddress-null": "ctx.clientIPAddress === null",
+    "clientIPAddress-object": "typeof ctx.clientIPAddress === 'object'",
+    "clientIPAddress-value": "String(ctx.clientIPAddress) === String(ctx.getClientIPAddress())",
+    "clientIPAddress-identity": "ctx.clientIPAddress === ctx.getClientIPAddress()",
+    "clientIPAddress-bracket": "ctx['clientIPAddress'] === ctx.clientIPAddress",
+    "clientIPAddress-getter": "typeof ctx.getClientIPAddress === 'function'",
+    "resource-null": "ctx.resource === null",
+    "resource-object": "typeof ctx.resource === 'object'",
+    "resource-value": "String(ctx.resource) === String(ctx.getResource())",
+    "resource-identity": "ctx.resource === ctx.getResource()",
+    "resource-bracket": "ctx['resource'] === ctx.resource",
+    "resource-getter": "typeof ctx.getResource === 'function'",
+    "userGroups-null": "ctx.userGroups === null",
+    "userGroups-object": "typeof ctx.userGroups === 'object'",
+    "userGroups-value": "String(ctx.userGroups) === String(ctx.getUserGroups())",
+    "userGroups-identity": "ctx.userGroups === ctx.getUserGroups()",
+    "userGroups-bracket": "ctx['userGroups'] === ctx.userGroups",
+    "userGroups-getter": "typeof ctx.getUserGroups === 'function'",
+    "type-getClientType": "typeof ctx.getClientType === 'function'",
+    "type-getRequestData": "typeof ctx.getRequestData === 'function'",
+    "type-getRequestContextAttribute": "typeof ctx.getRequestContextAttribute === 'function'",
+    "type-getResult": "typeof ctx.getResult === 'function'",
+    "type-getAccessTime": "typeof ctx.getAccessTime === 'function'",
+    "type-getResourceZone": "typeof ctx.getResourceZone === 'function'",
+    "type-getResourceZones": "typeof ctx.getResourceZones === 'function'",
+    "type-getUserRoles": "typeof ctx.getUserRoles === 'function'",
+    "group-staff": "ctx.userGroups.contains('staff')",
+    "group-count": "ctx.userGroups.size() === 1",
+    "action-empty": "ctx.action !== null && ctx.action.equals('')",
+    "action-astral": "ctx.action!==null && ctx.action.length()===2 && String(ctx.action).charCodeAt(1)===56898",
+    "user-surrogate": "String(ctx.user).charCodeAt(0)===55296",
+    "ip-surrogate": "ctx.clientIPAddress !== null && String(ctx.clientIPAddress).charCodeAt(0)===55296",
+    "action-user-reference": "ctx.action === ctx.user",
+    "user-method-shadow": "function read(ctx){return typeof ctx.getUser==='number' && ctx.user==='own'};read({getUser:3,user:'own'})",
+    "unknown-getter": "typeof ctx.getUnlistedPDPValue === 'undefined'",
+    "negative": "false",
+    "positive": "true",
+    "user-literal": "ctx.user.equals('alice')",
+    "action-literal": "ctx.action !== null && ctx.action.equals('read')",
+    "ip-literal": "ctx.clientIPAddress !== null && ctx.clientIPAddress.equals('192.0.2.19')",
+    "group-iterable": "var found=false; for(let g of ctx.userGroups){if(g.equals('audit')) found=true}; found",
+    "group-string": "String(ctx.userGroups) === '[staff]'",
+    "getter-bracket": "typeof ctx['getAction'] === 'function'",
+    "getter-shadow-bracket": "function test(ctx){return typeof ctx['getAction']==='number'};test({getAction:12})",
+    "group-text-method": "ctx.userGroups.toString().equals('[staff]')",
+    "group-text-type": "typeof ctx.getUserGroups().toString() === 'object'",
+    "group-concat": "'' + ctx.userGroups === '[staff]'",
+    "group-number": "Number(ctx.userGroups) !== Number(ctx.userGroups)"
+  },
+  "profiles": {
+    "full": {
+      "user": "alice",
+      "groups": [
+        "staff",
+        "audit"
+      ],
+      "action": "read",
+      "ip": "192.0.2.19",
+      "sessionId": "nominal"
+    },
+    "absent": {
+      "user": "alice"
+    },
+    "empty": {
+      "user": "alice",
+      "groups": [],
+      "action": "",
+      "ip": ""
+    },
+    "astral": {
+      "user": "🙂",
+      "groups": [
+        "staff"
+      ],
+      "action": "🙂",
+      "ip": "🙂"
+    },
+    "unpaired": {
+      "user": "\ud800",
+      "groups": [
+        "staff"
+      ],
+      "action": "\ud800",
+      "ip": "\ud800"
+    }
+  }
+}

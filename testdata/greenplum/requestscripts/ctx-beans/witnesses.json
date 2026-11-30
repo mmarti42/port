@@ -1,0 +1,15 @@
+{
+  "positive/full":{"decision":"ALLOW"},
+  "negative/full":{"decision":"DENY"},
+  "action-null/absent":{"decision":"ALLOW"},
+  "action-null/empty":{"decision":"DENY"},
+  "action-empty/empty":{"decision":"ALLOW"},
+  "action-astral/astral":{"decision":"ALLOW"},
+  "action-user-reference/astral":{"decision":"DENY"},
+  "ip-surrogate/unpaired":{"decision":"ALLOW"},
+  "resource-null/full":{"decision":"ALLOW"},
+  "sessionId-null/full":{"decision":"ALLOW"},
+  "group-staff/full":{"decision":"ALLOW"},
+  "group-staff/absent":{"decision":"DENY"},
+  "user-method-shadow/full":{"decision":"ALLOW"}
+}

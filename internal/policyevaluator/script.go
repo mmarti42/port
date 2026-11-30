@@ -165,6 +165,14 @@ func (c *scriptContext) Get(key string) goja.Value {
 	if key == "result" {
 		return c.vm.ToValue(c.result)
 	}
+	if getter := scriptcheck.ContextBeanGetter(key); getter != "" {
+		call, _ := goja.AssertFunction(c.Get(getter))
+		value, err := call(goja.Undefined())
+		if err != nil {
+			panic(err)
+		}
+		return value
+	}
 	if fn := c.wrapped[key]; fn != nil {
 		return fn
 	}
@@ -189,7 +197,7 @@ func (c *scriptContext) Get(key string) goja.Value {
 				return v
 			}
 			switch key {
-			case "getUser", "getAction", "getClientType", "getClientIPAddress", "getSessionId", "getRequestData", "getCurrentTagType":
+			case "getUser", "getAction", "getClientType", "getClientIPAddress", "getSessionId", "getRequestData", "getCurrentTagType", "getResource":
 				if stable == nil {
 					id := model.JavaStringIdentity{}
 					if key == "getUser" {
@@ -236,7 +244,10 @@ func (c *scriptContext) setResult(v goja.Value) {
 	}
 	c.result = v.ToBoolean()
 }
-func (c *scriptContext) Has(key string) bool    { _, ok := c.methods[key]; return ok || key == "result" }
+func (c *scriptContext) Has(key string) bool {
+	_, ok := c.methods[key]
+	return ok || key == "result" || scriptcheck.ContextBeanGetter(key) != ""
+}
 func (c *scriptContext) Delete(key string) bool { return false }
 func (c *scriptContext) Keys() []string         { return slices.Sorted(maps.Keys(c.methods)) }
 

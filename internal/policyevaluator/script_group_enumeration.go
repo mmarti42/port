@@ -60,5 +60,6 @@ func markScriptGroupEnumeration(c *scriptContext, object *goja.Object, empty boo
 	}
 	object.SetRhinoOrderedValues(values)
 	installMemberAccess(c, c.groupHostMembers, groupMemberSignatures, groupSetClass, object, values)
+	_ = object.DefineDataProperty("toString", c.groupHostMembers["toString"], goja.FLAG_FALSE, goja.FLAG_FALSE, goja.FLAG_FALSE)
 	return object
 }

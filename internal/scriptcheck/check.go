@@ -264,10 +264,8 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 		case token.MINUS, token.PLUS:
 			return number, c.coercibleOperand(node.Operand)
 		case token.TYPEOF:
-			if dot, ok := node.Operand.(*ast.DotExpression); ok && scriptLogMethod(dot.Identifier.Name.String()) {
-				if id, ok := dot.Left.(*ast.Identifier); ok && id.Name.String() == "ctx" && c.scope.owner("ctx") == nil {
-					return text, nil
-				}
+			if key, ctx := ctxLiteralMember(node.Operand); ctx && c.scope.owner("ctx") == nil && observableCtxMethod(key) {
+				return text, nil
 			}
 			if id, ok := node.Operand.(*ast.Identifier); ok && id.Name.String() == "eval" && c.scope.owner("eval") == nil {
 				return text, nil
@@ -428,6 +426,9 @@ func (c scriptCheck) property(left ast.Expression, key string) (valueKind, error
 	if root, ok := left.(*ast.Identifier); ok && root.Name.String() == "ctx" && c.scope.owner("ctx") == nil {
 		if key == "result" {
 			return boolean, nil
+		}
+		if getter := ContextBeanGetter(key); getter != "" {
+			return c.hostCall(getter, nil)
 		}
 		if IsAbsentCtxMember(key) {
 			return jsValue, nil
@@ -787,6 +788,9 @@ func (c scriptCheck) directEval(call *ast.CallExpression) (valueKind, error) {
 
 func (c scriptCheck) javaCall(kind valueKind, method string, args []ast.Expression) (valueKind, error) {
 	if len(args) == 0 {
+		if kind == javaGroupSet && method == "toString" {
+			return hostText, nil
+		}
 		switch kind {
 		case javaList, javaTagsList, javaMap, javaSet, javaGroupSet:
 			switch method {

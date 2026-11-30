@@ -1,0 +1,27 @@
+{
+  "profiles": {
+    "absent": {},
+    "empty": {
+      "sessionId": "",
+      "database": ""
+    },
+    "astral": {
+      "sessionId": "🙂",
+      "database": "🙂"
+    },
+    "unpaired": {
+      "sessionId": "\ud800",
+      "database": "\ud800"
+    }
+  },
+  "conditions": {
+    "session-null": "ctx.sessionId===null",
+    "session-empty": "ctx.sessionId !== null && ctx.sessionId.equals('')",
+    "session-id": "ctx.sessionId===ctx.getSessionId()",
+    "session-units": "ctx.sessionId !== null && String(ctx.sessionId).charCodeAt(0)===55296",
+    "resource-null": "ctx.resource===null",
+    "resource-id": "ctx.resource===ctx.getResource()",
+    "resource-pair": "ctx.resource !== null && ctx.resource.length()===2",
+    "resource-units": "ctx.resource !== null && String(ctx.resource).charCodeAt(0)===55296"
+  }
+}

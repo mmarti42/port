@@ -37,17 +37,19 @@ func (r AccessResource) MarshalJSON() ([]byte, error) {
 }
 func (r AccessRequest) MarshalJSON() ([]byte, error) {
 	type alias AccessRequest
-	var action *jtext.String
-	if r.ActionSpecified || r.Action != "" {
-		action = (*jtext.String)(&r.Action)
-	}
 	return json.Marshal(struct {
 		alias
-		User   jtext.String  `json:"user"`
-		Groups jtext.Names   `json:"userGroups"`
-		Roles  jtext.Names   `json:"userRoles"`
-		Action *jtext.String `json:"action,omitempty"`
-	}{alias(r), jtext.String(r.User), r.UserGroups, r.UserRoles, action})
+		User      jtext.String  `json:"user"`
+		Groups    jtext.Names   `json:"userGroups"`
+		Roles     jtext.Names   `json:"userRoles"`
+		Action    *jtext.String `json:"action,omitempty"`
+		Session   *jtext.String `json:"sessionId,omitempty"`
+		IP        *jtext.String `json:"clientIPAddress,omitempty"`
+		Remote    *jtext.String `json:"remoteIPAddress,omitempty"`
+		Forwarded jtext.Names   `json:"forwardedAddresses,omitempty"`
+	}{alias(r), jtext.String(r.User), r.UserGroups, r.UserRoles, jtext.OptionalString(r.Action, r.ActionSpecified),
+		jtext.OptionalString(r.SessionID, r.SessionIDSpecified), jtext.OptionalString(r.ClientIPAddress, r.ClientIPSpecified),
+		jtext.OptionalString(r.RemoteIPAddress, r.RemoteIPSpecified), r.ForwardedIPAddresses})
 }
 func (c *Condition) UnmarshalJSON(raw []byte) error {
 	var w struct {

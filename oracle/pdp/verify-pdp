@@ -82,6 +82,7 @@ done
 sh /fixtures/requestscripts/group-array-acceptance/verify-java.sh
 java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" RoleOptionNumberLimits \
     /fixtures/userstore/role-option-numbers.json
+java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" ContextBeanCorpus verify /fixtures /results/acceptance
 calendar=/fixtures/requestscripts/date-calendar
 tag_dates=/fixtures/tag-dates
 for profile in plugin embedded; do

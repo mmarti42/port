@@ -13,6 +13,16 @@ import (
 type String string
 type Names []string
 
+// OptionalString preserves the difference between a missing and an explicitly
+// empty Java String when serializing a request.
+func OptionalString(value string, specified bool) *String {
+	if value == "" && !specified {
+		return nil
+	}
+	text := String(value)
+	return &text
+}
+
 func (s *String) UnmarshalJSON(raw []byte) error {
 	val, err := Unquote(raw)
 	if err == nil {
