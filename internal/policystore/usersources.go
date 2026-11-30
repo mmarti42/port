@@ -271,6 +271,10 @@ func (g *generation) installUserStores(doc *snapshot.ServicePolicies, previous *
 		}
 		fromAdmin := install.fromAdmin || g.options.UserStoreFromAdmin || input.MultiUserStores != nil
 		manual := !fromAdmin && input.MultiUserStores == nil
+		if input.NamedFileSource {
+			// The provider decodes a Gson packet independently of MultiSource.
+			fromAdmin, manual = false, false
+		}
 		if input.MaterializedUserStore {
 			fromAdmin, manual = false, true
 		}
@@ -284,7 +288,7 @@ func (g *generation) installUserStores(doc *snapshot.ServicePolicies, previous *
 				fromAdmin, manual = false, true
 			}
 		}
-		if !transientUserStore(users) && previous != nil && previous.adminUserSource != nil && previous.manualUserStore == manual && previous.userStoreFromAdmin == fromAdmin && (manual || previous.usesAdminUserStore) {
+		if !input.NamedFileSource && !transientUserStore(users) && previous != nil && previous.adminUserSource != nil && previous.manualUserStore == manual && previous.userStoreFromAdmin == fromAdmin && (manual || previous.usesAdminUserStore) {
 			if err := checkVersion("user store", users.UserStoreVersion, previous.adminUserSource.UserStoreVersion); err != nil {
 				return err
 			}

@@ -32,6 +32,17 @@ docker compose -f oracle/experiments/service-def-acceptance/compose.yaml run --r
 
 Положите свой файл в `out/operator-input/servicedef.json`. Если у конечного типа нет `accessTypeRestrictions`, добавьте `rights.json` с матрицей, подобной показанной выше. Ключи должны совпадать с именами ресурсов, а значения с `accessTypes[].name`. Права SELECT/INSERT для неизвестного типа автоматически не подставляются. Если ограничения заданы, явная матрица может выбрать их подмножество.
 
+На отдельной Linux-машине из корня репозитория выполните команды ниже. В `SERVICEDEF_INPUT_DIR` можно указать любой локальный каталог с этими файлами. Ввод монтируется только для чтения.
+
+```sh
+export SERVICEDEF_INPUT_DIR="$PWD/out/operator-input"
+export SERVICEDEF_OUTPUT_DIR="$PWD/out/operator-results"
+docker compose -f oracle/experiments/service-def-acceptance/compose.yaml run --rm --build verifier \
+  /input/servicedef.json /input/rights.json /results/custom
+docker compose -f oracle/experiments/service-def-acceptance/compose.yaml run --rm --entrypoint servicedef-corpus verifier \
+  -verify /results/custom
+```
+
 В PowerShell задайте две локальные папки и запустите тот же verifier.
 
 ```powershell

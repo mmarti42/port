@@ -1,0 +1,8 @@
+[
+  {"name":"prefixed initial","file":"worker_gpdb_dev.json","version":1,"mtime":1000,"EmbeddedResource":["ALLOW",100],"LocalFolder":["ALLOW",100]},
+  {"name":"plain wins but same version","file":"gpdb_dev.json","version":1,"mtime":2000,"revoke":true,"EmbeddedResource":["ALLOW",100],"LocalFolder":["ALLOW",100]},
+  {"name":"same millisecond","file":"gpdb_dev.json","version":2,"mtime":2000,"revoke":true,"EmbeddedResource":["ALLOW",100],"LocalFolder":["ALLOW",100]},
+  {"name":"updated version","file":"gpdb_dev.json","version":2,"mtime":3000,"revoke":true,"EmbeddedResource":["ALLOW",100],"LocalFolder":["DENY",-1]},
+  {"name":"older full snapshot","file":"gpdb_dev.json","version":1,"mtime":4000,"EmbeddedResource":["ALLOW",100],"LocalFolder":["ALLOW",100]},
+  {"name":"fallback after disappearance","file":"gpdb_dev.json","EmbeddedResource":["ALLOW",100],"LocalFolder":["ALLOW",100]}
+]

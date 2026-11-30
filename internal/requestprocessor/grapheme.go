@@ -120,21 +120,6 @@ func configureGraphemeBoundary(re *regexp2.Regexp, p *patternParser, whole bool)
 	}
 }
 
-// When part of a compound pattern requires the scalar runner, guard search
-// positions inside a surrogate pair. The scalar runner has no such offsets.
-func (rule replacementRule) checkGraphemeSearch(input []rune, start int, m *regexp2.Match) error {
-	end := len(input)
-	if m != nil {
-		end = m.Index
-	}
-	for _, r := range input[start:end] {
-		if r > 0xffff {
-			return fmt.Errorf("%w: Java search can retry inside a UTF-16 surrogate pair", ErrUnsupportedRegex)
-		}
-	}
-	return nil
-}
-
 // The standalone \b{g} always finds an empty match at the start and then
 // exactly one at the end of each cluster. It never splits a surrogate pair.
 func (rule replacementRule) replaceGraphemeBoundaries(value string, all bool, trace ...*bool) (string, error) {

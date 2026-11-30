@@ -97,6 +97,10 @@ func TestSupplementaryLiteralsOnUnpairedInput(t *testing.T) {
 	checkCompoundUTF16(t, "supplementary_utf16.json", 70, 491, 0, 8)
 }
 
+func TestCompoundWordBoundaries(t *testing.T) {
+	checkCompoundUTF16(t, "word_boundaries.json", 20, 169, 538, 100)
+}
+
 func TestGraphemeAtomsOnUnpairedInput(t *testing.T) {
 	checkCompoundUTF16(t, "grapheme_units.json", 20, 529, 0, 4)
 }

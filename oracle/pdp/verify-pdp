@@ -17,6 +17,21 @@ java -cp "$api_cp" org.junit.platform.console.ConsoleLauncher execute \
 
 # Run with the PDP's Jersey 2 and Tomcat ahead of the Ranger Admin libraries.
 cp='/oracle/pdp/classes:/oracle/pdp/lib/*:/oracle/classes:/oracle/resources:/oracle/lib/*:/oracle/jupiter.jar'
+name_cases=/fixtures/requestprocessor/name-locale
+word_cases=/fixtures/requestprocessor/word-boundary
+wrapped=/fixtures/requestprocessor/lookbehind-limits
+for suffix in '' -1 -2 -3; do
+    java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" EmbeddedHttpOracle \
+        "$wrapped/http$suffix.json" "$wrapped/policies$suffix.json" "/results/java-http-wrapped-branch$suffix.json"
+done
+java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" EmbeddedHttpOracle \
+    "$word_cases/http.json" "$word_cases/policies.json" /results/java-http-word-boundary.json
+for language in en tr az lt; do
+    fixture=$language
+    if [ "$language" = az ]; then fixture=tr; fi
+    java -Duser.language="$language" -Duser.country= --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+        EmbeddedHttpOracle "$name_cases/http-$fixture.json" "$name_cases/policies.json" "/results/java-http-name-locale-$language.json"
+done
 java --add-opens java.base/java.util.regex=ALL-UNNAMED -cp "$cp" \
     org.apache.ranger.plugin.policyengine.GraphemeLoopStateOracle verify /fixtures/requestprocessor/grapheme_loop_state.tsv
 java --add-opens java.base/java.util.regex=ALL-UNNAMED -cp "$cp" \

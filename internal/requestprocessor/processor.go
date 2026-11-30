@@ -27,6 +27,7 @@ const (
 )
 
 type Options struct {
+	NameCaseLocale                       NameCaseLocale
 	NameTransformation                   bool
 	ConvertEmailToUsername               bool
 	UseRangerGroups, UseOnlyRangerGroups bool
@@ -134,7 +135,7 @@ func (p *Processor) PreProcess(request model.AccessRequest) (model.AccessRequest
 	}
 	if p.options.NameTransformation {
 		before := request.User
-		request.User = convertCase(request.User, p.userCase)
+		request.User = p.options.NameCaseLocale.convertCase(request.User, p.userCase)
 		traceIdentity := request.UserStringIdentity.Known() || request.ActionStringIdentity.Known()
 		if traceIdentity && before != request.User {
 			request.UserStringIdentity = model.FreshJavaString(request.User)
@@ -162,7 +163,7 @@ func (p *Processor) PreProcess(request model.AccessRequest) (model.AccessRequest
 				return model.AccessRequest{}, fmt.Errorf("group case conversion requires a configured group name mapper (Ranger 2.9 null-mapper branch)")
 			}
 			for index, group := range request.UserGroups {
-				mapped, err := p.groupMapper.transform(convertCase(group, p.groupCase))
+				mapped, err := p.groupMapper.transform(p.options.NameCaseLocale.convertCase(group, p.groupCase))
 				if err != nil {
 					return model.AccessRequest{}, err
 				}
@@ -272,12 +273,12 @@ func configValue(config map[string]*string, key string) string {
 func caseEnabled(mode string) bool {
 	return strings.EqualFold(mode, "lower") || strings.EqualFold(mode, "upper")
 }
-func convertCase(value, mode string) string {
+func (locale NameCaseLocale) convertCase(value, mode string) string {
 	if strings.EqualFold(mode, "lower") {
-		return javaNameCase(value, false)
+		return locale.mapName(value, false)
 	}
 	if strings.EqualFold(mode, "upper") {
-		return javaNameCase(value, true)
+		return locale.mapName(value, true)
 	}
 	return value
 }

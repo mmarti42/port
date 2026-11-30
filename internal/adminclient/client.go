@@ -13,10 +13,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/mmarti42/port/internal/model"
@@ -25,16 +27,22 @@ import (
 
 const DefaultTimeout = 30 * time.Second
 
-// Config identifies one Ranger service. HTTPClient supplies TLS configuration,
-// authentication transports, redirects, and optional cookie-jar behavior.
-// Authentication is performed by that client, with no built-in SPNEGO layer.
+// Config identifies one Ranger service and its Admin replicas. Supply an
+// HTTPClient for caller-managed authentication, or TransportOptions for the
+// origin-bound Basic or SPNEGO transports used by the PDP.
 type Config struct {
 	BaseURL     string
 	ServiceName string
 	HTTPClient  *http.Client
-	Timeout     time.Duration
-	PluginID    string
-	ClusterName string
+	// FailoverURLs extend the circular list of replicas starting with BaseURL.
+	FailoverURLs []string
+	// TransportOptions creates a separately authenticated transport per origin.
+	TransportOptions *TransportOptions
+	MaxRetryAttempts int
+	RetryInterval    time.Duration
+	Timeout          time.Duration
+	PluginID         string
+	ClusterName      string
 	// PluginCapabilities is Ranger's hexadecimal capability bitmap wire value,
 	// without a 0x prefix. Leave it empty to advertise no optional capabilities.
 	PluginCapabilities string
@@ -47,14 +55,22 @@ type Config struct {
 // authentication transport support concurrent requests.
 type Client struct {
 	requestDeltas      bool
-	baseURL            url.URL
+	servers            []adminServer
+	active             *atomic.Uint32 // shared by full and delta downloads
+	maxRetryAttempts   int
+	retryInterval      time.Duration
 	serviceName        string
-	httpClient         *http.Client
 	timeout            time.Duration
 	pluginID           string
 	clusterName        string
 	pluginCapabilities string
 	legacy             bool
+}
+
+type adminServer struct {
+	base   url.URL
+	client *http.Client
+	owned  *Transport
 }
 
 // Result contains a full document on 200, or NotModified on 304. Ranger also
@@ -83,37 +99,67 @@ func (e *HTTPError) Error() string {
 var ErrTagDelta = errors.New("tag deltas require incremental update handling")
 var ErrServiceNotFound = errors.New("Ranger service no longer exists")
 
-func New(config Config) (*Client, error) {
-	base, err := url.Parse(config.BaseURL)
+func parseBaseURL(raw string) (*url.URL, error) {
+	base, err := url.Parse(raw)
 	if err != nil {
 		return nil, fmt.Errorf("parse Ranger Admin base URL: %w", err)
 	}
-	if (base.Scheme != "http" && base.Scheme != "https") || base.Host == "" || base.Opaque != "" {
+	if (base.Scheme != "http" && base.Scheme != "https") || base.Hostname() == "" || base.Opaque != "" {
 		return nil, errors.New("Ranger Admin base URL must be an absolute HTTP(S) URL")
 	}
 	if base.User != nil || base.RawQuery != "" || base.Fragment != "" {
 		return nil, errors.New("Ranger Admin base URL must contain only scheme, host, and optional context path")
 	}
+	return base, nil
+}
+
+func New(config Config) (*Client, error) {
 	if strings.TrimSpace(config.ServiceName) == "" {
 		return nil, errors.New("Ranger service name is required")
 	}
-	if config.Timeout < 0 {
-		return nil, errors.New("Ranger request timeout must be non-negative")
+	if config.Timeout < 0 || config.MaxRetryAttempts < 0 || config.RetryInterval < 0 {
+		return nil, errors.New("Ranger timeout, retry count and interval must be non-negative")
 	}
-	if config.Timeout == 0 {
+	if config.Timeout == 0 && (config.TransportOptions == nil || config.TransportOptions.Timeouts == nil) {
 		config.Timeout = DefaultTimeout
 	}
-	if config.HTTPClient == nil {
-		config.HTTPClient = &http.Client{}
+	if config.HTTPClient != nil && config.TransportOptions != nil {
+		return nil, errors.New("supply either an HTTP client or Ranger transport options")
 	}
 	if config.PluginCapabilities == "" {
 		config.PluginCapabilities = "0"
 	}
-	return &Client{
-		baseURL: *base, serviceName: config.ServiceName, httpClient: config.HTTPClient,
+	c := &Client{
+		serviceName: config.ServiceName, active: &atomic.Uint32{},
+		maxRetryAttempts: config.MaxRetryAttempts, retryInterval: config.RetryInterval,
 		timeout: config.Timeout, pluginID: config.PluginID, clusterName: config.ClusterName,
 		pluginCapabilities: config.PluginCapabilities, legacy: config.LegacyEndpoints,
-	}, nil
+	}
+	for _, raw := range append([]string{config.BaseURL}, config.FailoverURLs...) {
+		base, err := parseBaseURL(raw)
+		if err != nil {
+			c.Close()
+			return nil, err
+		}
+		server := adminServer{base: *base, client: config.HTTPClient}
+		if config.TransportOptions != nil {
+			opts := *config.TransportOptions
+			opts.BaseURL = base.String()
+			server.owned, err = NewTransport(opts)
+			if err != nil {
+				c.Close()
+				return nil, err
+			}
+			server.client = &http.Client{Transport: server.owned}
+		} else if server.client == nil {
+			server.client = &http.Client{}
+		}
+		c.servers = append(c.servers, server)
+	}
+	if len(c.servers) > 1 {
+		c.active.Store(uint32(rand.IntN(len(c.servers))))
+	}
+	return c, nil
 }
 
 // Policies requests a full ServicePolicies document if its version changed.
@@ -176,7 +222,20 @@ func (c *Client) UserStore(ctx context.Context, lastKnownVersion, lastActivation
 
 // CloseIdleConnections releases idle connections owned by the HTTP client.
 // With a shared HTTPClient this also affects its other users' idle connections.
-func (c *Client) CloseIdleConnections() { c.httpClient.CloseIdleConnections() }
+func (c *Client) CloseIdleConnections() {
+	for _, server := range c.servers {
+		server.client.CloseIdleConnections()
+	}
+}
+
+// Close releases the transports and Kerberos sessions created for this client.
+func (c *Client) Close() {
+	for _, server := range c.servers {
+		if server.owned != nil {
+			server.owned.Close()
+		}
+	}
+}
 
 type endpoint struct {
 	securePath     string
@@ -211,18 +270,11 @@ func download[T any](ctx context.Context, c *Client, endpoint endpoint, version,
 	if ctx == nil {
 		return result, errors.New("Ranger request context is required")
 	}
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
-	defer cancel()
-	requestURL := c.downloadURL(endpoint, version, activation)
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL.String(), nil)
-	if err != nil {
-		return result, fmt.Errorf("create Ranger download request: %w", err)
-	}
-	request.Header.Set("Accept", "application/json")
-	response, err := c.httpClient.Do(request)
+	response, release, err := c.openDownload(ctx, endpoint, version, activation)
 	if err != nil {
 		return result, fmt.Errorf("download Ranger snapshot: %w", err)
 	}
+	defer release()
 	defer response.Body.Close()
 	result.StatusCode = response.StatusCode
 	if response.StatusCode == http.StatusNotModified || (endpoint.allowNoContent && response.StatusCode == http.StatusNoContent) {
@@ -230,11 +282,17 @@ func download[T any](ctx context.Context, c *Client, endpoint endpoint, version,
 		return result, nil
 	}
 	if response.StatusCode != http.StatusOK {
-		body, err := io.ReadAll(io.LimitReader(response.Body, 4096))
-		if err != nil {
-			return result, fmt.Errorf("read Ranger HTTP %d error: %w", response.StatusCode, err)
+		// Ranger's failover path uses the 5xx headers alone. A stalled error
+		// body must not delay exhaustion or conceal the status from refresh.
+		if response.StatusCode/100 == 5 && (len(c.servers) > 1 || c.maxRetryAttempts > 0) {
+			return result, &HTTPError{StatusCode: response.StatusCode}
 		}
-		return result, &HTTPError{StatusCode: response.StatusCode, Body: strings.TrimSpace(string(body))}
+		body, err := io.ReadAll(io.LimitReader(response.Body, 4096))
+		status := &HTTPError{StatusCode: response.StatusCode, Body: strings.TrimSpace(string(body))}
+		if err != nil {
+			return result, errors.Join(status, fmt.Errorf("read Ranger error body: %w", err))
+		}
+		return result, status
 	}
 	body, err := io.ReadAll(response.Body)
 	if err != nil {
@@ -249,8 +307,59 @@ func download[T any](ctx context.Context, c *Client, endpoint endpoint, version,
 	return result, nil
 }
 
-func (c *Client) downloadURL(endpoint endpoint, version, activation int64) url.URL {
-	result := c.baseURL
+// Match RangerRESTClient.get: a 4xx or 304 identifies a responding Admin.
+// Decode the body only after selection, so a malformed 200 cannot be replaced
+// with a different policy generation from another Admin.
+func (c *Client) openDownload(ctx context.Context, endpoint endpoint, version, activation int64) (*http.Response, context.CancelFunc, error) {
+	start := int(c.active.Load())
+	for cycle := 0; ; cycle++ {
+		for offset := range c.servers {
+			if err := ctx.Err(); err != nil {
+				return nil, nil, err
+			}
+			index := (start + offset) % len(c.servers)
+			server := c.servers[index]
+			u := c.downloadURL(server.base, endpoint, version, activation)
+			attempt, cancel := c.attemptContext(ctx)
+			req, err := http.NewRequestWithContext(attempt, http.MethodGet, u.String(), nil)
+			if err != nil {
+				cancel()
+				return nil, nil, err
+			}
+			req.Header.Set("Accept", "application/json")
+			response, err := server.client.Do(req)
+			if err == nil && response.StatusCode/100 != 5 {
+				c.active.Store(uint32(index))
+				return response, cancel, nil
+			}
+			if offset+1 == len(c.servers) && cycle == c.maxRetryAttempts {
+				if err == nil {
+					return response, cancel, nil
+				}
+				cancel()
+				return nil, nil, err
+			}
+			if err == nil {
+				response.Body.Close()
+			}
+			cancel()
+		}
+		select {
+		case <-ctx.Done():
+			return nil, nil, ctx.Err()
+		case <-time.After(c.retryInterval):
+		}
+	}
+}
+
+func (c *Client) attemptContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	if c.timeout > 0 {
+		return context.WithTimeout(ctx, c.timeout)
+	}
+	return context.WithCancel(ctx)
+}
+
+func (c *Client) downloadURL(result url.URL, endpoint endpoint, version, activation int64) url.URL {
 	path := endpoint.securePath
 	if c.legacy {
 		path = endpoint.legacyPath

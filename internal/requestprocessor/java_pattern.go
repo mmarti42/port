@@ -13,7 +13,7 @@ type patternParser struct {
 	index, groups                        int
 	names                                map[string]int
 	flags                                javaFlags
-	bmpBoundary                          bool
+	hasWordBoundary                      bool
 	unicodeBackrefs                      map[int]bool
 	graphemeVersion                      int
 	compoundBoundary, trackGraphemeState bool
@@ -33,7 +33,6 @@ type patternParser struct {
 	utf16Lookbehind, utf16Mode           bool
 	isolatedSurrogates, codePointSearch  bool
 	previousMatchEnd                     bool
-	unitUnsupported                      bool
 }
 type patternAtom struct {
 	regex                string
@@ -787,10 +786,9 @@ func (p *patternParser) escape(inClass bool) (patternAtom, error) {
 	return literalAtom(cp), nil
 }
 func (p *patternParser) wordBoundary(negative bool) string {
-	if !p.trackGraphemeState {
-		p.unitUnsupported = true
-		p.bmpBoundary = p.bmpBoundary || negative
-	}
+	// Pattern.Bound counts positions in UTF-16 units, including the position
+	// between surrogate halves and the backward search for a mark's base.
+	p.hasWordBoundary = true
 	word := union(mustSet("p:LD"), span('_', '_'))
 	if p.flags.unicodeClass {
 		word = mustSet("u:WORD")

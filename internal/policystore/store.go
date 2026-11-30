@@ -28,11 +28,12 @@ import (
 var ErrNotReady = errors.New("no policy snapshot installed")
 
 type Store struct {
-	rhinoLocale rhino.MessageLocale
-	service     string
-	options     Options
-	writer      sync.Mutex
-	active      atomic.Pointer[generation]
+	nameCaseLocale requestprocessor.NameCaseLocale
+	rhinoLocale    rhino.MessageLocale
+	service        string
+	options        Options
+	writer         sync.Mutex
+	active         atomic.Pointer[generation]
 }
 
 type generation struct {
@@ -82,6 +83,7 @@ func New(serviceName string) (*Store, error) {
 // Options correspond to local Ranger plugin configuration, including request
 // preprocessing, trusted identities, audit and cache behavior.
 type Options struct {
+	NameCaseLocale                                                    string
 	RhinoLocale                                                       string
 	DisableCustomConditions                                           bool
 	DisableTagPolicyEvaluation                                        bool
@@ -120,7 +122,11 @@ func NewWithOptions(serviceName string, options Options) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Store{service: serviceName, options: options, rhinoLocale: locale}, nil
+	nameCaseLocale, err := requestprocessor.ParseNameCaseLocale(options.NameCaseLocale)
+	if err != nil {
+		return nil, err
+	}
+	return &Store{service: serviceName, options: options, rhinoLocale: locale, nameCaseLocale: nameCaseLocale}, nil
 }
 
 // Install publishes both documents after successful validation and compilation.
@@ -137,6 +143,7 @@ type Documents struct {
 	retrievedUsers                   map[string]retrievedPublication
 	retainedUsers                    map[string]bool
 	MaterializedUserStore            bool
+	NamedFileSource                  bool // full snapshots from a Ranger local-folder or embedded-resource provider
 	opaqueAdminCache                 bool
 }
 
@@ -306,7 +313,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 	next.policySource, next.policyVersion = doc, doc.PolicyVersion
 	next.auditExclusions = audit.NewExclusions(doc.ServiceConfig, s.options.AuditExcludeUsers, s.options.AuditExcludeGroups, s.options.AuditExcludeRoles)
 	next.superPrincipals = model.NewSuperPrincipals(doc.ServiceConfig, s.options.SuperUsers, s.options.SuperGroups)
-	if previous != nil {
+	if previous != nil && !input.NamedFileSource {
 		if err := checkVersion("policy", doc.PolicyVersion, previous.policyVersion); err != nil {
 			return err
 		}
@@ -323,8 +330,10 @@ func (s *Store) installLocked(input Documents, install installation) error {
 		if roles.ServiceName != "" && roles.ServiceName != s.service {
 			return fmt.Errorf("roles serviceName %q does not match %q", roles.ServiceName, s.service)
 		}
-		if err := checkVersion("role", roles.RoleVersion, next.roleVersion); err != nil {
-			return err
+		if !input.NamedFileSource {
+			if err := checkVersion("role", roles.RoleVersion, next.roleVersion); err != nil {
+				return err
+			}
 		}
 		next.roles, next.roleVersion = model.NewRoleIndex(roles), roles.RoleVersion
 		next.rolesSource = roles
@@ -342,7 +351,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 		if tags.ServiceName != "" && tags.ServiceName != s.service {
 			return fmt.Errorf("tags serviceName %q does not match %q", tags.ServiceName, s.service)
 		}
-		if next.tagSource != nil && !(install.fromAdmin && previous != nil && !previous.usesAdminTags) {
+		if next.tagSource != nil && !input.NamedFileSource && !(install.fromAdmin && previous != nil && !previous.usesAdminTags) {
 			if err := checkVersion("tag", tags.TagVersion, next.tagSource.TagVersion); err != nil {
 				return err
 			}
@@ -429,6 +438,7 @@ func (s *Store) installLocked(input Documents, install installation) error {
 		return err
 	}
 	next.processor, err = requestprocessor.New(requestprocessor.Options{
+		NameCaseLocale:     s.nameCaseLocale,
 		NameTransformation: s.options.NameTransformation, ConvertEmailToUsername: s.options.ConvertEmailToUsername,
 		UseRangerGroups: s.options.UseRangerGroups, UseOnlyRangerGroups: s.options.UseOnlyRangerGroups,
 		UseForwardedIPAddress: s.options.UseForwardedIPAddress, TrustedProxyAddresses: s.options.TrustedProxyAddresses,

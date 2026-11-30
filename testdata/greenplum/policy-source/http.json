@@ -1,0 +1,7 @@
+{
+  "cases": [
+    {"name":"res-user","path":"/authz/v1/authorize","caller":"delegate","body":"{\"user\":{\"name\":\"res-user\"},\"access\":{\"resource\":{\"name\":\"table:warehouse/sales/prospects\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}","expected":{"status":200,"contentType":"application/json","json":{"decision":"ALLOW","permissions":{"select":{"permission":"select","access":{"decision":"ALLOW","policy":{"id":100}}}}}}},
+    {"name":"tag-user","path":"/authz/v1/authorize","caller":"delegate","body":"{\"user\":{\"name\":\"tag-user\"},\"access\":{\"resource\":{\"name\":\"table:warehouse/sales/prospects\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}","expected":{"status":200,"contentType":"application/json","json":{"decision":"ALLOW","permissions":{"select":{"permission":"select","access":{"decision":"ALLOW","policy":{"id":200}}}}}}},
+    {"name":"no-user","path":"/authz/v1/authorize","caller":"delegate","body":"{\"user\":{\"name\":\"no-user\"},\"access\":{\"resource\":{\"name\":\"table:warehouse/sales/prospects\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"}}","expected":{"status":200,"contentType":"application/json","json":{"decision":"DENY","permissions":{"select":{"permission":"select","access":{"decision":"DENY","policy":{"id":-1}}}}}}}
+  ]
+}

@@ -74,4 +74,17 @@ RUN cd /oracle/request-scripts && sha256sum -c sources.sha256 && mkdir classes \
     && javac -encoding UTF-8 -proc:none -cp '/oracle/pdp/lib/*:/oracle/classes:/oracle/lib/*:/oracle/jupiter.jar' \
         -d classes src/*.java
 
+COPY policy-source/ /oracle/policy-source/
+RUN cd /oracle/policy-source && sha256sum -c sources.sha256 && mkdir classes \
+    && javac -proc:none -encoding UTF-8 -cp '/oracle/classes:/oracle/pdp/lib/*:/oracle/lib/*:/oracle/jupiter.jar' \
+        -d classes src/*.java NamedPolicyLifecycle.java
+
+COPY admin-tls/ /oracle/admin-tls/
+RUN cd /oracle/admin-tls && sha256sum -c sources.sha256 && mkdir classes \
+    && javac -proc:none -cp '/oracle/lib/*:/oracle/jupiter.jar' -d classes TestRangerDefaultHostnameVerifier.java
+
+COPY admin-retry/ /oracle/admin-retry/
+RUN cd /oracle/admin-retry && sha256sum -c sources.sha256 && mkdir classes \
+    && javac -proc:none -cp '/oracle/lib/*:/oracle/jupiter.jar' -d classes *.java
+
 ENTRYPOINT ["ranger-oracle"]

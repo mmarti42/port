@@ -1,0 +1,47 @@
+{
+ "serviceName": "gpdb_dev",
+ "policyVersion": 1,
+ "serviceDef": {
+  "name": "greenplum",
+  "resources": [
+   {
+    "itemId": 1,
+    "name": "database",
+    "type": "string",
+    "level": 1,
+    "isValidLeaf": true
+   }
+  ],
+  "accessTypes": [
+   {
+    "itemId": 1,
+    "name": "select"
+   }
+  ]
+ },
+ "serviceConfig": {
+  "ranger.plugins.conf.mapping.username.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+  "ranger.plugins.conf.mapping.groupname.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+  "ranger.plugins.conf.mapping.regex.separator": "~",
+  "ranger.plugins.conf.mapping.username.regex": "s~(?c)[^x]\\bX~M~",
+  "ranger.plugins.conf.mapping.groupname.regex": "s~(?c)[^x]\\BX~M~"
+ },
+ "policies":[
+  {"id":83150,"version":2,"name":"user-emoji","resources":{"database":{"values":["user-emoji"]}},"policyItems":[{"users":["😀"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83151,"version":2,"name":"user-emoji-X","resources":{"database":{"values":["user-emoji-X"]}},"policyItems":[{"users":["M"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83152,"version":2,"name":"user-word-X","resources":{"database":{"values":["user-word-X"]}},"policyItems":[{"users":["M"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83153,"version":2,"name":"user-unpaired-X","resources":{"database":{"values":["user-unpaired-X"]}},"policyItems":[{"users":["M"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83154,"version":2,"name":"user-nonword-X","resources":{"database":{"values":["user-nonword-X"]}},"policyItems":[{"users":["M"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83155,"version":2,"name":"user-accent-X","resources":{"database":{"values":["user-accent-X"]}},"policyItems":[{"users":["M"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83156,"version":2,"name":"user-word-control","resources":{"database":{"values":["user-word-control"]}},"policyItems":[{"users":["bob"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83157,"version":2,"name":"user-acl-deny","resources":{"database":{"values":["user-acl-deny"]}},"policyItems":[{"users":["M"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83158,"version":2,"name":"group-emoji","resources":{"database":{"values":["group-emoji"]}},"policyItems":[{"groups":["😀"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83159,"version":2,"name":"group-emoji-X","resources":{"database":{"values":["group-emoji-X"]}},"policyItems":[{"groups":["M"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83160,"version":2,"name":"group-word-X","resources":{"database":{"values":["group-word-X"]}},"policyItems":[{"groups":["M"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83161,"version":2,"name":"group-unpaired-X","resources":{"database":{"values":["group-unpaired-X"]}},"policyItems":[{"groups":["M"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83162,"version":2,"name":"group-nonword-X","resources":{"database":{"values":["group-nonword-X"]}},"policyItems":[{"groups":["M"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83163,"version":2,"name":"group-accent-X","resources":{"database":{"values":["group-accent-X"]}},"policyItems":[{"groups":["AM"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83164,"version":2,"name":"group-control","resources":{"database":{"values":["group-control"]}},"policyItems":[{"groups":["bob"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83165,"version":2,"name":"group-word-supplementary-X","resources":{"database":{"values":["group-word-supplementary-X"]}},"policyItems":[{"groups":["M"],"accesses":[{"type":"select","isAllowed":true}]}]}
+ ]
+}

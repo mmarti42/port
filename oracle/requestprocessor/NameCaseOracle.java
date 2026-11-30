@@ -5,6 +5,7 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.security.*;
+import java.text.BreakIterator;
 import java.util.*;
 import java.util.zip.*;
 import org.junit.Test;
@@ -33,6 +34,30 @@ public final class NameCaseOracle {
     @Test public void greenplumCasedPrincipals() throws Exception {
         BackreferenceOracle.checkMappedPrincipals("case_lower_access.json");
         BackreferenceOracle.checkMappedPrincipals("case_upper_access.json");
+    }
+
+    @Test public void localeContextScalars() throws Exception {
+        var digest = MessageDigest.getInstance("SHA-256");
+        var tr = Locale.forLanguageTag("tr");
+        var lt = Locale.forLanguageTag("lt");
+        // JDK's final-sigma test uses the default locale's word boundaries.
+        for (var locale : List.of(tr, Locale.forLanguageTag("az"), lt)) {
+            assertEquals(BreakIterator.getWordInstance(Locale.ROOT), BreakIterator.getWordInstance(locale));
+        }
+        for (int cp = 0; cp <= Character.MAX_CODE_POINT; cp++) {
+            if (cp >= 0xd800 && cp <= 0xdfff) continue;
+            String c = Character.toString(cp);
+            int flags = 0;
+            if (("J" + c + "\u0301").toLowerCase(lt).startsWith("j\u0307")) {
+                // CCC 230 stops the Turkish scan; other nonzero classes allow it.
+                flags = cp != 0x307 && ("I" + c + "\u0307").toLowerCase(tr).startsWith("i") ? 2 : 1;
+            }
+            String upper = ("a" + c).toUpperCase(lt);
+            if (!("a" + c + "\u0307").toUpperCase(lt).equals(upper + "\u0307")) flags |= 4;
+            digest.update((byte) flags);
+        }
+        String expected = Files.readString(FIXTURE.resolveSibling("name-locale/context.sha256")).trim();
+        assertEquals(expected, HexFormat.of().formatHex(digest.digest()));
     }
 
     @Test public void allScalarWordContexts() throws Exception {

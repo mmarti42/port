@@ -13,6 +13,12 @@ internal/requestprocessor/regexp2/ATTRIB -text -whitespace
 internal/requestprocessor/regexp2/LICENSE -text -whitespace
 oracle/TestPolicyEngine.java -text -whitespace
 oracle/TestTagEnricher.java -text -whitespace
+oracle/admin-tls/TestRangerDefaultHostnameVerifier.java -text -whitespace
+oracle/admin-tls/generate-test-keystores.sh -text -whitespace
+oracle/admin-retry/TestRangerRESTClientDeadlock.java -text -whitespace
+oracle/admin-retry/TestRangerRESTClient.java -text -whitespace
+oracle/remote-client/TestRemoteAuthorizer.java -text -whitespace
+oracle/remote-client/tls/*.base64 -text -whitespace
 testdata/apache/contextenricher/*.json -text -whitespace
 testdata/apache/test_hive/*.json -text -whitespace
 oracle/embedded/*.java -text -whitespace
@@ -28,3 +34,5 @@ internal/geolocation/data/*.txt -text -whitespace
 internal/thirdparty/goja/direct-eval.patch -text -whitespace
 oracle/resource-paths/src/*.java -text -whitespace
 oracle/resource-paths/fixtures/** -text -whitespace
+oracle/policy-source/src/*.java -text -whitespace
+oracle/policy-source/src/test/resources/admin.client/*.json -text -whitespace

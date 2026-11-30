@@ -1,0 +1,3 @@
+cb93c59c43f5b8b784627ec1ec8e1bb8672788a2f2c73b0db6feb0d5b3e57657  TestRemoteAuthorizer.java
+7cda2e30c3856f31a476e9b0cf1791c55b2b43ab511292e056b207504940e397  tls/client-truststore.p12.base64
+0e73a5c77bb26dcd460f76d4ae62538492c311e88426ebf130ed855da46e49fd  tls/server-keystore.p12.base64

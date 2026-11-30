@@ -6,6 +6,7 @@ RUN go mod download
 COPY internal/ internal/
 COPY cmd/ cmd/
 COPY testdata/ testdata/
+COPY oracle/policy-source/src/test/resources/admin.client/ oracle/policy-source/src/test/resources/admin.client/
 RUN unzip -q internal/tzdb/zoneinfo.zip -d /pdp-zoneinfo
 RUN go list -deps ./cmd/ranger-pdp ./cmd/check-access > /tmp/pdp-deps \
     && if grep -E 'github.com/(dop251/goja|mmarti42/port/internal/scriptcheck)(/|$)' /tmp/pdp-deps; then exit 1; fi
@@ -32,7 +33,13 @@ COPY --from=build /src/internal/requestprocessor/regexp2/LICENSE /src/internal/r
 COPY --from=pdp-build /ranger-pdp /ranger-pdp
 ENTRYPOINT ["/ranger-pdp"]
 
+FROM build AS remote-test-pdp
+RUN CGO_ENABLED=0 go build -trimpath -o /ranger-pdp ./cmd/ranger-pdp
+
 FROM oracle-image AS parity
+COPY --from=remote-test-pdp /ranger-pdp /usr/local/bin/ranger-pdp
+COPY oracle/remote-client/ /oracle/remote-client/
+ADD --checksum=sha256:c57e1692bd54fbe1377f8a74aec775650539da6054c93467ab7e0d25a2a0b4c2 https://repo.maven.apache.org/maven2/org/apache/ranger/authz-remote/2.9.0/authz-remote-2.9.0.jar /oracle/remote-client/authz-remote.jar
 COPY --from=build /pdp-zoneinfo/ /usr/share/zoneinfo/
 COPY --from=build /src/internal/tzdb/LICENSE /src/internal/tzdb/LICENSE_APACHE /usr/share/licenses/tzdata/
 COPY --from=build /src/internal/requestprocessor/regexp2/LICENSE /src/internal/requestprocessor/regexp2/ATTRIB /usr/share/licenses/regexp2/
@@ -40,4 +47,4 @@ COPY --from=build /parity /usr/local/bin/compare-ranger
 COPY testdata/apache/ /fixtures/
 COPY testdata/greenplum/ /fixtures/
 RUN mkdir -p /results
-ENTRYPOINT ["/bin/sh", "-ec", "ranger-oracle && exec compare-ranger -oracle /results/java.json -schedule-oracle /results/java-schedule-calendar.json -tag-fixture /fixtures/contextenricher/test_tagenricher_hive.json -acl-fixture /fixtures/acl/cases.json -authz-fixture /fixtures/embedded/cases.json -authz-js-profile /fixtures/embedded/javascript-responses.json -eval-fixture /fixtures/embedded/eval-profile.json -typed-fixture /fixtures/embedded/typed-lifecycle.json /fixtures/*.json /fixtures/deltas/*.json /fixtures/zones/greenplum_zones.json /fixtures/policyengine/test_policyengine_*.json /results/generated/*.json"]
+ENTRYPOINT ["/bin/sh", "-ec", "sh /oracle/remote-client/verify && ranger-oracle && exec compare-ranger -oracle /results/java.json -schedule-oracle /results/java-schedule-calendar.json -tag-fixture /fixtures/contextenricher/test_tagenricher_hive.json -acl-fixture /fixtures/acl/cases.json -authz-fixture /fixtures/embedded/cases.json -authz-js-profile /fixtures/embedded/javascript-responses.json -eval-fixture /fixtures/embedded/eval-profile.json -typed-fixture /fixtures/embedded/typed-lifecycle.json /fixtures/*.json /fixtures/deltas/*.json /fixtures/zones/greenplum_zones.json /fixtures/policyengine/test_policyengine_*.json /results/generated/*.json"]

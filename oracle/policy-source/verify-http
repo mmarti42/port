@@ -1,0 +1,26 @@
+#!/bin/sh
+set -eu
+
+fixture=/fixtures/base-plugin
+source=/oracle/resources/policy-source-gp
+mkdir -p "$source"
+cp "$fixture/policies.json" "$source/worker_gpdb_dev.json"
+cp "$fixture/roles.json" "$source/gpdb_dev_roles.json"
+cp "$fixture/tags.json" "$source/worker_gpdb_dev_tag.json"
+cp "$fixture/users.json" "$source/gpdb_dev_userstore.json"
+props=$(mktemp)
+trap 'rm -f "$props"' EXIT
+cp='/oracle/pdp/classes:/oracle/pdp/lib/*:/oracle/classes:/oracle/resources:/oracle/lib/*:/oracle/jupiter.jar'
+for kind in EmbeddedResource LocalFolder; do
+    cat >"$props" <<EOF
+ranger.authz.app.type=worker
+ranger.authz.default.policy.source.impl=org.apache.ranger.admin.client.${kind}PolicySource
+ranger.authz.default.policy.source.embedded_resource.path=/policy-source-gp
+ranger.authz.default.policy.source.local_folder.path=$source
+EOF
+    java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" EmbeddedHttpOracle \
+        /fixtures/policy-source/http.json "$fixture/policies.json" "/results/java-policy-source-$kind.json" "$props"
+    java --add-opens java.base/java.lang=ALL-UNNAMED -cp "/oracle/policy-source/classes:$cp" \
+        org.apache.ranger.authz.embedded.NamedPolicyLifecycle "$kind" "$fixture" \
+        /fixtures/policy-source/http.json /fixtures/policy-source/lifecycle.json
+done

@@ -1,0 +1,51 @@
+{
+ "serviceName": "gpdb_dev",
+ "policyVersion": 1,
+ "serviceDef": {
+  "name": "greenplum",
+  "resources": [
+   {
+    "itemId": 1,
+    "name": "database",
+    "type": "string",
+    "level": 1,
+    "isValidLeaf": true
+   }
+  ],
+  "accessTypes": [
+   {
+    "itemId": 1,
+    "name": "select"
+   }
+  ]
+ },
+ "serviceConfig": {
+  "ranger.plugins.conf.ldap.username.caseconversion": "lower",
+  "ranger.plugins.conf.ldap.groupname.caseconversion": "upper",
+  "ranger.plugins.conf.mapping.groupname.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+  "ranger.plugins.conf.mapping.regex.separator": "~",
+  "ranger.plugins.conf.mapping.groupname.regex": "s~^never_matches$~absent~"
+ },
+ "policies":[
+  {"id":83100,"version":1,"name":"user-ascii","resources":{"database":{"values":["user-ascii"]}},"policyItems":[{"users":["ı"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83101,"version":1,"name":"user-dotted","resources":{"database":{"values":["user-dotted"]}},"policyItems":[{"users":["i"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83102,"version":1,"name":"user-dot-through-below","resources":{"database":{"values":["user-dot-through-below"]}},"policyItems":[{"users":["ị"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83103,"version":1,"name":"user-accent-before-dot","resources":{"database":{"values":["user-accent-before-dot"]}},"policyItems":[{"users":["ı́̇"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83104,"version":1,"name":"user-lithuanian-more-above","resources":{"database":{"values":["user-lithuanian-more-above"]}},"policyItems":[{"users":["j̣̇́"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83105,"version":1,"name":"user-lithuanian-precomposed","resources":{"database":{"values":["user-lithuanian-precomposed"]}},"policyItems":[{"users":["i̇̀i̇́i̇̃"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83106,"version":1,"name":"user-lithuanian-ogonek","resources":{"database":{"values":["user-lithuanian-ogonek"]}},"policyItems":[{"users":["į̇́"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83107,"version":1,"name":"group-ascii","resources":{"database":{"values":["group-ascii"]}},"policyItems":[{"groups":["İZMİR"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83108,"version":1,"name":"group-lithuanian-dot","resources":{"database":{"values":["group-lithuanian-dot"]}},"policyItems":[{"groups":["Ị"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83109,"version":1,"name":"group-dot-blocked-by-above","resources":{"database":{"values":["group-dot-blocked-by-above"]}},"policyItems":[{"groups":["J́̇"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83110,"version":1,"name":"group-no-soft-dot","resources":{"database":{"values":["group-no-soft-dot"]}},"policyItems":[{"groups":["K̇"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83111,"version":1,"name":"user-sigma","resources":{"database":{"values":["user-sigma"]}},"policyItems":[{"users":["πις"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83112,"version":1,"name":"user-deny","resources":{"database":{"values":["user-deny"]}},"policyItems":[{"users":["z"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83113,"version":1,"name":"soft-dotted-outside-latin","resources":{"database":{"values":["soft-dotted-outside-latin"]}},"policyItems":[{"groups":["І"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83114,"version":1,"name":"unassigned-mark-boundary","resources":{"database":{"values":["unassigned-mark-boundary"]}},"policyItems":[{"users":["ı࢘̇"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83115,"version":1,"name":"soft-dot-unchanged-prefix","resources":{"database":{"values":["soft-dot-unchanged-prefix"]}},"policyItems":[{"groups":["Aⁱ̇"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83116,"version":1,"name":"soft-dot-changed-prefix","resources":{"database":{"values":["soft-dot-changed-prefix"]}},"policyItems":[{"groups":["Aⁱ"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83117,"version":1,"name":"soft-dot-supplementary-prefix","resources":{"database":{"values":["soft-dot-supplementary-prefix"]}},"policyItems":[{"groups":["😀ᵢ"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83118,"version":1,"name":"soft-dot-surrogate-prefix","resources":{"database":{"values":["soft-dot-surrogate-prefix"]}},"policyItems":[{"groups":["\ud800ⁱ"],"accesses":[{"type":"select","isAllowed":true}]}]},
+  {"id":83119,"version":1,"name":"soft-dot-mark-starts-casing","resources":{"database":{"values":["soft-dot-mark-starts-casing"]}},"policyItems":[{"groups":["ⁱΙ"],"accesses":[{"type":"select","isAllowed":true}]}]}
+ ]
+}

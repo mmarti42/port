@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+sha256sum -c sources.sha256
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+jar=${1:-/oracle/remote-client/authz-remote.jar}
+pdp=${2:-/usr/local/bin/ranger-pdp}
+fixture=${3:-/fixtures/greenplum_access.json}
+cp="$tmp:.:$jar:/oracle/resources:/oracle/pdp/lib/*:/oracle/classes:/oracle/lib/*:/oracle/jupiter.jar"
+javac -proc:none -encoding UTF-8 -cp "$cp" -d "$tmp" TestRemoteAuthorizer.java GoRemoteClient.java
+java -cp "$cp" org.junit.platform.console.ConsoleLauncher execute \
+    --disable-banner --disable-ansi-colors --details=summary --include-engine=junit-jupiter --fail-if-no-tests \
+    --select-class org.apache.ranger.authz.remote.TestRemoteAuthorizer
+keytool -genkeypair -noprompt -alias local -keyalg RSA -keysize 2048 -validity 2 \
+    -dname 'CN=localhost' -ext 'SAN=ip:127.0.0.1' -storetype PKCS12 \
+    -keystore "$tmp/loopback.p12" -storepass changeit >/dev/null
+java -cp "$cp" org.apache.ranger.authz.remote.GoRemoteClient "$tmp" "$pdp" "$fixture"

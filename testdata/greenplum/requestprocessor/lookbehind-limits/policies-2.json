@@ -1,0 +1,54 @@
+{
+  "serviceName": "gpdb_dev",
+  "policyVersion": 1,
+  "serviceDef": {
+    "name": "greenplum",
+    "resources": [
+      {
+        "itemId": 1,
+        "name": "database",
+        "type": "string",
+        "level": 1,
+        "isValidLeaf": true
+      }
+    ],
+    "accessTypes": [
+      {
+        "itemId": 1,
+        "name": "select"
+      }
+    ]
+  },
+  "serviceConfig": {
+    "ranger.plugins.conf.mapping.username.handler": "org.apache.ranger.ugsyncutil.transform.RegEx",
+    "ranger.plugins.conf.mapping.regex.separator": "~",
+    "ranger.plugins.conf.mapping.username.regex": "s~(?<=(?:a{2147483647}bbb|x))X~M~"
+  },
+  "policies": [
+    {
+      "id": 83171,
+      "version": 5,
+      "name": "direct",
+      "resources": {
+        "database": {
+          "values": [
+            "direct"
+          ]
+        }
+      },
+      "policyItems": [
+        {
+          "users": [
+            "xM"
+          ],
+          "accesses": [
+            {
+              "type": "select",
+              "isAllowed": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

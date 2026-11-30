@@ -45,16 +45,21 @@ func compileRuleWithUnitInput(pattern string, whole, wantUnits bool) (replacemen
 	re.SetLookbehindEnds(parser.lookbehindEnds)
 	re.SetLookbehindWindows(parser.lookbehindWindows, 0)
 	var utf16Regex *regexp2.Regexp
-	needUnits := parser.utf16Lookbehind || parser.isolatedSurrogates
-	canUseUnits := !standaloneBoundary && !parser.unitUnsupported
+	needUnits := parser.utf16Lookbehind || parser.isolatedSurrogates || parser.hasWordBoundary
 	// Search for a grapheme may retry at a low surrogate after the previous
 	// candidate failed. The unit parser also preserves JDK StartS for patterns
 	// whose other nodes advance failed searches by code point.
-	needUnits = needUnits || canUseUnits && (parser.previousMatchEnd || parser.graphemeVersion > 0 || parser.compoundBoundary)
+	needUnits = needUnits || parser.previousMatchEnd || parser.graphemeVersion > 0 || parser.compoundBoundary
 	canonicalSearch := !whole && parser.canonicalSurrogates && leaf == nil
-	needUnits = needUnits || canonicalSearch && canUseUnits
-	if (needUnits || wantUnits) && canUseUnits {
-		unitsParser := &patternParser{input: parser.input, names: make(map[string]int), unicodeBackrefs: parser.unicodeBackrefs, utf16Mode: true, trackGraphemeState: parser.compoundBoundary}
+	needUnits = needUnits || canonicalSearch
+	if needUnits || wantUnits {
+		unitInput := parser.input
+		if standaloneBoundary {
+			// The scalar fast path uses an anchor and walks complete clusters.
+			// On an unpaired UTF-16 name the unit runner evaluates the actual assertion.
+			unitInput = []rune(pattern)
+		}
+		unitsParser := &patternParser{input: unitInput, names: make(map[string]int), unicodeBackrefs: parser.unicodeBackrefs, utf16Mode: true, trackGraphemeState: parser.compoundBoundary || standaloneBoundary}
 		unitExpr, parseErr := unitsParser.expression(false)
 		if parseErr != nil {
 			return replacementRule{}, parseErr
@@ -82,8 +87,7 @@ func compileRuleWithUnitInput(pattern string, whole, wantUnits bool) (replacemen
 	if !standaloneBoundary && parser.groups == 0 {
 		zeroWidth = compileZeroWidth(pattern, whole)
 	}
-	checkSearch := !canUseUnits && (parser.graphemeVersion > 0 || canonicalSearch)
-	return replacementRule{whole: whole, pattern: pattern, regex: re, utf16Regex: utf16Regex, names: parser.names, groups: parser.groups, bmpBoundary: parser.bmpBoundary, needsUTF16Input: needUnits, zeroWidth: zeroWidth, canonicalLeaf: leaf, graphemeBoundary: standaloneBoundary && !whole, graphemeSearch: checkSearch && !whole}, nil
+	return replacementRule{whole: whole, pattern: pattern, regex: re, utf16Regex: utf16Regex, names: parser.names, groups: parser.groups, needsUTF16Input: needUnits, zeroWidth: zeroWidth, canonicalLeaf: leaf, graphemeBoundary: standaloneBoundary && !whole}, nil
 }
 
 // Compile lazily when a match must start or end at an individual UTF-16 unit.
@@ -140,14 +144,7 @@ func (p *JavaPattern) Matches(value string) (bool, error) {
 		_, hits := p.rule.canonicalLeaf.search(value, true)
 		return len(hits) > 0, nil
 	}
-	if !p.rule.graphemeSearch || !nonBMP {
-		return p.rule.regex.MatchString(value)
-	}
-	match, err := p.rule.regex.FindStringMatch(value)
-	if err == nil {
-		err = p.rule.checkGraphemeSearch([]rune(value), 0, match)
-	}
-	return match != nil && err == nil, err
+	return p.rule.regex.MatchString(value)
 }
 
 // Find returns the first matched substring, preserving the input's original
@@ -190,9 +187,6 @@ func (p *JavaPattern) Find(value string) (string, bool, error) {
 		return jtext.FromUnits(units[hit.from:hit.to]), true, nil
 	}
 	match, err := p.rule.regex.FindStringMatch(value)
-	if err == nil && p.rule.graphemeSearch && nonBMP {
-		err = p.rule.checkGraphemeSearch([]rune(value), 0, match)
-	}
 	if err != nil || match == nil {
 		return "", false, err
 	}

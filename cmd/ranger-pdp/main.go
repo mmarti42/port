@@ -44,6 +44,9 @@ func run(ctx context.Context, args []string) error {
 	delegates := flags.String("delegates", "", "comma-separated users allowed to delegate for this service")
 	defaultDelegates := flags.String("default-delegates", "", "comma-separated wildcard delegates allowed for all services")
 	policies := flags.String("policies", "", "local ServicePolicies file")
+	localDir := flags.String("local-policy-dir", "", "look up named snapshot files and poll the directory for updates")
+	embeddedDir := flags.String("embedded-policy-dir", "", "look up named snapshot resources and retain each loaded document until restart")
+	appType := flags.String("app-type", "", "Ranger application type used for the snapshot filename fallback and audit")
 	roles := flags.String("roles", "", "local RangerRoles file")
 	disableRoleResolution := flags.Bool("disable-role-resolution", true, "keep role names in resource permissions (false expands users and groups)")
 	tags := flags.String("tags", "", "local ServiceTags file")
@@ -63,12 +66,18 @@ func run(ctx context.Context, args []string) error {
 	disableUserRetriever := flags.Bool("disable-userstore-retriever", false, "disable automatic user-store retrieval and accept explicit user attributes")
 	onlyGroups := flags.Bool("use-only-ranger-groups", false, "when using Ranger groups, replace request groups")
 	normalizeNames := flags.Bool("name-transformation", false, "apply built-in name case and RegEx mappings from serviceConfig")
+	nameLocale := flags.String("name-case-locale", "root", "language for user and group case conversion (root, en, tr, az, lt)")
 	emailNames := flags.Bool("convert-email-to-user", false, "map email through Ranger user store, falling back to its local part")
 	forwarded := flags.Bool("use-forwarded-ip", false, "extract client IP from forwardedAddresses when clientIPAddress is absent")
 	forwardPeers := flags.String("forwarded-trusted-proxies", "", "comma-separated exact remote IP strings trusted for Ranger forwardedAddresses (empty trusts all)")
 	clusterName := flags.String("cluster-name", "", "default access-request cluster name")
 	clusterType := flags.String("cluster-type", "", "default access-request cluster type")
-	admin := flags.String("admin-url", "", "Ranger Admin HTTP(S) base URL")
+	admin := flags.String("admin-url", "", "comma-separated Ranger Admin HTTP(S) base URLs, in failover order")
+	adminRetries := flags.Int("admin-max-retry-attempts", 3, "additional passes over Admin URLs after transport or HTTP 5xx errors")
+	adminConnectTimeout := flags.Duration("admin-connect-timeout", adminclient.DefaultConnectTimeout, "timeout to establish a TCP connection to an Admin")
+	adminReadTimeout := flags.Duration("admin-read-timeout", adminclient.DefaultReadTimeout, "maximum idle time waiting for data from an Admin")
+	adminTimeout := flags.Duration("admin-request-timeout", 0, "optional total timeout of a single Admin download attempt")
+	adminRetryInterval := flags.Duration("admin-retry-interval", time.Second, "delay between passes over all Admin URLs")
 	legacy := flags.Bool("admin-legacy-endpoints", false, "use non-secure download paths")
 	ca := flags.String("admin-ca", "", "additional PEM CA certificates for Ranger Admin")
 	username := flags.String("admin-user", "", "HTTP Basic user (password from RANGER_ADMIN_PASSWORD)")
@@ -89,8 +98,12 @@ func run(ctx context.Context, args []string) error {
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if flags.NArg() != 0 || *service == "" || (*policies == "" && *admin == "" && *cache == "") {
-		return errors.New("provide -service and at least one of -policies, -admin-url or -cache")
+	namedSource := *localDir != "" || *embeddedDir != ""
+	if flags.NArg() != 0 || *service == "" || (*policies == "" && *admin == "" && *cache == "" && !namedSource) {
+		return errors.New("provide -service and a snapshot file, snapshot directory, Admin URL or cache")
+	}
+	if *localDir != "" && *embeddedDir != "" || namedSource && *admin != "" {
+		return errors.New("select one policy source among -local-policy-dir, -embedded-policy-dir and -admin-url")
 	}
 	if (*cert == "") != (*key == "") || *interval <= 0 {
 		return errors.New("TLS requires both certificate and key, and refresh must be positive")
@@ -165,11 +178,13 @@ func run(ctx context.Context, args []string) error {
 	options.DefaultServiceForType = *defaultService
 	options.ResolveACLRoles = !*disableRoleResolution
 	options.NameTransformation, options.ConvertEmailToUsername = *normalizeNames, *emailNames
+	options.NameCaseLocale = *nameLocale
 	options.UseForwardedIPAddress, options.TrustedProxyAddresses = *forwarded, names(*forwardPeers)
 	options.ClusterName, options.ClusterType = *clusterName, *clusterType
 	options.FallbackSupported = *fallback
 	options.UserStoreFromAdmin = *admin != "" && *userSource == ""
 	options.TagResourceDir = *tagResources
+	options.AuditAppType = *appType
 	if *auditFile != "" {
 		f := os.Stdout
 		if *auditFile != "-" {
@@ -186,7 +201,7 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	if err := store.RestoreCache(); err != nil {
-		if *policies == "" && *admin == "" {
+		if *policies == "" && *admin == "" && !namedSource {
 			return err
 		}
 		log.Printf("cannot restore policy cache: %v", err)
@@ -196,7 +211,22 @@ func run(ctx context.Context, args []string) error {
 	if *userSource != "" && (store.Ready() || *policies != "") {
 		initialUsers = *userSource
 	}
-	if *policies != "" || *roles != "" || *tags != "" || initialUsers != "" {
+	if namedSource {
+		directory := *localDir
+		if *embeddedDir != "" {
+			directory = *embeddedDir
+		}
+		loader = refresher.NewNamedFiles(store, *userResources, refresher.NamedFileConfig{
+			Directory: directory, Service: *service, AppType: *appType, Embedded: *embeddedDir != "",
+			Policies: *policies, Roles: *roles, Tags: *tags, Users: *users,
+		})
+		if err := loader.Refresh(ctx); err != nil {
+			if !store.Ready() {
+				return err
+			}
+			log.Printf("snapshot refresh: %v", err)
+		}
+	} else if *policies != "" || *roles != "" || *tags != "" || initialUsers != "" {
 		diagnostic, err := loader.LoadFiles(ctx, *policies, *roles, *tags, initialUsers)
 		if diagnostic != nil {
 			log.Printf("snapshot user store: %v", diagnostic)
@@ -222,16 +252,21 @@ func run(ctx context.Context, args []string) error {
 		if *username != "" {
 			password = os.Getenv("RANGER_ADMIN_PASSWORD")
 		}
-		tr, err := adminclient.NewTransport(adminclient.TransportOptions{BaseURL: *admin, CAFile: *ca, Username: *username, Password: password, Keytab: *kt, Principal: *principal, HTTPPrincipal: *spn, Krb5Config: *krb5})
+		urls := strings.Split(*admin, ",")
+		for i := range urls {
+			urls[i] = strings.TrimSpace(urls[i])
+		}
+		client, err := adminclient.New(adminclient.Config{
+			BaseURL: urls[0], FailoverURLs: urls[1:], ServiceName: *service, LegacyEndpoints: *legacy,
+			MaxRetryAttempts: *adminRetries, RetryInterval: *adminRetryInterval, Timeout: *adminTimeout,
+			TransportOptions: &adminclient.TransportOptions{CAFile: *ca, Username: *username,
+				Timeouts: &adminclient.NetworkTimeouts{Connect: *adminConnectTimeout, Read: *adminReadTimeout},
+				Password: password, Keytab: *kt, Principal: *principal, HTTPPrincipal: *spn, Krb5Config: *krb5},
+		})
 		if err != nil {
 			return err
 		}
-		client, err := adminclient.New(adminclient.Config{BaseURL: *admin, ServiceName: *service, LegacyEndpoints: *legacy, HTTPClient: &http.Client{Transport: tr}})
-		if err != nil {
-			tr.Close()
-			return err
-		}
-		defer tr.Close()
+		defer client.Close()
 		loader = refresher.NewWithConfig(client, store, refresher.Config{
 			Deltas: refresher.DeltaOptions{Policies: *policyDeltas, Tags: *tagDeltas}, UserStoreFile: *userSource,
 			UserStoreResourceDir: *userResources,
@@ -239,7 +274,7 @@ func run(ctx context.Context, args []string) error {
 	}
 	// Explicit local -userstore stays a materialized snapshot. Otherwise
 	// multi-source attributes are polled even when policies come from disk.
-	if *admin != "" || *users == "" {
+	if namedSource || *admin != "" || *users == "" {
 		done := make(chan struct{})
 		go func() {
 			defer close(done)

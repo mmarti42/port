@@ -63,18 +63,29 @@ func (a lookWidth) concat(b lookWidth) lookWidth {
 	return a
 }
 func (a lookWidth) alternate(b lookWidth) lookWidth {
-	return lookWidth{
+	width := lookWidth{
 		checkedPeak: max(a.checkedPeak, b.checkedPeak),
 		min:         min(a.min, b.min), max: max(a.max, b.max),
 		invalid:       a.invalid || b.invalid,
-		unknown:       a.unknown || b.unknown || a.min >= wrappedLookMinimum || b.min >= wrappedLookMinimum,
+		unknown:       a.unknown || b.unknown,
 		observesStart: a.observesStart || b.observesStart,
 		broad:         a.broad || b.broad, nondeterministic: true,
 	}
+	if a.min >= wrappedLookMinimum || b.min >= wrappedLookMinimum {
+		// Branch.study compares the signed TreeInfo values. Its initial
+		// maximum is -1, even when every branch maximum wrapped below -1.
+		width.min = int64(uint32(min(int32(a.min), int32(b.min))))
+		width.max = int64(uint32(max(int32(-1), int32(a.max), int32(b.max))))
+	}
+	return width
 }
 func (a lookWidth) repeat(q string, possessive bool) lookWidth {
 	if q == "" {
 		return a
+	}
+	if a.group && !possessive && (q == "?" || q == "??") && a.min >= wrappedLookMinimum {
+		// JDK compiles an optional group into a Branch with an empty arm.
+		return a.alternate(lookWidth{})
 	}
 	if a.min >= wrappedLookMinimum {
 		a.unknown = true
@@ -205,6 +216,8 @@ func (p *patternParser) forwardLookbehind(body string, negative bool, first, las
 			break
 		}
 	}
+	var endGuard string
+	signedMax := int64(int32(width.max))
 	if width.min >= wrappedLookMinimum {
 		// Behind's initial position is always negative for Integer.MIN_VALUE.
 		// A fixed sequence of consuming character predicates longer than a
@@ -212,14 +225,21 @@ func (p *patternParser) forwardLookbehind(body string, negative bool, first, las
 		if (!hasSupplementary && width.min == wrappedLookMinimum) || (!width.nondeterministic && !width.observesStart) {
 			return p.emptyLookbehind(negative, first, last), nil
 		}
-		return patternAtom{}, fmt.Errorf("%w: Java lookbehind with observable minimum overflow", ErrUnsupportedRegex)
+		if hasSupplementary || width.observesStart || signedMax < 0 {
+			return patternAtom{}, fmt.Errorf("%w: Java lookbehind with observable minimum overflow", ErrUnsupportedRegex)
+		}
+		// For rmin = MIN_VALUE + k, Behind's first index wraps negative
+		// exactly when end >= k. At shorter offsets it starts beyond end.
+		// A consuming alternative without observable assertions or captures
+		// can only finish at end from a start at or before that offset.
+		endGuard = fmt.Sprintf("(?<![\\s\\S]{%d})", width.min-wrappedLookMinimum)
+		width.min = 0
+		p.utf16Lookbehind = true
 	}
 	// Behind computes max(0, end - rmax) with signed 32-bit arithmetic.
 	// For a negative rmax, the interval stays empty until this subtraction
 	// wraps. At and after that exact UTF-16 position, its lower end is zero.
-	var endGuard string
 	var forwardBudget int
-	signedMax := int64(int32(width.max))
 	if hasSupplementary && signedMax == math.MinInt32 {
 		// Negating MIN_VALUE twice in countChars leaves a negative loop
 		// bound. JDK visits only the position at the end of the assertion.

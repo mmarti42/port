@@ -266,7 +266,38 @@ docker compose run --rm dev go test -count=1 ./internal/policystore ./internal/r
 
 [Машинный реестр](ranger-tests.json) перечисляет классы, методы, SHA-256 исходников и команды для всех 72 Java-файлов из [перечня тестов](../RANGER-2.9.0-INVENTORY.tsv). В 67 классах объявлено 424 метода с аннотацией `@Test`. Ещё пять файлов содержат вспомогательный код. Один метод может проверять несколько вариантов входных данных.
 
-К исходному срезу `bae9b38` добавлены 11 неизменённых классов Apache. Их 35 методов проверяют ACL, зоны безопасности, условия, интервалы времени и сопоставление ресурсов. Для каждого класса реестр указывает применимость к Greenplum, пути в Go и методы, ожидающие запуска. Для выражений указано, запускался ли оригинальный JUnit или проверялся результат реального Ranger через дополнительный тест. У resolver сохранены четыре исходных ожидания, расходящиеся с результатом Rhino.
+Для выбора следующего теста используйте [актуальную карту методов](ranger-tests-review.json). Поля `baselineExecutedMethods` и `nextCandidatePriority` в прежнем реестре сохраняют результаты старого среза. В частности, `review-by-method` стояло у 49 классов, включая пять файлов без тестовых методов.
+
+На 30 ноября 2026 года 264 метода зарегистрированы с ожиданием успешного завершения и один запускается с проверяемым расхождением. Ещё 156 методов относятся к другим публичным путям или внутренним API Java, два проверяют конфигурацию исполнения JavaScript и один отключён в Apache. Сумма охватывает все 424 объявления в этом реестре. Приёмку решений Greenplum по реальным входам описывает [профиль приёмки](../acceptance.md).
+
+Команды для проверки целостности карты и выгрузки списка методов в TSV выполняются из корня репозитория. Параметр `-upstream /путь/к/apache-ranger` дополнительно сверяет SHA-256 всех 72 файлов с точным релизом.
+
+```sh
+docker compose run --rm dev go run ./docs/agents/ranger-tests-check
+docker compose run --rm dev go run ./docs/agents/ranger-tests-check -list
+```
+
+| Статус метода | Интерпретация при приёмке |
+| --- | --- |
+| `java-registered` | Метод исходного релиза вызывается нашим Java-стендом. Результат конкретного прогона и совпадение с Go требуют собственных свидетельств. |
+| `java-known-disagreement` | Стенд запускает исходный JUnit resolver. Из 45 ожиданий четыре расходятся с Rhino. Стенд отдельно сверяет все 45 наблюдений и проверяет ожидаемый отказ JUnit. |
+| `outside` | Метод проверяет другой публичный контракт, например редактирование политик в Ranger Admin, модель S3 или объект Java. Основание указано для каждой группы. |
+| `profile-disabled-js` | Две исходные проверки Java class filter относятся к исполнению JavaScript. В профиле Greenplum ожидается отказ при обнаружении скрипта. |
+| `upstream-ignored` | Apache пометил `testVisibilityOfPolicyEngine` аннотацией `@Ignore`. В Go `TestExistingReadersObserveRevocation` проверяет десять уже работающих читателей. После смены политики каждый получает DENY через `Store.Evaluate` и вновь запрошенный `View`. Ранее захваченный `View` сохраняет исходный ALLOW. [Тест публикации поколения](../../internal/policystore/store_test.go) |
+
+У `TestInlinePolicyEvaluator` один метод, `testOzoneInlinePolicies`. Gson заполняет внутренний `RangerAccessRequestImpl` напрямую. При оценке Ranger читает его отдельное поле `getInlinePolicy()`. Адаптер Embedded создаёт новый запрос из пользователя, имени ресурса и прав, а `additionalInfo` записывает в карту контекста. Адаптер не вызывает `setInlinePolicy`. Поэтому на текущем публичном пути Greenplum этот метод лежит за границей приёмки. [Исходный тест Ozone](https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/test/java/org/apache/ranger/plugin/policyevaluator/TestInlinePolicyEvaluator.java) · [Чтение поля в движке](https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/main/java/org/apache/ranger/plugin/policyengine/RangerPolicyEngineImpl.java#L1161-L1171) · [Преобразование публичного запроса](../../oracle/embedded/RangerAuthzPlugin.java)
+
+Именованные источники включены двумя классами Apache по пять методов. Проверки охватывают префиксы сервиса и приложения, поиск с отключённым app ID и отсутствие файлов. В TLS-классе пять оригинальных методов. Четыре исхода проверки имени отдельно проверяются загрузкой политики в Go через локальный HTTPS-сервер, включая одноуровневый wildcard. Пятый метод вызывает Java-метод с `null, null`. [Источники снимков](../../oracle/policy-source/verify) · [Java TLS](../../oracle/admin-tls/verify) · [Go TLS](../../internal/adminclient/transport_test.go)
+
+Три исходных метода `TestRangerRESTClientDeadlock` проверяют повторы после 503, остановку во время повторов и прерывание при нескольких URL. Два метода `TestRangerRESTClient` инициализируют Hive-плагин с общей настройкой адреса Ranger. Go проверяет пустой и допустимый URL в `TestNewValidationAndDefaults`. Отдельный Java-тест и регрессии Go проверяют переключение сервера и остановку запроса к API загрузки снимков. [Java](../../oracle/admin-retry/verify) · [Go, URL](../../internal/adminclient/client_test.go) · [Go, переключение](../../internal/adminclient/failover_test.go)
+
+Восемь оригинальных методов `TestRemoteAuthorizer` запускаются с опубликованным Maven-артефактом `org.apache.ranger:authz-remote:2.9.0`. Пять методов используют тестовый HTTP-сервер Apache, ещё три проверяют ошибочную конфигурацию клиента. Дополнительный стенд запускает настоящий Go PDP на loopback HTTPS и обращается к нему тем же Java-клиентом. Он проверяет ALLOW с ID и версией политики по доверенному заголовку, PARTIAL для пакета SELECT/INSERT, ACL пользователя, авторизацию с подписанным JWT из файла и отказ в делегировании с HTTP 403 и именем вызывающего. Сертификат и ключ создаются на один прогон. [Сценарий и команды JUnit](../../oracle/remote-client/verify) · [Проверки HTTP-ответов](../../oracle/remote-client/GoRemoteClient.java)
+
+```sh
+docker compose --profile verification run --rm --build --entrypoint sh parity /oracle/remote-client/verify
+```
+
+Первое расширение стенда после среза `bae9b38` добавило 11 неизменённых классов Apache. Их 35 методов проверяют ACL, зоны безопасности, условия, интервалы времени и сопоставление ресурсов. Исходный реестр сохраняет применимость к Greenplum, пути в Go и состояние методов на момент первого расширения.
 
 ```sh
 docker compose --profile verification run --rm --build --entrypoint sh parity -ec 'verify-pdp'

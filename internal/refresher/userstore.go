@@ -104,8 +104,12 @@ func (r *Refresher) fetchUsers(ctx context.Context, base policystore.View, docs 
 		return diagnostic, nil
 	}
 	var roles *model.RangerRoles
-	if r.client == nil && docs.Roles != nil {
-		roles, err = model.ParseRetrievedRoles(docs.Roles, model.EmbeddedRoleReader)
+	roleDocument := docs.Roles
+	if roleDocument == nil && r.namedFiles != nil {
+		roleDocument = r.namedFiles.files[1].cached
+	}
+	if r.client == nil && roleDocument != nil {
+		roles, err = model.ParseRetrievedRoles(roleDocument, model.EmbeddedRoleReader)
 		if err != nil {
 			return nil, componentError("roles", err)
 		}

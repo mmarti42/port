@@ -19,18 +19,17 @@ import (
 // syntax: $0/$1/${name} and backslash escaping have different meanings there.
 type mapper struct{ rules []replacementRule }
 type replacementRule struct {
-	whole                            bool
-	pattern                          string
-	replacement                      string
-	regex, utf16Regex                *regexp2.Regexp
-	names                            map[string]int
-	groups                           int
-	invalid                          bool
-	bmpBoundary                      bool
-	needsUTF16Input                  bool
-	zeroWidth                        *javaZeroWidth
-	canonicalLeaf                    *canonicalLeaf
-	graphemeBoundary, graphemeSearch bool
+	whole             bool
+	pattern           string
+	replacement       string
+	regex, utf16Regex *regexp2.Regexp
+	names             map[string]int
+	groups            int
+	invalid           bool
+	needsUTF16Input   bool
+	zeroWidth         *javaZeroWidth
+	canonicalLeaf     *canonicalLeaf
+	graphemeBoundary  bool
 }
 
 var ErrUnsupportedRegex = errors.New("unsupported Java regular-expression construct")
@@ -140,9 +139,6 @@ func (rule replacementRule) validateInput(value string) (bool, error) {
 			nonBMP = true
 		}
 	}
-	if rule.bmpBoundary && nonBMP && rule.zeroWidth == nil {
-		return false, fmt.Errorf("%w: UTF-16 non-boundary on supplementary input", ErrUnsupportedRegex)
-	}
 	if rule.needsUTF16Input && nonBMP && rule.utf16Regex == nil {
 		return false, fmt.Errorf("%w: Java matching at individual UTF-16 units is unavailable for this compound pattern", ErrUnsupportedRegex)
 	}
@@ -181,7 +177,7 @@ func (rule replacementRule) replaceTracked(value string, all bool, matched *bool
 	if err != nil {
 		return "", err
 	}
-	if match == nil && !rule.graphemeSearch {
+	if match == nil {
 		return value, nil
 	}
 	if match != nil && matched != nil {
@@ -190,15 +186,7 @@ func (rule replacementRule) replaceTracked(value string, all bool, matched *bool
 	runes := []rune(value)
 	var result strings.Builder
 	last := 0
-	for {
-		if rule.graphemeSearch && nonBMP {
-			if err := rule.checkGraphemeSearch(runes, last, match); err != nil {
-				return "", err
-			}
-		}
-		if match == nil {
-			break
-		}
+	for match != nil {
 		if all && match.Length == 0 && match.Index < len(runes) && runes[match.Index] > 0xffff {
 			// Matcher.find resumes one Java char after an empty match. Replay
 			// on UTF-16 units so the next candidate may begin inside a pair.

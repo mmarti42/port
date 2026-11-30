@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+
+cd /oracle/policy-source
+sha256sum -c sources.sha256
+cp='classes:src/test/resources:/oracle/classes:/oracle/pdp/lib/*:/oracle/lib/*:/oracle/jupiter.jar'
+java -cp "$cp" org.junit.platform.console.ConsoleLauncher execute \
+    --disable-banner --disable-ansi-colors --details=tree --include-engine=junit-jupiter --fail-if-no-tests \
+    --select-class org.apache.ranger.admin.client.TestEmbeddedResourcePolicySource \
+    --select-class org.apache.ranger.admin.client.TestLocalFolderPolicySource

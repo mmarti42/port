@@ -126,12 +126,12 @@ func TestCanonicalOracle(t *testing.T) {
 	}
 }
 
-func TestCompoundCanonicalWordBoundaryDiagnostic(t *testing.T) {
+func TestCompoundCanonicalWordBoundary(t *testing.T) {
 	pattern, err := CompileJavaPattern("(?c)[^x]\\bX", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := pattern.Find("😀"); !errors.Is(err, ErrUnsupportedRegex) {
-		t.Fatalf("expected UTF-16 word-boundary diagnostic, got %v", err)
+	if _, found, err := pattern.Find("😀"); err != nil || found {
+		t.Fatalf("unexpected match on emoji: %v, %v", found, err)
 	}
 }

@@ -1,0 +1,32 @@
+{
+  "snapshot": "policies-2.json",
+  "nameTransformation": true,
+  "cases": [
+    {
+      "name": "overflow",
+      "caller": "delegate",
+      "path": "/authz/v1/authorize",
+      "body": "{\"user\":{\"name\":\"xX\"},\"access\":{\"resource\":{\"name\":\"database:direct\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\"},\"requestId\":\"overflow\"}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "requestId": "overflow",
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 83171,
+                  "version": 5
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

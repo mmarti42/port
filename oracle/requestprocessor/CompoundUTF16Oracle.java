@@ -138,6 +138,7 @@ public final class CompoundUTF16Oracle {
 
     @Test public void canonicalAtoms() throws Exception {
         verify("canonical_units.json");
+        verify("word_boundaries.json");
     }
 
     @Test public void graphemeLookbehind() throws Exception {

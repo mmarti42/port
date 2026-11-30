@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+hosts=$(mktemp)
+trap 'rm -f "$hosts"' EXIT
+cat /etc/hosts /oracle/admin-retry/hosts > "$hosts"
+java -Djdk.net.hosts.file="$hosts" \
+    -cp '/oracle/admin-retry/classes:/oracle/resources:/oracle/lib/*:/oracle/jupiter.jar' \
+    org.junit.platform.console.ConsoleLauncher execute --disable-banner --disable-ansi-colors \
+    --details=summary --include-engine=junit-jupiter --fail-if-no-tests \
+    --select-class org.apache.ranger.plugin.policyengine.TestRangerRESTClientDeadlock \
+    --select-class org.apache.ranger.plugin.util.TestRangerRESTClient \
+    --select-class AdminFailoverTest

@@ -17,6 +17,32 @@ import (
 	"github.com/mmarti42/port/internal/policystore"
 )
 
+func TestGreenplumWordBoundaryPrincipals(t *testing.T) {
+	compareEmbeddedHTTP(t, "../../testdata/greenplum/requestprocessor/word-boundary", "http.json", 16, false)
+}
+
+func TestGreenplumWrappedBranchPrincipals(t *testing.T) {
+	for _, suite := range []string{"http.json", "http-1.json", "http-2.json", "http-3.json"} {
+		t.Run(suite, func(t *testing.T) {
+			compareEmbeddedHTTP(t, "../../testdata/greenplum/requestprocessor/lookbehind-limits", suite, 1, false)
+		})
+	}
+}
+
+func TestGreenplumPrincipalCaseLocaleHTTP(t *testing.T) {
+	root := "../../testdata/greenplum/requestprocessor/name-locale"
+	for _, profile := range []struct{ language, fixture string }{
+		{"root", "en"}, {"en-US", "en"}, {"tr-TR", "tr"}, {"az-AZ", "tr"}, {"lt-LT", "lt"},
+	} {
+		t.Run(profile.language, func(t *testing.T) {
+			compareConfiguredEmbeddedHTTP(t, root, "http-"+profile.fixture+".json", 20, false, policystore.Options{NameCaseLocale: profile.language})
+		})
+	}
+	if _, err := policystore.NewWithOptions("gpdb_dev", policystore.Options{NameCaseLocale: "invalid!"}); err == nil {
+		t.Fatal("accepted invalid name case locale")
+	}
+}
+
 func TestGreenplumUTF16PrincipalHTTP(t *testing.T) {
 	root := "../../testdata/greenplum/requestprocessor/utf16_principals"
 	for _, suite := range []struct {

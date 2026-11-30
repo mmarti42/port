@@ -233,3 +233,43 @@ func TestReadersSeeOneGeneration(t *testing.T) {
 	}
 	readers.Wait()
 }
+
+func TestExistingReadersObserveRevocation(t *testing.T) {
+	store, err := New("gpdb_dev")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Install(rolePolicy(1, "allowed"), roleDoc(1, "allowed")); err != nil {
+		t.Fatal(err)
+	}
+
+	const workers = 10
+	var ready, finished sync.WaitGroup
+	ready.Add(workers)
+	published := make(chan struct{})
+	for id := range workers {
+		finished.Go(func() {
+			req := functionRequest()
+			held := store.View()
+			check := func(label string, evaluate func(model.AccessRequest) (model.AccessResult, error), want bool) {
+				got, err := evaluate(req)
+				if err != nil || !got.IsAccessDetermined || got.IsAllowed != want {
+					t.Errorf("reader %d %s: want allowed=%v, got %+v, err=%v", id, label, want, got, err)
+				}
+			}
+			check("before update", held.Evaluate, true)
+			ready.Done()
+			<-published
+			check("store after update", store.Evaluate, false)
+			check("fresh view after update", store.View().Evaluate, false)
+			check("held view after update", held.Evaluate, true)
+		})
+	}
+	ready.Wait()
+	err = store.Install(rolePolicy(2, "restricted"), roleDoc(2, "allowed"))
+	close(published)
+	finished.Wait()
+	if err != nil {
+		t.Fatal(err)
+	}
+}

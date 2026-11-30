@@ -386,10 +386,10 @@ func TestNewValidationAndDefaults(t *testing.T) {
 		t.Error("negative timeout accepted")
 	}
 	client := newClient(t, Config{BaseURL: "https://ranger", ServiceName: "greenplum"})
-	if client.timeout != DefaultTimeout || client.httpClient == nil {
+	if client.timeout != DefaultTimeout || client.servers[0].client == nil {
 		t.Fatalf("defaults = %+v", client)
 	}
-	requestURL := client.downloadURL(policyEndpoint, -1, 0)
+	requestURL := client.downloadURL(client.servers[0].base, policyEndpoint, -1, 0)
 	if requestURL.Query().Get("lastKnownVersion") != "-1" || requestURL.Query().Get("lastActivationTime") != "0" || requestURL.Query().Get("pluginCapabilities") != "0" {
 		t.Fatalf("initial download query = %v", requestURL.Query())
 	}

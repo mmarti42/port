@@ -22,6 +22,9 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 	flags.SetOutput(diagnostics)
 	service := flags.String("service", "", "expected Ranger service name")
 	policies := flags.String("policies", "", "full ServicePolicies JSON file")
+	localDir := flags.String("local-policy-dir", "", "directory of Ranger LocalFolderPolicySource snapshots")
+	embeddedDir := flags.String("embedded-policy-dir", "", "directory of Ranger EmbeddedResourcePolicySource snapshots")
+	appType := flags.String("app-type", "", "fallback filename prefix for a named policy directory")
 	roles := flags.String("roles", "", "optional RangerRoles JSON file")
 	disableRoleResolution := flags.Bool("disable-role-resolution", true, "keep role names in resource permissions (false expands users and groups)")
 	tags := flags.String("tags", "", "full ServiceTags JSON file for tag-based policies")
@@ -30,6 +33,7 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 	userResources := flags.String("userstore-resource-dir", "", "mounted classpath resources for Ranger multi-source user attributes")
 	emailNames := flags.Bool("convert-email-to-user", false, "map email through Ranger user store, falling back to its local part")
 	normalizeNames := flags.Bool("name-transformation", false, "apply built-in name case and RegEx mappings from serviceConfig")
+	nameLocale := flags.String("name-case-locale", "root", "language for user and group case conversion (root, en, tr, az, lt)")
 	implicitUsers := flags.Bool("enable-implicit-userstore-enricher", false, "add RangerUserStoreEnricher when a policy references user or group attributes")
 	rangerGroups := flags.Bool("use-ranger-groups", false, "add the user's Ranger groups to the request")
 	dedupStrings := flags.Bool("dedup-strings", true, "apply Ranger's dedup.strings setting to users and tags")
@@ -44,12 +48,19 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if *service == "" || *policies == "" || flags.NArg() != 0 {
-		return errors.New("usage: check-access -service NAME -policies FILE [-roles FILE] [-tags FILE] < request.json")
+	if *localDir != "" && *embeddedDir != "" {
+		return errors.New("select one named policy directory")
+	}
+	directory := *localDir
+	if *embeddedDir != "" {
+		directory = *embeddedDir
+	}
+	if *service == "" || (directory == "" && *policies == "") || flags.NArg() != 0 {
+		return errors.New("usage: check-access -service NAME (-policies FILE | -local-policy-dir DIR | -embedded-policy-dir DIR) < request.json")
 	}
 	store, err := policystore.NewWithOptions(*service, policystore.Options{
 		RhinoLocale:            *rhinoLocale,
-		ConvertEmailToUsername: *emailNames, NameTransformation: *normalizeNames,
+		ConvertEmailToUsername: *emailNames, NameTransformation: *normalizeNames, NameCaseLocale: *nameLocale,
 		EnableImplicitUserStoreEnricher: *implicitUsers, UseRangerGroups: *rangerGroups, UseOnlyRangerGroups: *onlyGroups, TagResourceDir: *tagResources,
 		DisableUserStoreStringDedup: !*dedupStrings, DisableCustomConditions: *disableCustomConditions,
 		DisableTagPolicyEvaluation: *disableTagPolicies,
@@ -61,8 +72,20 @@ func run(args []string, input io.Reader, output, diagnostics io.Writer) error {
 	if err != nil {
 		return err
 	}
-	local := refresher.NewLocal(store, *userResources)
-	diagnostic, err := local.LoadFiles(context.Background(), *policies, *roles, *tags, *users)
+	var diagnostic error
+	if directory != "" {
+		local := refresher.NewNamedFiles(store, *userResources, refresher.NamedFileConfig{
+			Directory: directory, Service: *service, AppType: *appType, Embedded: *embeddedDir != "",
+			Policies: *policies, Roles: *roles, Tags: *tags, Users: *users,
+		})
+		err = local.Refresh(context.Background())
+		if store.Ready() {
+			diagnostic, err = err, nil
+		}
+	} else {
+		local := refresher.NewLocal(store, *userResources)
+		diagnostic, err = local.LoadFiles(context.Background(), *policies, *roles, *tags, *users)
+	}
 	if diagnostic != nil {
 		fmt.Fprintln(diagnostics, diagnostic)
 	}

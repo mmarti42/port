@@ -19,6 +19,7 @@ import (
 // Refresher serializes refresh attempts. The store continues serving its last
 // accepted generation while independent Admin endpoints are being queried.
 type Refresher struct {
+	namedFiles    *namedFiles
 	userStoreFile string
 	userResources string
 	multiUsers    map[string]*multiUserSource
@@ -71,6 +72,9 @@ func (r *Refresher) Refresh(ctx context.Context) (result error) {
 	base := r.store.View()
 	versions := base.Versions()
 	var docs policystore.Documents
+	if r.namedFiles != nil {
+		return r.refreshNamedFiles(ctx, base)
+	}
 	if r.client == nil {
 		diagnostic, err := r.fetchUsers(ctx, base, &docs, nil)
 		if err != nil || docs.MultiUserStores == nil {

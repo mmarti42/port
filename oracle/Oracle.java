@@ -165,6 +165,7 @@ public final class Oracle {
         runSuite(ContinuedPrincipalOracle.class, "identityAcrossPermissionsAndSubresources");
         runSuite(NameCaseOracle.class, "caseMappingAndFinalSigma");
         runSuite(NameCaseOracle.class, "allScalarWordContexts");
+        runSuite(NameCaseOracle.class, "localeContextScalars");
         runSuite(NameCaseOracle.class, "greenplumCasedPrincipals");
         runSuite(RegexCorpusOracle.class, "generatedJavaPatternCorpus");
         runSuite(GraphemeOracle.class, "graphemeOffsetsAndReplacements");

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -69,6 +70,32 @@ func TestGreenplumNameMappingCommand(t *testing.T) {
 		}
 		if decision.IsAllowed != enabled || enabled && decision.PolicyID != 290023 {
 			t.Fatalf("name transformation %v: %+v", enabled, decision)
+		}
+	}
+}
+
+func TestNamedDirectoryAccessCommand(t *testing.T) {
+	dir := t.TempDir()
+	raw, err := os.ReadFile("../../testdata/greenplum/greenplum_access.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "worker_gpdb_dev.json"), raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	const request = `{"user":"alice","resource":{"elements":{"database":"analytics","schema":"public","table":"orders"}},"accessType":"select"}`
+	for _, source := range []string{"-local-policy-dir", "-embedded-policy-dir"} {
+		args := []string{"-service", "gpdb_dev", source, dir, "-app-type", "worker"}
+		var out bytes.Buffer
+		if err := run(args, strings.NewReader(request), &out, io.Discard); err != nil {
+			t.Fatal(err)
+		}
+		var got model.AccessResult
+		if err := json.Unmarshal(out.Bytes(), &got); err != nil || !got.IsAllowed || got.PolicyID != 101 {
+			t.Fatalf("%s: %s, %v", source, &out, err)
+		}
+		if err := run(append(args, "-policies", filepath.Join(dir, "absent.json")), strings.NewReader(request), io.Discard, io.Discard); err == nil {
+			t.Errorf("%s ignored missing explicit override", source)
 		}
 	}
 }

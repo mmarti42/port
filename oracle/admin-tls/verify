@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+exec java -cp '/oracle/admin-tls/classes:/oracle/admin-tls:/oracle/resources:/oracle/lib/*:/oracle/jupiter.jar' \
+    org.junit.platform.console.ConsoleLauncher execute --disable-banner --disable-ansi-colors \
+    --details=summary --include-engine=junit-jupiter --fail-if-no-tests \
+    --select-class org.apache.ranger.plugin.util.TestRangerDefaultHostnameVerifier

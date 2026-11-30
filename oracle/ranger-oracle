@@ -4,6 +4,10 @@ set -e
 java --add-opens java.base/java.util=ALL-UNNAMED -cp /oracle/classes \
     org.apache.ranger.plugin.policyengine.BulkCapacityOracle /fixtures/userstore/file-bulk-capacity.tsv
 verify-pdp
+sh /oracle/admin-tls/verify
+sh /oracle/admin-retry/verify
+sh /oracle/policy-source/verify
+sh /oracle/policy-source/verify-http
 cp='/oracle/classes:/oracle/resources:/oracle/extra:/oracle/delta-resources:/oracle/lib/*:/oracle/jupiter.jar'
 # Some policies inspect the detail message of a caught NullPointerException.
 # Keep the detailed-exception reference profile independent of JIT warm-up.
