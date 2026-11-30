@@ -1,0 +1,50 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+)
+
+// The harness owns a private directory. Consume each fault only once so that
+// a replacement worker can load the same snapshot and handle the next request.
+func runtimeTestFault(r Request) {
+	if r.Mode != "" || len(r.Checks) == 0 || r.Checks[0].User != "alice" {
+		return
+	}
+	dir := filepath.Join(os.TempDir(), "gp-pdp-runtime-check")
+	next := filepath.Join(dir, "next")
+	raw, err := os.ReadFile(next)
+	if os.IsNotExist(err) {
+		return
+	}
+	if err != nil {
+		panic(err)
+	}
+	if err := os.Rename(next, filepath.Join(dir, "entered")); err != nil {
+		panic(err)
+	}
+	switch string(raw) {
+	case "pause":
+		// The driver explicitly releases the call after it has sent the signal.
+		limit := time.Now().Add(5 * time.Second)
+		for time.Now().Before(limit) {
+			if _, err := os.Stat(filepath.Join(dir, "release")); err == nil {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		panic("runtime check did not release its paused call")
+	case "panic":
+		panic("test panic inside Evaluate")
+	case "bounds":
+		empty := []byte{}
+		_ = empty[len(r.Checks)]
+	case "other-goroutine":
+		go func() { panic("test panic outside the exported call's goroutine") }()
+		select {}
+	default:
+		panic(fmt.Sprintf("unknown runtime test case %q", raw))
+	}
+}
