@@ -44,12 +44,30 @@ public final class ContextAttributeCorpus {
     return conditions;
   }
 
+  private static JsonObject bindingDefaults(JsonObject spec) {
+    JsonObject conditions = new JsonObject();
+    for (var shape : spec.getAsJsonObject("patterns").entrySet()) {
+      JsonObject pattern = shape.getValue().getAsJsonObject();
+      for (var input : pattern.getAsJsonObject("inputs").entrySet()) {
+        for (var form : spec.getAsJsonObject("forms").entrySet()) {
+          String body = form.getValue().getAsString()
+              .replace("PATTERN", pattern.get("target").getAsString()).replace("VALUE", input.getValue().getAsString())
+              .replace("OBSERVE", "(typeof n)+':'+String(n)");
+          conditions.addProperty(shape.getKey() + "-" + input.getKey() + "-" + form.getKey(),
+              "var count=0;function choose(){count++;return 3} " + body
+              + " observed+'/'+count===String(ctx.getRequestContextAttribute('left'))");
+        }
+      }
+    }
+    return conditions;
+  }
+
   public static void main(String[] args) throws Exception {
     boolean equalsSuite = args.length == 4 && args[3].equals("host-string-equals");
     boolean localMethods = args.length == 4 && args[3].equals("local-js-methods");
-    boolean closedFunctions = args.length == 4 && List.of("closed-function-literals", "closed-function-values", "closed-function-objects", "closed-function-object-results", "static-function-sources", "finite-function-sources", "function-syntax-lines", "binding-rest").contains(args[3]);
+    boolean closedFunctions = args.length == 4 && List.of("closed-function-literals", "closed-function-values", "closed-function-objects", "closed-function-object-results", "static-function-sources", "finite-function-sources", "function-syntax-lines", "binding-rest", "binding-defaults").contains(args[3]);
     if ((args.length != 3 && !equalsSuite && !localMethods && !closedFunctions) || !List.of("record", "verify").contains(args[0]))
-      throw new IllegalArgumentException("record|verify <greenplum-fixtures> <output-directory> [host-string-equals|local-js-methods|closed-function-literals|closed-function-values|closed-function-objects|closed-function-object-results|static-function-sources|finite-function-sources|function-syntax-lines|binding-rest]");
+      throw new IllegalArgumentException("record|verify <greenplum-fixtures> <output-directory> [host-string-equals|local-js-methods|closed-function-literals|closed-function-values|closed-function-objects|closed-function-object-results|static-function-sources|finite-function-sources|function-syntax-lines|binding-rest|binding-defaults]");
     checkCanonicalReferences();
     String suiteName = args.length == 4 ? args[3] : "context-attribute-values";
     Path root = Path.of(args[1]), suite = root.resolve("requestscripts").resolve(suiteName);
@@ -59,7 +77,11 @@ public final class ContextAttributeCorpus {
     JsonObject spec = JsonParser.parseString(Files.readString(suite.resolve("inputs.json"))).getAsJsonObject();
     JsonArray selected = new JsonArray(), cases = new JsonArray();
     policies.add("policies", selected);
-    var conditions = equalsSuite ? equalsConditions(spec) : spec.getAsJsonObject("conditions");
+    var conditions = switch (suiteName) {
+      case "host-string-equals" -> equalsConditions(spec);
+      case "binding-defaults" -> bindingDefaults(spec);
+      default -> spec.getAsJsonObject("conditions");
+    };
     for (var condition : conditions.entrySet()) {
       String name = condition.getKey();
       JsonObject p = prototype.deepCopy();
@@ -80,6 +102,18 @@ public final class ContextAttributeCorpus {
             "body", JSON.toJson(body), "expected", new JsonObject()));
       }
     }
-    GreenplumInteractionCorpus.compareOrRecord(args[0], suite, dest, policies, object("snapshot", "policies.json", "cases", cases));
+    JsonArray responses = GreenplumInteractionCorpus.compareOrRecord(args[0], suite, dest, policies, object("snapshot", "policies.json", "cases", cases));
+    if (suiteName.equals("binding-defaults")) {
+      Set<String> allowed = new HashSet<>();
+      for (JsonElement response : responses) {
+        var row = response.getAsJsonObject();
+        if ("ALLOW".equals(row.getAsJsonObject("json").get("decision").getAsString())) {
+          String name = row.get("name").getAsString().split("/", 2)[0];
+          if (!allowed.add(name)) throw new AssertionError("several values matched " + name);
+        }
+      }
+      if (responses.size() != 576 || !allowed.equals(conditions.keySet()))
+        throw new AssertionError("incomplete binding defaults matrix");
+    }
   }
 }

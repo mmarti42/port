@@ -53,6 +53,8 @@ java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     ContextAttributeCorpus verify /fixtures /results/acceptance function-syntax-lines
 java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
     ContextAttributeCorpus verify /fixtures /results/acceptance binding-rest
+java -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \
+    ContextAttributeCorpus verify /fixtures /results/acceptance binding-defaults
 for profile in 'en US' 'fr FR' 'zh CN'; do
     set -- $profile
     java -Duser.language="$1" -Duser.country="$2" -Duser.timezone=UTC --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" \

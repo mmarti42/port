@@ -1,0 +1,8 @@
+{
+  "array-missing-global-var/bindings-undefined":{"decision":"ALLOW"},
+  "array-missing-global-var/default-used":{"decision":"DENY"},
+  "array-missing-local-var/default-used":{"decision":"ALLOW"},
+  "object-present-local-var/present":{"decision":"ALLOW"},
+  "renamed-null-parameter/null":{"decision":"ALLOW"},
+  "object-present-redeclare/old":{"decision":"ALLOW"}
+}

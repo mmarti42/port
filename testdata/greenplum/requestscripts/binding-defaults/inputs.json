@@ -1,0 +1,25 @@
+{
+  "patterns": {
+    "array":{"target":"[n=choose()]","inputs":{"missing":"[]","undefined":"[undefined]","null":"[null]","present":"[12]"}},
+    "object":{"target":"{n=choose()}","inputs":{"missing":"({})","undefined":"({n:undefined})","null":"({n:null})","present":"({n:12})"}},
+    "renamed":{"target":"{value:n=choose()}","inputs":{"missing":"({})","undefined":"({value:undefined})","null":"({value:null})","present":"({value:12})"}}
+  },
+  "forms": {
+    "global-var":"var PATTERN=VALUE;var observed=OBSERVE;",
+    "global-let":"let PATTERN=VALUE;var observed=OBSERVE;",
+    "block-let":"var observed;{let PATTERN=VALUE;observed=OBSERVE;}",
+    "local-var":"var observed=(function(){var PATTERN=VALUE;return OBSERVE})();",
+    "local-const":"var observed=(function(){const PATTERN=VALUE;return OBSERVE})();",
+    "redeclare":"var observed=(function(){var n=42;var PATTERN=VALUE;return OBSERVE})();",
+    "parameter":"var observed=(function(PATTERN){return OBSERVE})(VALUE);",
+    "assign-existing":"var n=42;(PATTERN=VALUE);var observed=OBSERVE;"
+  },
+  "values": {
+    "default-used":"number:3/1",
+    "present":"number:12/0",
+    "null":"object:null/0",
+    "old":"number:42/0",
+    "bindings-undefined":"string:undefined/0",
+    "undefined":"undefined:undefined/0"
+  }
+}
