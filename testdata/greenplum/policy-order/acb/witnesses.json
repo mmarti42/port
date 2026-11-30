@@ -1,0 +1,11 @@
+{
+  "groups-2/table": {
+    "decision": "ALLOW",
+    "permissions.select.access.policy.id": 96700,
+    "permissions.select.rowFilter.policy.id": 96702,
+    "permissions.select.subResources.column:shared.dataMask.policy.id": 96701
+  },
+  "groups-0/table": {
+    "decision": "DENY"
+  }
+}
