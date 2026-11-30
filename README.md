@@ -1,12 +1,42 @@
 # Ranger PDP на Go для Greenplum 6
 
-**Навигация** [пользователям — запуск и эксплуатация](docs/users/README.md) · [агентам — исходники и проверки](docs/agents/README.md) · [приёмочный корпус и запуск](docs/acceptance.md) · [результаты проверок](docs/status.md).
+[Развёртывание в Docker](#развёртывание-в-docker) · [Подключение к Ranger Admin](#обновление-из-ranger-admin) · [Навигация по исходникам](#навигация-по-исходникам) · [Руководство пользователя](docs/users/README.md) · [Справочник для агентов](docs/agents/README.md) · [Приёмка](docs/acceptance.md) · [Результаты](docs/status.md)
 
 Эталон поведения — Apache Ranger 2.9.0, коммит `0aad6958efb0bd40b1fcac28a7cab2837e80e20e`. Имена ресурсов и прав задаёт определение сервиса. Модель переносится для всех допустимых политик Greenplum.
 
 Порт охватывает загрузку снимков и обработку запросов авторизации для Greenplum. Существующее SQL-расширение формирует запрос и применяет ответ в базе. Для разработки и проверки PDP достаточно снимков, запросов и эталонного Java-движка. [Матрица покрытия Greenplum 6](docs/GREENPLUM-6-COVERAGE.md) · [Реестр исходников Ranger](docs/RANGER-2.9.0-INVENTORY.tsv)
 
 Go PDP возвращает `DENY` с причиной `JavaScript execution is disabled`, когда запрос попадает под политику со скриптом. Это действует также для `_expression` со значением `true` и для вычисляемых фрагментов `${{…}}`. [Область запрета и пример запуска](docs/users/policies.md#javascript-в-политиках-greenplum)
+
+## Развёртывание в Docker
+
+Для запуска на Linux нужны Git, работающий Docker Engine и Docker Compose v2. Команда клонирования использует SSH-доступ к GitHub. При первой сборке Docker скачивает образы и зависимости и собирает Go-бинарник. В репозитории есть снимок сервиса `gpdb_dev` и клиент с тестовым запросом. Этот стенд работает автономно от Greenplum и Ranger Admin.
+
+```sh
+git clone git@github.com:mmarti42/port.git
+cd port
+docker compose version
+docker compose --profile pdp up --build -d pdp
+docker compose --profile pdp exec -T pdp wget -qO- http://127.0.0.1:8080/health/ready
+docker compose --profile pdp run --rm pdp-client
+```
+
+В ответе `/health/ready` проверьте **оба поля**. `ready: true` означает, что сервер принимает запросы, а `loadedServicesCount: 1` подтверждает, что снимок загружен. Клиент проверяет права `alice` на таблицу `analytics.public.orders` одним вызовом `POST /authz/v1/authorize`. Ожидается HTTP 200 со следующими решениями.
+
+| Поле ответа | Ожидаемое значение |
+|---|---|
+| `decision` | `DENY` |
+| `permissions.select.access.decision` | `ALLOW`, политика 101 версии 7 |
+| `permissions.insert.access.decision` | `DENY`, политика 101 версии 7 |
+
+В стандартном [compose.yaml](compose.yaml) каталог `testdata/` смонтирован только для чтения. Адрес `127.0.0.1:8080` доступен внутри контейнера PDP. Сервис `pdp-client` использует его сетевое пространство и передаёт заголовок `X-Remote-User: alice`. Для диагностики и остановки стенда выполните команды ниже.
+
+```sh
+docker compose --profile pdp logs --tail=50 pdp
+docker compose --profile pdp stop pdp
+```
+
+Для **своих политик** можно проверить отдельный запрос на локальной выгрузке или запустить постоянный HTTP-сервис рядом с Greenplum и получать обновления из Ranger Admin. [Проверка собственной выгрузки на Linux](docs/users/operations.md#ручная-проверка-действующих-политик-на-linux) · [Развёртывание с Ranger Admin и Kerberos](#обновление-из-ranger-admin)
 
 ## Разработка в Docker
 
@@ -37,15 +67,6 @@ echo '{"user":"alice","accessType":"select","resource":{"elements":{"database":"
 Снимок может содержать одновременно декларативные и скриптовые политики. При отказе из-за JavaScript в ответе указываются ID и версия соответствующей политики. SQL-текст обычной маски или фильтра передаётся расширению Greenplum. Прежние результаты работы Goja и сравнения с Rhino закреплены тегом `js-execution-baseline`. [Срез и известные расхождения](docs/agents/javascript-baseline.md)
 
 ## HTTP PDP
-
-Из каталога проекта выполните
-
-```sh
-docker compose --profile pdp up --build -d pdp
-docker compose --profile pdp run --rm pdp-client
-```
-
-Клиент отправляет `POST /authz/v1/authorize` для `alice` с правами `select` и `insert` на `table:analytics/public/orders`. Ожидаются `select → ALLOW`, `insert → DENY` и общий `DENY`. Обе записи указывают политику 101 версии 7. Для этого примера клиент использует loopback контейнера PDP. Порт на хост публиковать не требуется.
 
 | POST | Вход и результат |
 |---|---|
@@ -99,16 +120,42 @@ docker compose --profile pdp run --rm pdp -service gpdb_dev \
 
 ## Обновление из Ranger Admin
 
-Для подключения к своему сервису укажите в аргументах контейнера
+Для постоянного запуска на Linux рядом с Greenplum создайте в корне клона файл `compose.site.yaml`. Пример публикует HTTPS на порту 8443 только для клиентов на этой машине. PDP скачивает политики из Ranger Admin по Kerberos и сохраняет принятый снимок в Docker volume. Замените `gpdb_dev` точным именем сервиса в Ranger, адреса и принципалы — значениями своего контура.
 
-```sh
--service gpdb_dev -admin-url https://ranger.example.org:6182 \
-  -admin-principal gpplugin/db.example.org@EXAMPLE.ORG -admin-keytab /run/keys/plugin.keytab \
-  -krb5-config /etc/krb5.conf -admin-ca /run/certs/ranger-ca.pem \
-  -refresh 30s -cache /var/lib/pdp/gpdb_dev.json
+```yaml
+services:
+  pdp:
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8443:8443"
+    volumes:
+      - /etc/krb5.conf:/etc/krb5.conf:ro
+      - /etc/ranger-pdp:/run/ranger-pdp:ro
+      - pdp-cache:/var/lib/pdp
+    command: >-
+      -service gpdb_dev -listen 0.0.0.0:8443
+      -tls-cert /run/ranger-pdp/pdp.crt -tls-key /run/ranger-pdp/pdp.key
+      -http-principal HTTP/pdp.example.org@EXAMPLE.ORG -http-keytab /run/ranger-pdp/pdp.keytab
+      -admin-url https://ranger.example.org:6182
+      -admin-principal gpplugin/db.example.org@EXAMPLE.ORG -admin-keytab /run/ranger-pdp/plugin.keytab
+      -admin-ca /run/ranger-pdp/ranger-ca.pem
+      -refresh 30s -cache /var/lib/pdp/gpdb_dev.json
+volumes:
+  pdp-cache:
 ```
 
-Смонтируйте файлы конфигурации и ключей для чтения, каталог кеша — для записи. Имя сервиса и принципалы в примере заменяются значениями стенда. В стандартной конфигурации PDP запрашивает у Admin политики, роли, назначения тегов и user store. Источники назначений тегов и пользовательских атрибутов определяет конфигурация обработчиков сервиса. HTTP 304 сохраняет локальную версию компонента. Если один ответ не удаётся проверить, активной остаётся предыдущая полная версия. После перезапуска она восстанавливается с диска. Ответ Ranger об удалении сервиса сбрасывает состояние и записывает метку удаления в кеш. Обычный 404 оставляет действующую версию в работе. До первой успешной загрузки или восстановления HTTP API возвращает 503 на запрос решения.
+Подготовьте на хосте `/etc/krb5.conf` и файлы в `/etc/ranger-pdp`. Для входящих запросов нужны TLS-сертификат на имя PDP, его закрытый ключ и keytab принципала `HTTP/pdp.example.org`. Для исходящих запросов положите в `ranger-ca.pem` сертификат УЦ, которому доверяете для Ranger Admin, а в `plugin.keytab` — ключ принципала с правом загрузки политик сервиса. Контейнеру требуется сетевой доступ к Ranger Admin и KDC. Команда `curl` ниже использует `pdp-ca.pem` — сертификат УЦ, которому клиент доверяет для PDP.
+
+```sh
+docker compose -p gp6-authz -f compose.yaml -f compose.site.yaml --profile pdp up --build -d pdp
+curl --fail --cacert /etc/ranger-pdp/pdp-ca.pem \
+  --resolve pdp.example.org:8443:127.0.0.1 https://pdp.example.org:8443/health/ready
+docker compose -p gp6-authz -f compose.yaml -f compose.site.yaml logs --tail=50 pdp
+```
+
+После появления `loadedServicesCount: 1` клиент Greenplum может вызывать `https://pdp.example.org:8443/authz/v1/authorize` с SPNEGO. В этом примере клиент работает на том же хосте и обращается к PDP по имени сертификата через loopback. Если bgworker проверяет права от имени других SQL-пользователей, добавьте его аутентифицированное имя в `-delegates`. [Формат запроса и правила делегирования](docs/users/http.md)
+
+В стандартной конфигурации PDP запрашивает у Admin политики, роли, назначения тегов и user store. Источники назначений тегов и пользовательских атрибутов определяет конфигурация обработчиков сервиса. HTTP 304 сохраняет локальную версию компонента. Если один ответ не удаётся проверить, активной остаётся предыдущая полная версия. После перезапуска она восстанавливается с диска. Ответ Ranger об удалении сервиса сбрасывает состояние и записывает метку удаления в кеш. Обычный 404 оставляет действующую версию в работе. До первой успешной загрузки или восстановления HTTP API возвращает 503 на запрос решения.
 
 Для проверки на одноразовом MIT KDC выполните `docker compose --profile verification run --rm kerberos-test`. Ключи тестового realm создаются внутри контейнера. Для записи событий аудита в формате JSON Lines сервер принимает `-audit-file /var/log/pdp/events.jsonl` или `-audit-file -` для stdout.
 
@@ -159,29 +206,42 @@ docker compose --profile verification run --rm --build parity
 
 Для некоторых прав результат зависит от истории обращений к данному экземпляру движка. После первой оценки всех записей политики Ranger включает предварительный отбор прав с учётом регистра. Например, при правах сервиса `select` и `insert` и единственной записи политики с правами `select` и `read` последовательность запросов `READ`, `read`, `READ` даёт `ALLOW`, `ALLOW`, `DENY`. Если та же запись охватывает также `insert`, все три запроса разрешены. Go отслеживает первую оценку каждой записи. Для составных запросов с `IGNOREIFNOTDENIEDACCESSTYPES` порядок параллельных проверок в Java также может влиять на результат. Сравнительные сценарии фиксируют порядок запросов на свежем движке. [Публичные запросы](testdata/greenplum/embedded/cases.json) · [Составные права](testdata/greenplum/greenplum_composite.json)
 
+## Навигация по исходникам
+
+Для разбора одного `POST /authz/v1/authorize` начните с `Handler.authorize`. Он проверяет вызывающего пользователя и передаёт текущий снимок в `authz.Authorize`. Дальше `View.PrepareAccess` готовит запрос, а `PreparedAccess.Evaluate` запускает оценку доступа. Так можно проследить, откуда в HTTP-ответе появились решение, ID и версия политики. [HTTP-обработчик](internal/pdprest/handler.go) → [контракт авторизации](internal/authz/api.go) → [подготовка запроса](internal/policystore/prepared_access.go) → [оценка по снимку](internal/policystore/store.go) → [движок](internal/policyengine/engine.go) → [оценщик отдельной политики](internal/policyevaluator/evaluator.go)
+
+| Что нужно найти | Где смотреть |
+|---|---|
+| Параметры сервера, источники политик, аутентификация | [Точка входа ranger-pdp](cmd/ranger-pdp/main.go). Для одного запроса к файлам используйте [точку входа check-access](cmd/check-access/main.go). |
+| Где скачиваются и обновляются снимки | [Клиент Ranger Admin](internal/adminclient/client.go), [цикл Refresher.Refresh](internal/refresher/refresher.go), [источник именованных файлов](internal/refresher/named_files.go), [восстановление из кеша](internal/policystore/cache.go). |
+| Почему вернулись маска, фильтр строк, ACL или отказ из-за JavaScript | [Маски и фильтры](internal/transformpolicy/engine.go), [права на ресурс](internal/authz/permissions.go), [распознавание скриптовой политики](internal/policyevaluator/eval_gate.go) и [применение запрета](internal/policystore/eval_gate.go). |
+| Как решение попадает в аудит | [Формирование события из результата](internal/policystore/audit.go) и [группировка и запись JSONL](internal/audit/handler.go). |
+| С чем сравнивать Go при расхождении | Исходники Apache [RangerPdpREST](oracle/pdp/src/RangerPdpREST.java), [RangerEmbeddedAuthorizer](oracle/embedded/RangerEmbeddedAuthorizer.java) и [RangerAuthzPlugin](oracle/embedded/RangerAuthzPlugin.java). Пути к остальным исходникам релиза и их SHA-256 собраны в [реестре](docs/RANGER-2.9.0-INVENTORY.tsv). |
+| Где взять политику, запрос и ожидаемый ответ | [Наборы Apache](testdata/apache/), [сценарии Greenplum](testdata/greenplum/), [HTTP-тест прав на объекты](internal/pdprest/object_rights_http_test.go) и [сравнение результатов Java и Go](cmd/parity/main.go). |
+
 ## Навигация по исходным классам
 
 | Java в Apache Ranger | Go в этом репозитории | Назначение |
 |---|---|---|
-| `RangerPolicy` и вложенные модели | `internal/model.Policy` | Политики и записи доступа |
-| `RangerServiceDef` | `internal/model.ServiceDef` | Иерархии ресурсов и виды доступа |
-| `RangerAccessRequestImpl`, `RangerAccessResult` | `internal/model.AccessRequest`, `internal/model.AccessResult` | Вход и выход движка |
-| `RangerPolicyEngineImpl` | `internal/policyengine.RangerPolicyEngine` | Выбор решения и политики, определившей доступ |
-| `RangerDefaultPolicyEvaluator` | `internal/policyevaluator.RangerDefaultPolicyEvaluator` | Ресурсы, записи allow/deny, исключения и условия |
-| `ServicePolicies` | `internal/snapshot.ServicePolicies` | Чтение полной выгрузки с метаданными, зональными и теговыми политиками |
-| `ServiceTags`, `RangerRoles`, `RangerUserStore` | одноимённые типы в `internal/model` | Теги, снимок ролей и атрибуты пользователей и групп |
-| `RangerRolesUtil`, `RangerAuthContext` | `internal/model.RoleIndex` | Эффективные роли пользователя с учётом групп, вложенных ролей и группы `public` |
-| `RangerDefaultRequestProcessor`, `RegEx` | `internal/requestprocessor` | Нормализация имён, email, групп, IP и полей кластера перед обогащением |
-| `RangerFileBasedGeolocationProvider`, `GeolocationFileStore` | `internal/geolocation` | Локальные диапазоны IP и атрибуты `LOCATION_*` в контексте |
-| `RangerValidityScheduleValidator`, `RangerValidityScheduleEvaluator` | `internal/validityschedule` | Проверка календарных правил и применимости политики на момент запроса |
-| `RangerAdminRESTClient` | `internal/adminclient.Client` | Условная загрузка политик, ролей, тегов и пользователей по HTTP(S) |
-| `RangerPolicyDeltaUtil`, `RangerServiceTagsDeltaUtil` | `internal/snapshot.ApplyPolicyDelta`, `internal/snapshot.ApplyTagDelta` | Установка обновлений и восстановление полного снимка |
-| `RangerTagEnricher`, `RangerTagForEval` | `internal/tagenricher.Enricher`, `internal/model.TagForEval` | Назначения, наследование и сроки применимости тегов ресурса |
-| `RangerAuditPolicyEvaluator` | `internal/auditfilter.Filters` | Правила аудита для ресурсного и тегового репозитория |
-| `RangerZoneResourceMatcher`, `RangerPolicyRepository` | `internal/securityzone`, `internal/policystore` | Выбор зоны и её ресурсных и теговых политик |
-| `RangerDataMaskPolicyItem`, `RangerRowFilterPolicyItem` | `internal/transformpolicy`, `internal/policyevaluator` | Выбор SQL-маски и фильтра строк, отказ при вычисляемой JavaScript-подстановке |
-| `RangerAuthzPlugin`, `RangerEmbeddedAuthorizer`, `RangerPdpREST` | `internal/authz`, `internal/pdprest` | Преобразование имени ресурса и пакетных запросов, результат PDP и HTTP-интерфейс |
-| `RangerResourceACLs`, `RangerResourcePermissions` | `internal/resourceacl`, `internal/authz` | ACL ресурса и представление прав в API |
+| `RangerPolicy` и вложенные модели | [internal/model.Policy](internal/model/model.go) | Политики и записи доступа |
+| `RangerServiceDef` | [internal/model.ServiceDef](internal/model/model.go) | Иерархии ресурсов и виды доступа |
+| `RangerAccessRequestImpl`, `RangerAccessResult` | [internal/model.AccessRequest](internal/model/model.go), [internal/model.AccessResult](internal/model/model.go) | Вход и выход движка |
+| `RangerPolicyEngineImpl` | [internal/policyengine.RangerPolicyEngine](internal/policyengine/engine.go) | Выбор решения и политики, определившей доступ |
+| `RangerDefaultPolicyEvaluator` | [internal/policyevaluator.RangerDefaultPolicyEvaluator](internal/policyevaluator/evaluator.go) | Ресурсы, записи allow/deny, исключения и условия |
+| `ServicePolicies` | [internal/snapshot.ServicePolicies](internal/snapshot/snapshot.go) | Чтение полной выгрузки с метаданными, зональными и теговыми политиками |
+| `ServiceTags`, `RangerRoles`, `RangerUserStore` | одноимённые типы в [internal/model](internal/model/documents.go) | Теги, снимок ролей и атрибуты пользователей и групп |
+| `RangerRolesUtil`, `RangerAuthContext` | [internal/model.RoleIndex](internal/model/documents.go) | Эффективные роли пользователя с учётом групп, вложенных ролей и группы `public` |
+| `RangerDefaultRequestProcessor`, `RegEx` | [internal/requestprocessor](internal/requestprocessor/processor.go) | Нормализация имён, email, групп, IP и полей кластера перед обогащением |
+| `RangerFileBasedGeolocationProvider`, `GeolocationFileStore` | [internal/geolocation](internal/geolocation/geolocation.go) | Локальные диапазоны IP и атрибуты `LOCATION_*` в контексте |
+| `RangerValidityScheduleValidator`, `RangerValidityScheduleEvaluator` | [internal/validityschedule](internal/validityschedule/) | Проверка календарных правил и применимости политики на момент запроса |
+| `RangerAdminRESTClient` | [internal/adminclient.Client](internal/adminclient/client.go) | Условная загрузка политик, ролей, тегов и пользователей по HTTP(S) |
+| `RangerPolicyDeltaUtil`, `RangerServiceTagsDeltaUtil` | [internal/snapshot.ApplyPolicyDelta](internal/snapshot/delta.go), [internal/snapshot.ApplyTagDelta](internal/snapshot/tagdelta.go) | Установка обновлений и восстановление полного снимка |
+| `RangerTagEnricher`, `RangerTagForEval` | [internal/tagenricher.Enricher](internal/tagenricher/enricher.go), [internal/model.TagForEval](internal/model/model.go) | Назначения, наследование и сроки применимости тегов ресурса |
+| `RangerAuditPolicyEvaluator` | [internal/auditfilter.Filters](internal/auditfilter/filters.go) | Правила аудита для ресурсного и тегового репозитория |
+| `RangerZoneResourceMatcher`, `RangerPolicyRepository` | [internal/securityzone](internal/securityzone/matcher.go), [internal/policystore](internal/policystore/zones.go) | Выбор зоны и её ресурсных и теговых политик |
+| `RangerDataMaskPolicyItem`, `RangerRowFilterPolicyItem` | [internal/transformpolicy](internal/transformpolicy/engine.go), [internal/policyevaluator](internal/policyevaluator/transform.go) | Выбор SQL-маски и фильтра строк, отказ при вычисляемой JavaScript-подстановке |
+| `RangerAuthzPlugin`, `RangerEmbeddedAuthorizer`, `RangerPdpREST` | [internal/authz](internal/authz/), [internal/pdprest](internal/pdprest/handler.go) | Преобразование имени ресурса и пакетных запросов, результат PDP и HTTP-интерфейс |
+| `RangerResourceACLs`, `RangerResourcePermissions` | [internal/resourceacl](internal/resourceacl/), [internal/authz](internal/authz/) | ACL ресурса и представление прав в API |
 
 Сравнение охватывает правила доступа, обогащение контекста, теги и зоны, маскирование, фильтрацию, аудит и публичные ответы PDP. Исходные скриптовые сценарии Ranger сохранены в историческом корпусе. [Срез JavaScript](docs/agents/javascript-baseline.md)
 
