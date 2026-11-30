@@ -2,11 +2,12 @@ package model
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"iter"
 	"math"
+	"math/big"
 	"slices"
-	"strings"
 	"sync"
 )
 
@@ -151,20 +152,15 @@ func sortRoleSet(names []string, hashes map[string]uint32) bool {
 }
 
 func rangerRoleHash(role *Role, reader RoleReader) (uint32, bool) {
-	if strings.ContainsRune(role.Name, '�') || strings.ContainsRune(role.Description, '�') {
-		return 0, false
-	}
 	h := (31+javaStringHash(role.Name))*31 + javaStringHash(role.Description)
 	var options uint32
 	for key, raw := range role.Options {
-		var v any
-		decoder := json.NewDecoder(bytes.NewReader(raw))
-		decoder.UseNumber()
-		if err := decoder.Decode(&v); err != nil {
+		v, err := parseJavaValue(raw, reader == EmbeddedRoleReader)
+		if err != nil {
 			return 0, false
 		}
-		value, ok := roleOptionHash(v, reader)
-		if !ok || strings.ContainsRune(key, '�') {
+		value, ok := roleOptionHash(v)
+		if !ok {
 			return 0, false
 		}
 		options += javaStringHash(key) ^ value
@@ -173,7 +169,7 @@ func rangerRoleHash(role *Role, reader RoleReader) (uint32, bool) {
 	for _, members := range [][]RoleMember{role.Users, role.Groups, role.Roles} {
 		list := uint32(1)
 		for _, member := range members {
-			if member.Name == "" || strings.ContainsRune(member.Name, '�') {
+			if member.Name == "" {
 				return 0, false
 			}
 			admin := uint32(1237)
@@ -187,7 +183,7 @@ func rangerRoleHash(role *Role, reader RoleReader) (uint32, bool) {
 	return h, true
 }
 
-func roleOptionHash(v any, reader RoleReader) (uint32, bool) {
+func roleOptionHash(v any) (uint32, bool) {
 	switch x := v.(type) {
 	case nil:
 		return 0, true
@@ -197,36 +193,47 @@ func roleOptionHash(v any, reader RoleReader) (uint32, bool) {
 		}
 		return 1237, true
 	case string:
-		return javaStringHash(x), !strings.ContainsRune(x, '�')
+		return javaStringHash(x), true
 	case json.Number:
-		if reader == AdminRoleReader && !strings.ContainsAny(string(x), ".eE") {
-			n, err := x.Int64()
-			if err != nil { // Jackson can produce a BigInteger for larger integers.
-				return 0, false
-			}
+		if n, err := x.Int64(); err == nil {
 			if n >= math.MinInt32 && n <= math.MaxInt32 {
 				return uint32(n), true
 			}
 			return uint32(uint64(n) ^ uint64(n)>>32), true
 		}
-		f, err := x.Float64()
-		bits := math.Float64bits(f)
-		return uint32(bits ^ bits>>32), err == nil
+		n, ok := new(big.Int).SetString(string(x), 10)
+		if !ok {
+			return 0, false
+		}
+		// BigInteger.hashCode folds unsigned 32-bit magnitude words from
+		// most to least significant, then applies the sign.
+		magnitude := n.FillBytes(make([]byte, 4*((n.BitLen()+31)/32)))
+		var h uint32
+		for i := 0; i < len(magnitude); i += 4 {
+			h = h*31 + binary.BigEndian.Uint32(magnitude[i:])
+		}
+		if n.Sign() < 0 {
+			h = -h
+		}
+		return h, true
+	case javaDouble:
+		bits := math.Float64bits(float64(x))
+		return uint32(bits ^ bits>>32), true
 	case []any:
 		h := uint32(1)
 		for _, value := range x {
-			part, ok := roleOptionHash(value, reader)
+			part, ok := roleOptionHash(value)
 			if !ok {
 				return 0, false
 			}
 			h = h*31 + part
 		}
 		return h, true
-	case map[string]any:
+	case javaObjectValue:
 		var h uint32
-		for k, value := range x {
-			part, ok := roleOptionHash(value, reader)
-			if !ok || strings.ContainsRune(k, '�') {
+		for k, value := range x.fields {
+			part, ok := roleOptionHash(value)
+			if !ok {
 				return 0, false
 			}
 			h += javaStringHash(k) ^ part

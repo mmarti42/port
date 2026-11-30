@@ -83,3 +83,46 @@ func TestRoleReaderEvidenceNeedsTheActualDelivery(t *testing.T) {
 		t.Fatal("inferred the identityHashCode tie break of a treeified role bucket")
 	}
 }
+
+func TestRoleMetadataHashesAgainstRanger(t *testing.T) {
+	b, err := os.ReadFile("../../testdata/greenplum/userstore/role-metadata.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type observation struct{ Hash int32 }
+	var rows []struct {
+		Name, Raw       string
+		Embedded, Admin observation
+	}
+	if err := json.Unmarshal(b, &rows); err != nil || len(rows) != 39 {
+		t.Fatalf("metadata profiles %d: %v", len(rows), err)
+	}
+	for _, row := range rows {
+		for _, reader := range []RoleReader{EmbeddedRoleReader, AdminRoleReader} {
+			want := row.Embedded.Hash
+			if reader == AdminRoleReader {
+				want = row.Admin.Hash
+			}
+			doc, err := ParseRetrievedRoles([]byte(row.Raw), reader)
+			if err != nil {
+				t.Fatalf("%s/%d: %v", row.Name, reader, err)
+			}
+			got, ok := rangerRoleHash(&doc.RangerRoles[0], reader)
+			if !ok || int32(got) != want {
+				t.Errorf("%s/%d hash %d known=%t, Ranger %d", row.Name, reader, int32(got), ok, want)
+			}
+			// Re-encoding the role must preserve every hash-relevant code unit.
+			saved, err := json.Marshal(doc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			reloaded, err := ParseRetrievedRoles(saved, reader)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if h, valid := rangerRoleHash(&reloaded.RangerRoles[0], reader); !valid || int32(h) != want {
+				t.Errorf("%s/%d re-encoded hash %d known=%t, Ranger %d", row.Name, reader, int32(h), valid, want)
+			}
+		}
+	}
+}

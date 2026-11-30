@@ -1,5 +1,7 @@
 # Проверки и добавление паритета
 
+Для изменений декодирования ролей проверяйте оба источника (`EmbeddedResourcePolicySource` и `RangerAdminRESTClient`), восстановление кеша и повторный 304 без перезапуска. Зафиксируйте хеш роли и владельца общего email до и после `dedupStrings()`. Эталоны формирует Java из исходных байтов JSON, чтобы сохранить разные ключи UTF-16 и точное представление чисел. [Команды запуска и контрольные профили](../../testdata/greenplum/userstore/role-readers.md)
+
 Все команды выполняются из каталога проекта с `compose.yaml`. Go/JDK на хосте не используются.
 
 Парсер дат отдельно проверяется командой `docker compose run --rm dev go test ./internal/validityschedule`. Помимо трёх исходных Apache-наборов, в пакете проверяются переходы времени Нью-Йорка, обязательные разделители и разбор цифровых полей. Полный `parity` сверяет 15 публичных запросов по трём Greenplum-расписаниям с `RangerEmbeddedAuthorizer`, в том числе за миллисекунду до и после границ. [Политики](../../testdata/greenplum/embedded/schedule-dates.json) · [Запросы](../../testdata/greenplum/embedded/cases.json)

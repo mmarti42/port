@@ -13,16 +13,20 @@ run_role_readers() {
     mkdir -p /results/product-classes
     javac -encoding UTF-8 -proc:none -cp "$cp" -d /results/product-classes \
         /email/EmailSourceHttpOracle.java /email/EmailSourceProfiles.java /product/RoleDecoderHttp.java
-    java --add-opens java.base/java.lang=ALL-UNNAMED -Duser.timezone=UTC -Duser.language=en -Duser.country=US \
-        -cp "/results/product-classes:$cp" RoleDecoderHttp /fixtures/file-user-order /fixtures/userstore/role-reader-pair.json \
-        /results/role-reader-http.json "$@"
+    mode=$1
+    for fixture in role-reader role-option; do
+        case "$mode" in
+            verify) set -- "/fixtures/userstore/$fixture-http.json" ;;
+            record) set -- ;;
+            *) echo 'expected role-readers [record|verify]' >&2; exit 2 ;;
+        esac
+        java --add-opens java.base/java.lang=ALL-UNNAMED -Duser.timezone=UTC -Duser.language=en -Duser.country=US \
+            -cp "/results/product-classes:$cp" RoleDecoderHttp /fixtures/file-user-order "/fixtures/userstore/$fixture-pair.json" \
+            "/results/$fixture-http.json" "$@"
+    done
 }
 if [ "${1:-}" = role-readers ]; then
-    case "${2:-verify}" in
-        record) run_role_readers ;;
-        verify) run_role_readers /fixtures/userstore/role-reader-http.json ;;
-        *) echo 'expected role-readers [record|verify]' >&2; exit 2 ;;
-    esac
+    run_role_readers "${2:-verify}"
     exit 0
 fi
 if [ "${1:-}" = role-user-order ]; then
@@ -45,7 +49,7 @@ java -cp "$cp" ModelEmailOracle /results/product-model.json
 cmp /fixtures/email-origins/model.json /results/product-model.json
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" FileUserOrderHttp /fixtures/file-user-order /results/file-user-order.json /fixtures/file-user-order/java-http.json
 run_role_order /fixtures/role-user-order/java-http.json
-run_role_readers /fixtures/userstore/role-reader-http.json
+run_role_readers verify
 for mode in false true; do
     mkdir -p "/results/lifecycle-$mode"
     log="/results/lifecycle-$mode/run.log"

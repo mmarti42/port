@@ -18,6 +18,18 @@ import (
 // Jackson keeps integral numbers exact. Gson uses Double for untyped numbers in
 // the release's lower-level policy-engine fixtures. Both retain nested map order.
 func JavaValueMap(raw json.RawMessage, gson bool) (map[string]any, error) {
+	value, err := parseJavaValue(raw, gson)
+	if err != nil || value == nil {
+		return nil, err
+	}
+	obj, ok := value.(javaObjectValue)
+	if !ok {
+		return nil, fmt.Errorf("expected a JSON object")
+	}
+	return obj.fields, nil
+}
+
+func parseJavaValue(raw json.RawMessage, gson bool) (any, error) {
 	if len(raw) == 0 {
 		return nil, nil
 	}
@@ -27,15 +39,7 @@ func JavaValueMap(raw json.RawMessage, gson bool) (map[string]any, error) {
 	}
 	d := json.NewDecoder(bytes.NewReader(safe))
 	d.UseNumber()
-	value, err := readJavaValue(d, gson)
-	if err != nil || value == nil {
-		return nil, err
-	}
-	obj, ok := value.(javaObjectValue)
-	if !ok {
-		return nil, fmt.Errorf("expected a JSON object")
-	}
-	return obj.fields, nil
+	return readJavaValue(d, gson)
 }
 
 // Values in a nested LinkedHashMap retain insertion order, including when a

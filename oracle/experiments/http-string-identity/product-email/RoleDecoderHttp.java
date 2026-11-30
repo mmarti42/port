@@ -12,7 +12,7 @@ public final class RoleDecoderHttp {
     private static final ObjectMapper JSON = new ObjectMapper();
     public static void main(String[] args) throws Exception {
         Path fixtures = Path.of(args[0]), rolesFile = Path.of(args[1]);
-        var roles = JSON.readTree(rolesFile.toFile());
+        var roles = Files.readAllBytes(rolesFile);
         var policies = (ObjectNode)JSON.readTree(fixtures.resolve("policies.json").toFile());
         var enricher = (ObjectNode)policies.at("/serviceDef/contextEnrichers/0/enricherOptions");
         enricher.remove("retriever_1_api");
@@ -47,7 +47,7 @@ public final class RoleDecoderHttp {
                         if (EmailSourceProfiles.unavailable && profile.equals("admin-500")) status = 500;
                         if (status == 200 && query.contains("lastKnownRoleVersion=4")) status = 304;
                         if (status != 200) { x.sendResponseHeaders(status,-1); return; }
-                        output = JSON.writeValueAsBytes(roles);
+                        output = roles;
                     } else if (path.endsWith("/policies/download/gpdb_dev")) {
                         output = JSON.writeValueAsBytes(policies);
                     } else { x.sendResponseHeaders(304,-1); return; }

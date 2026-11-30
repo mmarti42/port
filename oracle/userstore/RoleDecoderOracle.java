@@ -21,11 +21,60 @@ public final class RoleDecoderOracle {
     }
 
     public static void main(String[] args) throws Exception {
+        if (args.length == 2 && args[0].equals("metadata")) {
+            var rows = metadata();
+            JSON.writeValue(Path.of(args[1]).toFile(), rows);
+            System.out.println("ROLE_METADATA_PROFILES " + rows.size());
+            return;
+        }
         var results = observations();
         try (var stream = new GZIPOutputStream(Files.newOutputStream(Path.of(args[0])))) {
             JSON.writeValue(stream, results);
         }
         System.out.println("ROLE_DECODER_PROFILES " + results.size());
+    }
+
+    @org.junit.Test public void roleMetadata() throws Exception {
+        org.junit.Assert.assertEquals(JSON.readTree(Path.of("/fixtures/userstore/role-metadata.json").toFile()), metadata());
+    }
+
+    private static ArrayNode metadata() throws Exception {
+        TestPolicyEngine.setUpBeforeClass();
+        var oracle = new MultiSourceUserStoreOracle();
+        var rows = JSON.createArrayNode();
+        var variants = new LinkedHashMap<String,String>();
+        for (String number : List.of("0","-0","-0.0","2147483647","2147483648","-2147483649",
+                "9223372036854775807","-9223372036854775808","9223372036854775808","-9223372036854775809",
+                "18446744073709551616","-18446744073709551616","340282366920938463463374607431768211457",
+                "1e-320","-3.125e43","1.7976931348623157e308","1e309","-1e309","1e-400","-1e-400")) {
+            variants.put(number, "\"options\":{\"value\":" + number + "}");
+        }
+        for (String unit : List.of("d800","dfff","fffd","fdd0","d83d\\udc18")) {
+            String s = "\\u" + unit;
+            variants.put("description-" + unit, "\"description\":\"dept-" + s + "\"");
+            variants.put("option-key-" + unit, "\"options\":{\"" + s + "\":1,\"other\":0}");
+            variants.put("nested-value-" + unit, "\"options\":{\"list\":[true,null,{\"v\":\"" + s + "\"}]}");
+        }
+        variants.put("two-distinct-option-keys", "\"options\":{\"\\ud800\":11,\"\\ufffd\":12}");
+        variants.put("two-distinct-nested-keys", "\"options\":{\"v\":{\"\\udfff\":7,\"\\ufffd\":8}}");
+        variants.put("marker-sequence", "\"options\":{\"\\ufdd0\\ue000\":\"\\ufdd0\\ufdd0\",\"\\ud800\":\"\\udfff\"}");
+        variants.put("nested-wide-integer", "\"options\":{\"v\":[[-18446744073709551617,{\"record\":9223372036854775808}]]}");
+        for (var v : variants.entrySet()) {
+            String raw = "{\"roleVersion\":4,\"rangerRoles\":[{\"name\":\"members5\",\"users\":[{\"name\":\"BB\"}]," + v.getValue()
+                + "},{\"name\":\"" + SHARED + "\",\"users\":[{\"name\":\"Aa\"}],\"roles\":[{\"name\":\"members5\"}]}]}";
+            var row = rows.addObject().put("name", v.getKey()).put("raw", raw);
+            for (String reader : List.of("embedded","admin")) {
+                oracle.roles = reader.equals("embedded") ? new Gson().fromJson(raw, RangerRoles.class)
+                        : JsonUtilsV2.jsonToObj(raw, RangerRoles.class);
+                var child = oracle.roles.getRangerRoles().stream().filter(r -> r.getName().equals("members5")).findFirst().orElseThrow();
+                var store = oracle.source("retriever_1_role", "attrName=_emailAddress").retrieveUserStoreInfo(-1, 0);
+                var observation = row.putObject(reader).put("hash", child.hashCode())
+                        .put("owner", new RangerUserStoreUtil(store).getUserNameFromEmail("shared@lab.test"));
+                store.dedupStrings();
+                observation.put("dedupOwner", new RangerUserStoreUtil(store).getUserNameFromEmail("shared@lab.test"));
+            }
+        }
+        return rows;
     }
 
     private static ObjectNode role(String name, String... users) {

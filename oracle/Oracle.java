@@ -78,6 +78,7 @@ public final class Oracle {
         runSuite(FileOrderOracle.class, "sourceAndCacheOrder");
         runSuite(RoleOrderOracle.class, "sourceAndCacheOrder");
         runSuite(RoleDecoderOracle.class, "sourceReaders");
+        runSuite(RoleDecoderOracle.class, "roleMetadata");
         runSuite(UserStoreDedupOracle.class, "publicDecisionsAcrossReadersAndCache");
         runSuite(CollectionPoliciesOracle.class, "greenplumCollectionPolicies");
         runSuite(DirectEvalOracle.class, "greenplumLiteralEvalPolicies");

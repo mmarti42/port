@@ -18,6 +18,15 @@ import (
 )
 
 func TestRoleReaderThroughEmbeddedHTTP(t *testing.T) {
+	checkRoleReaderHTTP(t, "role-reader")
+}
+
+func TestRoleMetadataThroughEmbeddedHTTP(t *testing.T) {
+	checkRoleReaderHTTP(t, "role-option")
+}
+
+func checkRoleReaderHTTP(t *testing.T, fixture string) {
+	t.Helper()
 	read := func(path string) []byte {
 		t.Helper()
 		raw, err := os.ReadFile("../../testdata/greenplum/" + path)
@@ -27,7 +36,7 @@ func TestRoleReaderThroughEmbeddedHTTP(t *testing.T) {
 		return raw
 	}
 	policy := bytes.Replace(read("file-user-order/policies.json"), []byte(`"retriever_1_api": "attrName=_emailAddress,dataFile={FILE}"`), []byte(`"retriever_1_role": "attrName=_emailAddress"`), 1)
-	rawRoles := read("userstore/role-reader-pair.json")
+	rawRoles := read("userstore/" + fixture + "-pair.json")
 	var input struct {
 		Cases []struct{ Name, Caller, Path, Body string }
 	}
@@ -42,7 +51,7 @@ func TestRoleReaderThroughEmbeddedHTTP(t *testing.T) {
 			JSON              any
 		}
 	}
-	if err := json.Unmarshal(read("userstore/role-reader-http.json"), &profiles); err != nil || len(profiles) != 7 || len(input.Cases) != 20 {
+	if err := json.Unmarshal(read("userstore/"+fixture+"-http.json"), &profiles); err != nil || len(profiles) != 7 || len(input.Cases) != 20 {
 		t.Fatalf("incomplete HTTP fixtures: %d/%d; %v", len(profiles), len(input.Cases), err)
 	}
 	for _, tc := range profiles {

@@ -26,6 +26,13 @@ func TestJavaUTF16CodeUnits(t *testing.T) {
 		}
 	}
 }
+func TestNilRawObjectValue(t *testing.T) {
+	raw, err := json.Marshal(RawObject{"unassigned": nil})
+	if err != nil || string(raw) != `{"unassigned":null}` {
+		t.Fatalf("nil value encoded as %s: %v", raw, err)
+	}
+}
+
 func TestJavaJSONProjection(t *testing.T) {
 	for _, raw := range []string{`{"\ud800":"\ud801","�":"😀","\udbff\udfff":["\\ud801","\ufdd0\ue000","\ufdd0\ufdd0","\udc00","\/","\n"]}`, `["\uD800\ud801\udc00","\uD800\uDC00\uDC01"]`} {
 		safe, err := ShieldJSON([]byte(raw))

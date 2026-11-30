@@ -2,28 +2,32 @@ package model
 
 import (
 	"encoding/json"
+
 	"github.com/mmarti42/port/internal/jtext"
 )
 
+type plainRole Role
+
+type roleWire struct {
+	plainRole
+	Name        jtext.String    `json:"name"`
+	Description jtext.String    `json:"description"`
+	Options     jtext.RawObject `json:"options"`
+}
+
 func (r *Role) UnmarshalJSON(raw []byte) error {
-	type plain Role
-	var v struct {
-		plain
-		Name jtext.String `json:"name"`
-	}
+	var v roleWire
 	if err := json.Unmarshal(raw, &v); err != nil {
 		return err
 	}
-	*r = Role(v.plain)
+	*r = Role(v.plainRole)
 	r.Name = string(v.Name)
+	r.Description = string(v.Description)
+	r.Options = v.Options
 	return nil
 }
 func (r Role) MarshalJSON() ([]byte, error) {
-	type plain Role
-	return json.Marshal(struct {
-		plain
-		Name jtext.String `json:"name"`
-	}{plain(r), jtext.String(r.Name)})
+	return json.Marshal(roleWire{plainRole: plainRole(r), Name: jtext.String(r.Name), Description: jtext.String(r.Description), Options: r.Options})
 }
 func (r *RoleMember) UnmarshalJSON(raw []byte) error {
 	var v struct {

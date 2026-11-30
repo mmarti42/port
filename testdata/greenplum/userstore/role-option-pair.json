@@ -1,0 +1,20 @@
+{
+  "serviceName": "gpdb_dev",
+  "roleVersion": 4,
+  "rangerRoles": [
+    {
+      "name": "members5",
+      "description": "data\ud800",
+      "options": {
+        "record": 9223372036854775808,
+        "columns": [{"symbol\udfff": "\ufffd", "symbol\ufffd": "\udfff"}]
+      },
+      "users": [{"name": "BB"}]
+    },
+    {
+      "name": "_emailAddress.shared@lab.test",
+      "users": [{"name": "Aa"}],
+      "roles": [{"name": "members5"}]
+    }
+  ]
+}

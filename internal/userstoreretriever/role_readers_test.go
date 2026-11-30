@@ -11,6 +11,54 @@ import (
 	"github.com/mmarti42/port/internal/model"
 )
 
+func TestRoleMetadataOwnersAgainstRanger(t *testing.T) {
+	data, err := os.ReadFile("../../testdata/greenplum/userstore/role-metadata.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []struct {
+		Name, Raw       string
+		Embedded, Admin struct{ Owner, DedupOwner string }
+	}
+	if err := json.Unmarshal(data, &rows); err != nil || len(rows) != 39 {
+		t.Fatalf("metadata profiles %d: %v", len(rows), err)
+	}
+	for _, row := range rows {
+		for _, reader := range []model.RoleReader{model.EmbeddedRoleReader, model.AdminRoleReader} {
+			observation := row.Embedded
+			if reader == model.AdminRoleReader {
+				observation = row.Admin
+			}
+			roles, err := model.ParseRetrievedRoles([]byte(row.Raw), reader)
+			if err != nil {
+				t.Fatal(err)
+			}
+			opt := "attrName=_emailAddress"
+			ret, err := New(map[string]*string{"retriever_1_role": &opt}, Environment{DecodedRoleMembers: true,
+				GetRolesIfUpdated: func(context.Context, int64, int64) (*model.RangerRoles, error) { return roles, nil },
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			store, err := ret.Refresh(t.Context(), 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, dedup := range []bool{false, true} {
+				live := store.ForEnricher(model.UserStoreRetrieved, dedup)
+				want := observation.Owner
+				if dedup {
+					want = observation.DedupOwner
+				}
+				const email = "shared@lab.test"
+				if got := live.UsersByEmail()[email]; got != want || live.AmbiguousRetrievedEmails()[email] {
+					t.Errorf("%s/%d dedup=%t got %q ambiguous=%t, Ranger %q", row.Name, reader, dedup, got, live.AmbiguousRetrievedEmails()[email], want)
+				}
+			}
+		}
+	}
+}
+
 func TestDecodedRoleOwnersAgainstRanger(t *testing.T) {
 	f, err := os.Open("../../testdata/greenplum/userstore/role-readers.json.gz")
 	if err != nil {
