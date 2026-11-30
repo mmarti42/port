@@ -64,12 +64,13 @@ func TestRoleOptionNumberAdminLifecycle(t *testing.T) {
 		return s, New(client, s)
 	}
 	s, r := open()
-	check := func(want int64, failed bool) {
+	check := func(want int64, failed bool) error {
 		t.Helper()
 		err := r.Refresh(t.Context())
 		if errors.Is(err, model.ErrRoleOptionNumber) != failed || err != nil && !failed || !s.Ready() || s.View().Versions().Roles != want {
 			t.Fatalf("want roles %d (invalid=%v), got %+v, err=%v", want, failed, s.View().Versions(), err)
 		}
+		return err
 	}
 	check(-1, true)
 	source.Store(packet(7, "999"))
@@ -78,6 +79,15 @@ func TestRoleOptionNumberAdminLifecycle(t *testing.T) {
 	check(7, true)
 	if err := s.InstallUpdate(s.View(), policystore.Documents{Roles: []byte(bad)}); !errors.Is(err, model.ErrRoleOptionNumber) || s.View().Versions().Roles != 7 {
 		t.Fatal("unvalidated raw Admin delivery", err)
+	}
+	s, r = open()
+	check(7, true)
+	// A streaming boundary diagnostic retains the last good roles both in
+	// memory and on disk, independently of Java's thread-local buffer history.
+	body := packet(8, "1."+strings.Repeat("2", 1000))
+	source.Store(strings.Replace(body, `"name":"staff"`, `"name":"staff","description":"`+strings.Repeat("описание🙂 ", 5000)+`"`, 1))
+	if err := check(7, true); !strings.Contains(err.Error(), "streaming parser boundary") {
+		t.Fatal(err)
 	}
 	s, r = open()
 	check(7, true)

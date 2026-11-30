@@ -1,10 +1,12 @@
 import com.google.gson.*;
+import com.fasterxml.jackson.core.util.BufferRecycler;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 import org.apache.ranger.admin.client.RangerAdminRESTClient;
 import org.apache.ranger.authorization.hadoop.config.RangerPluginConfig;
 import org.apache.ranger.plugin.service.RangerBasePlugin;
@@ -28,6 +30,35 @@ public final class RoleOptionNumberLimits {
         provider.loadUserGroupRoles(plugin);
         if (plugin.getRoles()==null || plugin.getRoles().getRoleVersion()!=version) throw new AssertionError(phase+" expected "+version);
         System.out.println("ROLE_NUMBER_PROVIDER "+phase+" "+version);
+    }
+    // Read-only observation of the pinned Jackson release's thread-local pool.
+    static int retainedTokenCapacity() throws ReflectiveOperationException {
+        var pool = JsonUtilsV2.getMapper().getFactory()._getBufferRecycler();
+        var field = BufferRecycler.class.getDeclaredField("_charBuffers");
+        field.setAccessible(true);
+        var buffers = (AtomicReferenceArray<?>) field.get(pool);
+        char[] token = (char[]) buffers.get(BufferRecycler.CHAR_TOKEN_BUFFER);
+        return token == null ? 0 : token.length;
+    }
+    static void readDescription(RangerAdminRESTClient admin, AtomicReference<String> server, String document) throws Exception {
+        server.set(document);
+        var roles = admin.getRolesIfUpdated(-1, 0);
+        var option = roles.getRangerRoles().iterator().next().getOptions().get("value");
+        if (roles.getRoleVersion() != 7 || !Double.valueOf(2.5).equals(option)) {
+            throw new AssertionError("incorrect role version or ordinary numeric option");
+        }
+    }
+    static void checkBufferHistory(RangerAdminRESTClient admin, AtomicReference<String> data) throws Exception {
+        String basic = packet(7, "2.5");
+        String sameDocument = basic.replace("\"options\"", "\"description\":\"" + "описание🙂 ".repeat(5000) + "\",\"options\"");
+        readDescription(admin, data, sameDocument);
+        int before = retainedTokenCapacity();
+        String metadata = basic.replace("\"options\"", "\"description\":\"" + "metadata ".repeat(1200) + "\",\"options\"");
+        readDescription(admin, data, metadata);
+        readDescription(admin, data, sameDocument);
+        int after = retainedTokenCapacity();
+        if (before <= 0 || after <= 0 || before == after) throw new AssertionError("unchanged Jackson token capacity");
+        System.out.println("ROLE_TRANSPORT same document, version and numeric value; different retained parser capacity");
     }
     static void provider() throws Exception {
         String invalid=packet(8,"9".repeat(1001));
@@ -62,6 +93,7 @@ public final class RoleOptionNumberLimits {
             plugin=new RangerBasePlugin(cfg);
             published("restart-invalid",restart,plugin,7);
             data.set(packet(9,"8")); published("after-recovery",restart,plugin,9);
+            checkBufferHistory(admin, data);
         } finally {server.stop(0);}
     }
     public static void main(String[] args) throws Exception {
