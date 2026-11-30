@@ -1,6 +1,6 @@
 # Ranger PDP на Go для Greenplum 6
 
-[Развёртывание в Docker](#развёртывание-в-docker) · [Подключение к Ranger Admin](#обновление-из-ranger-admin) · [Навигация по исходникам](#навигация-по-исходникам) · [Руководство пользователя](docs/users/README.md) · [Справочник для агентов](docs/agents/README.md) · [Приёмка](docs/acceptance.md) · [Результаты](docs/status.md)
+[Развёртывание в Docker](#развёртывание-в-docker) · [Подключение к Ranger Admin](#обновление-из-ranger-admin) · [Навигация по исходникам](#навигация-по-исходникам) · [Тестовые кейсы](#тестовые-кейсы) · [Руководство пользователя](docs/users/README.md) · [Справочник для агентов](docs/agents/README.md) · [Приёмка](docs/acceptance.md) · [Результаты](docs/status.md)
 
 Эталон поведения — Apache Ranger 2.9.0, коммит `0aad6958efb0bd40b1fcac28a7cab2837e80e20e`. Имена ресурсов и прав задаёт определение сервиса. Модель переносится для всех допустимых политик Greenplum.
 
@@ -46,7 +46,29 @@ docker compose run --rm dev
 
 Команда запускает тесты команд и библиотек Go PDP из `cmd/` и `internal/`. Каталог проекта монтируется в `/src`, кеши компиляции и модулей находятся в Docker volumes. Для этого прогона достаточно контейнера Go.
 
-Чтобы проверить права Greenplum по сохранённым ответам Ranger, выполните `docker compose run --rm acceptance-rights`. В выводе указаны число запросов и все расхождения для загрузки снимка и восстановления кеша. [Состав набора и критерий сдачи](docs/acceptance.md)
+## Тестовые кейсы
+
+Начните с `cases[0]` в [object-rights-http/http.json](testdata/greenplum/object-rights-http/http.json). У каждого кейса есть имя, HTTP-путь, вызывающий пользователь (`caller`), тело запроса (`body`) и полный ожидаемый ответ (`expected`). В первом кейсе пользователь `reader` запрашивает `connect` к базе `sample`. Ожидаются HTTP 200, решение `ALLOW`, политика `1000` версии `1003`. [Снимок политик для этого запроса](testdata/greenplum/object-rights-http/policies.json)
+
+В профиле приёмки прав Greenplum `acceptance-rights` **7 636 кейсов**. Один кейс — сочетание запроса и снимка политик. Один и тот же запрос может проверять разные порядки политик.
+
+| Что проверяется | Кейсов |
+|---|---:|
+| [Права на объекты Greenplum](testdata/greenplum/object-rights-http/README.md) | 180 |
+| [Изолированные права](testdata/greenplum/object-rights-http/isolated/) и [производные права](testdata/greenplum/object-rights-http/implied/) | 580 + 40 |
+| [Пересечения политик](testdata/greenplum/acceptance-interactions/) | 800 |
+| [Приоритеты и исключения](testdata/greenplum/priority-exceptions/) | 544 |
+| [Списки ресурсов](testdata/greenplum/resource-sets/) | 2 304 |
+| [Пакетные запросы для пар объектов](testdata/greenplum/batch-grants/) и [всех 27 прав](testdata/greenplum/batch-grants/full-width/) | 2 916 + 116 |
+| [Перестановки политик доступа, масок и фильтров строк](testdata/greenplum/policy-order/) | 156 |
+
+```sh
+docker compose --profile verification run --rm acceptance-rights
+```
+
+Команда сверяет все кейсы при установке снимка и повторяет их после восстановления кеша. Итого **15 272 сравнения полных HTTP-ответов**. На каждой фазе 7 583 ответа сверяются с Apache Ranger, ещё 53 — с ожидаемым отказом при запрете JavaScript. [Сценарий запуска](scripts/test-greenplum-rights.sh) · [Критерий приёмки](docs/acceptance.md)
+
+Другие наборы проверяют, в частности, аудит, загрузку снимков, Kerberos и преобразование имён. Go-тесты лежат рядом с кодом в файлах `*_test.go`. Для исходных тестов Apache Ranger 2.9.0 ведётся отдельный реестр из 424 методов с указанием применимости к Greenplum. [Наборы Greenplum](testdata/greenplum/) · [Тестовые данные Apache](testdata/apache/) · [Реестр методов Apache](docs/agents/ranger-tests.json) · [Классификация методов](docs/agents/ranger-tests-review.json)
 
 ## Проверка запроса Greenplum по локальному снимку
 
