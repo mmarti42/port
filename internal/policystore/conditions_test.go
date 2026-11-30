@@ -95,7 +95,7 @@ func TestRejectUnimplementedScriptBeforePublication(t *testing.T) {
 		"ctx.getUser() === ctx.getResourceZone()",
 		"ctx.setResult('yes')",
 		"if (false) { importPackage(java); } true",
-		"function unused() { return ctx.logInfo('message'); } true",
+		"function unused() { return ctx.hashCode(); } true",
 		"try { ctx.getClass() } catch(e) { true }",
 	} {
 		t.Run(script, func(t *testing.T) {

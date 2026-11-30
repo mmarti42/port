@@ -246,6 +246,10 @@ java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" EmbeddedHttpOracle \
     "$half/http.json" "$half/policies.json" /results/java-http-f16round.json
 
 strings=/fixtures/requestscripts/well-formed
+for locale in en-US fr-FR zh-CN; do
+    java -Duser.language="${locale%-*}" -Duser.country="${locale#*-}" --add-opens java.base/java.lang=ALL-UNNAMED \
+        -cp "$cp" ScriptLoggingHTTP verify /fixtures/requestscripts/ctx-logging "/results/java-script-logging-$locale"
+done
 java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp" EmbeddedHttpOracle \
     "$strings/http.json" "$strings/policies.json" /results/java-http-well-formed.json
 

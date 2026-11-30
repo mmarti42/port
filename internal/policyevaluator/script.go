@@ -82,6 +82,7 @@ func compileConditions(raw []model.Condition, s *ServiceSchema) (conditions, err
 
 // Java installs its array extension only when the script uses the method.
 type compiledScript struct {
+	locale            rhino.MessageLocale
 	code              *goja.Program
 	closedFunctions   []compiledClosedFunction
 	inspectIntrinsics bool
@@ -129,7 +130,7 @@ func compileScopedScript(name, source string, condition bool, locale rhino.Messa
 	if err != nil {
 		return nil, err
 	}
-	return &compiledScript{code: code, closedFunctions: closed, inspectIntrinsics: mayInspectIntrinsics(source)}, nil
+	return &compiledScript{locale: locale, code: code, closedFunctions: closed, inspectIntrinsics: mayInspectIntrinsics(source)}, nil
 }
 
 func (c conditions) match(r model.AccessRequest) (bool, error) {
@@ -146,6 +147,7 @@ func (c conditions) match(r model.AccessRequest) (bool, error) {
 // An absent Ranger binding is an implementation error even if the script catches
 // a JavaScript exception. An authorization result cannot depend on that absence.
 type scriptContext struct {
+	locale                                                        rhino.MessageLocale
 	functionConstructor                                           *goja.Object
 	methods                                                       map[string]goja.Value
 	wrapped                                                       map[string]goja.Value
@@ -404,6 +406,7 @@ func newScriptRuntime(request model.AccessRequest, needsJSON bool) (*scriptRunti
 		"getResult": vm.ToValue(func() bool { return ctx.result }),
 		"setResult": vm.ToValue(func(call goja.FunctionCall) goja.Value { ctx.setResult(call.Argument(0)); return goja.Undefined() }),
 	}
+	bindScriptLogging(ctx)
 	bindTagMethods(ctx, request)
 	globals, err := userAttributeBindings(ctx, request, needsJSON, initAttributes)
 	if err != nil {
@@ -438,6 +441,7 @@ func (state *scriptRuntime) ensureIntrinsics() {
 
 func (state *scriptRuntime) run(program *compiledScript) (goja.Value, bool, error) {
 	vm, ctx := state.vm, state.ctx
+	ctx.locale = program.locale
 	if program.evalDisabled || state.evalDisabled {
 		return nil, false, ErrEvalDisabled
 	}

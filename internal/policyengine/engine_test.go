@@ -70,7 +70,8 @@ func TestScriptRunsJavaScriptAndExposesBindingErrors(t *testing.T) {
 		{"ctx.setResult(IS_IN_ROLE('analyst')); 100", true, ""},
 		{"ctx.setResult(true); false", false, ""},
 		{"try { ctx.getUnsupportedTag() } catch (err) {}; true", true, ""},
-		{"try { ctx.logInfo('probe') } catch (err) {}; true", false, "unsupported Ranger script binding"},
+		{"try { ctx.hashCode() } catch (err) {}; true", false, "unsupported Ranger script binding"},
+		{"try { ctx.logInfo('probe') } catch (err) {}; true", true, ""},
 		{"NOT_A_RANGER_METHOD()", false, ""},
 		{"Packages", false, "ReferenceError"},
 	} {

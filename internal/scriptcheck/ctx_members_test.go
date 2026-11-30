@@ -16,10 +16,10 @@ func TestRangerContextMemberInventory(t *testing.T) {
 		t.Fatal("ctx members differ from the pinned DirectEvalOracle inventory")
 	}
 	for _, source := range []string{
-		"if(false) ctx.logInfo('checked'); true",
+		"if(false) ctx.hashCode(); true",
 		"true || ctx.getClass()",
-		"ctx.notARangerMethod(ctx.logWarn('argument'))",
-		"ctx.logInfo('checked');var n=;",
+		"ctx.notARangerMethod(ctx.hashCode())",
+		"ctx.hashCode();var n=;",
 		"ctx.missing();if(false)ctx.evaluateConditionScript('true')",
 		"typeof ctx.class",
 	} {

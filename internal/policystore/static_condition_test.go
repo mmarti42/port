@@ -105,7 +105,7 @@ func TestStaticConditionAcrossDeltas(t *testing.T) {
 			initial = policy
 		}
 	}
-	invalid := bytes.Replace(initial, []byte("ctx.setResult(true); var n = ;"), []byte("ctx.logInfo('update')"), 1)
+	invalid := bytes.Replace(initial, []byte("ctx.setResult(true); var n = ;"), []byte("ctx.hashCode()"), 1)
 	invalid = bytes.Replace(invalid, []byte(`"policyVersion":1`), []byte(`"policyVersion":4`), 1)
 	if err := store.Install(invalid, nil); err == nil || !strings.Contains(err.Error(), "unsupported ctx method") {
 		t.Fatalf("expected the unsupported binding in the template, got %v", err)

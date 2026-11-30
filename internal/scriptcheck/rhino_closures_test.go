@@ -34,9 +34,9 @@ func TestMalformedExpressionClosureCondition(t *testing.T) {
 		{"function f(x) if(x) true;f(true)", false},
 		{"ctx.setResult(true); function f(x) if (x) x+1; else x-1; true", false},
 		{"var label='таблица';\r\nfunction f(x) if(x) x + 1; f(true)", false},
-		{"ctx.logInfo('before'); function f(x) if(x) true; f(true)", true},
-		{"function f(x) if(x) ctx.logWarn('body'); f(true)", true},
-		{"function f(x) if(x) true; ctx.logInfo('after')", true},
+		{"ctx.hashCode(); function f(x) if(x) true; f(true)", true},
+		{"function f(x) if(x) ctx.hashCode(); f(true)", true},
+		{"function f(x) if(x) true; ctx.hashCode()", true},
 		{"var x = if(true) true", true},
 	} {
 		program, err := New(false).ParseStatic("policy", tc.source)

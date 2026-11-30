@@ -264,6 +264,11 @@ func (c scriptCheck) expression(expr ast.Expression) (valueKind, error) {
 		case token.MINUS, token.PLUS:
 			return number, c.coercibleOperand(node.Operand)
 		case token.TYPEOF:
+			if dot, ok := node.Operand.(*ast.DotExpression); ok && scriptLogMethod(dot.Identifier.Name.String()) {
+				if id, ok := dot.Left.(*ast.Identifier); ok && id.Name.String() == "ctx" && c.scope.owner("ctx") == nil {
+					return text, nil
+				}
+			}
 			if id, ok := node.Operand.(*ast.Identifier); ok && id.Name.String() == "eval" && c.scope.owner("eval") == nil {
 				return text, nil
 			}
@@ -835,6 +840,14 @@ func (c scriptCheck) javaCall(kind valueKind, method string, args []ast.Expressi
 	return void, fmt.Errorf("unsupported Java method %q or arguments", method)
 }
 
+func scriptLogMethod(name string) bool {
+	switch name {
+	case "logDebug", "logInfo", "logWarn", "logError", "logFatal":
+		return true
+	}
+	return false
+}
+
 // Ranger scalar host methods have a fixed arity except for its family of
 // CSV formatting methods, which expose the release's Object... parameters.
 func (c scriptCheck) hostCall(method string, args []ast.Expression) (valueKind, error) {
@@ -844,6 +857,21 @@ func (c scriptCheck) hostCall(method string, args []ast.Expression) (valueKind, 
 	}
 	if !c.haveRoles && (method == "isInRole" || method == "isInAnyRole" || method == "getUserRoles" || strings.HasPrefix(method, "urNames")) {
 		return void, errors.New("a role snapshot is required for role membership")
+	}
+	if scriptLogMethod(method) {
+		for _, arg := range args {
+			kind, err := c.expression(arg)
+			if err != nil {
+				return void, err
+			}
+			if len(args) != 1 && !(kind == text || kind == boolean || kind == number || kind == null) {
+				return void, fmt.Errorf("unsupported Java method signature for ctx.%s", method)
+			}
+			if !(c.portable(kind) || kind == hostText || kind == javaGroupSet || kind == javaSet || kind == javaList) {
+				return void, fmt.Errorf("unsupported argument type to ctx.%s", method)
+			}
+		}
+		return jsValue, nil
 	}
 	result, min, max := boolean, 0, 0
 	switch method {

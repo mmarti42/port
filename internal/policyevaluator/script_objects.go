@@ -27,6 +27,7 @@ func scriptListWithArray(vm *goja.Runtime, values []any, toArray func([]any, goj
 		}
 	}
 	array := vm.NewArray(items...).MarkRhinoHost()
+	array.SetHostBindingReference(scriptLogCollection(values))
 	method := func(name string, fn any) {
 		_ = array.DefineDataProperty(name, vm.ToValue(fn), goja.FLAG_FALSE, goja.FLAG_FALSE, goja.FLAG_FALSE)
 	}

@@ -47,16 +47,20 @@ func ParseMessageLocale(name string) (MessageLocale, error) {
 type MessageID uint8
 
 const (
-	UnknownMessage   MessageID = iota
-	SyntaxError                // msg.syntax
-	MissingSemicolon           // msg.no.semi.stmt
+	UnknownMessage    MessageID = iota
+	SyntaxError                 // msg.syntax
+	MissingSemicolon            // msg.no.semi.stmt
+	MissingJavaMethod           // msg.java.no_such_method
+	JavaConversion              // msg.conversion.not.allowed
 )
 
 // org/mozilla/javascript/resources/Messages*.properties in Rhino 1.9.1.
 // These two messages are identical in Messages_en and the root bundle.
 var texts = [...][ChineseCN + 1]string{
-	SyntaxError:      {English: "syntax error", French: "erreur de syntaxe", ChineseCN: "语法错误"},
-	MissingSemicolon: {English: "missing ; before statement", French: "il manque ';' avant une instruction", ChineseCN: "在语句前面缺少 “;”"},
+	SyntaxError:       {English: "syntax error", French: "erreur de syntaxe", ChineseCN: "语法错误"},
+	MissingSemicolon:  {English: "missing ; before statement", French: "il manque ';' avant une instruction", ChineseCN: "在语句前面缺少 “;”"},
+	MissingJavaMethod: {English: "Can't find method %s.", French: "La méthode '%s' est introuvable", ChineseCN: "找不到方法 “%s”。"},
+	JavaConversion:    {English: "Cannot convert %s to %s", French: "Impossible de convertir %s en %s", ChineseCN: "无法将 %s 转换为 %s"},
 }
 
 func (locale MessageLocale) Text(id MessageID) string {

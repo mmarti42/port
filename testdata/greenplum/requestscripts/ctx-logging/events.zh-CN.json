@@ -1,0 +1,206 @@
+[
+  {
+    "level": "DEBUG",
+    "message": "debug-allow"
+  },
+  {
+    "level": "DEBUG",
+    "message": "debug-deny"
+  },
+  {
+    "level": "INFO",
+    "message": "info-allow"
+  },
+  {
+    "level": "INFO",
+    "message": "info-deny"
+  },
+  {
+    "level": "WARN",
+    "message": "warn-allow"
+  },
+  {
+    "level": "WARN",
+    "message": "warn-deny"
+  },
+  {
+    "level": "ERROR",
+    "message": "error-allow"
+  },
+  {
+    "level": "ERROR",
+    "message": "error-deny"
+  },
+  {
+    "level": "ERROR",
+    "message": "fatal-allow"
+  },
+  {
+    "level": "ERROR",
+    "message": "fatal-deny"
+  },
+  {
+    "level": "DEBUG",
+    "message": "first"
+  },
+  {
+    "level": "WARN",
+    "message": "second"
+  },
+  {
+    "level": "ERROR",
+    "message": "third"
+  },
+  {
+    "level": "INFO",
+    "message": ""
+  },
+  {
+    "level": "INFO",
+    "message": "из строки"
+  },
+  {
+    "level": "INFO",
+    "message": "alice"
+  },
+  {
+    "level": "INFO",
+    "message": "east"
+  },
+  {
+    "level": "INFO",
+    "message": "[staff, sales]"
+  },
+  {
+    "level": "INFO",
+    "message": "null"
+  },
+  {
+    "level": "INFO",
+    "message": "undefined"
+  },
+  {
+    "level": "INFO",
+    "message": "true"
+  },
+  {
+    "level": "INFO",
+    "message": "false"
+  },
+  {
+    "level": "INFO",
+    "message": "3"
+  },
+  {
+    "level": "INFO",
+    "message": "0"
+  },
+  {
+    "level": "INFO",
+    "message": "0"
+  },
+  {
+    "level": "INFO",
+    "message": "1.5"
+  },
+  {
+    "level": "INFO",
+    "message": "1.0E20"
+  },
+  {
+    "level": "INFO",
+    "message": "NaN"
+  },
+  {
+    "level": "INFO",
+    "message": "Infinity"
+  },
+  {
+    "level": "INFO",
+    "message": "2147483648"
+  },
+  {
+    "level": "INFO",
+    "message": "[object Object]"
+  },
+  {
+    "level": "INFO",
+    "message": "org.mozilla.javascript.NativeArray@1"
+  },
+  {
+    "level": "INFO",
+    "message": "org.mozilla.javascript.NativeArray@1"
+  },
+  {
+    "level": "INFO",
+    "message": "org.mozilla.javascript.NativeArray@2"
+  },
+  {
+    "level": "INFO",
+    "message": "boxed"
+  },
+  {
+    "level": "INFO",
+    "message": "7"
+  },
+  {
+    "level": "INFO",
+    "message": "org.mozilla.javascript.NativeBoolean@3"
+  },
+  {
+    "level": "INFO",
+    "message": "org.mozilla.javascript.JSFunction@4"
+  },
+  {
+    "level": "INFO",
+    "message": "org.mozilla.javascript.NativeDate@5"
+  },
+  {
+    "level": "INFO",
+    "message": "Symbol(name)"
+  },
+  {
+    "level": "DEBUG",
+    "message": "InternalError"
+  },
+  {
+    "level": "WARN",
+    "message": "找不到方法 “org.apache.ranger.plugin.policyengine.RangerRequestScriptEvaluator.logInfo()”。"
+  },
+  {
+    "level": "DEBUG",
+    "message": "InternalError"
+  },
+  {
+    "level": "WARN",
+    "message": "找不到方法 “org.apache.ranger.plugin.policyengine.RangerRequestScriptEvaluator.logInfo(string,string)”。"
+  },
+  {
+    "level": "INFO",
+    "message": "-9223372036854775808"
+  },
+  {
+    "level": "INFO",
+    "message": "9223372036854774784"
+  },
+  {
+    "level": "INFO",
+    "message": "1.0E19"
+  },
+  {
+    "level": "INFO",
+    "message": "9007199254740992"
+  },
+  {
+    "level": "DEBUG",
+    "message": "InternalError"
+  },
+  {
+    "level": "WARN",
+    "message": "无法将 9223372036854775808 转换为 java.lang.Long"
+  },
+  {
+    "level": "INFO",
+    "message": "[object label]"
+  }
+]

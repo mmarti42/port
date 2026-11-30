@@ -1,0 +1,926 @@
+{
+  "cases": [
+    {
+      "name": "debug-allow",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:debug-allow\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 97000,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "debug-deny",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:debug-deny\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "info-allow",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:info-allow\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 97002,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "info-deny",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:info-deny\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "warn-allow",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:warn-allow\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 97004,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "warn-deny",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:warn-deny\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "error-allow",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:error-allow\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 97006,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "error-deny",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:error-deny\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "fatal-allow",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:fatal-allow\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 97008,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "fatal-deny",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:fatal-deny\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "unused",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:unused\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 97010,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "sequence",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:sequence\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 97011,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "strings",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:strings\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 97012,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "groups",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:groups\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 97013,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "scalars",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:scalars\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 97014,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "numbers",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:numbers\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 97015,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "plain-object",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:plain-object\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 97016,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "object-identity",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:object-identity\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 97017,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "boxed",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:boxed\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 97018,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "native-function",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:native-function\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 97019,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "date",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:date\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 97020,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "symbol",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:symbol\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 97021,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "typeof-method",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:typeof-method\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 97022,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "missing-argument",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:missing-argument\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 97023,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "extra-arguments",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:extra-arguments\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 97024,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "long-edge",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:long-edge\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 97025,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "long-overflow",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:long-overflow\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "DENY",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "DENY",
+                "policy": {
+                  "id": -1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "caught-overflow",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:caught-overflow\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 97027,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    },
+    {
+      "name": "object-tag",
+      "path": "/authz/v1/authorize",
+      "caller": "delegate",
+      "body": "{\"user\":{\"name\":\"alice\",\"groups\":[\"staff\",\"sales\"]},\"access\":{\"resource\":{\"name\":\"database:object-tag\"},\"permissions\":[\"select\"]},\"context\":{\"serviceName\":\"gpdb_dev\",\"additionalInfo\":{\"department\":\"east\"}}}",
+      "expected": {
+        "status": 200,
+        "contentType": "application/json",
+        "json": {
+          "decision": "ALLOW",
+          "permissions": {
+            "select": {
+              "permission": "select",
+              "access": {
+                "decision": "ALLOW",
+                "policy": {
+                  "id": 97028,
+                  "version": 1
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "requests": 1,
+          "success": 1,
+          "badRequest": 0,
+          "serverError": 0,
+          "authFailure": 0
+        }
+      }
+    }
+  ]
+}
