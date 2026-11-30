@@ -6,6 +6,8 @@
 
 На версии Go `e9b78ce` проверка останавливается уже на установке снимка с диагностикой по политике 94000. Строгий тест остаётся красным до установки всех политик и совпадения 576 ответов в каждой из двух фаз.
 
+Эталон перезапуска измерен непосредственно в Apache Ranger. Первая копия Java PDP загружает политики через HTTP и записывает кеш. После её закрытия вторая копия получает от источника только HTTP 304. В обеих фазах сверены все 576 HTTP-ответов. [Проверяющий код](../../../../oracle/pdp/wire/FunctionSyntaxCacheHTTP.java)
+
 ```sh
 docker compose run --rm -e GP6_STRICT_ACCEPTANCE=1 dev go test -count=1 -v -run '^TestGreenplumBindingDefaults$' ./internal/pdprest
 docker compose --profile verification run --rm --build parity

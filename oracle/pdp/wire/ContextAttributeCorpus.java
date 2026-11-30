@@ -102,7 +102,8 @@ public final class ContextAttributeCorpus {
             "body", JSON.toJson(body), "expected", new JsonObject()));
       }
     }
-    JsonArray responses = GreenplumInteractionCorpus.compareOrRecord(args[0], suite, dest, policies, object("snapshot", "policies.json", "cases", cases));
+    JsonObject inputs = object("snapshot", "policies.json", "cases", cases);
+    JsonArray responses = GreenplumInteractionCorpus.compareOrRecord(args[0], suite, dest, policies, inputs);
     if (suiteName.equals("binding-defaults")) {
       Set<String> allowed = new HashSet<>();
       for (JsonElement response : responses) {
@@ -114,6 +115,11 @@ public final class ContextAttributeCorpus {
       }
       if (responses.size() != 576 || !allowed.equals(conditions.keySet()))
         throw new AssertionError("incomplete binding defaults matrix");
+    }
+    if (args[0].equals("verify") && List.of("binding-defaults", "binding-rest", "array-source").contains(suiteName)) {
+      Path results = Files.createDirectories(dest.resolve("cache"));
+      FunctionSyntaxCacheHTTP.run(inputs, policies, results, (phase, observed) ->
+          System.out.println("RANGER_SCRIPT_CACHE " + suiteName + " " + phase + " responses=" + observed.size()));
     }
   }
 }
