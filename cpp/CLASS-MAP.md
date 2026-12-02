@@ -2,10 +2,11 @@
 
 Эталон для этой ветки — Apache Ranger 2.9.0, ревизия `0aad6958efb0bd40b1fcac28a7cab2837e80e20e`. Таблица связывает классы Java с местом принятия соответствующего решения в C++ и с предыдущим портом на Go. Для точного пути к Java-файлу ищите имя класса в реестре. [Исходники Apache](https://github.com/apache/ranger/tree/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/agents-common/src/main/java/org/apache/ranger/plugin) · [Реестр с путями и хешами](../docs/RANGER-2.9.0-INVENTORY.tsv) · [Исходная карта Java ↔ Go](../README.md#навигация-по-исходным-классам)
 
-Все имена Java в первом столбце имеют префикс `org.apache.ranger.plugin.`.
+Имена классов Ranger в первом столбце указаны относительно пакета `org.apache.ranger.plugin`. Для классов JDK приведено полное имя.
 
 | Класс Java | Реализация C++ | Ориентир в Go | Что перенесено |
 |---|---|---|---|
+| `java.util.regex.Pattern.Behind`, `BehindS`, `NotBehind`, `NotBehindS`, `TreeInfo`, `GroupTail` | [Измерение и поиск окон](src/java_lookbehind.cpp), [группы и ветвление](src/java_lookbehind_captures.cpp) | [Ширина окна](../internal/requestprocessor/java_lookbehind.go), [окна UTF-16](../internal/requestprocessor/java_lookbehind_utf16.go) | Направление поиска и арифметика JDK, группы захвата между ветвями при преобразовании имени пользователя или группы |
 | `policyengine.CacheMap`, `RangerPolicyRepository.setAuditEnabledFromCache`, `RangerAccessResourceImpl.getAsString` | [RangerResourceAuditCache](src/audit_policy.cpp), [вызов при оценке ресурсных политик](src/engine.cpp) | Собственная реализация для C++ | LRU по строке ресурса в режиме отключённого trie, общий для трёх типов запроса в одной зоне |
 | `util.ServicePolicies`, `model.RangerPolicy`, `model.RangerServiceDef` | [Конструктор RangerPolicyEngine, compilePolicy](src/engine.cpp), [конструктор RangerPolicyResourceMatcher](src/resource_matcher.cpp) | [snapshot.ServicePolicies](../internal/snapshot/snapshot.go), [model.Policy и ServiceDef](../internal/model/model.go) | Подготовка полного JSON-снимка в памяти, активных ресурсных политик и схемы |
 | `policyengine.RangerAccessRequestImpl`, `policyengine.RangerAccessResourceImpl`, `policyengine.RangerAccessResult` | [RangerPolicyEngine::evaluate и evaluateOrdered](include/ranger/engine.hpp), [декодер запроса](src/java_json.cpp) | [model.AccessRequest и AccessResult](../internal/model/model.go) | Запросы ACCESS, DATAMASK и ROWFILTER, группы прав и сопутствующие поля результата |
@@ -27,6 +28,21 @@
 | `policyevaluator.RangerAuditPolicyEvaluator`, `policyengine.RangerPolicyEngineImpl.ServiceConfig` | [RangerAuditPolicyEvaluator и конфигурация службы](src/audit_policy.cpp) | [auditfilter](../internal/auditfilter/), [policyengine](../internal/policyengine/) | Вычисление `isAudited`, фильтры аудита, исключения пользователей, групп и ролей, суперпользователи |
 | `policyengine.RangerResourceACLs`, `policyevaluator.RangerDefaultPolicyEvaluator.PolicyACLSummary` | [RangerResourceACLs](src/resource_acls.cpp), [RangerPolicyRepository::getResourceACLs](src/engine.cpp) | [resourceacl](../internal/resourceacl/) | Разрешения по субъектам и правам, условные результаты, роль политики и её приоритет |
 | `util.StringTokenReplacer`, `java.util.HashMap`, `java.lang.Double` | [Подстановка](src/resource_matcher.cpp), [порядок коллекций](src/java_hash_order.cpp), [представление значений](src/java_value.cpp) | [Порядок HashMap](../internal/model/java_hash_order.go), [форматирование](../internal/model/java_values.go) | Подстановки в именах ресурсов, Java-порядок при коллизиях, строки чисел, списков и объектов |
+
+## Классы условий
+
+При загрузке снимка `RangerPolicyConditions` читает имя Java-класса из `serviceDef.policyConditions[].evaluator` и связывает его с нативной проверкой. Эту же проверку используют условия на уровне политики и условия отдельных записей. Таблица использует короткие имена классов пакета `org.apache.ranger.plugin.conditionevaluator`. [Реализация C++](src/conditions.cpp) · [Реализация Go](../internal/policyevaluator/native_conditions.go) · [Сравнение с Java](tests/ConditionsParity.java)
+
+| Класс Java | Где искать поведение в C++ |
+|---|---|
+| `RangerIpMatcher`, `RangerActionMatcher`, `RangerTimeOfDayMatcher` | Функции `ip`, `action` и `timeOfDay` |
+| `RangerSimpleMatcher` | Ветвь `RangerSimpleMatcher` в `makePredicate`, сопоставление значения из контекста по имени |
+| `RangerContextAttributeValueInCondition`, `RangerContextAttributeValueNotInCondition` | Ветвь `attributeName` в `makePredicate`, в том числе поведение при отсутствии значения |
+| `RangerAccessedFromClusterCondition`, `RangerAccessedNotFromClusterCondition`, `RangerAccessedFromClusterTypeCondition`, `RangerAccessedNotFromClusterTypeCondition` | Проверки `clusterName` и `clusterType` в `makePredicate` |
+| `RangerAnyOfExpectedTagsPresentConditionEvaluator`, `RangerNoneOfExpectedTagsPresentConditionEvaluator`, `RangerTagsAllPresentConditionEvaluator` | Проверки множества актуальных тегов в `makePredicate` |
+| `RangerValidityScheduleConditionEvaluator` | Ветка расписаний в `makePredicate` вызывает `RangerValidityScheduleEvaluator::fromCondition`. [Календарь](src/validity_schedule.cpp) |
+| `RangerHiveResourcesAccessedTogetherCondition`, `RangerHiveResourcesNotAccessedTogetherCondition` | Воспроизведён результат этих классов для запроса Greenplum, если администратор указал их в определении сервиса |
+| `RangerScriptConditionEvaluator`, `RangerScriptTemplateConditionEvaluator` | `hasScripts` и проверка применимости политики в репозитории. Для пустого шаблона учитывается параметр инверсии. [Репозиторий](src/engine.cpp) |
 
 ## Как проверять следующий перенесённый класс
 

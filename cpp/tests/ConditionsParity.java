@@ -64,7 +64,8 @@ final class ConditionsParity {
         periods.add(Map.of("startTime","2025/02/30 00:00:00","endTime","also invalid"));
         periods.add(Map.of("startTime","2025/02/01 00:00:00","endTime","2025/01/01 00:00:00"));
         periods.add(Map.of("startTime","2025/01/31 48:00:00","endTime","2025/02/31 00:00:00"));
-        for (String id : List.of("JST","CST","GMT-06:00","GMT+0530","Etc/UTC","SystemV/AST4","SystemV/PST8PDT","invalid-zone"))
+        for (String id : List.of("JST","CST","GMT-06:00","GMT+0530","GMT+000530","GMT-:30","GMT+05:3",
+                "Etc/UTC","SystemV/AST4","SystemV/PST8PDT","invalid-zone"))
             periods.add(Map.of("timeZone",id,"startTime","2025/01/30 12:00:00","endTime","2025/01/30 14:00:00"));
         for (String id : List.of("SystemV/AST4ADT","SystemV/PST8PDT"))
             periods.add(Map.of("timeZone",id,"startTime","2025/07/01 12:00:00","endTime","2025/07/01 14:00:00"));

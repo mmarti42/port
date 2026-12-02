@@ -426,12 +426,7 @@ Text RangerPolicyResourceMatcher::substitute(const Field& f, const Text& source,
             }
             const auto name = utf8(token.substr(f.prefix.size()));
             if (wildcardTokens) { result += u'*'; continue; }
-            const auto& resource = request.at("resource");
-            if (name == "USER") {
-                result += units(optional(request, "user", std::string{}));
-            } else if (name == "OWNER" && resource.contains("ownerUser") && !resource.at("ownerUser").is_null()) {
-                result += units(resource.at("ownerUser").get<std::string>());
-            } else if (name == "ROLES" && request.contains("userRoles") && !request.at("userRoles").is_null()) {
+            if (name == "ROLES" && request.contains("userRoles") && !request.at("userRoles").empty()) {
                 json roles = json::array();
                 for (const auto& role : array(request, "userRoles")) {
                     if (std::find(roles.begin(), roles.end(), role) == roles.end()) roles.push_back(role);

@@ -1,5 +1,6 @@
 #include "ranger/policy_repository.hpp"
 #include "ranger/java_text.hpp"
+#include "ranger/java_json.hpp"
 #include "ranger/audit_policy.hpp"
 #include "ranger/resource_acls.hpp"
 #include "ranger/resource_matcher.hpp"
@@ -54,7 +55,7 @@ std::string str(const json& object, const char* key) {
 }
 
 std::int64_t integer(const json& v, const char* key) {
-    if (!v.is_number_integer() ||
+    if (!isJsonInteger(v) ||
         (v.is_number_unsigned() && v.get<std::uint64_t>() > static_cast<std::uint64_t>(INT64_MAX))) {
         throw std::invalid_argument(std::string(key) + " must be a signed 64-bit integer");
     }
@@ -112,7 +113,7 @@ bool intersects(const Names& first, const Names& second) {
 struct Identity {
     const json& request;
     Milliseconds time;
-    std::string user;
+    std::optional<std::string> user;
     Names groups;
     Names roles;
     std::optional<std::string> owner;
@@ -127,7 +128,9 @@ Names requestNames(const json& request, const char* field) {
 }
 
 Identity requestIdentity(const json& request) {
-    Identity id{request, requestTimeMillis(request), str(request, "user"), requestNames(request, "userGroups"), requestNames(request, "userRoles"), {}};
+    Identity id{request, requestTimeMillis(request), {}, requestNames(request, "userGroups"), requestNames(request, "userRoles"), {}};
+    const auto& user = field(request, "user");
+    if (!user.is_null()) id.user = user.get<std::string>();
     const auto& owner = field(request.at("resource"), "ownerUser");
     if (!owner.is_null()) id.owner = owner.get<std::string>();
     return id;
@@ -143,8 +146,9 @@ struct RangerDefaultPolicyItemEvaluator {
     mutable bool visited = false;
 
     bool hasSubject(const Identity& id) const {
-        return contains(users, "{USER}") || contains(groups, "public") || contains(users, id.user) ||
-               (id.owner && id.user == *id.owner && contains(users, "{OWNER}")) ||
+        return contains(groups, "public") ||
+               (id.user && (contains(users, "{USER}") || contains(users, *id.user))) ||
+               (id.owner && id.user == id.owner && contains(users, "{OWNER}")) ||
                intersects(groups, id.groups) || intersects(roles, id.roles);
     }
 

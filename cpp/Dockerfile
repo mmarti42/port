@@ -39,7 +39,8 @@ COPY --from=schedule-probe-build /build/ranger-embed-smoke /usr/local/bin/ranger
 COPY --from=build /build/greenplum-pdp /usr/local/bin/greenplum-pdp
 COPY cpp/tests/ /cpp/tests/
 COPY testdata/greenplum/ /fixtures/greenplum/
-COPY testdata/apache/resourcematcher/test_resourcematcher_default.json /fixtures/apache/resourcematcher/
+COPY testdata/apache/resourcematcher/test_resourcematcher_*.json /fixtures/apache/resourcematcher/
+COPY testdata/apache/test_policyengine_policy_with_additional_resources.json testdata/apache/test_policyengine_super_user_access.json testdata/apache/test_policyengine_super_user_groups.json /fixtures/apache/
 COPY testdata/apache/policyengine/test_aclprovider_mask_filter.json testdata/apache/policyengine/ACLResourceTags.json /fixtures/apache/policyengine/
 COPY testdata/apache/validityscheduler/ /fixtures/apache/validityscheduler/
 COPY testdata/apache/requestprocessor/preprocess.json testdata/apache/requestprocessor/patterns_generated.json.gz \

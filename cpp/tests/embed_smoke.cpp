@@ -3,6 +3,7 @@
 #include "ranger/java_text.hpp"
 
 #include <fstream>
+#include <cmath>
 #include <future>
 #include <iostream>
 #include <stdexcept>
@@ -21,6 +22,10 @@ void checkJavaJson() {
     const nlohmann::json result = original;
     if (nlohmann::json(ranger::parseJavaJson(ranger::dumpJavaJson(result))) != result)
         throw std::runtime_error("Java JSON round trip changed strings or keys");
+    const nlohmann::json numbers = ranger::parseJavaJson(R"({"v":[-0,0,1e-0,"-0",-0.0]})").at("v");
+    if (!ranger::isJsonInteger(numbers[0]) || !std::signbit(numbers[0].get<double>()) ||
+        numbers[1] != 0 || numbers[2] != 1 || numbers[3] != "-0" || !std::signbit(numbers[4].get<double>()))
+        throw std::runtime_error("Java JSON number decoding changed a token");
     for (const auto& invalid : {R"(["\ud800","\uZZZZ"])", R"("\ud800\q")"}) {
         try { ranger::parseJavaJson(invalid); }
         catch (const nlohmann::json::parse_error&) { continue; }

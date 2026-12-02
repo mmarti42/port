@@ -64,10 +64,13 @@ public final class GreenplumParity {
         if (cohort != null && !cohort.isBlank()) {
             switch (cohort) {
                 case "identity" -> IdentityParity.run(this);
+                case "subjects" -> subjectNames();
                 case "conditions" -> ConditionsParity.run(this);
                 case "geo" -> GeoParity.run(this);
                 case "enrichers" -> EnricherOptionsParity.run(this);
                 case "scope" -> ResourceScopeParity.run(this);
+                case "matchers" -> apacheResourceMatchers();
+                case "stock" -> apacheSqlPolicies();
                 case "tokens" -> TokenParity.run(this);
                 case "zones" -> ZoneOrderParity.run(this);
                 case "acl" -> ACLParity.run(this);
@@ -106,6 +109,7 @@ public final class GreenplumParity {
         EnricherOptionsParity.run(this);
         ResourceScopeParity.run(this);
         IdentityParity.run(this);
+        subjectNames();
         TokenParity.run(this);
         ZoneOrderParity.run(this);
 
@@ -151,7 +155,8 @@ public final class GreenplumParity {
         compare("javascript-scope", mixed, fixtureQueries(mixed), false);
         conditionAndIdentityVariants(mixed);
         checkRejectedInputs(access, order, basics.get(0));
-        apacheDefaultMatcher();
+        apacheResourceMatchers();
+        apacheSqlPolicies();
 
         report();
     }
@@ -274,18 +279,79 @@ public final class GreenplumParity {
         }
     }
 
-    private void apacheDefaultMatcher() throws Exception {
-        JsonArray cases = read("../apache/resourcematcher/test_resourcematcher_default.json").getAsJsonArray("testCases");
+    private void subjectNames() throws Exception {
+        var fixture = read("greenplum_access.json");
+        for (String subject : List.of("", "{USER}", "{OWNER}", "member", "{user}", "{owner}")) {
+            var snapshot = fixture.deepCopy();
+            var policy = snapshot.getAsJsonArray("policies").get(0).getAsJsonObject();
+            var item = policy.getAsJsonArray("policyItems").get(0).getAsJsonObject();
+            item.add("users", JSON.toJsonTree(List.of(subject)));
+            item.remove("groups");
+            var only = new JsonArray();
+            only.add(policy);
+            snapshot.add("policies", only);
+            var queries = new ArrayList<Query>();
+            for (String user : List.of("<absent>", "<null>", "", "member", "other"))
+                for (String owner : List.of("<absent>", "<null>", "", "member", "other")) {
+                    var request = fixtureQueries(fixture).get(0).request();
+                    var resource = request.getAsJsonObject("resource");
+                    if (user.equals("<absent>")) request.remove("user");
+                    else request.addProperty("user", user.equals("<null>") ? (String)null : user);
+                    if (owner.equals("<absent>")) resource.remove("ownerUser");
+                    else resource.addProperty("ownerUser", owner.equals("<null>") ? (String)null : owner);
+                    queries.add(new Query(user + "/" + owner, request));
+                }
+            compare("subject-names/" + subject, snapshot, queries, false);
+        }
+    }
+
+    private void apacheSqlPolicies() throws Exception {
+        for (String file : List.of("policy_with_additional_resources", "super_user_access", "super_user_groups")) {
+            var snapshot = read("../apache/test_policyengine_" + file + ".json");
+            // These fixtures use stock Ranger evaluators and SQL resources. Keep
+            // their policy items, resource names and queries in the Greenplum projection.
+            snapshot.addProperty("serviceName", "gpdb_dev");
+            snapshot.getAsJsonObject("serviceDef").addProperty("name", "greenplum");
+            var options = new JsonObject();
+            for (String option : List.of("users", "groups")) {
+                var members = snapshot.getAsJsonArray(option.equals("users") ? "superUsers" : "superGroups");
+                if (members != null) {
+                    var names = new ArrayList<String>();
+                    members.forEach(member -> names.add(member.getAsString()));
+                    options.addProperty("ranger.plugin.greenplum.super." + option, String.join(",", names));
+                }
+            }
+            snapshot.add("pluginConfig", options);
+            var queries = new ArrayList<Query>();
+            for (var entry : snapshot.getAsJsonArray("tests")) {
+                var test = entry.getAsJsonObject();
+                queries.add(new Query(test.get("name").getAsString(), test.getAsJsonObject("request").deepCopy(),
+                                      null, test.getAsJsonObject("result").get("isAllowed").getAsBoolean()));
+            }
+            compare("apache-sql-policies/" + file, snapshot, queries, false);
+        }
+    }
+
+    private void apacheResourceMatchers() throws Exception {
         JsonObject base = read("audit/modes/inputs.json").getAsJsonObject("snapshot");
-        int suites = 0, inputs = 0;
+        int originalStaticCount = 0;
+        for (String kind : List.of("default", "dynamic", "path", "wildcards_as_delimiters")) {
+            JsonArray cases = read("../apache/resourcematcher/test_resourcematcher_" + kind + ".json").getAsJsonArray("testCases");
+            originalStaticCount += compareApacheMatchers(kind, cases, base);
+        }
+        if (originalStaticCount != 180) throw new AssertionError("Unexpected upstream static matcher cohort");
+    }
+
+    private int compareApacheMatchers(String kind, JsonArray cases, JsonObject base) throws Exception {
+        int suites = 0, originalStaticCount = 0;
         for (JsonElement entry : cases) {
             JsonObject suite = entry.getAsJsonObject();
             JsonObject def = suite.getAsJsonObject("resourceDef");
-            // The token-adapter case has an injected matcher context. The remaining suites exercise static selectors.
-            if (def.getAsJsonObject("matcherOptions").has("replaceTokens")) continue;
+            boolean originalStatic = kind.equals("default") && !def.getAsJsonObject("matcherOptions").has("replaceTokens");
             JsonObject snapshot = base.deepCopy();
             JsonObject database = snapshot.getAsJsonObject("serviceDef").getAsJsonArray("resources").get(0).getAsJsonObject();
             database.addProperty("excludesSupported", true);
+            database.addProperty("recursiveSupported", true);
             database.add("matcher", def.get("matcher"));
             database.add("matcherOptions", def.get("matcherOptions"));
             JsonArray policies = snapshot.getAsJsonArray("policies");
@@ -295,13 +361,17 @@ public final class GreenplumParity {
             for (JsonElement nested : suite.getAsJsonArray("tests")) {
                 JsonObject test = nested.getAsJsonObject(), elements = new JsonObject();
                 elements.add("database", test.get("input"));
-                queries.add(new Query(test.get("name").getAsString(), nativeRequest("reader", null, "connect", elements),
-                        null, test.get("result").getAsBoolean()));
+                JsonObject request = nativeRequest("reader", null, "connect", elements);
+                if (test.has("evalContext")) request.add("context", test.get("evalContext").deepCopy());
+                // In the complete PDP, the request processor also supplies reserved
+                // tokens and the repository can prune a match in its trie.
+                queries.add(new Query(test.get("name").getAsString(), request, null,
+                        originalStatic ? test.get("result").getAsBoolean() : null));
             }
-            compare("apache-default-matcher/" + (++suites), snapshot, queries, false);
-            inputs += queries.size();
+            compare("apache-matcher/" + kind + "/" + (++suites), snapshot, queries, false);
+            if (originalStatic) originalStaticCount += queries.size();
         }
-        if (suites != 13 || inputs != 180) throw new AssertionError("Unexpected upstream static matcher cohort");
+        return originalStaticCount;
     }
 
     private void conditionAndIdentityVariants(JsonObject mixed) throws Exception {
@@ -462,11 +532,22 @@ public final class GreenplumParity {
         JsonObject custom = base.deepCopy();
         custom.getAsJsonObject("serviceDef").add("contextEnrichers", JSON.toJsonTree(List.of(Map.of("enricher", "example.CustomEnricher"))));
         unsupported.put("unavailable custom context enricher", custom);
+        for (boolean disableConditions : List.of(false, true)) {
+            JsonObject missing = base.deepCopy();
+            var policy = missing.getAsJsonArray("policies").get(0).getAsJsonObject();
+            policy.add("conditions", JSON.toJsonTree(List.of(Map.of("type", "department-approval", "values", List.of("yes")))));
+            missing.add("pluginConfig", JSON.toJsonTree(Map.of(
+                    "ranger.plugin.greenplum.policyengine.option.disable.custom.conditions", disableConditions)));
+            unsupported.put("undeclared policy condition, disable.custom.conditions=" + disableConditions, missing);
+        }
         for (var entry : unsupported.entrySet()) {
             List<String> replies = runCpp(entry.getKey(), entry.getValue(), List.of(JSON.toJson(valid.request)), 2);
-            if (!replies.isEmpty() || Files.readString(work.resolve("errors.txt")).isBlank()) {
+            String diagnostic = Files.readString(work.resolve("errors.txt"));
+            if (!replies.isEmpty() || diagnostic.isBlank()) {
                 throw new AssertionError("Expected snapshot rejection with a diagnostic for " + entry.getKey());
             }
+            if (entry.getKey().startsWith("undeclared") && !diagnostic.contains("undeclared policy condition: department-approval"))
+                throw new AssertionError("Missing condition name in snapshot diagnostic: " + diagnostic);
         }
         List<String> mixed = new ArrayList<>(List.of("{", JSON.toJson(valid.request), "[]", JSON.toJson(valid.request)));
         for (String option : List.of("fallbackSupported", "isFallbackSupported")) {

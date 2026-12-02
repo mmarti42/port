@@ -277,6 +277,13 @@ json RangerPolicyEngine::evaluate(const json& sourceRequest, const json& tokenTe
     const auto prepared = state.prepare(sourceRequest, tokenText);
     const auto& request = prepared.request;
     const auto& selection = prepared.zones;
+    const auto& context = request.at("context");
+    // createAccessResult reads this key as a java.util.Set. A JSON value
+    // supplied in context does not have that type. The request processor
+    // constructs the set from userRoles or role membership when available.
+    if ((!request.contains("userRoles") || request.at("userRoles").empty()) &&
+        context.contains("token:ROLES") && !context.at("token:ROLES").is_null())
+        throw std::invalid_argument("token:ROLES requires a role set supplied through userRoles");
 
     const auto resultFor = [&](json result, const std::string& zone) {
         const auto access = request.value("accessType", std::string{});

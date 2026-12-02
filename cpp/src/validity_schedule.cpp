@@ -1,4 +1,5 @@
 #include "ranger/validity_schedule.hpp"
+#include "ranger/java_json.hpp"
 
 #include <algorithm>
 #include <array>
@@ -300,8 +301,8 @@ Ranges parseField(Field f, const std::string &expression, Span allowed, Errors &
 std::string expression(const json &v) {
     if (v.is_null())
         return {};
-    if (v.is_number_integer())
-        return v.dump();
+    if (isJsonInteger(v))
+        return v.is_number_float() ? "0" : v.dump();
     std::string out;
     for (auto ch : utf16(v.get<std::string>())) {
         if (!javaWhitespace(ch) && ch != 0x00a0 && ch != 0x85 && ch != 0x2007 && ch != 0x202f)
@@ -483,7 +484,7 @@ Calendar compile(const json &raw, std::optional<Millis> reference, Errors &error
                 const auto &v = field(interval, key);
                 if (v.is_null())
                     return 0;
-                if (!v.is_number_integer() || v < INT32_MIN || v > INT32_MAX)
+                if (!isJsonInteger(v) || v < INT32_MIN || v > INT32_MAX)
                     throw std::invalid_argument("invalid recurrence interval");
                 return v.get<int>();
             };
@@ -547,115 +548,182 @@ std::vector<std::string_view> javaSplit(std::string_view s, char delimiter) {
     return values;
 }
 
-std::string scalarText(const json& v) {
-    if (v.is_null()) return {};
-    if (v.is_string()) return v.get<std::string>();
-    if (v.is_primitive()) return v.dump();
+std::string scalarText(const json &v) {
+    if (v.is_null())
+        return {};
+    if (v.is_string())
+        return v.get<std::string>();
+    if (v.is_primitive())
+        return v.dump();
     throw std::invalid_argument("expected scalar schedule field");
 }
 
-Ranges conditionRanges(const json& spec) {
+Ranges conditionRanges(const json &spec) {
     auto str = scalarText(spec);
     const auto chars = utf16(str);
-    if (std::all_of(chars.begin(), chars.end(), javaWhitespace)) return {};
+    if (std::all_of(chars.begin(), chars.end(), javaWhitespace))
+        return {};
     Ranges result;
     for (auto part : javaSplit(str, ',')) {
         auto bounds = javaSplit(part, '-');
-        if (bounds.empty()) throw std::invalid_argument("empty recurrence range");
-        if (bounds[0] == "*" || (bounds.size() > 1 && bounds[1] == "*")) return {{INT32_MIN, INT32_MAX}};
+        if (bounds.empty())
+            throw std::invalid_argument("empty recurrence range");
+        if (bounds[0] == "*" || (bounds.size() > 1 && bounds[1] == "*"))
+            return {{INT32_MIN, INT32_MAX}};
         const auto lo = conditionInteger(bounds[0]);
         result.push_back({lo, bounds.size() == 1 ? lo : conditionInteger(bounds[1])});
     }
     return result;
 }
 
-Zone conditionZone(const std::string& id) {
-    if (rawOffset(id)) return targetZone(id);
+Zone conditionZone(const std::string &id) {
+    if (rawOffset(id))
+        return targetZone(id);
     // java.util.TimeZone accepts short aliases and numeric GMT offsets here.
     // An unrecognized ID resolves to GMT.
-    static const std::map<std::string,std::string> aliases = {
-        {"ACT","Australia/Darwin"},{"AET","Australia/Sydney"},{"AGT","America/Argentina/Buenos_Aires"},
-        {"ART","Africa/Cairo"},{"AST","America/Anchorage"},{"BET","America/Sao_Paulo"},{"BST","Asia/Dhaka"},
-        {"CAT","Africa/Harare"},{"CNT","America/St_Johns"},{"CST","America/Chicago"},{"CTT","Asia/Shanghai"},
-        {"EAT","Africa/Addis_Ababa"},{"ECT","Europe/Paris"},{"IET","America/Indiana/Indianapolis"},
-        {"IST","Asia/Kolkata"},{"JST","Asia/Tokyo"},{"MIT","Pacific/Apia"},{"NET","Asia/Yerevan"},
-        {"NST","Pacific/Auckland"},{"PLT","Asia/Karachi"},{"PNT","America/Phoenix"},{"PRT","America/Puerto_Rico"},
-        {"PST","America/Los_Angeles"},{"SST","Pacific/Guadalcanal"},{"VST","Asia/Ho_Chi_Minh"}
-    };
-    if (auto it = aliases.find(id); it != aliases.end()) return targetZone(it->second);
-    static const std::regex offset(R"(^GMT([+-])([0-9]{1,2})(?::?([0-9]{2}))?$)");
-    std::smatch m;
-    if (std::regex_match(id,m,offset)) {
-        auto h = std::stoi(m[2]), min = m[3].matched ? std::stoi(m[3]) : 0;
-        if (h <= 23 && min <= 59) return cctz::fixed_time_zone(cctz::seconds((m[1] == "+" ? 1 : -1) * (h*60+min)*60));
-    }
+    static const std::map<std::string, std::string> aliases = {{"ACT", "Australia/Darwin"},
+                                                               {"AET", "Australia/Sydney"},
+                                                               {"AGT", "America/Argentina/Buenos_Aires"},
+                                                               {"ART", "Africa/Cairo"},
+                                                               {"AST", "America/Anchorage"},
+                                                               {"BET", "America/Sao_Paulo"},
+                                                               {"BST", "Asia/Dhaka"},
+                                                               {"CAT", "Africa/Harare"},
+                                                               {"CNT", "America/St_Johns"},
+                                                               {"CST", "America/Chicago"},
+                                                               {"CTT", "Asia/Shanghai"},
+                                                               {"EAT", "Africa/Addis_Ababa"},
+                                                               {"ECT", "Europe/Paris"},
+                                                               {"IET", "America/Indiana/Indianapolis"},
+                                                               {"IST", "Asia/Kolkata"},
+                                                               {"JST", "Asia/Tokyo"},
+                                                               {"MIT", "Pacific/Apia"},
+                                                               {"NET", "Asia/Yerevan"},
+                                                               {"NST", "Pacific/Auckland"},
+                                                               {"PLT", "Asia/Karachi"},
+                                                               {"PNT", "America/Phoenix"},
+                                                               {"PRT", "America/Puerto_Rico"},
+                                                               {"PST", "America/Los_Angeles"},
+                                                               {"SST", "Pacific/Guadalcanal"},
+                                                               {"VST", "Asia/Ho_Chi_Minh"}};
+    if (auto it = aliases.find(id); it != aliases.end())
+        return targetZone(it->second);
     return cctz::utc_time_zone();
+}
+
+// TimeZone.parseCustomTimeZone counts digits on either side of the colon.
+// Without a colon, more than two digits encode HHMM even with leading zeroes.
+std::optional<std::int32_t> customOffsetMillis(const std::string &id) {
+    if (id.size() < 5 || id.compare(0, 3, "GMT") || (id[3] != '+' && id[3] != '-'))
+        return {};
+    std::int32_t hours = 0;
+    std::uint32_t value = 0;
+    std::size_t digits = 0;
+    bool colon = false;
+    for (std::size_t i = 4; i < id.size(); ++i) {
+        const char c = id[i];
+        if (c == ':' && !colon && digits <= 2) {
+            hours = static_cast<std::int32_t>(value);
+            value = 0;
+            digits = 0;
+            colon = true;
+        } else if (c >= '0' && c <= '9') {
+            value = value * 10u + static_cast<unsigned>(c - '0');
+            ++digits;
+        } else
+            return {};
+    }
+    auto minutes = static_cast<std::int32_t>(value);
+    if (colon) {
+        if (digits != 2)
+            return {};
+    } else if (digits <= 2) {
+        hours = minutes;
+        minutes = 0;
+    } else {
+        hours = minutes / 100;
+        minutes %= 100;
+    }
+    if (hours > 23 || minutes > 59)
+        return {};
+    const auto offset = (static_cast<std::uint32_t>(hours) * 60u + static_cast<std::uint32_t>(minutes)) * 60000u;
+    return static_cast<std::int32_t>(id[3] == '-' ? 0u - offset : offset);
 }
 
 // OpenJDK's SystemV aliases retain pre-1987 US rules, including the two
 // emergency-season exceptions. Ranger only adjusts bounds after the Unix epoch.
-std::optional<int> systemVOffset(const std::string& id, Instant at) {
-    static const std::map<std::string,int> offsets = {
-        {"SystemV/AST4",-4},{"SystemV/AST4ADT",-4},{"SystemV/CST6",-6},{"SystemV/CST6CDT",-6},
-        {"SystemV/EST5",-5},{"SystemV/EST5EDT",-5},{"SystemV/HST10",-10},{"SystemV/MST7",-7},
-        {"SystemV/MST7MDT",-7},{"SystemV/PST8",-8},{"SystemV/PST8PDT",-8},
-        {"SystemV/YST9",-9},{"SystemV/YST9YDT",-9}
-    };
+std::optional<int> systemVOffset(const std::string &id, Instant at) {
+    static const std::map<std::string, int> offsets = {
+        {"SystemV/AST4", -4},    {"SystemV/AST4ADT", -4}, {"SystemV/CST6", -6},    {"SystemV/CST6CDT", -6},
+        {"SystemV/EST5", -5},    {"SystemV/EST5EDT", -5}, {"SystemV/HST10", -10},  {"SystemV/MST7", -7},
+        {"SystemV/MST7MDT", -7}, {"SystemV/PST8", -8},    {"SystemV/PST8PDT", -8}, {"SystemV/YST9", -9},
+        {"SystemV/YST9YDT", -9}};
     const auto found = offsets.find(id);
-    if (found == offsets.end()) return {};
-    const int standard = found->second*3600;
-    if (id.back() != 'T') return standard;
+    if (found == offsets.end())
+        return {};
+    const int standard = found->second * 3600;
+    if (id.back() != 'T')
+        return standard;
     const auto fixed = cctz::fixed_time_zone(cctz::seconds(standard));
-    const auto year = cctz::convert(at,fixed).year();
-    if (year == 292278994) return standard;
-    auto sunday = [&](int month,int start) {
-        const Civil first(year,month,start,2);
-        return Civil(year,month,start + (8-weekday(first))%7,2);
+    const auto year = cctz::convert(at, fixed).year();
+    if (year == 292278994)
+        return standard;
+    auto sunday = [&](int month, int start) {
+        const Civil first(year, month, start, 2);
+        return Civil(year, month, start + (8 - weekday(first)) % 7, 2);
     };
-    auto begin = year == 1974 ? Civil(year,1,6,2) : year == 1975 ? Civil(year,2,23,2) : sunday(4,24);
-    auto end = year == 1974 ? Civil(year,11,24,2) : sunday(10,25);
-    return at >= cctz::convert(begin,fixed) && at < cctz::convert(end,fixed) - cctz::seconds(3600)
-            ? standard+3600 : standard;
+    auto begin = year == 1974 ? Civil(year, 1, 6, 2) : year == 1975 ? Civil(year, 2, 23, 2) : sunday(4, 24);
+    auto end = year == 1974 ? Civil(year, 11, 24, 2) : sunday(10, 25);
+    return at >= cctz::convert(begin, fixed) && at < cctz::convert(end, fixed) - cctz::seconds(3600) ? standard + 3600
+                                                                                                     : standard;
 }
 
-Calendar compileCondition(const json& raw) {
+Calendar compileCondition(const json &raw) {
     Calendar out;
-    const auto id = scalarText(field(raw,"timeZone"));
+    const auto id = scalarText(field(raw, "timeZone"));
     const auto target = conditionZone(id);
-    const auto bound = [&](const char* key) -> std::optional<Millis> {
-        const auto text = scalarText(field(raw,key));
+    const auto custom = customOffsetMillis(id);
+    const auto bound = [&](const char *key) -> std::optional<Millis> {
+        const auto text = scalarText(field(raw, key));
         try {
             auto t = parseBound(text, out.local, false);
-            if (t && millis(*t) > 0 && id.compare(0,8,"SystemV/") == 0)
-                if (auto offset = systemVOffset(id,*t))
-                    return millis(*t + cctz::seconds(calendarOffset(out.local,*t) - *offset));
+            if (t && millis(*t) > 0 && custom) {
+                const auto shifted = static_cast<std::uint64_t>(millis(*t)) +
+                                     static_cast<std::uint64_t>(calendarOffset(out.local, *t) * 1000LL - *custom);
+                return static_cast<Millis>(shifted);
+            }
+            if (t && millis(*t) > 0 && id.compare(0, 8, "SystemV/") == 0)
+                if (auto offset = systemVOffset(id, *t))
+                    return millis(*t + cctz::seconds(calendarOffset(out.local, *t) - *offset));
             return adjust(t, out.local, target);
-        } catch (const std::invalid_argument&) {
+        } catch (const std::invalid_argument &) {
             return {}; // SimpleDateFormat parse failure leaves just this bound unset.
         }
     };
     out.start = bound("startTime");
     out.end = bound("endTime");
-    const auto& rows = field(raw,"recurrences");
-    if (!rows.is_null() && !rows.is_array()) throw std::invalid_argument("recurrences must be an array");
-    for (const auto& row : rows) {
+    const auto &rows = field(raw, "recurrences");
+    if (!rows.is_null() && !rows.is_array())
+        throw std::invalid_argument("recurrences must be an array");
+    for (const auto &row : rows) {
         Recurrence recurrence;
         if (!row.is_null()) {
-            const auto& interval = field(row,"interval");
+            const auto &interval = field(row, "interval");
             if (!interval.is_null()) {
-                const auto number = [&](const char* key) {
-                    const auto& value = field(interval,key);
+                const auto number = [&](const char *key) {
+                    const auto &value = field(interval, key);
                     return value.is_null() ? 0 : conditionInteger(scalarText(value));
                 };
                 recurrence.days = number("days");
                 recurrence.hours = number("hours");
                 recurrence.minutes = number("minutes");
             }
-            const std::uint32_t duration = (static_cast<std::uint32_t>(recurrence.days)*24 + recurrence.hours)*60 + recurrence.minutes;
+            const std::uint32_t duration =
+                (static_cast<std::uint32_t>(recurrence.days) * 24 + recurrence.hours) * 60 + recurrence.minutes;
             if (duration && duration <= INT32_MAX) {
-                const auto& spec = field(row,"schedule");
+                const auto &spec = field(row, "schedule");
                 for (std::size_t i = 0; i < recurrence.fields.size(); ++i)
-                    recurrence.fields[i] = conditionRanges(field(spec,names[i]));
+                    recurrence.fields[i] = conditionRanges(field(spec, names[i]));
             }
         }
         out.recurrences.push_back(std::move(recurrence));
@@ -675,7 +743,7 @@ std::int64_t requestTimeMillis(const json &request) {
         return std::chrono::duration_cast<std::chrono::milliseconds>(
                    std::chrono::system_clock::now().time_since_epoch())
             .count();
-    if (time.is_number_integer()) {
+    if (isJsonInteger(time)) {
         if (time.is_number_unsigned() && time.get<std::uint64_t>() > INT64_MAX)
             throw std::invalid_argument("accessTime out of range");
         return time.get<std::int64_t>();

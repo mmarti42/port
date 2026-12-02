@@ -1,6 +1,7 @@
 #include "ranger/java_json.hpp"
 #include "ranger/java_text.hpp"
 
+#include <cmath>
 #include <stdexcept>
 
 namespace ranger {
@@ -29,14 +30,21 @@ int hexUnit(std::string_view digits) {
 bool high(int unit) { return unit >= 0xd800 && unit <= 0xdbff; }
 bool low(int unit) { return unit >= 0xdc00 && unit <= 0xdfff; }
 
-// Operate on string tokens only and leave other JSON syntax to the real parser.
-std::string shieldEscapes(std::string_view input, bool& hasLone) {
+// Preserve the two distinctions lost by a scalar-only JSON parser: lone
+// UTF-16 units and the sign of a JSON integer spelled -0.
+std::string shieldForParser(std::string_view input, bool& changed) {
     std::string out;
     out.reserve(input.size());
     bool quoted = false;
     for (std::size_t i = 0; i < input.size();) {
         if (input[i] == '"') quoted = !quoted;
-        if (quoted && at(input, i, marker)) {
+        if (!quoted && at(input, i, "-0") &&
+            (i == 0 || std::string_view(" \t\r\n[,:").find(input[i - 1]) != input.npos) &&
+            (i + 2 == input.size() || std::string_view(" \t\r\n,]}").find(input[i + 2]) != input.npos)) {
+            out.append("-0.0");
+            changed = true;
+            i += 2;
+        } else if (quoted && at(input, i, marker)) {
             out.append(marker).append(marker);
             i += marker.size();
         } else if (quoted && input[i] == '\\' && i + 1 < input.size()) {
@@ -48,7 +56,7 @@ std::string shieldEscapes(std::string_view input, bool& hasLone) {
                     continue;
                 }
                 if (high(unit) || low(unit)) {
-                    hasLone = true;
+                    changed = true;
                     out.append(marker).append(input.substr(i + 2, 4));
                     i += 6;
                     continue;
@@ -129,13 +137,20 @@ Json mapStrings(const Json& value, const Transform& transform) {
 }
 
 nlohmann::ordered_json parseJavaJson(std::string_view input) {
-    if (input.find("\\u") != input.npos) {
-        bool hasLone = false;
-        auto safe = shieldEscapes(input, hasLone);
-        if (hasLone) return mapStrings(nlohmann::ordered_json::parse(safe),
+    if (input.find("\\u") != input.npos || input.find("-0") != input.npos) {
+        bool changed = false;
+        auto safe = shieldForParser(input, changed);
+        if (changed) return mapStrings(nlohmann::ordered_json::parse(safe),
                                       [](const auto& text) { return unshield(text, false); });
     }
     return nlohmann::ordered_json::parse(input.begin(), input.end());
+}
+
+bool isJsonInteger(const nlohmann::json& value) {
+    if (value.is_number_integer()) return true;
+    if (!value.is_number_float()) return false;
+    const auto number = value.get<double>();
+    return number == 0 && std::signbit(number);
 }
 
 std::string dumpJavaJson(const nlohmann::json& value) {

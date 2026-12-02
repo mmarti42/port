@@ -6,6 +6,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import com.google.gson.JsonParser;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -15,6 +16,7 @@ final class TokenParity {
     private static final Gson JSON = new Gson();
 
     static void run(GreenplumParity runner) throws Exception {
+        reservedTokens(runner);
         JsonObject snapshot = runner.read("greenplum_access.json");
         JsonObject policy = snapshot.getAsJsonArray("policies").get(0).getAsJsonObject();
         JsonArray values = new JsonArray();
@@ -30,6 +32,8 @@ final class TokenParity {
         nested.add("a", JsonNull.INSTANCE);
         List<JsonElement> inputs = new ArrayList<>(List.of(nested, JSON.toJsonTree(List.of(-0.0, true, nested)),
                 new JsonPrimitive(true), new JsonPrimitive("имя"), new JsonPrimitive(123)));
+        inputs.add(JsonParser.parseString("-0"));
+        inputs.add(JsonParser.parseString("[0,-0,-0.0,-0E0]"));
         for (String value : List.of("\ud800", "\udfff", "a\ud800b", "\udfff\ud800", "\ud83d\ude00",
                 "\ue000", "\ue000\ud800", "\udfff\ue000\ue000", "\\ud800", "x\u0000y")) {
             inputs.add(new JsonPrimitive(value));
@@ -45,6 +49,23 @@ final class TokenParity {
             double d = Double.longBitsToDouble(rng.nextLong());
             if (Double.isFinite(d)) inputs.add(new JsonPrimitive(d));
         }
+        // JDK 17's shortest spelling changes at binary and decimal boundaries,
+        // even for adjacent subnormal values. A resource token compares that spelling.
+        var boundaries = new java.util.LinkedHashSet<Double>();
+        for (int exponent = -1074; exponent <= 1023; ++exponent) {
+            double value = Math.scalb(1.0, exponent);
+            boundaries.add(Math.nextDown(value));
+            boundaries.add(value);
+            boundaries.add(Math.nextUp(value));
+        }
+        for (int exponent = -323; exponent <= 308; ++exponent) {
+            double value = Double.parseDouble("1e" + exponent);
+            boundaries.add(Math.nextDown(value));
+            boundaries.add(value);
+            boundaries.add(Math.nextUp(value));
+        }
+        for (long bits = 1; bits <= 256; ++bits) boundaries.add(Double.longBitsToDouble(bits));
+        boundaries.forEach(value -> inputs.add(new JsonPrimitive(value)));
         List<GreenplumParity.Query> cases = new ArrayList<>();
         for (var raw : inputs) {
             JsonObject request = source.deepCopy();
@@ -93,5 +114,65 @@ final class TokenParity {
             }
         }
         runner.compare("resource-tokens/native-types", snapshot, cases, false);
+    }
+
+    private static void reservedTokens(GreenplumParity runner) throws Exception {
+        for (String token : List.of("USER", "OWNER", "ROLES")) {
+            var snapshot = runner.read("greenplum_access.json");
+            var policy = snapshot.getAsJsonArray("policies").get(0).getAsJsonObject();
+            var selector = "x-{" + token + "}";
+            policy.getAsJsonObject("resources").getAsJsonObject("table").add("values", JSON.toJsonTree(List.of(selector)));
+            var item = policy.getAsJsonArray("policyItems").get(0).getAsJsonObject();
+            item.remove("users");
+            item.add("groups", JSON.toJsonTree(List.of("public")));
+            var policies = new JsonArray();
+            policies.add(policy);
+            snapshot.add("policies", policies);
+            var source = GreenplumParity.fixtureQueries(snapshot).get(0).request();
+            var queries = new ArrayList<GreenplumParity.Query>();
+            var badTypes = new ArrayList<JsonObject>();
+            for (String stored : List.of("missing", "null", "empty", "member")) {
+                for (String supplied : List.of("missing", "null", "empty", "wire")) {
+                    var input = source.deepCopy();
+                    var target = token.equals("OWNER") ? input.getAsJsonObject("resource") : input;
+                    String field = token.equals("OWNER") ? "ownerUser" : token.equals("ROLES") ? "userRoles" : "user";
+                    target.remove(field);
+                    if (stored.equals("null")) target.add(field, JsonNull.INSTANCE);
+                    if (stored.equals("empty")) target.add(field, token.equals("ROLES") ? new JsonArray() : new JsonPrimitive(""));
+                    if (stored.equals("member")) target.add(field, token.equals("ROLES") ?
+                            JSON.toJsonTree(List.of("member")) : new JsonPrimitive("member"));
+                    var ctx = new JsonObject();
+                    if (supplied.equals("null")) ctx.add("token:" + token, JsonNull.INSTANCE);
+                    if (supplied.equals("empty") || supplied.equals("wire"))
+                        ctx.addProperty("token:" + token, supplied.equals("empty") ? "" : "wire");
+                    input.add("context", ctx);
+                    if (token.equals("ROLES") && !stored.equals("member") && !supplied.equals("missing")
+                            && !supplied.equals("null")) {
+                        badTypes.add(input);
+                        continue;
+                    }
+                    for (String table : List.of(selector, "x-", "x-wire", "x-member", "x-[]", "x-[member]")) {
+                        var request = input.deepCopy();
+                        request.getAsJsonObject("resource").getAsJsonObject("elements").addProperty("table", table);
+                        queries.add(new GreenplumParity.Query(stored + "/" + supplied + "/" + table, request));
+                    }
+                }
+            }
+            runner.compare("resource-tokens/reserved-" + token, snapshot, queries, false);
+            if (!badTypes.isEmpty()) {
+                var replies = runner.runCpp("resource-tokens/role-context-type", snapshot,
+                        badTypes.stream().map(JSON::toJson).toList(), 1, false);
+                var java = runner.currentJavaEngine();
+                for (int i = 0; i < badTypes.size(); ++i) {
+                    try {
+                        GreenplumParity.javaDecision(java, null, badTypes.get(i));
+                        throw new AssertionError("Java accepted the untyped role context " + badTypes.get(i));
+                    } catch (ClassCastException expected) {
+                        if (!replies.get(i).contains("token:ROLES")) throw new AssertionError(replies.get(i));
+                    }
+                }
+                System.out.printf("resource-tokens/role-context-type: %d matching input errors%n", badTypes.size());
+            }
+        }
     }
 }
