@@ -1,10 +1,11 @@
 #include "ranger/resource_matcher.hpp"
+#include "ranger/java_hash_order.hpp"
+#include "ranger/java_value.hpp"
+#include "ranger/java_text.hpp"
 
 #include <algorithm>
-#include <codecvt>
 #include <cstdint>
 #include <iterator>
-#include <locale>
 #include <set>
 #include <stdexcept>
 #include <string_view>
@@ -19,13 +20,11 @@ using Text = std::u16string;
 using View = std::u16string_view;
 
 Text units(const std::string& value) {
-    std::wstring_convert<std::codecvt_utf8_utf16<char16_t>, char16_t> codec;
-    return codec.from_bytes(value);
+    return javaString(value);
 }
 
 std::string utf8(const Text& value) {
-    std::wstring_convert<std::codecvt_utf8_utf16<char16_t>, char16_t> codec;
-    return codec.to_bytes(value);
+    return fromJavaString(value);
 }
 
 std::uint32_t nextCodePoint(View s, std::size_t& i) {
@@ -61,31 +60,6 @@ bool equalText(View a, View b, bool ignoreCase) {
 
 bool equalName(const std::string& a, const std::string& b) {
     return a == b || equalText(units(a), units(b), true);
-}
-
-std::uint32_t javaHash(const std::string& s) {
-    std::uint32_t hash = 0;
-    for (auto unit : units(s)) hash = hash * 31 + unit;
-    return hash ^ (hash >> 16);
-}
-
-void hashSetOrder(std::vector<std::string>& names) {
-    // A heavily colliding Java HashMap can resize or treeify a bucket before
-    // reaching its normal load threshold. Its iteration order is then different.
-    std::size_t capacity = 16;
-    std::vector<unsigned> buckets(capacity);
-    for (std::size_t i = 0; i < names.size(); ++i) {
-        if (++buckets[javaHash(names[i]) & (capacity - 1)] > 8)
-            throw std::invalid_argument("unsupported Java hash collision ordering for " + names[i]);
-        if (i + 1 > capacity * 3 / 4) {
-            capacity *= 2;
-            buckets.assign(capacity, 0);
-            for (std::size_t j = 0; j <= i; ++j) ++buckets[javaHash(names[j]) & (capacity - 1)];
-        }
-    }
-    std::stable_sort(names.begin(), names.end(), [capacity](const auto& a, const auto& b) {
-        return (javaHash(a) & (capacity - 1)) < (javaHash(b) & (capacity - 1));
-    });
 }
 
 template<typename T>
@@ -141,6 +115,62 @@ bool wildcardMatch(View pattern, View value, bool ignoreCase) {
         if (retryPattern == View::npos || retryValue == value.size()) return false;
         p = retryPattern;
         v = ++retryValue;
+    }
+}
+
+// Ranger's prefix variant truncates a literal at the remaining request length
+// and accepts a trailing unmatched star. '?' still consumes a Java UTF-16 unit.
+bool wildcardPrefixMatch(View pattern, View value, bool ignoreCase) {
+    std::vector<View> tokens;
+    for (std::size_t pos = 0; pos < pattern.size();) {
+        std::size_t end = pos + 1;
+        if (pattern[pos] == u'*') {
+            while (end < pattern.size() && pattern[end] == u'*') ++end;
+            tokens.push_back(pattern.substr(pos, 1));
+        } else {
+            if (pattern[pos] != u'?') {
+                end = pattern.find_first_of(u"*?", pos);
+                if (end == View::npos) end = pattern.size();
+            }
+            tokens.push_back(pattern.substr(pos, end - pos));
+        }
+        pos = end;
+    }
+    const auto indexOf = [&](View token, std::size_t start) {
+        for (auto k = start; k <= value.size() && token.size() <= value.size() - k; ++k)
+            if (equalText(value.substr(k, token.size()), token, ignoreCase)) return k;
+        return View::npos;
+    };
+    std::vector<std::pair<std::size_t, std::size_t>> retries;
+    bool star = false;
+    std::size_t i = 0, pos = 0;
+    for (;;) {
+        for (; i < tokens.size(); ++i) {
+            if (tokens[i] == u"?") {
+                if (++pos > value.size()) break;
+                star = false;
+            } else if (tokens[i] == u"*") {
+                star = true;
+                if (i + 1 == tokens.size()) pos = value.size();
+            } else {
+                auto literal = tokens[i].substr(0, value.size() - pos);
+                if (star) {
+                    pos = indexOf(literal, pos);
+                    if (pos == View::npos) break;
+                    auto repeat = indexOf(literal, pos + 1);
+                    if (repeat != View::npos) retries.emplace_back(i, repeat);
+                } else if (!equalText(value.substr(pos, literal.size()), literal, ignoreCase)) {
+                    break;
+                }
+                pos += literal.size();
+                star = false;
+            }
+        }
+        if (i == tokens.size() || pos == value.size()) return true;
+        if (retries.empty()) return star;
+        std::tie(i, pos) = retries.back();
+        retries.pop_back();
+        star = true;
     }
 }
 
@@ -218,7 +248,6 @@ RangerPolicyResourceMatcher::RangerPolicyResourceMatcher(const json& def) {
             const auto text = units(str);
             const bool enabled = equalText(text, u"true", true);
             const auto delimiter = [&](char16_t fallback) {
-                if (text.size() > 1) throw std::invalid_argument("unsupported multichar matcher option: " + key);
                 return text.empty() ? fallback : text.front();
             };
             if (key == "wildCard") field.wildcard = enabled;
@@ -232,11 +261,13 @@ RangerPolicyResourceMatcher::RangerPolicyResourceMatcher(const json& def) {
             else if (key == "tokenDelimiterEscape") field.escape = delimiter(u'\\');
             else if (key == "tokenDelimiterPrefix") field.prefix = text;
             else if (key == "pathSeparatorChar") field.separator = delimiter(u'/');
-            else throw std::invalid_argument("unsupported resource matcher option: " + key);
         }
         if (field.start == field.escape || field.end == field.escape ||
             field.prefix.find_first_of(Text{field.start, field.end, field.escape}) != Text::npos)
             field.replaceTokens = false;
+        if (field.wildcard) field.indexMetacharacters = u"*?";
+        if (field.replaceTokens) field.indexMetacharacters.append({field.start, field.end, field.escape});
+        if (field.expressions) field.indexMetacharacters += u'$';
         if (name.empty() || !fields_.emplace(name, std::move(field)).second)
             throw std::invalid_argument("invalid or duplicate resource definition: " + name);
     }
@@ -264,8 +295,8 @@ RangerPolicyResourceMatcher::RangerPolicyResourceMatcher(const json& def) {
             for (const auto& grant : implied) grants[name].push_back(grant.get<std::string>());
         }
     }
-    hashSetOrder(accessTypes_);
-    hashSetOrder(implyingNames);
+    javaHashSetOrder(accessTypes_);
+    javaHashSetOrder(implyingNames);
     for (const auto& name : implyingNames) implied_.emplace_back(name, std::move(grants.at(name)));
 }
 
@@ -282,17 +313,23 @@ void RangerPolicyResourceMatcher::validateHierarchy(const json& fields) const {
     }
 }
 
-CompiledResources RangerPolicyResourceMatcher::compile(const json& policy) const {
+bool RangerPolicyResourceMatcher::containsRequestExpression(const std::string& text) {
+    return hasExpression(units(text));
+}
+
+CompiledResources RangerPolicyResourceMatcher::compile(const json& policy, bool typed) const {
     CompiledResources compiled;
     const auto compileSet = [&](const json& fields) {
+        // A stored typed policy can outlive a resource in its typed service
+        // definition. Other resource sets on the same policy stay eligible.
+        if (typed && fields.is_object()) {
+            for (auto it = fields.begin(); it != fields.end(); ++it)
+                if (!fields_.count(it.key())) return;
+        }
         validateHierarchy(fields);
         auto& set = compiled.sets.emplace_back();
         for (const auto& [key, spec] : fields.items()) {
             if (!spec.is_object()) throw std::invalid_argument("resource selector must be an object: " + key);
-            for (const auto& [attr, value] : spec.items()) {
-                if (attr != "values" && attr != "isExcludes" && attr != "isRecursive")
-                    throw std::invalid_argument("unsupported resource selector field: " + attr);
-            }
             auto& selector = set[key];
             const auto& def = fields_.at(key);
             selector.excludes = optional(spec, "isExcludes", false);
@@ -335,7 +372,7 @@ CompiledResources RangerPolicyResourceMatcher::compile(const json& policy) const
     return compiled;
 }
 
-void RangerPolicyResourceMatcher::validateRequest(const json& request) const {
+void RangerPolicyResourceMatcher::validateRequest(const json& request, bool requireComplete) const {
     const auto scope = optional(request, "resourceMatchingScope", std::string{});
     if (!scope.empty() && scope != "SELF" && scope != "SELF_OR_DESCENDANTS")
         throw std::invalid_argument("unsupported resource matching scope: " + scope);
@@ -345,17 +382,27 @@ void RangerPolicyResourceMatcher::validateRequest(const json& request) const {
     if (scopes != request.end() && !scopes->is_null()) {
         if (!scopes->is_object()) throw std::invalid_argument("resourceElementMatchingScopes must be an object");
         for (const auto& [key, val] : scopes->items()) {
-            if (val != "SELF") throw std::invalid_argument("unsupported resource element matching scope: " + key);
+            if (!val.is_null() && val != "SELF" && val != "SELF_OR_PREFIX" && val != "SELF_OR_CHILD")
+                throw std::invalid_argument("unsupported resource element matching scope: " + key);
+            if (val == "SELF_OR_CHILD" && fields.contains(key)) {
+                const auto& input = fields.at(key);
+                if (input == "" || (input.is_array() && (input.empty() ||
+                        std::find(input.begin(), input.end(), json("")) != input.end())))
+                    throw std::invalid_argument("SELF_OR_CHILD needs a nonempty resource value: " + key);
+            }
         }
     }
-    if (fields.empty() && optional(request, "accessType", std::string{}) == "_any") return;
-    validateHierarchy(fields);
+    const auto access = optional(request, "accessType", std::string{});
+    if (fields.empty() && (access.empty() || access == "_any")) return;
+    if (requireComplete) validateHierarchy(fields);
     for (const auto& [key, val] : fields.items()) {
-        if (!val.is_string()) throw std::invalid_argument("resource value must be a string: " + key);
+        if (!val.is_string() && !(val.is_array() && std::all_of(val.begin(), val.end(),
+                [](const json& entry) { return entry.is_string(); })))
+            throw std::invalid_argument("resource value must be a string or an array of strings: " + key);
     }
 }
 
-Text RangerPolicyResourceMatcher::substitute(const Field& f, const Text& source, const json& request) {
+Text RangerPolicyResourceMatcher::substitute(const Field& f, const Text& source, const json& request, bool wildcardTokens) {
     if (!f.replaceTokens || (source.find(f.escape) == Text::npos &&
         (source.find(f.start) == Text::npos || source.find(f.end) == Text::npos))) return source;
     Text result, token;
@@ -378,24 +425,18 @@ Text RangerPolicyResourceMatcher::substitute(const Field& f, const Text& source,
                 continue;
             }
             const auto name = utf8(token.substr(f.prefix.size()));
+            if (wildcardTokens) { result += u'*'; continue; }
             const auto& resource = request.at("resource");
             if (name == "USER") {
                 result += units(optional(request, "user", std::string{}));
             } else if (name == "OWNER" && resource.contains("ownerUser") && !resource.at("ownerUser").is_null()) {
                 result += units(resource.at("ownerUser").get<std::string>());
             } else if (name == "ROLES" && request.contains("userRoles") && !request.at("userRoles").is_null()) {
-                std::vector<std::string> roles;
+                json roles = json::array();
                 for (const auto& role : array(request, "userRoles")) {
-                    const auto value = role.get<std::string>();
-                    if (std::find(roles.begin(), roles.end(), value) == roles.end()) roles.push_back(value);
+                    if (std::find(roles.begin(), roles.end(), role) == roles.end()) roles.push_back(role);
                 }
-                hashSetOrder(roles);
-                result += u'[';
-                for (std::size_t r = 0; r < roles.size(); ++r) {
-                    if (r != 0) result += u", ";
-                    result += units(roles[r]);
-                }
-                result += u']';
+                result += units(javaValueString(roles));
             } else {
                 const auto ctx = request.find("context");
                 const auto key = "token:" + name;
@@ -404,11 +445,10 @@ Text RangerPolicyResourceMatcher::substitute(const Field& f, const Text& source,
                     continue;
                 }
                 const auto& value = ctx->at(key);
-                if (value.is_string()) result += units(value.get<std::string>());
-                else if (value.is_boolean()) result += units(value.dump());
-                // Gson's native request adapter reads JSON numbers as Double.
-                // JSON formatting here would change the resource selected.
-                else throw std::invalid_argument("unsupported resource token value type: " + key);
+                const auto rendered = request.find("_orderedTokenText");
+                if (value.is_structured() && rendered != request.end() && rendered->contains(key))
+                    result += units(rendered->at(key).get<std::string>());
+                else result += units(javaValueString(value));
             }
         } else destination += ch;
     }
@@ -417,44 +457,128 @@ Text RangerPolicyResourceMatcher::substitute(const Field& f, const Text& source,
 }
 
 bool RangerPolicyResourceMatcher::matchesPattern(const Field& f, const Text& pattern, const Text& value,
-                                                bool recursive, const json& request) {
-    std::size_t quoteUnits = 0;
-    if (!value.empty()) nextCodePoint(value, quoteUnits);
+                                                bool recursive, ElementScope scope, const json& request) {
     const bool quoted = f.quoted && f.kind != Kind::path && !(f.kind == Kind::url && recursive) &&
-                        quoteUnits != 0 && f.quoteChars.find(View(value).substr(0, quoteUnits)) != Text::npos;
+                        !value.empty() && f.quoteChars.find(value.front()) != Text::npos;
     const bool ignoreCase = f.ignoreCase && !quoted;
     const bool isGlob = f.wildcard && pattern.find_first_of(u"*?") != Text::npos;
-    if (recursive) {
-        auto expected = substitute(f, pattern, request);
-        if (isGlob)
-            return f.kind == Kind::url ? recursiveUrl(value, expected, f.separator, ignoreCase)
-                                       : recursivePath(value, expected, f.separator, ignoreCase);
-        if (!expected.empty() && expected.back() == f.separator) expected.pop_back();
-        return equalText(expected, value, ignoreCase) ||
-               (value.size() > expected.size() && value[expected.size()] == f.separator &&
-                equalText(expected, View(value).substr(0, expected.size()), ignoreCase));
+    // Ranger chooses its matcher before replacing tokens. A star supplied by
+    // a token stays literal for exact, starts-with and ends-with matchers.
+    enum Shape { literal, startsWith, endsWith, wildcard };
+    Shape shape = literal;
+    View source = pattern;
+    if (isGlob) {
+        const auto first = source.find_first_not_of(u'*');
+        const auto last = source.find_last_not_of(u'*');
+        if (!recursive && first == View::npos) return true;
+        if (!recursive && first > 0 && source.find_first_of(u"*?", first) == View::npos) {
+            shape = endsWith;
+            source.remove_prefix(first);
+        } else if (!recursive && last + 1 < source.size() && source.find_first_of(u"*?") > last) {
+            shape = startsWith;
+            source = source.substr(0, last + 1);
+        } else shape = wildcard;
     }
-    if (!isGlob) return equalText(substitute(f, pattern, request), value, ignoreCase);
+    const auto expanded = source.size() == pattern.size() ? substitute(f, pattern, request)
+                                                           : substitute(f, Text(source), request);
+    View expected = expanded;
+    View candidate = value;
+    if (recursive && shape == literal && !expected.empty() && expected.back() == f.separator)
+        expected.remove_suffix(1);
+    const auto ordinaryMatch = [&](View input, View policyText) {
+        switch (shape) {
+        case literal: return equalText(policyText, input, ignoreCase);
+        case startsWith: return equalText(policyText, input.substr(0, policyText.size()), ignoreCase);
+        case endsWith: return policyText.size() <= input.size() &&
+                              equalText(policyText, input.substr(input.size() - policyText.size()), ignoreCase);
+        case wildcard:
+            if (!recursive) return wildcardMatch(policyText, input, ignoreCase);
+            return f.kind == Kind::url ? recursiveUrl(input, policyText, f.separator, ignoreCase)
+                                       : recursivePath(input, policyText, f.separator, ignoreCase);
+        }
+        return false;
+    };
+    if (ordinaryMatch(candidate, expected)) return true;
+    if (recursive && shape == literal && candidate.size() > expected.size() &&
+        candidate[expected.size()] == f.separator &&
+        equalText(expected, candidate.substr(0, expected.size()), ignoreCase)) return true;
+    if (scope == ElementScope::prefix) {
+        if (shape == endsWith) return true;
+        if (shape == wildcard || (f.kind == Kind::path && recursive))
+            return wildcardPrefixMatch(expanded, value, ignoreCase);
+        return equalText(candidate, View(expanded).substr(0, candidate.size()), ignoreCase);
+    }
+    if (scope == ElementScope::child && f.kind == Kind::path) {
+        const auto separator = expected.rfind(f.separator);
+        if (separator == View::npos || candidate.empty()) return false;
+        if (candidate.back() == f.separator) candidate.remove_suffix(1);
+        return ordinaryMatch(candidate, expected.substr(0, separator));
+    }
+    return false;
+}
 
-    // Ranger picks the matcher class before substituting request tokens. A
-    // wildcard in an attribute inserted into a prefix or suffix stays literal.
-    const auto first = pattern.find_first_not_of(u'*');
-    const auto last = pattern.find_last_not_of(u'*');
-    if (first == Text::npos) return true;
-    if (first > 0 && pattern.find_first_of(u"*?", first) == Text::npos) {
-        const auto suffix = substitute(f, pattern.substr(first), request);
-        return suffix.size() <= value.size() &&
-               equalText(suffix, View(value).substr(value.size() - suffix.size()), ignoreCase);
+bool RangerPolicyResourceMatcher::indexedForScope(const Field& def, const CompiledResources::Selector& selector,
+                                                  const Text& input, ElementScope scope) {
+    // RangerResourceTrie indexes literal prefixes before running any element matcher.
+    // E.g. PathStartsWithResourceMatcher sees "alpha/x/y" as a possible child of
+    // "alpha/bravo*", but the trie never selects that policy for this input.
+    for (const auto& pattern : selector.patterns) {
+        const auto stop = pattern.find_first_of(def.indexMetacharacters);
+        const auto prefix = View(pattern).substr(0, stop);
+        if (equalText(input, prefix, def.ignoreCase)) return true;
+        if ((selector.recursive || stop != Text::npos) &&
+            equalText(prefix, View(input).substr(0, prefix.size()), def.ignoreCase)) return true;
+        if (scope == ElementScope::self || !equalText(input, prefix.substr(0, input.size()), def.ignoreCase))
+            continue;
+        if (scope == ElementScope::prefix) return true;
+        if (input.empty()) continue;
+        View child = prefix.substr(input.size());
+        if (input.back() != def.separator) {
+            if (child.empty() || child.front() != def.separator) continue;
+            child.remove_prefix(1);
+        }
+        const auto boundary = child.find(def.separator);
+        if (boundary == View::npos || boundary + 1 == child.size()) return true;
     }
-    if (last + 1 < pattern.size() && pattern.find_first_of(u"*?") > last) {
-        const auto prefix = substitute(f, pattern.substr(0, last + 1), request);
-        return equalText(prefix, View(value).substr(0, prefix.size()), ignoreCase);
-    }
-    return wildcardMatch(substitute(f, pattern, request), value, ignoreCase);
+    return false;
+}
+
+bool RangerPolicyResourceMatcher::matchesElement(const Field& def, const CompiledResources::Selector& selector,
+                                                const json& element, ElementScope scope, const json& request) {
+    if (selector.any) return !selector.excludes;
+    const bool all = element.is_string() && (element == "" || element == "*");
+    if (all && scope != ElementScope::prefix) return false;
+
+    // A collection is a request for any one member. The trie and matcher may
+    // qualify different members, so collect both results before applying exclusions.
+    bool indexed = selector.excludes || (scope == ElementScope::self && !selector.recursive);
+    bool matched = false;
+    const auto visit = [&](const json& candidate) {
+        const auto input = units(candidate.get_ref<const std::string&>());
+        if (!indexed) indexed = indexedForScope(def, selector, input, scope);
+        if (!matched) matched = std::any_of(selector.patterns.begin(), selector.patterns.end(), [&](const Text& p) {
+            return matchesPattern(def, p, input, selector.recursive, scope, request);
+        });
+    };
+    if (element.is_array()) {
+        for (const auto& candidate : element) {
+            visit(candidate);
+            if (indexed && matched) break;
+        }
+    } else visit(element);
+    if (!indexed) return false;
+    return selector.excludes && !all ? !matched : matched;
 }
 
 ResourceMatch RangerPolicyResourceMatcher::match(const CompiledResources& policy, const json& request) const {
     const auto& elements = request.at("resource").at("elements");
+    // RangerDefaultPolicyResourceMatcher.isHierarchyValidForResources rejects
+    // a supplied child after a missing level, even for an ACL descendant query.
+    for (const auto& [key, value] : elements.items()) {
+        const auto def = fields_.find(key);
+        if (def == fields_.end() || (!def->second.parent.empty() && !elements.contains(def->second.parent)))
+            return ResourceMatch::none;
+    }
     ResourceMatch best = ResourceMatch::none;
     for (const auto& set : policy.sets) {
         ResourceMatch match = ResourceMatch::self;
@@ -463,19 +587,16 @@ ResourceMatch RangerPolicyResourceMatcher::match(const CompiledResources& policy
             if (it == set.end()) { match = ResourceMatch::none; break; }
             const auto& selector = it->second;
             const auto& def = fields_.at(name);
-            const auto value = units(rawValue.get_ref<const std::string&>());
-            bool matched = selector.any;
-            if (value.empty() || value == u"*") {
-                matched = selector.any && !selector.excludes;
-            } else {
-                if (!matched) {
-                    matched = std::any_of(selector.patterns.begin(), selector.patterns.end(), [&](const Text& p) {
-                        return matchesPattern(def, p, value, selector.recursive, request);
-                    });
+            ElementScope scope = ElementScope::self;
+            const auto scopes = request.find("resourceElementMatchingScopes");
+            if (scopes != request.end() && scopes->is_object()) {
+                const auto element = scopes->find(name);
+                if (element != scopes->end()) {
+                    if (*element == "SELF_OR_PREFIX") scope = ElementScope::prefix;
+                    else if (*element == "SELF_OR_CHILD") scope = ElementScope::child;
                 }
-                if (selector.excludes) matched = !matched;
             }
-            if (!matched) { match = ResourceMatch::none; break; }
+            if (!matchesElement(def, selector, rawValue, scope, request)) { match = ResourceMatch::none; break; }
         }
         if (match == ResourceMatch::none) continue;
         for (const auto& [name, selector] : set) {
@@ -487,6 +608,68 @@ ResourceMatch RangerPolicyResourceMatcher::match(const CompiledResources& policy
         if (match == ResourceMatch::descendant) best = match;
     }
     return best;
+}
+
+std::optional<CompiledResources> RangerPolicyResourceMatcher::compileServiceResource(const json& elements) const {
+    if (!elements.is_object()) throw std::invalid_argument("service resource elements must be an object");
+    try {
+        validateHierarchy(elements);
+    } catch (const std::invalid_argument&) {
+        // RangerTagEnricher omits attachments outside an initialized hierarchy.
+        return std::nullopt;
+    }
+    return compile(json{{"resources", elements}});
+}
+
+std::pair<bool,bool> RangerPolicyResourceMatcher::aclMatch(const CompiledResources& selectors, const json& request) const {
+    const bool descendants = optional(request, "resourceMatchingScope", std::string{}) == "SELF_OR_DESCENDANTS";
+    const auto accepts = [descendants](ResourceMatch m) {
+        return m == ResourceMatch::self || (m == ResourceMatch::descendant && descendants);
+    };
+    if (!selectors.dynamic) return {accepts(match(selectors, request)), false};
+    bool conditional = false;
+    auto wildMatcher = *this;
+    for (auto& [key, field] : wildMatcher.fields_) field.wildcard = true;
+    for (const auto& set : selectors.sets) {
+        CompiledResources single;
+        single.sets.push_back(set);
+        if (accepts(match(single, request))) return {true, conditional};
+        if (conditional) continue;
+        bool changed = false;
+        for (auto& [key, selector] : single.sets.front()) {
+            for (auto& pattern : selector.patterns) {
+                auto replaced = substitute(fields_.at(key), pattern, request, true);
+                changed |= pattern != replaced;
+                pattern = std::move(replaced);
+                if (!pattern.empty() && pattern.find_first_not_of(u'*') == Text::npos) selector.any = true;
+            }
+        }
+        if (changed) conditional = accepts(wildMatcher.match(single, request));
+    }
+    return {conditional, conditional};
+}
+
+ServiceResourceMatch RangerPolicyResourceMatcher::matchServiceResource(const CompiledResources& selector,
+                                                                      const json& request) const {
+    // Tags and security zones attach to a service resource. An attachment at
+    // schema level also matches requests for tables within that schema.
+    const auto& set = selector.sets.at(0);
+    const auto& elements = request.at("resource").at("elements");
+    if (elements.size() > set.size()) {
+        json ancestor = request;
+        auto& common = ancestor["resource"]["elements"];
+        common = json::object();
+        for (const auto& entry : set) {
+            if (!elements.contains(entry.first)) return ServiceResourceMatch::none;
+            common[entry.first] = elements.at(entry.first);
+        }
+        return match(selector, ancestor) == ResourceMatch::self
+            ? ServiceResourceMatch::ancestor : ServiceResourceMatch::none;
+    }
+    const auto relation = match(selector, request);
+    if (relation == ResourceMatch::none) return ServiceResourceMatch::none;
+    if (relation == ResourceMatch::descendant) return ServiceResourceMatch::descendant;
+    return elements.size() == set.size() ? ServiceResourceMatch::self : ServiceResourceMatch::selfAndAllDescendants;
 }
 
 std::vector<std::string> RangerPolicyResourceMatcher::allowedAccesses(const json& accesses) const {
@@ -518,6 +701,10 @@ std::vector<std::string> RangerPolicyResourceMatcher::allowedAccesses(const json
 
 bool RangerPolicyResourceMatcher::sameAccess(const std::string& a, const std::string& b) {
     return equalName(a, b);
+}
+
+bool rangerFilenameMatches(const std::string& pattern, const std::string& candidate) {
+    return wildcardMatch(units(pattern),units(candidate),false);
 }
 
 } // namespace ranger

@@ -2,6 +2,8 @@
 
 Для C++-движка используйте `docker compose --profile verification run --rm --build cpp-parity`. Изменение поведения требует прогона одного и того же снимка и запросов в нативном движке и Apache Ranger 2.9.0. Случаи с отключённым JavaScript проверяются по контракту проекта. [Интерфейс и ручной запуск](../../cpp/README.md) · [Карта классов](../../cpp/CLASS-MAP.md)
 
+Для локализации расхождения передайте имя набора, например `docker compose run --rm --build -e RANGER_CPP_PARITY_SUITE=interactions cpp-parity`. Есть наборы `acl`, `audit`, `cache`, `composite`, `conditions`, `enrichers`, `geo`, `identity`, `interactions`, `scope`, `tags`, `tokens`, `transforms`, `zones`. Полная команда запускает также календарные проверки, прямое сравнение преобразованных имён и тест API с несколькими читателями. Счётчики решений, ACL, отказов по JavaScript, диагностик для RegEx и календарных наблюдений измеряют разные результаты. Сохраняйте их раздельно в отчёте. [Точка входа](../../cpp/tests/verify.sh) · [Стенд Ranger](../../cpp/tests/GreenplumParity.java)
+
 На текущем дереве запускайте `docker compose run --rm dev`. При изменении проверки доступа сверяйте декларативные политики с Ranger, а скриптовые — с контрактом `DENY` / `JavaScript execution is disabled`. Проверяйте policy ID, версию, решение для каждого права, аудит и отсутствие маски или фильтра у отклонённого доступа. Добавляйте контроль с тем же пользователем и статической политикой в том же снимке. [Пример политики и запроса](../users/policies.md#javascript-в-политиках-greenplum)
 
 ## Вызов PDP из процесса Greenplum 6

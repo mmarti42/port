@@ -1,0 +1,64 @@
+#include "ranger/java_text.hpp"
+
+#include <cstdint>
+#include <stdexcept>
+
+namespace ranger {
+namespace {
+void appendUtf8(std::string& out, std::uint32_t cp) {
+    if (cp <= 0x7f) {
+        out.push_back(static_cast<char>(cp));
+        return;
+    }
+    const unsigned tails = cp < 0x800 ? 1 : (cp < 0x10000 ? 2 : 3);
+    out.push_back(static_cast<char>((0xffu << (7 - tails)) | (cp >> (6 * tails))));
+    for (unsigned i = tails; i > 0; --i)
+        out.push_back(static_cast<char>(0x80 | ((cp >> (6 * (i - 1))) & 0x3f)));
+}
+}
+
+std::u16string javaString(std::string_view text) {
+    std::u16string result;
+    result.reserve(text.size());
+    for (std::size_t i = 0; i < text.size();) {
+        const auto first = static_cast<unsigned char>(text[i++]);
+        std::uint32_t cp = first;
+        if (first >= 0x80) {
+            unsigned tails;
+            if (first >= 0xc2 && first <= 0xdf) tails = 1;
+            else if (first >= 0xe0 && first <= 0xef) tails = 2;
+            else if (first >= 0xf0 && first <= 0xf4) tails = 3;
+            else throw std::invalid_argument("invalid UTF-8 leading byte");
+            cp &= 0x7f >> (tails + 1);
+            if (text.size() - i < tails) throw std::invalid_argument("truncated UTF-8 sequence");
+            for (unsigned k = 0; k < tails; ++k) {
+                const auto next = static_cast<unsigned char>(text[i++]);
+                if ((next & 0xc0) != 0x80) throw std::invalid_argument("invalid UTF-8 continuation");
+                cp = (cp << 6) | (next & 0x3f);
+            }
+            if ((tails == 2 && cp < 0x800) || (tails == 3 && cp < 0x10000) || cp > 0x10ffff)
+                throw std::invalid_argument("invalid UTF-8 code point");
+        }
+        if (cp > 0xffff) {
+            cp -= 0x10000;
+            result.push_back(static_cast<char16_t>(0xd800 + (cp >> 10)));
+            cp = 0xdc00 + (cp & 0x3ff);
+        }
+        result.push_back(static_cast<char16_t>(cp));
+    }
+    return result;
+}
+
+std::string fromJavaString(std::u16string_view text) {
+    std::string result;
+    result.reserve(text.size());
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        std::uint32_t cp = text[i];
+        if (cp >= 0xd800 && cp <= 0xdbff && i + 1 < text.size() &&
+                text[i + 1] >= 0xdc00 && text[i + 1] <= 0xdfff)
+            cp = 0x10000 + ((cp - 0xd800) << 10) + (text[++i] - 0xdc00);
+        appendUtf8(result, cp);
+    }
+    return result;
+}
+} // namespace ranger

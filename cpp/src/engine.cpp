@@ -1,5 +1,13 @@
-#include "ranger/engine.hpp"
+#include "ranger/policy_repository.hpp"
+#include "ranger/java_text.hpp"
+#include "ranger/audit_policy.hpp"
+#include "ranger/resource_acls.hpp"
 #include "ranger/resource_matcher.hpp"
+#include "ranger/conditions.hpp"
+#include "ranger/validity_schedule.hpp"
+#include "ranger/transforms.hpp"
+#include "ranger/tag_policy.hpp"
+#include "ranger/requested_access.hpp"
 
 #include <algorithm>
 #include <array>
@@ -99,86 +107,37 @@ bool intersects(const Names& first, const Names& second) {
     return std::any_of(first.begin(), first.end(), [&](const auto& name) { return contains(second, name); });
 }
 
-std::u16string javaString(const std::string& text) {
-    return std::wstring_convert<std::codecvt_utf8_utf16<char16_t>, char16_t>{}.from_bytes(text);
-}
 
-bool javaBlank(const std::string& text) {
-    const auto units = javaString(text);
-    return std::all_of(units.begin(), units.end(), [](char16_t ch) {
-        return (ch >= 9 && ch <= 13) || (ch >= 0x1c && ch <= 0x20) || ch == 0x1680 ||
-               (ch >= 0x2000 && ch <= 0x200a && ch != 0x2007) || ch == 0x2028 ||
-               ch == 0x2029 || ch == 0x205f || ch == 0x3000;
-    });
-}
-
-// Ranger accepts local schedule bounds, and access times with a numeric offset.
-// The C++ subset uses UTC schedule bounds and never alters the process timezone.
-Milliseconds parseTimestamp(const std::string& input, bool bound) {
-    static const std::regex schedule(R"(^([0-9]{4})/([0-9]{2})/([0-9]{2}) ([0-9]{2}):([0-9]{2}):([0-9]{2})$)");
-    static const std::regex fixture(R"(^([0-9]{4})([0-9]{2})([0-9]{2})-([0-9]{2}):([0-9]{2}):([0-9]{2})\.([0-9]{3})([+-])([0-9]{2})([0-9]{2})$)");
-    static const std::regex iso(R"(^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.([0-9]{1,9}))?(?:Z|([+-])([0-9]{2}):([0-9]{2}))$)");
-    std::smatch m;
-    if (!(bound ? std::regex_match(input, m, schedule) :
-          std::regex_match(input, m, fixture) || std::regex_match(input, m, iso))) {
-        throw std::invalid_argument("invalid Ranger timestamp: " + input);
-    }
-    std::tm t{};
-    t.tm_year = std::stoi(m[1]) - 1900;
-    t.tm_mon = std::stoi(m[2]) - 1;
-    t.tm_mday = std::stoi(m[3]);
-    t.tm_hour = std::stoi(m[4]);
-    t.tm_min = std::stoi(m[5]);
-    t.tm_sec = std::stoi(m[6]);
-    const auto original = t;
-    // POSIX timegm normalizes invalid dates. Check the normalization explicitly.
-    const auto epoch = timegm(&t);
-    if (t.tm_year != original.tm_year || t.tm_mon != original.tm_mon || t.tm_mday != original.tm_mday ||
-        t.tm_hour != original.tm_hour || t.tm_min != original.tm_min || t.tm_sec != original.tm_sec) {
-        throw std::invalid_argument("invalid calendar date: " + input);
-    }
-    Milliseconds out = static_cast<Milliseconds>(epoch) * 1000;
-    if (m.size() > 7 && m[7].matched) out += std::stoi((m[7].str() + "00").substr(0, 3));
-    if (m.size() > 8 && m[8].matched) {
-        const int hours = std::stoi(m[9]);
-        const int minutes = std::stoi(m[10]);
-        if (hours > 23 || minutes > 59) throw std::invalid_argument("invalid UTC offset: " + input);
-        const int offset = (hours * 60 + minutes) * 60000;
-        out += m[8] == "+" ? -offset : offset;
-    }
-    return out;
-}
-
-struct ValidityWindow {
-    Milliseconds start = std::numeric_limits<Milliseconds>::min();
-    Milliseconds end = std::numeric_limits<Milliseconds>::max();
-};
-
-ValidityWindow compileWindow(const json& raw) {
-    rejectPresent(raw, "recurrences");
-    const auto zone = str(raw, "timeZone");
-    if (!zone.empty() && zone != "UTC" && zone != "Etc/UTC" && zone != "GMT") {
-        throw std::invalid_argument("unsupported validity timeZone: " + zone);
-    }
-    const auto start = str(raw, "startTime");
-    const auto end = str(raw, "endTime");
-    if (start.empty() && end.empty()) throw std::invalid_argument("empty validity schedule");
-    ValidityWindow window;
-    if (!start.empty()) window.start = parseTimestamp(start, true);
-    if (!end.empty()) window.end = parseTimestamp(end, true);
-    if (window.end <= window.start) throw std::invalid_argument("endTime must be later than startTime");
-    return window;
-}
 
 struct Identity {
+    const json& request;
+    Milliseconds time;
     std::string user;
     Names groups;
     Names roles;
     std::optional<std::string> owner;
 };
 
+Names requestNames(const json& request, const char* field) {
+    Names result;
+    for (const auto& member : list(request, field)) {
+        if (!member.is_null()) result.push_back(member.get<std::string>());
+    }
+    return result;
+}
+
+Identity requestIdentity(const json& request) {
+    Identity id{request, requestTimeMillis(request), str(request, "user"), requestNames(request, "userGroups"), requestNames(request, "userRoles"), {}};
+    const auto& owner = field(request.at("resource"), "ownerUser");
+    if (!owner.is_null()) id.owner = owner.get<std::string>();
+    return id;
+}
+
+
 struct RangerDefaultPolicyItemEvaluator {
     Names users, groups, roles, grants;
+    RangerPolicyConditions conditions;
+    json additionalInfo;
     bool delegateAdmin = false;
     // The optimized Java evaluator installs its case-sensitive prefilter lazily.
     mutable bool visited = false;
@@ -194,15 +153,28 @@ struct RangerDefaultPolicyItemEvaluator {
         if (!hasSubject(id)) return false;
         if (access == "_admin") return delegateAdmin;
         if (recordVisit) visited = true;
-        return std::any_of(grants.begin(), grants.end(), [&](const auto& grant) {
+        const bool granted = std::any_of(grants.begin(), grants.end(), [&](const auto& grant) {
             return matcher.sameAccess(grant, access);
         });
+        return granted && (!recordVisit || conditions.matches(id.request,id.time));
     }
 };
 
-enum ItemList : std::size_t { allowItems, denyItems, allowExceptions, denyExceptions };
+enum ItemList : std::size_t { allowItems, denyItems, allowExceptions, denyExceptions, transformItems };
 constexpr std::array<const char*, 4> itemNames{"policyItems", "denyPolicyItems", "allowExceptions", "denyExceptions"};
 using ConditionDefs = std::map<std::string, json>;
+
+ConditionDefs conditionDefs(const json& def) {
+    ConditionDefs defs;
+    for (const auto& c : list(def, "policyConditions")) {
+        if (!defs.emplace(c.at("name").get<std::string>(), c).second)
+            throw std::invalid_argument("duplicate policy condition");
+    }
+    if (option(field(def, "options"), "enableImplicitConditionExpression", false)) {
+        defs.emplace("_expression", json{{"evaluator", "org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator"}});
+    }
+    return defs;
+}
 
 bool hasScripts(const json& source, const ConditionDefs& defs) {
     bool hasScript = false;
@@ -214,17 +186,16 @@ bool hasScripts(const json& source, const ConditionDefs& defs) {
         const auto className = str(def, "evaluator");
         const bool isTemplate = className == "org.apache.ranger.plugin.conditionevaluator.RangerScriptTemplateConditionEvaluator";
         if (!isTemplate && className != "org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator") {
-            throw std::invalid_argument("unsupported condition evaluator: " + className);
+            continue;
         }
-        bool blankTemplate = false;
         if (isTemplate) {
             const auto& opts = field(def, "evaluatorOptions");
-            blankTemplate = opts.is_null() || javaBlank(str(opts, "scriptTemplate"));
+            if (opts.is_null() || javaBlank(str(opts, "scriptTemplate"))) continue;
         }
         for (const auto& raw : list(condition, "values")) {
+            if (raw.is_null()) continue;
             const auto text = raw.get<std::string>();
             if (javaBlank(text)) continue;
-            if (blankTemplate) throw std::invalid_argument("unsupported empty scriptTemplate for " + name);
             hasScript = true;
         }
     }
@@ -232,20 +203,27 @@ bool hasScripts(const json& source, const ConditionDefs& defs) {
 }
 
 struct RangerDefaultPolicyEvaluator {
+    json aclPolicy;
+    mutable std::optional<json> aclSummary;
     std::int64_t id;
     json version;
     std::u16string name;
-    int priority = 0, order = 0;
+    int kind = 0, priority = 0, order = 0;
     bool audit = true, denyAllElse = false, hasDeny = false, blocked = false;
     CompiledResources resources;
-    std::vector<ValidityWindow> windows;
-    std::array<std::vector<RangerDefaultPolicyItemEvaluator>, 4> items;
+    std::vector<RangerValidityScheduleEvaluator> windows;
+    RangerPolicyConditions conditions;
+    std::array<std::vector<RangerDefaultPolicyItemEvaluator>, 5> items;
     std::set<std::string> permissions;
     bool allPermissions = false;
 
+    bool appliesConditions(const Identity& id) const {
+        return conditions.matches(id.request,id.time);
+    }
+
     bool validAt(Milliseconds instant) const {
         return windows.empty() || std::any_of(windows.begin(), windows.end(), [&](const auto& w) {
-            return w.start <= instant && instant <= w.end;
+            return w.isApplicable(instant);
         });
     }
 };
@@ -270,8 +248,10 @@ int resourceDiscount(const json& resources) {
 }
 
 RangerDefaultPolicyEvaluator compilePolicy(const json& raw, const RangerPolicyResourceMatcher& matcher,
-                                          const ConditionDefs& defs, bool denyEnabled) {
+                                          const ConditionDefs& defs, bool denyEnabled, bool disableConditions) {
     RangerDefaultPolicyEvaluator p;
+    p.aclPolicy = raw;
+    if (disableConditions) p.aclPolicy.erase("conditions");
     p.id = integer(raw.at("id"), "id");
     p.version = field(raw, "version");
     if (!p.version.is_null()) p.version = integer(p.version, "version");
@@ -280,25 +260,32 @@ RangerDefaultPolicyEvaluator compilePolicy(const json& raw, const RangerPolicyRe
     p.audit = value(raw, "isAuditEnabled", true);
     p.denyAllElse = value(raw, "isDenyAllElse", false);
     p.hasDeny = p.denyAllElse || !list(raw, "denyPolicyItems").empty();
-    if (intField(raw, "policyType") != 0) throw std::invalid_argument("unsupported policyType (only ACCESS is implemented)");
-    if (!str(raw, "zoneName").empty()) throw std::invalid_argument("unsupported zoneName");
-    rejectPresent(raw, "dataMaskPolicyItems");
-    rejectPresent(raw, "rowFilterPolicyItems");
-    p.resources = matcher.compile(raw);
+    p.kind = intField(raw, "policyType");
+    p.resources = matcher.compile(raw, p.kind != 0);
     p.blocked = hasScripts(raw, defs) || p.resources.usesJavaScript;
+    if (!disableConditions) p.conditions = RangerPolicyConditions(list(raw,"conditions"),defs);
     int conditionCount = static_cast<int>(list(raw, "conditions").size());
     std::set<std::string> users, groups;
     bool everyone = p.denyAllElse;
-    for (const auto& w : list(raw, "validitySchedules")) p.windows.push_back(compileWindow(w));
-    for (std::size_t k = 0; k < itemNames.size(); ++k) {
-        for (const auto& source : list(raw, itemNames[k])) {
+    for (const auto& w : list(raw, "validitySchedules")) p.windows.emplace_back(w);
+    for (std::size_t k = 0; k < p.items.size(); ++k) {
+        if (k == transformItems && p.kind == 0) continue;
+        const char* inputList = k < itemNames.size() ? itemNames[k] :
+                                p.kind == 1 ? "dataMaskPolicyItems" : "rowFilterPolicyItems";
+        for (const auto& source : list(raw, inputList)) {
             RangerDefaultPolicyItemEvaluator item;
+            if (!disableConditions) item.conditions = RangerPolicyConditions(list(source,"conditions"),defs);
             item.users = list(source, "users").get<Names>();
             item.groups = list(source, "groups").get<Names>();
             item.roles = list(source, "roles").get<Names>();
             item.delegateAdmin = value(source, "delegateAdmin", false);
             if (hasScripts(source, defs)) p.blocked = true;
-            if (k == allowItems || denyEnabled) conditionCount += static_cast<int>(list(source, "conditions").size());
+            if (k == transformItems) {
+                auto obligation = compileTransformObligation(source, p.kind);
+                item.additionalInfo = std::move(obligation.additionalInfo);
+                p.blocked = p.blocked || obligation.usesJavaScript;
+            }
+            if (k == allowItems || k == transformItems || denyEnabled) conditionCount += static_cast<int>(list(source, "conditions").size());
             for (const auto& user : item.users) {
                 users.insert(user);
                 everyone = everyone || lowerAscii(user) == "{user}";
@@ -326,7 +313,8 @@ RangerDefaultPolicyEvaluator compilePolicy(const json& raw, const RangerPolicyRe
         return p.permissions.count(a) != 0;
     });
     // The optimized prefilter also registers implied grants from active item lists.
-    for (std::size_t k = 0; k < itemNames.size() && (k == allowItems || denyEnabled); ++k) {
+    for (std::size_t k = 0; k < p.items.size(); ++k) {
+        if (k != allowItems && k != transformItems && !denyEnabled) continue;
         for (const auto& item : p.items[k]) {
             p.permissions.insert(item.grants.begin(), item.grants.end());
         }
@@ -343,20 +331,26 @@ bool matches(const RangerDefaultPolicyEvaluator& p, ItemList k, const Identity& 
 
 enum class Decision { noMatch, deny, allow };
 
-Decision decide(const RangerDefaultPolicyEvaluator& p, const Identity& id, const std::string& access,
-                const RangerPolicyResourceMatcher& matcher, bool denyEnabled) {
+bool hasMatchableItem(const RangerDefaultPolicyEvaluator& p, const Identity& id, const std::string& outerAccess,
+                      const Names& requested, bool denyEnabled) {
     bool ready = true, subject = false, delegated = false;
-    for (std::size_t k = 0; k < itemNames.size() && (k == allowItems || denyEnabled); ++k) {
+    for (std::size_t k = 0; k < p.items.size(); ++k) {
+        if (k != allowItems && k != transformItems && !denyEnabled) continue;
         for (const auto& item : p.items[k]) {
             ready = ready && item.visited;
             subject = subject || item.hasSubject(id);
             delegated = delegated || item.delegateAdmin;
         }
     }
-    if (ready && !p.denyAllElse &&
-        (!subject || !(p.allPermissions || p.permissions.count(access) || (access == "_admin" && delegated)))) {
-        return Decision::noMatch;
-    }
+    if (!ready || p.denyAllElse) return true;
+    if (!subject) return false;
+    return p.allPermissions || outerAccess == "_any" || p.permissions.count(outerAccess) ||
+           (outerAccess == "_admin" && delegated) ||
+           std::any_of(requested.begin(), requested.end(), [&](const auto& a) { return p.permissions.count(a); });
+}
+
+Decision decide(const RangerDefaultPolicyEvaluator& p, const Identity& id, const std::string& access,
+                const RangerPolicyResourceMatcher& matcher, bool denyEnabled) {
     if (denyEnabled && matches(p, denyItems, id, access, matcher) && !matches(p, denyExceptions, id, access, matcher)) {
         return Decision::deny;
     }
@@ -366,62 +360,208 @@ Decision decide(const RangerDefaultPolicyEvaluator& p, const Identity& id, const
     return p.denyAllElse ? Decision::deny : Decision::noMatch;
 }
 
+struct PolicyDecision {
+    Decision decision = Decision::noMatch;
+    const RangerDefaultPolicyEvaluator* origin = nullptr;
+};
+
+struct CompositeResults {
+    std::map<std::string, bool> allowed;
+    std::map<std::string, const RangerDefaultPolicyEvaluator*> origins;
+
+    PolicyDecision evaluate(const RequestedAccess& wanted, const RangerDefaultPolicyEvaluator& p, const Identity& id,
+                            const RangerPolicyResourceMatcher& matcher, bool denyEnabled,
+                            bool ignoreDescendantDeny, ResourceMatch match) {
+        for (const auto& access : wanted.types) {
+            const auto outcome = decide(p, id, access, matcher, denyEnabled);
+            if (outcome == Decision::noMatch || (outcome == Decision::deny && ignoreDescendantDeny &&
+                                                 match == ResourceMatch::descendant)) continue;
+            const bool permit = outcome == Decision::allow;
+            const auto previous = origins.find(access);
+            if (previous == origins.end() || p.priority > previous->second->priority ||
+                (p.priority == previous->second->priority && allowed.at(access) != permit && (!permit || wanted.any))) {
+                allowed[access] = permit;
+                origins[access] = &p;
+            }
+            if (wanted.any && permit == ignoreDescendantDeny) break;
+        }
+        const auto [permit, origin] = wanted.combine(allowed);
+        if (!permit.has_value()) return {};
+        return {*permit ? Decision::allow : Decision::deny, origin.empty() ? nullptr : origins.at(origin)};
+    }
+};
+
+struct TransformDecision {
+    const RangerDefaultPolicyEvaluator* policy;
+    const json* info;
+};
+
+std::optional<TransformDecision> matchTransform(const RangerDefaultPolicyEvaluator& p, const Identity& id,
+                                                const std::string& access, const RangerPolicyResourceMatcher& matcher) {
+    for (const auto& item : p.items[transformItems]) {
+        if (!item.matches(id, access, matcher, true)) continue;
+        // A matching item with absent info terminates this policy's item loop.
+        if (item.additionalInfo.is_null()) return std::nullopt;
+        return TransformDecision{&p, &item.additionalInfo};
+    }
+    return std::nullopt;
+}
+
+struct CompositeTransforms {
+    std::map<std::string, bool> allowed;
+    std::map<std::string, TransformDecision> origins;
+
+    std::optional<TransformDecision> evaluate(const RequestedAccess& wanted, const RangerDefaultPolicyEvaluator& p,
+                                               const Identity& id, const RangerPolicyResourceMatcher& matcher,
+                                               bool ignoreDescendantDeny) {
+        for (const auto& right : wanted.types) {
+            const auto outcome = matchTransform(p, id, right, matcher);
+            if (!outcome) continue;
+            auto previous = origins.find(right);
+            if (previous == origins.end() || p.priority > previous->second.policy->priority) {
+                allowed[right] = true;
+                origins.insert_or_assign(right, *outcome);
+            }
+            if (wanted.any && ignoreDescendantDeny) break;
+        }
+        const auto [permit, origin] = wanted.combine(allowed);
+        if (!permit.value_or(false)) return std::nullopt;
+        return origin.empty() ? TransformDecision{nullptr, nullptr} : origins.at(origin);
+    }
+};
+
 } // namespace
 
-struct RangerPolicyEngine::State {
-    explicit State(const json& snapshot) : matcher(snapshot.at("serviceDef")) {
-        const auto& def = snapshot.at("serviceDef");
+struct RangerPolicyRepository::State {
+    using PolicySets = std::array<std::vector<RangerDefaultPolicyEvaluator>, 3>;
+    struct TagEvaluators {
+        std::optional<RangerPolicyResourceMatcher> matcher;
+        json definition;
+        PolicySets policies;
+        bool denyEnabled = true, hasJavaScript = false;
+        mutable std::mutex evaluation;
+    };
+
+    State(const json& snapshot, bool auditEmptyService, const State* shared)
+        : matcher(snapshot.at("serviceDef")), config(snapshot), auditEmptyService(auditEmptyService),
+          tags(shared ? shared->tags : std::make_shared<TagEvaluators>()),
+          disabledTrie(option(field(snapshot, "pluginConfig"),
+            "ranger.plugin.greenplum.policyengine.option.disable.trie.lookup.prefilter", false)),
+          auditCache(snapshot, disabledTrie) {
+        definition = snapshot.at("serviceDef");
+        aclHierarchies = RangerResourceACLs::compileHierarchies(definition);
+        const auto& def = definition;
+        const bool disableConditions = option(field(snapshot,"pluginConfig"),
+                "ranger.plugin.greenplum.policyengine.option.disable.custom.conditions", false);
+        fallbackSupported = option(field(snapshot, "pluginConfig"), "ranger.plugin.greenplum.is.fallback.supported", false);
         if (str(def, "name") != "greenplum") throw std::invalid_argument("expected serviceDef.name greenplum");
         if (!snapshot.contains("policies") || !snapshot.at("policies").is_array()) {
             throw std::invalid_argument("full ServicePolicies.policies array is required");
         }
         if (!field(snapshot, "policyDeltas").is_null()) throw std::invalid_argument("unsupported policyDeltas");
-        if (!field(snapshot, "tagPolicies").is_null()) throw std::invalid_argument("unsupported tagPolicies");
-        rejectPresent(snapshot, "securityZones");
         rejectPresent(def, "contextEnrichers");
         const auto& config = field(snapshot, "serviceConfig");
-        if (!config.is_null()) {
-            if (!config.is_object()) throw std::invalid_argument("serviceConfig must be an object");
-            for (auto it = config.begin(); it != config.end(); ++it) {
-                if (it->is_null() || *it == "") continue;
-                // RangerPolicyEngineImpl.ServiceConfig and the repository's audit
-                // filters use fixed keys independently of the service instance name.
-                // Principal transformation normally runs before the native evaluator.
-                const auto& key = it.key();
-                if (key == "ranger.plugin.super.users" || key == "ranger.plugin.super.groups" ||
-                    key == "ranger.plugin.audit.exclude.users" || key == "ranger.plugin.audit.exclude.groups" ||
-                    key == "ranger.plugin.audit.exclude.roles" || key == "ranger.plugin.audit.filters" ||
-                    key.rfind("ranger.plugins.conf.ldap.", 0) == 0 || key.rfind("ranger.plugins.conf.mapping.", 0) == 0) {
-                    throw std::invalid_argument("unsupported serviceConfig key: " + key);
-                }
-            }
-        }
+        if (!config.is_null() && !config.is_object()) throw std::invalid_argument("serviceConfig must be an object");
         auditMode = str(snapshot, "auditMode");
         denyEnabled = option(field(def, "options"), "enableDenyAndExceptionsInPolicies", true);
-        ConditionDefs defs;
-        for (const auto& c : list(def, "policyConditions")) {
-            if (!defs.emplace(c.at("name").get<std::string>(), c).second) throw std::invalid_argument("duplicate policy condition");
-        }
-        // Admin can materialize this implicit condition in a downloaded service
-        // definition. Quarantine it also when a producer supplies only the option.
-        if (option(field(def, "options"), "enableImplicitConditionExpression", false)) {
-            defs.emplace("_expression", json{{"evaluator", "org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator"}});
-        }
+        const auto defs = conditionDefs(def);
         hasRepository = !snapshot.at("policies").empty();
         for (const auto& raw : snapshot.at("policies")) {
             if (!value(raw, "isEnabled", true)) continue;
             try {
-                policies.push_back(compilePolicy(raw, matcher, defs, denyEnabled));
+                const int kind = intField(raw, "policyType");
+                if (kind < 0 || kind > 2) throw std::invalid_argument("unsupported policyType");
+                if (kind && !typedMatchers[kind - 1])
+                    typedMatchers[kind - 1].emplace(transformServiceDef(def, kind));
+                auto policy = compilePolicy(raw, matcherFor(kind), defs, denyEnabled, disableConditions);
+                hasJavaScript = hasJavaScript || policy.blocked;
+                policies[kind].push_back(std::move(policy));
             } catch (const std::exception& e) {
                 throw std::invalid_argument("policy " + field(raw, "id").dump() + ": " + e.what());
             }
         }
-        std::stable_sort(policies.begin(), policies.end(), [](const RangerDefaultPolicyEvaluator& a, const RangerDefaultPolicyEvaluator& b) {
-            if (a.priority != b.priority) return a.priority > b.priority;
-            if (a.hasDeny != b.hasDeny) return a.hasDeny;
-            if (a.order != b.order) return a.order < b.order;
-            return a.name < b.name;
-        });
+        const auto& tagDocument = field(snapshot, "tagPolicies");
+        if (!shared && !tagDocument.is_null()) {
+            const auto component = str(def, "name");
+            tags->definition = tagServiceDef(tagDocument.at("serviceDef"), component);
+            const auto& tagDef = tags->definition;
+            tags->matcher.emplace(tagDef);
+            tags->denyEnabled = option(field(tagDef, "options"), "enableDenyAndExceptionsInPolicies", true);
+            const auto tagDefs = conditionDefs(tagDef);
+            for (const auto& raw : list(tagDocument, "policies")) {
+                if (!value(raw, "isEnabled", true)) continue;
+                auto projected = componentTagPolicy(raw, component);
+                if (!projected) continue;
+                const int kind = intField(raw, "policyType");
+                if (kind < 0 || kind > 2) throw std::invalid_argument("unsupported tag policyType");
+                auto p = compilePolicy(*projected, *tags->matcher, tagDefs, tags->denyEnabled, disableConditions);
+                // A script in a pruned foreign-component item still quarantines the
+                // whole policy. Only the surviving items define its subject scope.
+                for (auto key : {"policyItems", "denyPolicyItems", "allowExceptions", "denyExceptions",
+                                 "dataMaskPolicyItems", "rowFilterPolicyItems"}) {
+                    for (const auto& item : list(raw, key)) {
+                        if (hasScripts(item, tagDefs)) p.blocked = true;
+                        if (std::string_view(key) == "dataMaskPolicyItems" || std::string_view(key) == "rowFilterPolicyItems") {
+                            const int type = std::string_view(key) == "dataMaskPolicyItems" ? 1 : 2;
+                            if (compileTransformObligation(item, type).usesJavaScript) p.blocked = true;
+                        }
+                    }
+                }
+                tags->hasJavaScript |= p.blocked;
+                tags->policies[kind].push_back(std::move(p));
+            }
+            for (auto& policies : tags->policies) std::stable_sort(policies.begin(), policies.end(), ordered);
+        }
+        hasJavaScript |= tags->hasJavaScript;
+        for (auto& evaluators : policies) std::stable_sort(evaluators.begin(), evaluators.end(), ordered);
+    }
+
+    static bool ordered(const RangerDefaultPolicyEvaluator& a, const RangerDefaultPolicyEvaluator& b) {
+        if (a.priority != b.priority) return a.priority > b.priority;
+        if (a.hasDeny != b.hasDeny) return a.hasDeny;
+        if (a.kind == 0 && a.order != b.order) return a.order < b.order;
+        return a.name < b.name;
+    }
+
+    struct TagCandidate {
+        const RangerDefaultPolicyEvaluator* policy;
+        json request;
+        ResourceMatch scope;
+        int rank;
+    };
+
+    bool matchesTag(const RangerDefaultPolicyEvaluator& policy, const json& projected, bool inScope) const {
+        const bool matches = tags->matcher->match(policy.resources, projected) != ResourceMatch::none;
+        // The default tag evaluator trusts its repository's candidate selection.
+        // A disabled trie cannot establish that selection for a different tag.
+        if (!matches && disabledTrie && inScope)
+            throw std::invalid_argument("tag policy applicability is ambiguous with trie lookup disabled");
+        return matches;
+    }
+
+    std::vector<TagCandidate> tagCandidates(int kind, const json& request, Milliseconds instant,
+                                             bool descendants) const {
+        std::vector<TagCandidate> ret;
+        for (const auto& p : tags->policies[kind]) {
+            if (!p.validAt(instant)) continue;
+            for (const auto& tag : list(request, "tags")) {
+                if (!value(tag, "applicableAtAccessTime", true)) continue;
+                const auto scope = tagMatchScope(tag, descendants);
+                if (scope == ResourceMatch::none) continue;
+                json projected = tagAccessRequest(request, tag);
+                if (!matchesTag(p, projected, true)) continue;
+                ret.push_back({&p, std::move(projected), scope, tagMatchRank(tag)});
+            }
+        }
+        if (kind == 1) {
+            // DATAMASK compares tag match type before evaluator priority/name.
+            std::stable_sort(ret.begin(), ret.end(), [](const auto& a, const auto& b) { return a.rank < b.rank; });
+        }
+        return ret;
+    }
+
+    const RangerPolicyResourceMatcher& matcherFor(int kind) const {
+        return kind && typedMatchers[kind - 1] ? *typedMatchers[kind - 1] : matcher;
     }
 
     bool audited(bool policyFlag) const {
@@ -431,83 +571,256 @@ struct RangerPolicyEngine::State {
     }
 
     RangerPolicyResourceMatcher matcher;
-    std::vector<RangerDefaultPolicyEvaluator> policies;
+    json definition;
+    RangerResourceACLs::Hierarchies aclHierarchies;
+    RangerServiceConfig config;
+    bool auditEmptyService;
+    bool fallbackSupported = false;
+    std::array<std::optional<RangerPolicyResourceMatcher>, 2> typedMatchers;
+    PolicySets policies;
+    std::shared_ptr<TagEvaluators> tags;
+    bool disabledTrie;
+    mutable RangerResourceAuditCache auditCache;
     std::string auditMode;
-    bool denyEnabled = true, hasRepository = false;
-    mutable std::mutex evaluation;
+    bool denyEnabled = true, hasRepository = false, hasJavaScript = false;
 };
 
-RangerPolicyEngine::RangerPolicyEngine(const json& snapshot)
-    : state_(std::make_shared<State>(snapshot)) {}
+json RangerPolicyRepository::getResourceACLs(const json& request, const RangerRolesUtil* roles, bool denyService) const {
+    const State& s = *state_;
+    if (denyService) return RangerResourceACLs::deniedService(s.definition);
+    RangerResourceACLs result;
+    struct Candidate {
+        const RangerDefaultPolicyEvaluator* policy;
+        const json* definition;
+        bool conditional;
+    };
+    const auto& elements = request.at("resource").at("elements");
+    s.matcher.validateRequest(request, false);
+    const bool descendants = str(request,"resourceMatchingScope") == "SELF_OR_DESCENDANTS";
+    const auto instant = requestTimeMillis(request);
+    std::lock_guard<std::mutex> lock(s.tags->evaluation);
+    for (int kind = 0; kind < 3; ++kind) {
+        if (!field(request,"policyType").is_null() && intField(request,"policyType") != kind) continue;
+        if (!RangerResourceACLs::validHierarchy(s.aclHierarchies, kind, elements)) continue;
+        std::vector<Candidate> candidates;
+        for (const auto& p : s.tags->policies[kind]) {
+            if (p.blocked && !p.validAt(instant)) continue;
+            bool matched = false, temporal = false;
+            for (const auto& tag : list(request,"tags")) {
+                const bool inScope = tagMatchScope(tag,descendants) != ResourceMatch::none;
+                if (!s.matchesTag(p,tagAccessRequest(request,tag),inScope)) continue;
+                temporal |= value(tag,"hasValidityPeriods",false);
+                matched |= inScope;
+            }
+            if (matched) candidates.push_back({&p,&s.tags->definition,temporal});
+        }
+        for (const auto& p : s.policies[kind]) {
+            if (p.blocked && !p.validAt(instant)) continue;
+            auto [matched, conditional] = s.matcherFor(kind).aclMatch(p.resources,request);
+            if (matched) candidates.push_back({&p,&s.definition,conditional});
+        }
+        std::stable_sort(candidates.begin(),candidates.end(),[](const auto& a, const auto& b) {
+            return State::ordered(*a.policy,*b.policy);
+        });
+        std::optional<int> priority;
+        for (const auto& candidate : candidates) {
+            const auto& policy = *candidate.policy;
+            if (!policy.aclSummary) policy.aclSummary = RangerResourceACLs::summarize(policy.aclPolicy,*candidate.definition,policy.blocked,roles);
+            if (!policy.blocked && !kind) {
+                if (priority && *priority != policy.priority) result.finalize();
+                priority = policy.priority;
+            }
+            const bool conditional = !policy.blocked && (candidate.conditional || !policy.windows.empty() ||
+                                                        !list(policy.aclPolicy,"conditions").empty());
+            result.merge(*policy.aclSummary,conditional,policy.id,policy.version);
+        }
+        result.finalize();
+    }
+    return result.result();
+}
 
-json RangerPolicyEngine::evaluate(const json& request) const {
+RangerPolicyRepository::RangerPolicyRepository(const json& snapshot, bool auditEmptyService,
+                                               const RangerPolicyRepository* sharedTagRepository)
+    : state_(std::make_shared<State>(snapshot, auditEmptyService,
+                                    sharedTagRepository ? sharedTagRepository->state_.get() : nullptr)) {}
+
+std::optional<json> RangerPolicyRepository::disabledJavaScriptResult(const json& request) const {
+    const auto& s = *state_;
+    if (!s.hasJavaScript) return std::nullopt;
+    const auto id = requestIdentity(request);
+    const auto instant = requestTimeMillis(request);
+    auto access = str(request, "accessType");
+    if (access.empty()) access = "_any";
+    const auto wanted = RequestedAccess::fromRequest(request, s.matcher.accessTypes());
+    const auto rights = wanted.scriptAccesses();
+    const bool includeDescendants = access == "_any" || str(request, "resourceMatchingScope") == "SELF_OR_DESCENDANTS";
+    // Product contract: an applicable script in any policy type blocks ACCESS,
+    // DATAMASK and ROWFILTER before priority/fallback/zone short circuits.
+    const auto refusal = [&](const RangerDefaultPolicyEvaluator& p) {
+        json result{{"isAllowed", false}, {"isAccessDetermined", true}, {"isAudited", s.audited(p.audit)},
+                    {"policyId", p.id}, {"policyVersion", p.version}, {"reason", "JavaScript execution is disabled"}};
+        if (intField(request, "policyType") != 0) result["additionalInfo"] = nullptr;
+        return result;
+    };
+    const auto scoped = [&](const RangerDefaultPolicyEvaluator& p, const Identity& identity, const auto& matcher) {
+        return p.denyAllElse || std::any_of(rights.begin(), rights.end(), [&](const auto& right) {
+            return matches(p, allowItems, identity, right, matcher, false) || matches(p, denyItems, identity, right, matcher, false) ||
+                   matches(p, transformItems, identity, right, matcher, false);
+        });
+    };
+    for (int kind = 0; kind <= 2; ++kind) {
+        for (const auto& p : s.policies[kind]) {
+            if (!p.blocked || !p.validAt(instant)) continue;
+            const auto& matcher = s.matcherFor(p.kind);
+            const auto match = matcher.match(p.resources, request);
+            if (match == ResourceMatch::none || (match == ResourceMatch::descendant && !includeDescendants)) continue;
+            if (scoped(p, id, matcher)) return refusal(p);
+        }
+        for (const auto& p : s.tags->policies[kind]) {
+            if (!p.blocked || !p.validAt(instant)) continue;
+            for (const auto& tag : list(request, "tags")) {
+                if (!value(tag, "applicableAtAccessTime", true)) continue;
+                if (tagMatchScope(tag, includeDescendants) == ResourceMatch::none) continue;
+                const auto projected = tagAccessRequest(request, tag);
+                if (s.tags->matcher->match(p.resources, projected) != ResourceMatch::none &&
+                    scoped(p, requestIdentity(projected), *s.tags->matcher)) return refusal(p);
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+json RangerPolicyRepository::evaluate(const json& request) const {
     const auto& s = *state_;
     s.matcher.validateRequest(request);
     for (const auto* key : {"fallbackSupported", "isFallbackSupported"}) {
         if (!field(request, key).is_null()) throw std::invalid_argument(std::string(key) + " is a plugin option, not a native request field");
     }
-    if (intField(request, "policyType") != 0) throw std::invalid_argument("unsupported request policyType");
-    const auto access = str(request, "accessType");
-    if (access.empty() || access == "_any" || access == "_super_user") {
-        throw std::invalid_argument("unsupported accessType: " + access);
-    }
-    const auto& context = field(request, "context");
-    if (!context.is_null()) {
-        for (const char* key : {"ALLACCESSTYPES", "ALLACCESSTYPEGROUPS", "IGNOREIFNOTDENIEDACCESSTYPES", "ISANYACCESS"}) {
-            if (!field(context, key).is_null()) throw std::invalid_argument(std::string("unsupported composite request: ") + key);
-        }
-    }
-    Identity id{str(request, "user"), list(request, "userGroups").get<Names>(), list(request, "userRoles").get<Names>(), {}};
-    const auto& owner = field(request.at("resource"), "ownerUser");
-    if (!owner.is_null()) id.owner = owner.get<std::string>();
-    const auto& time = field(request, "accessTime");
-    const Milliseconds instant = time.is_null() ?
-        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count() :
-        parseTimestamp(time.get<std::string>(), false);
-    const bool includeDescendants = str(request, "resourceMatchingScope") == "SELF_OR_DESCENDANTS";
+    const int kind = intField(request, "policyType");
+    if (kind < 0 || kind > 2) throw std::invalid_argument("unsupported request policyType");
+    auto access = str(request, "accessType");
+    if (access.empty()) access = "_any";
+    const bool super = s.config.superUser(request);
+    const bool hasInitial = super || access == "_super_user";
+    const auto wanted = RequestedAccess::fromRequest(request, s.matcher.accessTypes());
+    const bool composite = wanted.compositeFor(access);
+    const auto id = requestIdentity(request);
+    const auto instant = requestTimeMillis(request);
+    const bool includeDescendants = access == "_any" || str(request, "resourceMatchingScope") == "SELF_OR_DESCENDANTS";
     const bool ignoreDescendantDeny = value(request, "isDescendantDenyIgnored", true);
-    json result{{"isAllowed", false}, {"isAccessDetermined", s.hasRepository}, {"isAudited", s.audited(!s.hasRepository)},
+    bool audit = s.auditEmptyService && !s.tags->matcher;
+    json result{{"isAllowed", super}, {"isAccessDetermined", hasInitial || (s.hasRepository && !s.fallbackSupported)}, {"isAudited", s.audited(audit)},
                 {"policyId", -1}, {"policyVersion", nullptr}};
-    if (!s.hasRepository) return result;
-
-    // A disabled script is a structural restriction across priorities. Test its
-    // base items before allowing ordinary evaluators to short-circuit.
-    for (const auto& p : s.policies) {
-        if (!p.blocked || !p.validAt(instant)) continue;
-        const auto match = s.matcher.match(p.resources, request);
-        if (match == ResourceMatch::none || (match == ResourceMatch::descendant && !includeDescendants)) continue;
-        if (p.denyAllElse || matches(p, allowItems, id, access, s.matcher, false) || matches(p, denyItems, id, access, s.matcher, false)) {
-            result["policyId"] = p.id;
-            result["policyVersion"] = p.version;
-            result["isAudited"] = s.audited(p.audit);
-            result["reason"] = "JavaScript execution is disabled";
-            return result;
+    if (hasInitial) result["reason"] = "superuser";
+    if (kind) result["additionalInfo"] = nullptr;
+    if (!s.hasRepository && !s.tags->matcher) return result;
+    if (auto refusal = disabledJavaScriptResult(request)) return *refusal;
+    std::lock_guard<std::mutex> lock(s.tags->evaluation);
+    const auto tagCandidates = s.tagCandidates(kind, request, instant, includeDescendants);
+    std::optional<std::string> cacheKey;
+    bool cacheHit = false;
+    const auto lookupAudit = [&] {
+        if (audit || !s.hasRepository || s.config.excludesAudit(request)) return;
+        cacheKey = s.auditCache.keyFor(request);
+        cacheHit = cacheKey && s.auditCache.get(*cacheKey);
+        audit = cacheHit;
+    };
+    const auto finishAudit = [&] {
+        if (audit && cacheKey && !cacheHit) s.auditCache.put(*cacheKey);
+        result["isAudited"] = s.audited(audit);
+    };
+    int winningPriority = hasInitial ? std::numeric_limits<int>::max() : 0;
+    if (kind != 0) {
+        const auto& matcher = s.matcherFor(kind);
+        bool final = hasInitial;
+        CompositeTransforms transforms;
+        const auto choose = [&](const RangerDefaultPolicyEvaluator& p, const Identity& identity, const auto& resources,
+                                bool denyEnabled) {
+            if (p.blocked || !hasMatchableItem(p, identity, access, wanted.types, denyEnabled)) return false;
+            const auto outcome = composite ? transforms.evaluate(wanted, p, identity, resources, ignoreDescendantDeny)
+                                           : matchTransform(p, identity, access, resources);
+            if (!outcome) return false;
+            result["isAllowed"] = true;
+            result["isAccessDetermined"] = true;
+            result["policyId"] = outcome->policy ? outcome->policy->id : -1;
+            result["policyVersion"] = outcome->policy ? outcome->policy->version : json(nullptr);
+            result["additionalInfo"] = outcome->info ? *outcome->info : json(nullptr);
+            return true;
+        };
+        bool tagSelected = hasInitial;
+        for (const auto& candidate : tagCandidates) {
+            const auto& p = *candidate.policy;
+            const auto tagId = requestIdentity(candidate.request);
+            if (!p.blocked && !p.appliesConditions(tagId)) continue;
+            audit = audit || p.audit;
+            if (!tagSelected && choose(p, tagId, *s.tags->matcher, s.tags->denyEnabled)) {
+                tagSelected = true;
+                winningPriority = p.priority;
+            }
+            if (tagSelected && audit) break;
         }
+        lookupAudit();
+        for (const auto& p : s.policies[kind]) {
+            if (!p.validAt(instant)) continue;
+            const auto match = matcher.match(p.resources, request);
+            if (match == ResourceMatch::none || (match == ResourceMatch::descendant && !includeDescendants)) continue;
+            if (!p.blocked && !p.appliesConditions(id)) continue;
+            audit = audit || p.audit;
+            if (tagSelected && winningPriority >= p.priority) final = true;
+            if (!final) {
+                choose(p, id, matcher, s.denyEnabled);
+                if (result["isAllowed"] == true && !p.hasDeny) final = true;
+            }
+            if (final && audit) break;
+        }
+        finishAudit();
+        return result;
     }
-
-    std::lock_guard<std::mutex> lock(s.evaluation);
-    bool allowed = false, determined = false, audit = false;
-    int winningPriority = 0;
-    for (const auto& p : s.policies) {
+    CompositeResults memberResults;
+    bool allowed = super, determined = hasInitial;
+    const auto applyAccess = [&](const RangerDefaultPolicyEvaluator& p, const Identity& identity, const auto& resources,
+                                 bool denyEnabled, ResourceMatch match) {
+        if (determined || p.blocked || !hasMatchableItem(p, identity, access, wanted.types, denyEnabled)) return;
+        PolicyDecision outcome;
+        if (composite) {
+            outcome = memberResults.evaluate(wanted, p, identity, resources, denyEnabled, ignoreDescendantDeny, match);
+        } else {
+            outcome = {decide(p, identity, access, resources, denyEnabled), &p};
+            if (outcome.decision == Decision::deny && match == ResourceMatch::descendant && ignoreDescendantDeny)
+                outcome.decision = Decision::noMatch;
+        }
+        if (outcome.decision == Decision::deny || (outcome.decision == Decision::allow && (!allowed || composite))) {
+            allowed = outcome.decision == Decision::allow;
+            winningPriority = outcome.origin ? outcome.origin->priority : 0;
+            result["policyId"] = outcome.origin ? outcome.origin->id : -1;
+            result["policyVersion"] = outcome.origin ? outcome.origin->version : json(nullptr);
+        }
+        if (outcome.decision == Decision::deny || (allowed && !p.hasDeny)) determined = true;
+    };
+    for (const auto& candidate : tagCandidates) {
+        const auto& p = *candidate.policy;
+        const auto tagId = requestIdentity(candidate.request);
+        if (!p.blocked && !p.appliesConditions(tagId)) continue;
+        audit = audit || p.audit;
+        applyAccess(p, tagId, *s.tags->matcher, s.tags->denyEnabled, candidate.scope);
+        if (determined && audit) break;
+    }
+    const bool deniedByTag = determined && !allowed;
+    determined = false;
+    lookupAudit();
+    for (const auto& p : s.policies[0]) {
         if (!p.validAt(instant)) continue;
-        if (allowed && p.priority < winningPriority) determined = true;
+        if ((deniedByTag && p.priority <= winningPriority) || (allowed && p.priority < winningPriority)) determined = true;
         if (determined && audit) break;
         const auto match = s.matcher.match(p.resources, request);
         if (match == ResourceMatch::none || (match == ResourceMatch::descendant && !includeDescendants)) continue;
+        if (!p.blocked && !p.appliesConditions(id)) continue;
         audit = audit || p.audit;
-        if (determined || p.blocked) continue;
-        auto decision = decide(p, id, access, s.matcher, s.denyEnabled);
-        if (decision == Decision::deny && match == ResourceMatch::descendant && ignoreDescendantDeny) decision = Decision::noMatch;
-        if (decision == Decision::deny || (decision == Decision::allow && !allowed)) {
-            allowed = decision == Decision::allow;
-            winningPriority = p.priority;
-            result["policyId"] = p.id;
-            result["policyVersion"] = p.version;
-        }
-        if (decision == Decision::deny || (allowed && !p.hasDeny)) determined = true;
+        applyAccess(p, id, s.matcher, s.denyEnabled, match);
     }
     result["isAllowed"] = allowed;
-    result["isAudited"] = s.audited(audit);
+    result["isAccessDetermined"] = (s.hasRepository && !s.fallbackSupported) || allowed || determined || deniedByTag || hasInitial;
+    finishAudit();
     return result;
 }
 

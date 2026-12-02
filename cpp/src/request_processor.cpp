@@ -1,0 +1,103 @@
+#include "ranger/request_processor.hpp"
+#include "ranger/java_text.hpp"
+#include "ranger/resource_matcher.hpp"
+
+#include <algorithm>
+#include <sstream>
+
+namespace ranger {
+namespace {
+
+using nlohmann::json;
+const std::string prefix = "ranger.plugin.greenplum.";
+
+std::string setting(const json& config, const char* suffix) {
+    const auto it = config.find(prefix + suffix);
+    if (it == config.end() || it->is_null()) return {};
+    if (it->is_boolean()) return it->get<bool>() ? "true" : "false";
+    return it->get<std::string>();
+}
+
+bool enabled(const json& config, const char* suffix) {
+    return RangerPolicyResourceMatcher::sameAccess(setting(config, suffix), "true");
+}
+
+std::vector<std::string> addresses(const std::string& csv) {
+    std::vector<std::string> result;
+    std::istringstream input(csv);
+    std::string part;
+    while (std::getline(input, part, ',')) {
+        const auto first = part.find_first_not_of(" \t\r\n");
+        if (first != std::string::npos) result.push_back(part.substr(first, part.find_last_not_of(" \t\r\n") - first + 1));
+    }
+    return result;
+}
+
+bool missing(const json& record, const char* key) {
+    return !record.contains(key) || record.at(key).is_null();
+}
+
+} // namespace
+
+RangerDefaultRequestProcessor::RangerDefaultRequestProcessor(const json& snapshot, const std::vector<std::string>& userOrder)
+    : names_(snapshot, snapshot.value("pluginConfig", json::object())) {
+    const auto config = snapshot.value("pluginConfig", json::object());
+    if (!config.is_object()) throw std::invalid_argument("pluginConfig must be an object");
+    useForwarded_ = enabled(config, "use.x-forwarded-for.ipaddress");
+    proxies_ = addresses(setting(config, "trusted.proxy.ipaddresses"));
+    clusterName_ = setting(config, "access.cluster.name");
+    clusterType_ = setting(config, "access.cluster.type");
+    convertEmail_ = enabled(config, "convert.emailToUser");
+    useGroups_ = enabled(config, "use.rangerGroups");
+    onlyGroups_ = enabled(config, "use.only.rangerGroups");
+    const auto store = snapshot.find("userStore");
+    if (store == snapshot.end() || store->is_null()) return;
+    if (!store->is_object()) throw std::invalid_argument("userStore must be a RangerUserStore document");
+    groups_ = store->value("userGroupMapping", json::object());
+    if (!convertEmail_) return;
+    const auto users = store->find("userAttrMapping");
+    if (users == store->end() || users->is_null()) return;
+    for (const auto& user : userOrder) {
+        const auto& attrs = users->at(user);
+        const auto email = attrs.find("_emailAddress");
+        if (email != attrs.end() && email->is_string() && !javaBlank(email->get_ref<const std::string&>()))
+            emails_[email->get<std::string>()] = user;
+    }
+}
+
+void RangerDefaultRequestProcessor::prepareIdentity(json& request) const {
+    if (missing(request, "clientIPAddress")) {
+        if (!missing(request, "remoteIPAddress")) request["clientIPAddress"] = request.at("remoteIPAddress");
+        const auto forwarded = request.find("forwardedAddresses");
+        if (useForwarded_ && forwarded != request.end() && forwarded->is_array() && !forwarded->empty()) {
+            const bool trusted = proxies_.empty() || (!missing(request, "remoteIPAddress") &&
+                std::find(proxies_.begin(), proxies_.end(), request.at("remoteIPAddress").get<std::string>()) != proxies_.end());
+            if (trusted) request["clientIPAddress"] = forwarded->front();
+        }
+    }
+    if (missing(request, "clusterName") && !clusterName_.empty()) request["clusterName"] = clusterName_;
+    if (missing(request, "clusterType") && !clusterType_.empty()) request["clusterType"] = clusterType_;
+    names_.transform(request);
+    if (missing(request, "user")) return;
+    auto user = request.at("user").get<std::string>();
+    auto at = user.find('@');
+    if (convertEmail_ && at != std::string::npos && at != 0) {
+        const auto found = emails_.find(user);
+        user = found == emails_.end() || javaBlank(found->second) ? user.substr(0, at) : found->second;
+        request["user"] = user;
+    }
+    if (useGroups_) {
+        const auto entry = groups_.find(user);
+        const bool present = entry != groups_.end() && !entry->is_null() && !entry->empty();
+        if (onlyGroups_) request["userGroups"] = present ? *entry : json::array();
+        else if (present) {
+            auto& target = request["userGroups"];
+            if (target.is_null()) target = json::array();
+            if (!target.is_array() || !entry->is_array()) throw std::invalid_argument("user group list must be an array");
+            for (const auto& group : *entry)
+                if (std::find(target.begin(), target.end(), group) == target.end()) target.push_back(group);
+        }
+    }
+}
+
+} // namespace ranger
