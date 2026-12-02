@@ -15,6 +15,7 @@ final class ZoneOrderParity {
 
     static void run(GreenplumParity runner) throws Exception {
         JsonObject base = runner.read("greenplum_access.json");
+        trieCandidateContext(runner,base);
         var template = base.getAsJsonArray("policies").get(0).getAsJsonObject();
         var source = GreenplumParity.fixtureQueries(base).get(0).request();
         for (int count : List.of(3, 10, 12, 24)) {
@@ -57,7 +58,6 @@ final class ZoneOrderParity {
                 snapshot.add("securityZones", zones);
                 var checks = new ArrayList<GreenplumParity.Query>();
                 for (boolean empty : List.of(false, true)) for (String access : List.of("_any", "select")) {
-                    if (empty && !access.equals("_any")) continue;
                     var request = source.deepCopy();
                     if (empty) request.getAsJsonObject("resource").add("elements", new JsonObject());
                     request.addProperty("accessType", access);
@@ -69,6 +69,32 @@ final class ZoneOrderParity {
                 compareActualWinner(runner,label,snapshot,collision,count==3 && !reverse);
             }
         }
+    }
+
+    private static void trieCandidateContext(GreenplumParity runner, JsonObject base) throws Exception {
+        JsonObject snapshot=base.deepCopy();
+        var def = snapshot.getAsJsonObject("serviceDef");
+        def.add("policyConditions",JSON.toJsonTree(List.of(Map.of("itemId",911,"name","zone-context","evaluator",
+            "org.apache.ranger.plugin.conditionevaluator.RangerContextAttributeValueInCondition",
+            "evaluatorOptions",Map.of("attributeName","RESOURCE_ZONE_NAMES")))));
+        var policy=snapshot.getAsJsonArray("policies").get(0).getAsJsonObject().deepCopy();
+        policy.add("resources",JSON.toJsonTree(Map.of("database",Map.of("values",List.of("*")))));
+        policy.add("policyItems",JSON.toJsonTree(List.of(Map.of("groups",List.of("public"),"accesses",List.of(Map.of("type","select")),
+            "conditions",List.of(Map.of("type","zone-context","values",List.of("unmatched")))))));
+        snapshot.add("policies",JSON.toJsonTree(List.of(policy)));
+        snapshot.add("securityZones",JSON.toJsonTree(Map.of("z",Map.of("zoneName","z","policies",List.of(),
+            "resources",List.of(Map.of("database",List.of("pre*POST")))))));
+        List<GreenplumParity.Query> queries=new ArrayList<>();
+        for(String db:List.of("other","PREFIX","pre_between_post")) {
+            var input=JSON.toJsonTree(Map.of("user","alice","accessType","select","resource",Map.of("elements",Map.of("database",db)))).getAsJsonObject();
+            queries.add(new GreenplumParity.Query(db,input,null,db.equals("other")));
+        }
+        runner.compare("zones/null-empty-and-selected-context",snapshot,queries,false);
+        var core=((RangerPolicyEngineImpl)runner.currentJavaEngine()).getPolicyEngine();
+        if (core.getMatchedZonesForResourceAndChildren(Map.of("database","other"))!=null ||
+                !java.util.Set.of().equals(core.getMatchedZonesForResourceAndChildren(Map.of("database","PREFIX"))) ||
+                !java.util.Set.of("z").equals(core.getMatchedZonesForResourceAndChildren(Map.of("database","pre_between_post"))))
+            throw new AssertionError("Unexpected Java trie candidate context");
     }
 
     // RangerResourceTrie stores zone-matcher objects in a HashSet. These objects use

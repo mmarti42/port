@@ -4,7 +4,10 @@ project(ranger_greenplum_engine LANGUAGES CXX)
 find_package(nlohmann_json 3.11 REQUIRED)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 find_package(Threads REQUIRED)
-find_package(Boost REQUIRED CONFIG)
+find_path(BOOST_MULTIPRECISION_INCLUDE_DIR boost/multiprecision/cpp_int.hpp)
+if(NOT BOOST_MULTIPRECISION_INCLUDE_DIR)
+    message(FATAL_ERROR "The C++ engine needs the Boost.Multiprecision headers.")
+endif()
 if(CMAKE_EXE_LINKER_FLAGS MATCHES "-static")
     set(saved_library_suffixes "${CMAKE_FIND_LIBRARY_SUFFIXES}")
     set(CMAKE_FIND_LIBRARY_SUFFIXES ".a")
@@ -27,6 +30,14 @@ add_custom_command(
 set(lowercase_header "${CMAKE_CURRENT_BINARY_DIR}/ranger_lowercase.inc")
 set(regex_header "${CMAKE_CURRENT_BINARY_DIR}/ranger_regex_properties.inc")
 set(grapheme_data "${CMAKE_CURRENT_SOURCE_DIR}/../internal/requestprocessor/grapheme17.json.gz")
+set(canonical_data "${CMAKE_CURRENT_SOURCE_DIR}/../internal/requestprocessor/canonical17.json.gz")
+set(canonical_header "${CMAKE_CURRENT_BINARY_DIR}/ranger_regex_canonical.inc")
+add_custom_command(
+    OUTPUT "${canonical_header}"
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_regex_canonical.py"
+            "${canonical_data}" "${grapheme_data}" "${canonical_header}"
+    DEPENDS tools/generate_regex_canonical.py "${canonical_data}" "${grapheme_data}"
+    VERBATIM)
 set(regex_names "${CMAKE_CURRENT_BINARY_DIR}/ranger_regex_names.inc")
 set(name_data "${CMAKE_CURRENT_SOURCE_DIR}/../internal/requestprocessor/unicode17_names.json.gz")
 add_custom_command(
@@ -49,6 +60,17 @@ add_custom_command(
     VERBATIM)
 
 set(namecase_header "${CMAKE_CURRENT_BINARY_DIR}/ranger_namecase.inc")
+set(thai_headers)
+foreach(table IN ITEMS word dictionary)
+    set(header "${CMAKE_CURRENT_BINARY_DIR}/ranger_thai_${table}.inc")
+    add_custom_command(
+        OUTPUT "${header}"
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/unpack_text.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/jdk17-thai-${table}.inc.gz" "${header}"
+        DEPENDS tools/unpack_text.py "tools/jdk17-thai-${table}.inc.gz"
+        VERBATIM)
+    list(APPEND thai_headers "${header}")
+endforeach()
 add_custom_command(
     OUTPUT "${namecase_header}"
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/unpack_text.py"
@@ -80,7 +102,10 @@ add_library(ranger_greenplum_engine STATIC
     src/geolocation.cpp
     "${geo_header}"
     src/java_text.cpp
+    src/java_thai_words.cpp
+    "${thai_headers}"
     src/java_lookbehind.cpp
+    src/java_lookbehind_captures.cpp
     src/java_utf16.cpp
     src/java_json.cpp
     "${lowercase_header}"
@@ -90,6 +115,9 @@ add_library(ranger_greenplum_engine STATIC
     src/engine.cpp
     src/name_mapper.cpp
     src/java_ci_reference.cpp
+    src/java_utf16_pattern.cpp
+    src/java_canonical.cpp
+    "${canonical_header}"
     "${regex_header}"
     "${regex_names}"
     src/policy_engine.cpp
@@ -107,14 +135,14 @@ add_library(ranger_greenplum_engine STATIC
 set_target_properties(ranger_greenplum_engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_features(ranger_greenplum_engine PUBLIC cxx_std_17)
 target_include_directories(ranger_greenplum_engine PUBLIC include PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
-target_include_directories(ranger_greenplum_engine PRIVATE ${Boost_INCLUDE_DIRS})
+target_include_directories(ranger_greenplum_engine PRIVATE "${BOOST_MULTIPRECISION_INCLUDE_DIR}")
 target_link_libraries(ranger_greenplum_engine PUBLIC nlohmann_json::nlohmann_json Threads::Threads
     PRIVATE cctz::cctz ICU::i18n ICU::uc ICU::data)
 
 add_executable(greenplum-pdp src/main.cpp)
 target_link_libraries(greenplum-pdp PRIVATE ranger_greenplum_engine)
 
-option(RANGER_BUILD_SCHEDULE_PROBE "Build the schedule parity probe" OFF)
+option(RANGER_BUILD_SCHEDULE_PROBE "Build the native probes and the in-process API test" OFF)
 if(RANGER_BUILD_SCHEDULE_PROBE)
     add_executable(ranger-embed-smoke tests/embed_smoke.cpp)
     target_link_libraries(ranger-embed-smoke PRIVATE ranger_greenplum_engine)

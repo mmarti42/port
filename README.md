@@ -1,8 +1,8 @@
-# Ranger PDP на Go для Greenplum 6
+# Ranger PDP для Greenplum 6
 
 В ветке `feature/greenplum-cpp-engine` находится встраиваемая библиотека C++17 для Greenplum. По готовому снимку она проверяет доступ, выбирает маску столбца или фильтр строк и возвращает ACL ресурса. Эталон в Docker — Apache Ranger 2.9.0. [Запуск и интерфейс C++](cpp/README.md) · [Карта Java ↔ C++ с путями в Go](cpp/CLASS-MAP.md)
 
-[Развёртывание в Docker](#развёртывание-в-docker) · [Подключение к Ranger Admin](#обновление-из-ranger-admin) · [Навигация по исходникам](#навигация-по-исходникам) · [Тестовые кейсы](#тестовые-кейсы) · [Руководство пользователя](docs/users/README.md) · [Справочник для агентов](docs/agents/README.md) · [Приёмка](docs/acceptance.md) · [Результаты](docs/status.md)
+[Сборка и проверка C++](cpp/README.md#проверка-в-docker) · [Docker для Go PDP](#развёртывание-в-docker) · [Подключение к Ranger Admin](#обновление-из-ranger-admin) · [Навигация по исходникам Go](#навигация-по-исходникам) · [Тестовые кейсы](#тестовые-кейсы) · [Руководство пользователя](docs/users/README.md) · [Справочник для агентов](docs/agents/README.md) · [Приёмка](docs/acceptance.md) · [Результаты](docs/status.md)
 
 Эталон поведения — Apache Ranger 2.9.0, коммит `0aad6958efb0bd40b1fcac28a7cab2837e80e20e`. Имена ресурсов и прав задаёт определение сервиса. Модель переносится для всех допустимых политик Greenplum.
 

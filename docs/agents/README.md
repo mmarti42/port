@@ -1,5 +1,7 @@
 # Карта для агента
 
+Для C++-порта Greenplum начните с карты Java ↔ C++ ↔ Go. В ней указаны классы Ranger, файлы и функции обеих реализаций. Сверяйте решения на одном готовом снимке командой `docker compose --profile verification run --rm --build cpp-parity`. [Карта классов](../../cpp/CLASS-MAP.md) · [Интерфейс C++](../../cpp/include/ranger/engine.hpp) · [Наборы проверок](verification.md)
+
 Для локального определения Greenplum используйте [serviceDef-корпус](service-definition.md). Он переиспользует ObjectRightsHttpCorpus, фиксирует матрицу прав и проверяет оба HTTP-движка после установки и restore.
 
 Для запроса в области политики с любым JavaScript Go PDP обязан вернуть `DENY` с причиной `JavaScript execution is disabled`. Тег `js-execution-baseline` хранит последнюю исполняющую реализацию и результаты предыдущих прогонов с Rhino. [Контракт](../users/policies.md#javascript-в-политиках-greenplum) · [Исторический срез](javascript-baseline.md)

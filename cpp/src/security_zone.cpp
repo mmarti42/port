@@ -1,8 +1,10 @@
 #include "ranger/security_zone.hpp"
+#include "ranger/java_text.hpp"
 #include "ranger/java_hash_order.hpp"
 
 #include <algorithm>
 #include <stdexcept>
+#include <set>
 #include <nlohmann/json.hpp>
 
 namespace ranger {
@@ -31,11 +33,60 @@ RangerSecurityZoneMatcher::RangerSecurityZoneMatcher(const json& serviceDef, con
                 fields[key] = {{"values", values}, {"isRecursive", recursive[key]}};
             }
             if (auto resource = matcher_.compileServiceResource(fields)) {
-                selectors_.push_back({name, std::move(*resource)});
+                Selector compiled{name, std::move(*resource), {}, {}};
+                std::set<std::string> parents;
+                for (const auto& [key, values] : selector.items()) {
+                    const auto& def = matcher_.fields_.at(key);
+                    parents.insert(def.parent);
+                    std::u16string special;
+                    if (def.wildcard) special = u"*?";
+                    if (def.replaceTokens) { special += def.start; special += def.end; special += def.escape; }
+                    if (def.expressions) special += u'$';
+                    auto& prefixes = compiled.prefixes[key];
+                    for (const auto& value : values) {
+                        auto text = javaString(value.get<std::string>());
+                        auto stop = text.find_first_of(special);
+                        const bool subtree = stop != text.npos || text.empty() || recursive[key];
+                        if (stop != text.npos) text.resize(stop);
+                        if (def.ignoreCase) std::transform(text.begin(),text.end(),text.begin(),java_text::lowerChar);
+                        prefixes.push_back({std::move(text),subtree});
+                    }
+                    if (prefixes.empty()) prefixes.push_back({{},true});
+                }
+                for (const auto& [key, values] : selector.items())
+                    if (!parents.count(key)) compiled.leaf = key;
+                selectors_.push_back(std::move(compiled));
             }
         }
     }
     javaHashSetOrder(names_);
+}
+
+// RangerResourceTrie indexes a literal prefix up to the first wildcard/token.
+// The retriever intersects potential matches for all supplied dimensions before
+// RangerSecurityZoneMatcher tests the full policy pattern.
+bool RangerSecurityZoneMatcher::candidate(const Selector& selector, const json& elements) const {
+    for (const auto& [key,value] : elements.items()) {
+        auto def = matcher_.fields_.find(key);
+        if (def == matcher_.fields_.end()) return false;
+        const auto entries = selector.prefixes.find(key);
+        if (entries == selector.prefixes.end()) {
+            std::string ancestor = def->second.parent;
+            while (!ancestor.empty() && ancestor != selector.leaf) ancestor = matcher_.fields_.at(ancestor).parent;
+            if (ancestor.empty()) return false;
+            continue;
+        }
+        const auto matches = [&](const json& val) {
+            if (!val.is_string()) return false;
+            auto text = javaString(val.get_ref<const std::string&>());
+            if (def->second.ignoreCase) std::transform(text.begin(),text.end(),text.begin(),java_text::lowerChar);
+            return std::any_of(entries->second.begin(),entries->second.end(),[&](const auto& p) {
+                return p.subtree ? text.compare(0,p.text.size(),p.text)==0 : text==p.text;
+            });
+        };
+        if (!(value.is_array() ? std::any_of(value.begin(),value.end(),matches) : matches(value))) return false;
+    }
+    return !elements.empty();
 }
 
 ZoneSelection RangerSecurityZoneMatcher::select(const json& request) const {
@@ -57,17 +108,20 @@ ZoneSelection RangerSecurityZoneMatcher::select(const json& request) const {
             plan.scriptSelector |= selector.resources.usesJavaScript;
             continue;
         }
+        const bool possible = candidate(selector,resource.at("elements"));
+        if (possible) ++candidates;
+        if (!possible && !selector.resources.usesJavaScript) continue;
         const auto relation = matcher_.matchServiceResource(selector.resources, probe);
         if (relation == ServiceResourceMatch::none) continue;
         if (selector.resources.usesJavaScript) {
             plan.scriptSelector = true;
             continue;
         }
-        ++candidates;
         if (relation == ServiceResourceMatch::descendant) add("");
         add(selector.zone);
     }
     javaHashSetOrder(plan.matched, candidates);
+    plan.hasCandidates = candidates != 0;
     if (plan.matched.empty() || (!any && plan.matched.size() > 1)) plan.primary.emplace_back("");
     else plan.primary = plan.matched;
     if (empty && any) plan.fallback = names_;

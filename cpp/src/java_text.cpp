@@ -1,8 +1,10 @@
 #include "ranger/java_text.hpp"
+#include "java_thai_words.hpp"
 
 #include <algorithm>
 #include <iterator>
 #include <string_view>
+#include <vector>
 
 namespace ranger::java_text {
 namespace {
@@ -17,6 +19,7 @@ struct WordAcceptance {
     bool end, lookahead;
 };
 #include "ranger_lowercase.inc"
+#include "ranger_thai_word.inc"
 struct UpperMapping {
     char32_t from;
     std::u32string_view to;
@@ -55,14 +58,23 @@ const WordRange &properties(char32_t cp) {
 
 // The English Java BreakIterator drives a DFA over the code-point categories.
 // Capital sigma's lowercase form depends on other cased characters in its word.
-std::size_t nextWord(const std::u32string &value, std::size_t begin) {
+int thaiCategory(char32_t cp) {
+    const auto row = std::upper_bound(std::begin(thaiWordRanges),std::end(thaiWordRanges),cp,
+                                      [](char32_t cp, const auto& range) { return cp < range.from; });
+    return std::prev(row)->category;
+}
+
+std::size_t nextWord(const std::u32string &value, std::size_t begin, unsigned* thaiDictionaryCount = nullptr) {
     unsigned state = 1;
     std::size_t end = begin + 1, lookahead = 0, pos = begin;
     while (state && pos < value.size() && value[pos] != 0xffff) {
-        int category = properties(value[pos++]).category;
-        if (category >= 0)
-            state = wordTransitions[state][category];
-        const auto accept = wordAcceptance[state];
+        const auto cp = value[pos++];
+        const auto category = thaiDictionaryCount ? thaiCategory(cp) : properties(cp).category;
+        if (category >= 0) {
+            if (thaiDictionaryCount && thaiDictionaryCategories[category]) ++*thaiDictionaryCount;
+            state = thaiDictionaryCount ? thaiWordTransitions[state][category] : wordTransitions[state][category];
+        }
+        const auto accept = thaiDictionaryCount ? thaiWordAcceptance[state] : wordAcceptance[state];
         if (accept.lookahead) {
             if (accept.end)
                 end = lookahead;
@@ -74,6 +86,33 @@ std::size_t nextWord(const std::u32string &value, std::size_t begin) {
     if (pos == value.size() && lookahead == value.size())
         return lookahead;
     return std::max(begin + 1, end);
+}
+
+std::vector<size_t> thaiBoundaries(const std::u32string& text, const std::u16string& units) {
+    std::vector<size_t> offsets{0}, words;
+    for (auto cp : text) offsets.push_back(offsets.back()+(cp>0xffff ? 2 : 1));
+    for (size_t begin = 0; begin < text.size();) {
+        unsigned dictionaryCount = 0;
+        const auto end = nextWord(text,begin,&dictionaryCount);
+        if (dictionaryCount > 1 && offsets[end]-offsets[begin] > 1) {
+            auto first = begin;
+            while (first < text.size()) {
+                const int category = thaiCategory(text[first]);
+                if (category >= 0 && thaiDictionaryCategories[category]) break;
+                ++first;
+            }
+            if (first < end) {
+                for (auto boundary : thaiWordBreaks(units,offsets[begin],offsets[end],offsets[first])) {
+                    const auto cp = std::lower_bound(offsets.begin()+begin,offsets.begin()+end+1,boundary);
+                    if (cp < offsets.begin()+end && *cp == boundary && (words.empty() || words.back() < size_t(cp-offsets.begin())))
+                        words.push_back(cp-offsets.begin());
+                }
+            }
+        }
+        words.push_back(end);
+        begin = end;
+    }
+    return words;
 }
 
 } // namespace
@@ -99,9 +138,11 @@ std::string convertNameCase(const std::string &value, bool upper, const std::str
     }
     std::u32string out;
     const bool usesSigma = !upper && text.find(0x03a3) != text.npos;
+    const auto thaiWords = usesSigma && locale == "th" ? thaiBoundaries(text,units) : std::vector<size_t>{};
     bool unchangedPrefix = upper && lithuanian;
     for (std::size_t begin = 0; begin < text.size();) {
-        const auto end = usesSigma ? nextWord(text, begin) : text.size();
+        const auto end = !thaiWords.empty() ? *std::upper_bound(thaiWords.begin(),thaiWords.end(),begin) :
+                         usesSigma ? nextWord(text, begin) : text.size();
         std::size_t firstCased = end, lastCased = end;
         if (usesSigma) {
             for (auto i = begin; i < end; ++i)
@@ -162,6 +203,10 @@ std::string convertNameCase(const std::string &value, bool upper, const std::str
 
 std::string lower(const std::string &value) {
     return convertNameCase(value, false, "root");
+}
+
+char16_t lowerChar(char16_t value) {
+    return static_cast<char16_t>(value + properties(value).lowerDelta);
 }
 
 std::string trim(const std::string &value) {

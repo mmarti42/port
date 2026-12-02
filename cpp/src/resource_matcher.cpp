@@ -326,7 +326,7 @@ CompiledResources RangerPolicyResourceMatcher::compile(const json& policy, bool 
             for (auto it = fields.begin(); it != fields.end(); ++it)
                 if (!fields_.count(it.key())) return;
         }
-        validateHierarchy(fields);
+        if (!fields.is_object() || !fields.empty()) validateHierarchy(fields);
         auto& set = compiled.sets.emplace_back();
         for (const auto& [key, spec] : fields.items()) {
             if (!spec.is_object()) throw std::invalid_argument("resource selector must be an object: " + key);
@@ -392,8 +392,7 @@ void RangerPolicyResourceMatcher::validateRequest(const json& request, bool requ
             }
         }
     }
-    const auto access = optional(request, "accessType", std::string{});
-    if (fields.empty() && (access.empty() || access == "_any")) return;
+    if (fields.empty()) return;
     if (requireComplete) validateHierarchy(fields);
     for (const auto& [key, val] : fields.items()) {
         if (!val.is_string() && !(val.is_array() && std::all_of(val.begin(), val.end(),

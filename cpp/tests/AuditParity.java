@@ -15,6 +15,7 @@ final class AuditParity {
     static void run(GreenplumParity runner) throws Exception {
         JsonObject snapshot = runner.read("greenplum_access.json");
         JsonObject sample = GreenplumParity.fixtureQueries(snapshot).get(0).request();
+        resultMetadata(runner,snapshot,sample);
         List<GreenplumParity.Query> queries = new ArrayList<>();
         for (String user : List.of("alice", "bob", "nobody", "rootUser", "owner")) {
             for (String group : List.of("admins", "silent", "unlisted")) {
@@ -83,5 +84,31 @@ final class AuditParity {
         runner.compare("service-audit/javascript", unsafe, List.of(
                 new GreenplumParity.Query("applicable audit selector", sample, expected, null),
                 new GreenplumParity.Query("other user", other)), false);
+    }
+    private static void resultMetadata(GreenplumParity runner, JsonObject source, JsonObject sample) throws Exception {
+        var snapshot = source.deepCopy();
+        var policy = snapshot.getAsJsonArray("policies").get(0).getAsJsonObject();
+        policy.addProperty("isDenyAllElse",true);
+        var policies = new JsonArray();
+        policies.add(policy);
+        snapshot.add("policies",policies);
+        snapshot.add("pluginConfig",JSON.toJsonTree(Map.of("ranger.plugin.greenplum.super.users","rootUser")));
+        var queries = new ArrayList<GreenplumParity.Query>();
+        for (String user : List.of("alice","unlisted","rootUser")) {
+            for (String permission : List.of("select","insert","_super_user")) {
+                for (String mode : List.of("implicit","empty","singleton","multi")) {
+                    var request = sample.deepCopy();
+                    request.addProperty("user",user);
+                    request.addProperty("accessType",permission);
+                    var context = new JsonObject();
+                    if (mode.equals("empty")) context.add("ALLACCESSTYPES",new JsonArray());
+                    if (mode.equals("singleton")) context.add("ALLACCESSTYPES",JSON.toJsonTree(List.of(permission)));
+                    if (mode.equals("multi")) context.add("ALLACCESSTYPES",JSON.toJsonTree(List.of("select","insert")));
+                    request.add("context",context);
+                    queries.add(new GreenplumParity.Query(user+"/"+permission+"/"+mode,request));
+                }
+            }
+        }
+        runner.compare("access/result-reason-and-additional-info",snapshot,queries,false);
     }
 }

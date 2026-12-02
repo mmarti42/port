@@ -111,7 +111,7 @@ final class ACLParity {
         }
     }
 
-    private static JsonObject request(JsonObject snapshot, String resource) {
+    static JsonObject request(JsonObject snapshot, String resource) {
         var dimensions = snapshot.getAsJsonObject("serviceDef").getAsJsonArray("resources");
         String[] parts = resource.split(":",2), segments = parts[1].split("/");
         String leaf = parts[0];

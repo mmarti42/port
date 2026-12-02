@@ -160,6 +160,15 @@ final class TokenParity {
             }
             runner.compare("resource-tokens/reserved-" + token, snapshot, queries, false);
             if (!badTypes.isEmpty()) {
+                for (JsonElement value : List.of(new JsonArray(), JSON.toJsonTree(List.of("member")),
+                        new JsonObject(), new JsonPrimitive(true), new JsonPrimitive(0))) {
+                    var request = source.deepCopy();
+                    request.remove("userRoles");
+                    var context = new JsonObject();
+                    context.add("token:ROLES", value);
+                    request.add("context", context);
+                    badTypes.add(request);
+                }
                 var replies = runner.runCpp("resource-tokens/role-context-type", snapshot,
                         badTypes.stream().map(JSON::toJson).toList(), 1, false);
                 var java = runner.currentJavaEngine();

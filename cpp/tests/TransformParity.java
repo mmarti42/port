@@ -45,7 +45,42 @@ final class TransformParity {
         }
         runner.compare("typed-missing-null-empty-and-any", typedSnapshot, inputs, false);
         typedTrees(runner);
+        partialTypedDefinition(runner);
         scriptGate(runner, snapshot);
+    }
+
+    private static void partialTypedDefinition(GreenplumParity runner) throws Exception {
+        JsonObject source = runner.read("evaluator-state/partial-typed.json");
+        var rows = runner.read("evaluator-state/typed-definition-checks.json")
+                .getAsJsonObject("partial").getAsJsonArray("queries");
+        List<Query> requests = new ArrayList<>();
+        List<ACLParity.Case> acls = new ArrayList<>();
+        for (var entry : rows) {
+            var row = entry.getAsJsonArray();
+            String path = row.get(0).getAsString();
+            var request = ACLParity.request(source, path);
+            request.add("user", row.get(1));
+            request.addProperty("accessType", "select");
+            acls.add(new ACLParity.Case(request, null));
+            for (int kind = 0; kind <= 2; kind++)
+                requests.add(typed(path + "/" + row.get(1).getAsString(), request, kind));
+        }
+        for (String variant : List.of("as-written", "empty-mask-resources", "disabled-policies")) {
+            var snapshot = source.deepCopy();
+            if (variant.equals("empty-mask-resources")) {
+                snapshot.getAsJsonObject("serviceDef").getAsJsonObject("dataMaskDef")
+                        .add("resources", new com.google.gson.JsonArray());
+            } else if (variant.equals("disabled-policies")) {
+                for (var entry : snapshot.getAsJsonArray("policies")) {
+                    var policy = entry.getAsJsonObject();
+                    int id = policy.get("id").getAsInt();
+                    if (id == 300 || id == 310 || id == 320) policy.addProperty("isEnabled", false);
+                }
+            }
+            String suite = "partial-typed-definition/" + variant;
+            runner.compare(suite, snapshot, requests, false);
+            ACLParity.compare(runner, suite, snapshot, acls);
+        }
     }
 
     private static void typedTrees(GreenplumParity runner) throws Exception {

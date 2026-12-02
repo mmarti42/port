@@ -64,12 +64,14 @@ public final class GreenplumParity {
         if (cohort != null && !cohort.isBlank()) {
             switch (cohort) {
                 case "identity" -> IdentityParity.run(this);
+                case "utf16" -> Utf16PatternParity.decisions(this);
                 case "subjects" -> subjectNames();
                 case "conditions" -> ConditionsParity.run(this);
                 case "geo" -> GeoParity.run(this);
                 case "enrichers" -> EnricherOptionsParity.run(this);
                 case "scope" -> ResourceScopeParity.run(this);
                 case "matchers" -> apacheResourceMatchers();
+                case "hierarchies" -> apachePolicyResourceMatchers();
                 case "stock" -> apacheSqlPolicies();
                 case "tokens" -> TokenParity.run(this);
                 case "zones" -> ZoneOrderParity.run(this);
@@ -109,6 +111,7 @@ public final class GreenplumParity {
         EnricherOptionsParity.run(this);
         ResourceScopeParity.run(this);
         IdentityParity.run(this);
+        Utf16PatternParity.decisions(this);
         subjectNames();
         TokenParity.run(this);
         ZoneOrderParity.run(this);
@@ -156,6 +159,7 @@ public final class GreenplumParity {
         conditionAndIdentityVariants(mixed);
         checkRejectedInputs(access, order, basics.get(0));
         apacheResourceMatchers();
+        apachePolicyResourceMatchers();
         apacheSqlPolicies();
 
         report();
@@ -303,6 +307,38 @@ public final class GreenplumParity {
                 }
             compare("subject-names/" + subject, snapshot, queries, false);
         }
+        for (String store : List.of("absent", "null", "empty", "users")) {
+            for (boolean onlyGroups : List.of(false, true)) {
+                var snapshot = fixture.deepCopy();
+                snapshot.add("pluginConfig", JSON.toJsonTree(Map.of("ranger.plugin.greenplum.use.rangerGroups", true,
+                        "ranger.plugin.greenplum.use.only.rangerGroups", onlyGroups)));
+                if (store.equals("null")) snapshot.add("userStore", com.google.gson.JsonNull.INSTANCE);
+                if (store.equals("empty")) snapshot.add("userStore", new JsonObject());
+                if (store.equals("users")) snapshot.add("userStore", JSON.toJsonTree(Map.of("userGroupMapping",
+                        Map.of("member", List.of("registered")))));
+                var policies = new JsonArray();
+                for (String group : List.of("clients", "registered")) {
+                    var policy = fixture.getAsJsonArray("policies").get(0).getAsJsonObject().deepCopy();
+                    policy.addProperty("id", policies.size() + 1);
+                    var item = policy.getAsJsonArray("policyItems").get(0).getAsJsonObject();
+                    item.remove("users");
+                    item.add("groups", JSON.toJsonTree(List.of(group)));
+                    policy.getAsJsonObject("resources").getAsJsonObject("table").add("values", JSON.toJsonTree(List.of(group)));
+                    policies.add(policy);
+                }
+                snapshot.add("policies", policies);
+                var queries = new ArrayList<Query>();
+                for (String user : List.of("<null>", "", "member", "other"))
+                    for (String table : List.of("clients", "registered")) {
+                        var request = fixtureQueries(fixture).get(0).request();
+                        request.addProperty("user", user.equals("<null>") ? (String)null : user);
+                        request.add("userGroups", JSON.toJsonTree(List.of("clients")));
+                        request.getAsJsonObject("resource").getAsJsonObject("elements").addProperty("table", table);
+                        queries.add(new Query(user + "/" + table, request));
+                    }
+                compare("subject-groups/" + store + "/" + onlyGroups, snapshot, queries, false);
+            }
+        }
     }
 
     private void apacheSqlPolicies() throws Exception {
@@ -329,6 +365,49 @@ public final class GreenplumParity {
                                       null, test.getAsJsonObject("result").get("isAllowed").getAsBoolean()));
             }
             compare("apache-sql-policies/" + file, snapshot, queries, false);
+        }
+    }
+
+    private void apachePolicyResourceMatchers() throws Exception {
+        var fixture = read("audit/modes/inputs.json").getAsJsonObject("snapshot");
+        for (String file : List.of("test_defaultpolicyresourcematcher", "test_defaultpolicyresourcematcher_quoted")) {
+            var input = read("../apache/resourcematcher/" + file + ".json");
+            var def = input.getAsJsonObject("serviceDef").deepCopy();
+            def.addProperty("name", "greenplum");
+            var parents = new HashMap<String, String>();
+            for (var entry : def.getAsJsonArray("resources")) {
+                var resource = entry.getAsJsonObject();
+                parents.put(resource.get("name").getAsString(),
+                        resource.has("parent") ? resource.get("parent").getAsString() : "");
+            }
+            int index = 0;
+            for (var entry : input.getAsJsonArray("testCases")) {
+                var suite = entry.getAsJsonObject();
+                var snapshot = fixture.deepCopy();
+                snapshot.add("serviceDef", def.deepCopy());
+                var policy = snapshot.getAsJsonArray("policies").get(0).getAsJsonObject();
+                policy.add("resources", suite.get("policyResources"));
+                policy.getAsJsonArray("policyItems").get(0).getAsJsonObject().add("accesses",
+                        JSON.toJsonTree(List.of(Map.of("type", "select", "isAllowed", true))));
+                snapshot.getAsJsonArray("policies").remove(1);
+                var queries = new ArrayList<Query>();
+                for (var row : suite.getAsJsonArray("tests")) {
+                    var test = row.getAsJsonObject();
+                    var elements = test.getAsJsonObject("resource").getAsJsonObject("elements");
+                    // This is the native API for a SQL object in this service definition.
+                    // The Apache file also calls the matcher directly with invented resource keys.
+                    if (elements.keySet().stream().anyMatch(k -> !parents.containsKey(k) ||
+                            !parents.get(k).isEmpty() && !elements.has(parents.get(k)))) continue;
+                    for (String scope : List.of("select", "_any", "descendants")) {
+                        var request = nativeRequest("reader", null, scope.equals("descendants") ? "select" : scope, elements.deepCopy());
+                        if (scope.equals("descendants")) request.addProperty("resourceMatchingScope", "SELF_OR_DESCENDANTS");
+                        if (test.has("evalContext")) request.add("context", test.get("evalContext").deepCopy());
+                        queries.add(new Query(test.get("name").getAsString() + "/" + scope, request));
+                    }
+                }
+                ++index;
+                if (!queries.isEmpty()) compare("apache-policy-resource/" + file + "/" + index, snapshot, queries, false);
+            }
         }
     }
 
@@ -477,13 +556,13 @@ public final class GreenplumParity {
                     throw new AssertionError(name + " / " + query.name + " disagreed with its fixture");
                 }
             }
-            for (var field : expected.entrySet()) {
-                if (!field.getValue().equals(actual.get(field.getKey()))) {
-                    if (mismatches < 15) System.err.printf("%s / %s / request=%s%n  expected %s%n  C++      %s%n",
-                            name, query.name, query.request, expected, actual);
-                    mismatches++;
-                    break;
-                }
+            boolean equal = disableScripts || query.contract != null
+                    ? expected.entrySet().stream().allMatch(field -> field.getValue().equals(actual.get(field.getKey())))
+                    : actual.equals(expected);
+            if (!equal) {
+                if (mismatches < 15) System.err.printf("%s / %s / request=%s%n  expected %s%n  C++      %s%n",
+                        name, query.name, query.request, expected, actual);
+                mismatches++;
             }
         }
         System.out.printf("%s: %d decisions, %d mismatches%n", name, queries.size(), mismatches - failuresBefore);
@@ -514,9 +593,15 @@ public final class GreenplumParity {
             child.destroyForcibly();
             throw new AssertionError("C++ timed out for " + name);
         }
-        if (child.exitValue() != expectedExit) throw new AssertionError(name + " expected exit " + expectedExit +
-                ", got " + child.exitValue() + ". " + Files.readString(errors) + Files.readString(output).lines().limit(2).toList());
-        return Files.readAllLines(output);
+        var replies = Files.readAllLines(output);
+        if (child.exitValue() != expectedExit) {
+            for (int i = 0; i < Math.min(requests.size(), replies.size()); ++i)
+                if (replies.get(i).startsWith("{\"error\":"))
+                    throw new AssertionError(name + " request " + i + " " + requests.get(i) + ": " + replies.get(i));
+            throw new AssertionError(name + " expected exit " + expectedExit + ", got " + child.exitValue() + ". " +
+                                     Files.readString(errors) + replies.stream().limit(2).toList());
+        }
+        return replies;
     }
 
     private void checkRejectedInputs(JsonObject access, JsonObject order, Query valid) throws Exception {
@@ -641,7 +726,8 @@ public final class GreenplumParity {
         expected.addProperty("policyId", result.getPolicyId());
         expected.addProperty("policyVersion", result.getPolicyVersion());
         expected.addProperty("zoneName", result.getZoneName());
-        if (kind != RangerPolicy.POLICY_TYPE_ACCESS) {
+        if (result.getReason() != null) expected.addProperty("reason", result.getReason());
+        if (kind != RangerPolicy.POLICY_TYPE_ACCESS || result.getAdditionalInfo() != null) {
             expected.add("additionalInfo", JSON.toJsonTree(result.getAdditionalInfo()));
         }
         return expected;

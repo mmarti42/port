@@ -3,7 +3,10 @@
 #include "ranger/java_lookbehind.hpp"
 #include "ranger/java_text.hpp"
 #include "ranger/resource_matcher.hpp"
-#include "java_ci_reference.hpp"
+#include "java_utf16_pattern.hpp"
+#include "java_canonical.hpp"
+#include "java_predicate.hpp"
+#include "java_grapheme.hpp"
 
 #include <unicode/regex.h>
 #include <unicode/utf16.h>
@@ -65,6 +68,13 @@ std::string codePointEscape(int cp) {
     char hex[9];
     auto finish = std::to_chars(hex, hex + sizeof(hex), cp, 16).ptr;
     return "\\x{" + std::string(hex, finish) + "}";
+}
+
+std::string surrogateAtom(int cp) {
+    // ICU coalesces adjacent singleton sets and literals back into a pair.
+    // JDK codePointAt can see an isolated surrogate only at a position where
+    // no complete supplementary scalar begins.
+    return R"((?:(?![\x{10000}-\x{10ffff}])[)" + codePointEscape(cp) + "])";
 }
 
 const char* propertySet(std::string key) {
@@ -167,12 +177,27 @@ void check(UErrorCode code) {
 
 // ICU and Java use different definitions for the unflagged predefined classes,
 // dot and end anchors. Rewrite those nodes before handing the pattern to ICU.
-struct PatternRequirements { bool ascii = false, unicode = false, compoundGrapheme = false, bmpLookbehind = false; };
+struct PatternRequirements {
+    bool ascii = false, unicode = false, compoundGrapheme = false, bmpLookbehind = false, compoundCanonical = false;
+};
+
+size_t classEnd(const std::string& text, size_t start) {
+    unsigned depth = 1;
+    bool quote = false;
+    for (size_t i = start+1; i < text.size(); ++i) {
+        if (text[i] == '\\' && i+1 < text.size()) {
+            if (text[++i] == 'Q') quote = true;
+            else if (text[i] == 'E') quote = false;
+        } else if (!quote && text[i] == '[') ++depth;
+        else if (!quote && text[i] == ']' && --depth == 0) return i;
+    }
+    return text.npos;
+}
 
 std::optional<std::string> translate(const std::string& input, PatternRequirements* references) {
     struct Flags {
         bool dotAll = false, multiline = false, unixOnly = false, unicodeClasses = false, comments = false;
-        bool insensitive = false, unicodeCase = false, canonical = false;
+        bool insensitive = false, unicodeCase = false, canonical = false, inLookbehind = false;
     };
     auto endAnchor = [](const Flags& mode, bool multiline) {
         if (mode.unixOnly) return multiline ? R"((?=\n|\z))" : R"((?=\n?\z))";
@@ -211,8 +236,6 @@ std::optional<std::string> translate(const std::string& input, PatternRequiremen
                 quoted = true;
             }
             const std::string classes = "dDsSwW";
-            if (mode.canonical && std::string("dDsSwWpPhHvV").find(code) != std::string::npos)
-                unsupported("canonical-equivalent character predicate");
             if (classes.find(code) != classes.npos) {
                 if (set && i >= 4 && input[i-2] == '-' && input[i-3] != '\\' && input[i-3] != '[') return {};
                 const bool negated = code < 'a';
@@ -247,7 +270,13 @@ std::optional<std::string> translate(const std::string& input, PatternRequiremen
                 } else name = input[i];
                 const auto resolved = property(name, mode.unicodeClasses, mode.insensitive);
                 if (!resolved) return {};
-                out += code == 'p' ? resolved : std::string("[^") + resolved + "]";
+                std::string predicate = code == 'p' ? resolved : std::string("[^") + resolved + "]";
+                if (mode.canonical && !set) {
+                    if (mode.inLookbehind) unsupported("canonical-equivalent lookbehind length window");
+                    if (references) references->compoundCanonical = true;
+                    predicate = canonicalPredicate(icuString(predicate));
+                }
+                out += predicate;
             } else if (code == 'N') {
                 if (mode.comments)
                     while (i+1 < input.size() && std::string(" \t\r\n\f\v").find(input[i+1]) != std::string::npos) ++i;
@@ -273,7 +302,8 @@ std::optional<std::string> translate(const std::string& input, PatternRequiremen
                 }
                 const bool slice = !set && !quantified(input, close+1) &&
                                    (previousLiteralEnd == i-2 || plainLetter(input, close+1));
-                out += mode.insensitive ? folded(cp, cp, false, slice, mode.unicodeCase) : codePointEscape(cp);
+                out += mode.insensitive ? folded(cp, cp, false, slice, mode.unicodeCase) :
+                       !set && U16_IS_SURROGATE(cp) ? surrogateAtom(cp) : codePointEscape(cp);
                 previousLiteralEnd = close + 1;
                 i = close;
             } else if (code == 'X') {
@@ -283,6 +313,19 @@ std::optional<std::string> translate(const std::string& input, PatternRequiremen
             } else if (std::string("bBG").find(code) != std::string::npos)
                 unsupported("JDK property, boundary or stateful escape \\" + std::string(1, code));
             else {
+                if (!set && code == 'x' && i+1 < input.size() && input[i+1] == '{') {
+                    auto close = input.find('}', i+2);
+                    if (close == input.npos) return {};
+                    int cp;
+                    auto parsed = std::from_chars(input.data()+i+2,input.data()+close,cp,16);
+                    if (parsed.ec == std::errc{} && parsed.ptr == input.data()+close && cp >= 0xd800 && cp <= 0xdfff) {
+                        // Only two adjacent Java u-escapes combine into one scalar.
+                        // A named/hex high surrogate must stay a separate predicate.
+                        out += surrogateAtom(cp);
+                        i = close;
+                        continue;
+                    }
+                }
                 if (mode.insensitive && lastCapture.cp >= 0 && lastCapture.cp < 0x10000 &&
                     code >= '1' && code <= '9' && i-1 == lastCapture.referenceAt &&
                     code-'0' == lastCapture.number && (i+1 == input.size() || input[i+1] < '0' || input[i+1] > '9')) {
@@ -309,6 +352,31 @@ std::optional<std::string> translate(const std::string& input, PatternRequiremen
                     out += "(?i:" + input.substr(start, i-start+1) + ")";
                     continue;
                 }
+                if (mode.insensitive && code == 'u' && i+4 < input.size()) {
+                    const auto atomStart = i-1;
+                    int cp;
+                    auto end = input.data()+i+5;
+                    auto hex = std::from_chars(input.data()+i+1,end,cp,16);
+                    if (hex.ptr != end || hex.ec != std::errc{}) return {};
+                    i += 4;
+                    if (U16_IS_LEAD(cp) && input.compare(i+1,2,"\\u") == 0 && i+6 < input.size()) {
+                        int low;
+                        end = input.data()+i+7;
+                        hex = std::from_chars(input.data()+i+3,end,low,16);
+                        if (hex.ptr == end && hex.ec == std::errc{} && U16_IS_TRAIL(low)) {
+                            cp = U16_GET_SUPPLEMENTARY(cp,low);
+                            i += 6;
+                        }
+                    }
+                    if (set && i+1 < input.size() && input[i+1] == '-') unsupported("mixed case-insensitive escaped range");
+                    if (U16_IS_SURROGATE(cp)) out += set ? codePointEscape(cp) : surrogateAtom(cp);
+                    else {
+                        const bool slice = !set && !quantified(input,i+1) && (previousLiteralEnd == atomStart || plainLetter(input,i+1));
+                        out += folded(cp,cp,false,slice,mode.unicodeCase);
+                    }
+                    previousLiteralEnd = i+1;
+                    continue;
+                }
                 if (mode.insensitive && (code == 'x' || code == 'u' || code == '0'))
                     unsupported("case-insensitive escaped literal or backreference");
                 out += '\\';
@@ -316,7 +384,25 @@ std::optional<std::string> translate(const std::string& input, PatternRequiremen
             }
         } else if (quoted) out += ch;
         else if (ch == '[') {
-            if (mode.canonical) unsupported("canonical-equivalent character class");
+            if (mode.canonical && !set) {
+                if (mode.inLookbehind) unsupported("canonical-equivalent lookbehind length window");
+                const auto close = classEnd(input,i);
+                if (close == input.npos) return {};
+                std::string options;
+                if (mode.insensitive) options += 'i';
+                if (mode.unicodeClasses) options += 'U';
+                if (mode.unicodeCase) options += 'u';
+                if (mode.comments) options += 'x';
+                if (mode.unixOnly) options += 'd';
+                std::string fragment = input.substr(i,close-i+1);
+                if (!options.empty()) fragment = "(?" + options + ")" + fragment;
+                auto scalar = translate(fragment, references);
+                if (!scalar) return {};
+                if (references) references->compoundCanonical = true;
+                out += canonicalPredicate(icuString(*scalar));
+                i = close;
+                continue;
+            }
             ++set;
             out += ch;
         }
@@ -408,6 +494,7 @@ std::optional<std::string> translate(const std::string& input, PatternRequiremen
                 i = pos;
             } else {
                 flags.push_back(mode);
+                mode.inLookbehind = mode.inLookbehind || lookbehind;
                 if (input.compare(i, 3, "(?<") == 0 && i+3 < input.size() &&
                     input[i+3] != '=' && input[i+3] != '!') {
                     ++captures;
@@ -460,11 +547,11 @@ std::unique_ptr<RegexPattern> compile(const std::string& text, PatternRequiremen
 struct StandaloneExpression {
     std::string body;
     std::string flags;
-    bool unicodeWord = false;
+    bool unicodeWord = false, canonical = false;
 
     explicit StandaloneExpression(const std::string& source) : body(source) {
         while (body.compare(0, 2, "(?") == 0) {
-            const auto delim = body.find_first_not_of("ismdxuU-", 2);
+            const auto delim = body.find_first_not_of("ismdxuUc-", 2);
             if (delim == body.npos || (body[delim] != ')' && body[delim] != ':')) break;
             const auto groupFlags = body.substr(2, delim-2);
             if (body[delim] == ':') {
@@ -474,13 +561,24 @@ struct StandaloneExpression {
                 if (groupFlags.empty()) break;
                 body.erase(0, delim+1);
             }
-            if (!groupFlags.empty()) flags += "(?" + groupFlags + ")";
+            auto plain = groupFlags;
+            plain.erase(std::remove(plain.begin(), plain.end(), 'c'), plain.end());
+            if (!plain.empty() && plain.back() == '-') plain.pop_back();
+            if (!plain.empty()) flags += "(?" + plain + ")";
             bool enabled = true;
             for (const char flag : groupFlags) {
                 if (flag == '-') enabled = false;
                 if (flag == 'U') unicodeWord = enabled;
+                if (flag == 'c') canonical = enabled;
             }
         }
+    }
+
+    bool canonicalLeaf() const {
+        if (!canonical || body.empty()) return false;
+        if (body[0] == '[') return classEnd(body,0) == body.size()-1;
+        return body.size() >= 3 && body[0] == '\\' && (body[1] == 'p' || body[1] == 'P') &&
+               (body[2] == '{' ? body.find('}',3) == body.size()-1 : body.size() == 3);
     }
 
     std::optional<std::string> lookaheadAtom() const {
@@ -495,6 +593,61 @@ struct StandaloneExpression {
     }
 };
 
+// A matcher on a suffix can start at a low surrogate, as JDK Start does.
+// The optimization applies to forward-only patterns whose Start/StartS choice
+// is known. Backward/contextual predicates must retain the original input.
+std::optional<bool> suffixScan(const std::string& expr) {
+    bool scalarStep = false;
+    for (size_t i = 0; i < expr.size(); ++i) {
+        char ch = expr[i];
+        if (static_cast<unsigned char>(ch) > 127 || ch == '[' || ch == '^' || ch == '$' ||
+            expr.compare(i,4,"(?<=") == 0 || expr.compare(i,4,"(?<!") == 0) return {};
+        if (ch == '(' && expr.compare(i,2,"(?") == 0 && i+2 < expr.size() &&
+            std::string("ismduxUc-").find(expr[i+2]) != std::string::npos) {
+            const auto delim = expr.find_first_of(":)",i+2);
+            if (delim == expr.npos) return {};
+            auto flags = expr.substr(i+2,delim-i-2);
+            if (flags.find_first_of("uUc") != flags.npos) return {};
+        }
+        if (ch != '\\') continue;
+        if (++i == expr.size()) return {};
+        ch = expr[i];
+        if (ch == 'p' || ch == 'P') {
+            if (++i == expr.size()) return {};
+            std::string name;
+            if (expr[i] == '{') {
+                const auto close = expr.find('}',i+1);
+                if (close == expr.npos) return {};
+                name = expr.substr(i+1,close-i-1);
+                i = close;
+            } else name = expr[i];
+            const std::string bmp = "|L1|ASCII|Alnum|Alpha|Blank|Cntrl|Digit|Graph|Lower|Print|Punct|Space|Upper|XDigit|";
+            scalarStep |= ch == 'P' || bmp.find("|" + name + "|") == bmp.npos;
+        } else if (ch == 'u' || ch == 'x' || ch == 'N') {
+            int cp = -1;
+            const size_t from = i+1;
+            if (ch == 'u' && from+4 <= expr.size()) {
+                auto result = std::from_chars(expr.data()+from,expr.data()+from+4,cp,16);
+                if (result.ec != std::errc{} || result.ptr != expr.data()+from+4) return {};
+                i += 4;
+            } else if (from < expr.size() && expr[from] == '{') {
+                const auto close = expr.find('}',from+1);
+                if (close == expr.npos) return {};
+                if (ch == 'N') cp = namedCodePoint(expr.substr(from+1,close-from-1));
+                else {
+                    auto result = std::from_chars(expr.data()+from+1,expr.data()+close,cp,16);
+                    if (result.ec != std::errc{} || result.ptr != expr.data()+close) return {};
+                }
+                i = close;
+            } else return {};
+            if (cp < 0) return {};
+            scalarStep |= cp >= 0xd800 && cp <= 0xdfff || cp > 0xffff;
+        } else if (std::string("DWHSV").find(ch) != std::string::npos) scalarStep = true;
+        else if (std::string("Xk123456789dwhsvaenrtf.\\(){}+*?|").find(ch) == std::string::npos) return {};
+    }
+    return scalarStep;
+}
+
 struct Rule {
     std::unique_ptr<RegexPattern> pattern;
     UnicodeString replacement;
@@ -503,7 +656,12 @@ struct Rule {
     bool unicodeWord = false;
     bool textAnchor = false;
     PatternRequirements references;
-    std::optional<JavaCIReference> referencePlan;
+    std::optional<bool> suffixScalarStep;
+    std::optional<JavaUtf16Pattern> utf16Plan;
+    std::vector<std::unique_ptr<RegexPattern>> utf16Atoms;
+    bool canonicalLeaf = false, skipPairs = false;
+    std::optional<java_text::LeadingLookbehind> lookbehindPlan;
+    std::optional<java_text::CapturingLookbehind> capturePlan;
 
     template <class Ranges>
     static bool contains(const Ranges& ranges, int cp) {
@@ -511,8 +669,6 @@ struct Rule {
                                          [](const auto& range, int value) { return range.hi < value; });
         return row != std::end(ranges) && row->lo <= cp;
     }
-
-    bool word(int cp) const { return unicodeWord ? contains(unicodeWords, cp) : cp == '_' || contains(lettersDigits, cp); }
 
     // At a low surrogate, JDK codePointAt(i) returns that unit. ICU char32At
     // can look backward to the paired high surrogate, so read explicitly.
@@ -524,7 +680,8 @@ struct Rule {
     }
 
     void validateInput(const UnicodeString& value) const {
-        if (!references.ascii && !references.unicode && !references.compoundGrapheme && !references.bmpLookbehind) return;
+        if (!references.ascii && !references.unicode && !references.compoundGrapheme && !references.bmpLookbehind &&
+            !references.compoundCanonical) return;
         std::map<int,int> javaToICU[2], icuToJava[2];
         for (int i = 0; i < value.length(); ++i) {
             const int cp = value[i];
@@ -551,11 +708,11 @@ struct Rule {
 
     bool replaceBoundary(UnicodeString& value) const {
         const int n = value.length();
-        std::vector<bool> offsets(n + 1);
-        bool previousWord = false, previousBase = false;
-        for (int i = 0; i <= n; ++i) {
-            if (boundary == Boundary::everywhere) { offsets[i] = true; continue; }
-            if (boundary == Boundary::lookahead || boundary == Boundary::negativeLookahead) {
+        std::vector<bool> offsets;
+        if (boundary == Boundary::everywhere) offsets.assign(n + 1,true);
+        else if (boundary == Boundary::lookahead || boundary == Boundary::negativeLookahead) {
+            offsets.resize(n + 1);
+            for (int i = 0; i <= n; ++i) {
                 bool matches = false;
                 if (i < n) {
                     UErrorCode status = U_ZERO_ERROR;
@@ -566,22 +723,8 @@ struct Rule {
                     check(status);
                 }
                 offsets[i] = matches != (boundary == Boundary::negativeLookahead);
-                continue;
             }
-            bool right = false, base = false;
-            if (i < n) {
-                const int cp = codePointAt(value, i);
-                base = contains(lettersDigits, cp) || (contains(nonspacingMarks, cp) && previousBase);
-                right = word(cp) || (contains(nonspacingMarks, cp) && base);
-            }
-            offsets[i] = previousWord != right;
-            if (i < n) {
-                const int left = U16_IS_TRAIL(value[i]) && i > 0 && U16_IS_LEAD(value[i-1])
-                    ? U16_GET_SUPPLEMENTARY(value[i-1], value[i]) : value[i];
-                previousWord = word(left) || (contains(nonspacingMarks, left) && base);
-            }
-            previousBase = base;
-        }
+        } else offsets = javaWordBoundaries(value,unicodeWord);
         UnicodeString result;
         int last = 0;
         for (int i = 0; i <= n; ++i) {
@@ -611,9 +754,9 @@ struct Rule {
     // Matcher.appendReplacement accepts $0, named groups and the longest valid
     // numeric group prefix. It validates the replacement only when a match exists.
     bool append(UnicodeString& target, const RegexMatcher* match, const UnicodeString& whole,
-                const UnicodeString* captured = nullptr) const {
+                const std::vector<UnicodeString>* groups = nullptr) const {
         UErrorCode status = U_ZERO_ERROR;
-        const auto count = match ? match->groupCount() : (captured ? referencePlan->captures : 0);
+        const auto count = groups ? static_cast<int>(groups->size()-1) : match ? match->groupCount() : 0;
         for (int32_t i = 0; i < replacement.length(); ++i) {
             UChar ch = replacement[i];
             if (ch == '\\') {
@@ -626,13 +769,16 @@ struct Rule {
                     auto close = replacement.indexOf(u'}', i + 1);
                     if (close < 0) return false;
                     const auto name = replacement.tempSubStringBetween(i+1, close);
-                    if (match) {
+                    if (capturePlan) {
+                        group = capturePlan->groupNumber(nativeString(name));
+                        if (group < 0) return false;
+                    } else if (utf16Plan) {
+                        const auto found = utf16Plan->names.find(nativeString(name));
+                        if (found == utf16Plan->names.end()) return false;
+                        group = found->second;
+                    } else if (match || groups) {
                         group = pattern->groupNumberFromName(name, status);
                         if (U_FAILURE(status)) return false;
-                    } else if (captured) {
-                        const auto found = referencePlan->names.find(nativeString(name));
-                        if (found == referencePlan->names.end()) return false;
-                        group = found->second;
                     } else return false;
                     i = close;
                 } else {
@@ -646,7 +792,7 @@ struct Rule {
                         ++i;
                     }
                 }
-                target += match ? match->group(group, status) : (group ? *captured : whole);
+                target += groups ? groups->at(group) : match ? match->group(group, status) : whole;
                 check(status);
             } else target += ch;
         }
@@ -655,29 +801,107 @@ struct Rule {
 
     bool replace(UnicodeString& value) const {
         if (boundary != Boundary::none && boundary != Boundary::grapheme) return replaceBoundary(value);
+        if (capturePlan) {
+            if (!capturePlan->valid()) return false;
+            UnicodeString result;
+            int last = 0, pos = 0;
+            while (const auto found = capturePlan->find(value,pos,last)) {
+                if (found->start < 0) return false;
+                result += value.tempSubStringBetween(last,found->start);
+                if (!append(result,nullptr,{},&found->groups)) return false;
+                last = found->end;
+                if (last == value.length() && last == found->start) break;
+                pos = last + (last == found->start ? 1 : 0);
+            }
+            result += value.tempSubString(last);
+            value = std::move(result);
+            return true;
+        }
+        if (utf16Plan) {
+            JavaUtf16Pattern::Matchers matchers;
+            UErrorCode status = U_ZERO_ERROR;
+            for (const auto& atom : utf16Atoms) {
+                if (!atom) return false;
+                matchers.emplace_back(atom->matcher(value,status));
+                check(status);
+            }
+            UnicodeString result;
+            int last = 0, pos = 0;
+            while (pos <= value.length()) {
+                JavaUtf16Pattern::Match found;
+                const auto outcome = utf16Plan->find(value,matchers,pos,last,found);
+                if (outcome == JavaUtf16Pattern::Status::bounds) return false;
+                if (outcome == JavaUtf16Pattern::Status::absent) break;
+                result += value.tempSubStringBetween(last,found.start);
+                if (!append(result,nullptr,{},&found.groups)) return false;
+                last = found.end;
+                if (last == value.length() && last == found.start) break;
+                pos = last + (last == found.start ? 1 : 0);
+            }
+            result += value.tempSubString(last);
+            value = std::move(result);
+            return true;
+        }
         if (!pattern) return false;
+        if (canonicalLeaf) {
+            UnicodeString result;
+            int last = 0;
+            for (int pos = 0; pos < value.length();) {
+                const int next = canonicalLeafEnd(value,pos,*pattern);
+                if (next == pos) { pos += skipPairs ? U16_LENGTH(codePointAt(value,pos)) : 1; continue; }
+                result += value.tempSubStringBetween(last,pos);
+                if (!append(result,nullptr,value.tempSubStringBetween(pos,next))) return false;
+                last = pos = next;
+            }
+            result += value.tempSubString(last);
+            value = std::move(result);
+            return true;
+        }
+        const auto hasSurrogates = [&] {
+            for (int i = 0; i < value.length(); ++i) if (U16_IS_SURROGATE(value[i])) return true;
+            return false;
+        };
+        if (suffixScalarStep && !references.ascii && !references.unicode && !references.compoundCanonical &&
+            !references.bmpLookbehind && hasSurrogates()) {
+            UnicodeString result;
+            UErrorCode status = U_ZERO_ERROR;
+            int last = 0, pos = 0;
+            while (pos <= value.length()) {
+                const auto suffix = value.tempSubString(pos);
+                std::unique_ptr<RegexMatcher> candidate(pattern->matcher(suffix,status));
+                check(status);
+                if (candidate->lookingAt(status)) {
+                    const int end = pos+candidate->end(status);
+                    result += value.tempSubStringBetween(last,pos);
+                    if (!append(result,candidate.get(),{})) return false;
+                    last = end;
+                    if (end > pos) { pos = end; continue; }
+                    if (pos == value.length()) break;
+                    ++pos;
+                } else {
+                    check(status);
+                    if (pos == value.length()) break;
+                    pos += *suffixScalarStep ? U16_LENGTH(codePointAt(value,pos)) : 1;
+                }
+            }
+            result += value.tempSubString(last);
+            value = std::move(result);
+            return true;
+        }
         validateInput(value);
         UErrorCode status = U_ZERO_ERROR;
         std::unique_ptr<RegexMatcher> match(pattern->matcher(value, status));
         check(status);
         UnicodeString result;
-        if (referencePlan) {
-            int last = 0, pos = 0;
-            while (pos <= value.length()) {
-                JavaCIReference::Match bounds{};
-                switch (referencePlan->find(value, *match, pos, bounds)) {
-                    case JavaCIReference::Status::bounds: return false;
-                    case JavaCIReference::Status::absent:
-                        result += value.tempSubString(last);
-                        value = std::move(result);
-                        return true;
-                    case JavaCIReference::Status::found: break;
-                }
-                result += value.tempSubStringBetween(last, bounds.start);
-                const auto group = value.tempSubStringBetween(bounds.start, bounds.captureEnd);
-                if (!append(result, nullptr, value.tempSubStringBetween(bounds.start,bounds.end), &group)) return false;
-                last = bounds.end;
-                pos = last + (last == bounds.start ? 1 : 0);
+        if (lookbehindPlan) {
+            std::vector<UnicodeString> groups;
+            int last = 0;
+            for (;;) {
+                const int start = lookbehindPlan->find(value, *match, last, groups);
+                if (start < 0) break;
+                result += value.tempSubStringBetween(last,start);
+                if (!append(result,nullptr,{},&groups)) return false;
+                last = start + 1;
             }
             result += value.tempSubString(last);
             value = std::move(result);
@@ -752,7 +976,15 @@ struct PrincipalMapper {
             StandaloneExpression parsed(entry.first);
             const auto& expr = parsed.body;
             rule.unicodeWord = parsed.unicodeWord;
-            if (expr == R"(\b)") rule.boundary = Rule::Boundary::word;
+            if (parsed.canonicalLeaf()) {
+                rule.canonicalLeaf = true;
+                rule.pattern = compile(parsed.flags + expr, &rule.references);
+                const auto units = javaString(entry.first);
+                rule.skipPairs = entry.first.find(R"(\P)") != std::string::npos ||
+                    std::adjacent_find(units.begin(), units.end(), [](char16_t a, char16_t b) {
+                        return U16_IS_LEAD(a) && U16_IS_TRAIL(b);
+                    }) != units.end();
+            } else if (expr == R"(\b)") rule.boundary = Rule::Boundary::word;
             else if (expr == R"(\B)") rule.boundary = Rule::Boundary::nonword;
             else if (expr == R"(\b\w+\b)") rule.boundary = Rule::Boundary::wordRun;
             else if (expr.empty()) rule.boundary = Rule::Boundary::everywhere;
@@ -765,10 +997,27 @@ struct PrincipalMapper {
                 if (!rule.pattern) throw std::logic_error("failed to compile generated JDK grapheme expression");
                 if (expr == R"(\b{g})") rule.boundary = Rule::Boundary::grapheme;
             }
-            else if ((rule.referencePlan = JavaCIReference::parse(entry.first))) {
-                rule.pattern = compile(rule.referencePlan->atomPattern);
+            else if ((rule.utf16Plan = JavaUtf16Pattern::parse(entry.first, [](int cp) {
+                    const auto row = std::lower_bound(std::begin(jdkSimpleCase),std::end(jdkSimpleCase),cp,
+                                                      [](const auto& map,int value) { return map.cp < value; });
+                    return row != std::end(jdkSimpleCase) && row->cp == cp && row->upper != row->folded;
+                }))) {
+                for (const auto& atom : rule.utf16Plan->atomPatterns) rule.utf16Atoms.push_back(compile(atom));
             } else {
-                rule.pattern = compile(entry.first, &rule.references);
+                rule.lookbehindPlan = java_text::LeadingLookbehind::parse(entry.first);
+                if (rule.lookbehindPlan) {
+                    if (rule.lookbehindPlan->valid)
+                        rule.pattern = rule.lookbehindPlan->minimum > INT32_MAX ? compileICU("(?!)")
+                                                                               : compile(rule.lookbehindPlan->body, &rule.references);
+                } else if (!(rule.capturePlan = java_text::CapturingLookbehind::parse(entry.first))) {
+                    rule.pattern = compile(entry.first, &rule.references);
+                    if (rule.references.compoundGrapheme || entry.first.find("(?=") != std::string::npos ||
+                        entry.first.find("(?!") != std::string::npos || entry.first.find_first_of("*?") != std::string::npos)
+                        rule.suffixScalarStep = suffixScan(entry.first);
+                    if (rule.references.compoundCanonical &&
+                        (entry.first.find("(?<=") != std::string::npos || entry.first.find("(?<!") != std::string::npos))
+                        unsupported("canonical-equivalent character set in lookbehind");
+                }
                 rule.textAnchor = expr == "^" || expr == "$" || expr == R"(\A)" || expr == R"(\Z)" || expr == R"(\z)";
             }
             rules.push_back(std::move(rule));
@@ -795,6 +1044,63 @@ bool enabled(const json& config) {
 
 } // namespace
 
+bool javaPropertyStartsOnScalars(const std::string& name, bool negative) {
+    const std::string bmp = "|L1|ASCII|Alnum|Alpha|Blank|Cntrl|Digit|Graph|Lower|Print|Punct|Space|Upper|XDigit|";
+    return negative || bmp.find("|" + name + "|") == bmp.npos;
+}
+
+std::shared_ptr<const icu::RegexPattern> javaCharacterPredicate(const std::string& atom,
+                                                               bool insensitive, bool unicodeCase,
+                                                               bool unicodeClasses, bool comments) {
+    std::string flags;
+    if (insensitive) flags += 'i';
+    if (unicodeCase) flags += 'u';
+    if (unicodeClasses) flags += 'U';
+    if (comments) flags += 'x';
+    return compile((flags.empty() ? std::string{} : "(?"+flags+")") + atom);
+}
+
+int javaNamedCodePoint(const std::string& name) { return namedCodePoint(name); }
+
+std::vector<bool> javaWordBoundaries(const UnicodeString& value, bool unicode) {
+    const auto word = [&](int cp) { return unicode ? Rule::contains(unicodeWords, cp) : cp == '_' || Rule::contains(lettersDigits, cp); };
+    const int size = value.length();
+    std::vector<bool> boundaries(size + 1);
+    bool previousWord = false, previousBase = false;
+    for (int i = 0; i <= size; ++i) {
+        bool right = false, base = false;
+        if (i < size) {
+            const int cp = Rule::codePointAt(value, i);
+            base = Rule::contains(lettersDigits, cp) || (Rule::contains(nonspacingMarks, cp) && previousBase);
+            right = word(cp) || (Rule::contains(nonspacingMarks, cp) && base);
+        }
+        boundaries[i] = previousWord != right;
+        if (i < size) {
+            const int left = U16_IS_TRAIL(value[i]) && i > 0 && U16_IS_LEAD(value[i-1])
+                ? U16_GET_SUPPLEMENTARY(value[i-1], value[i]) : value[i];
+            previousWord = word(left) || (Rule::contains(nonspacingMarks, left) && base);
+        }
+        previousBase = base;
+    }
+    return boundaries;
+}
+
+int javaGraphemeAt(const icu::UnicodeString& value, int start) {
+    if (start >= value.length()) return start;
+    static const auto pattern = compileICU(jdkGrapheme);
+    if (!pattern) throw std::logic_error("failed to compile generated JDK grapheme expression");
+    const auto suffix = value.tempSubString(start);
+    UErrorCode status = U_ZERO_ERROR;
+    std::unique_ptr<icu::RegexMatcher> matcher(pattern->matcher(suffix,status));
+    check(status);
+    const bool found = matcher->lookingAt(status);
+    check(status);
+    if (!found) throw std::logic_error("generated JDK grapheme expression did not consume its first scalar");
+    const int end = matcher->end(status);
+    check(status);
+    return start + end;
+}
+
 class RangerNameMapper::State {
 public:
     State(const json& config, const json& plugin)
@@ -802,8 +1108,6 @@ public:
           user(config, "username", active), group(config, "groupname", active) {
         locale = locale.substr(0, locale.find_first_of("-_"));
         if (locale.empty() || locale == "und") locale = "root";
-        if (locale != "root" && locale != "en" && locale != "lt" && locale != "tr" && locale != "az")
-            throw std::invalid_argument("unsupported name case locale " + locale);
     }
     bool active;
     std::string locale;

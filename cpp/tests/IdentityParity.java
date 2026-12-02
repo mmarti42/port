@@ -14,6 +14,10 @@ final class IdentityParity {
             "UseRangerGroups", "use.rangerGroups", "UseOnlyRangerGroups", "use.only.rangerGroups");
 
     static void run(GreenplumParity runner) throws Exception {
+        mappedAccess(runner, "backreference");
+        mappedAccess(runner, "lookbehind");
+        for (String profile : List.of("lookbehind_windows/http","lookbehind_overflow/http"))
+            mappedWireAccess(runner,profile);
         JsonObject corpus = runner.read("requestprocessor/principal_mapping.json");
         for (var item : corpus.getAsJsonArray("profiles")) {
             JsonObject profile = item.getAsJsonObject();
@@ -61,5 +65,56 @@ final class IdentityParity {
             }
             System.out.printf("%s: %d matching mapper errors%n", name, errors.size());
         }
+    }
+
+    private static void mappedAccess(GreenplumParity runner, String family) throws Exception {
+        var snapshot = runner.read("requestprocessor/"+family+"_access.json");
+        JsonObject plugin = new JsonObject();
+        plugin.addProperty("ranger.plugin.greenplum.supports.name.transformation",true);
+        snapshot.add("pluginConfig",plugin);
+        List<GreenplumParity.Query> cases = new ArrayList<>();
+        for (var entry : snapshot.getAsJsonArray("tests")) {
+            var row = entry.getAsJsonObject();
+            var request = ACLParity.request(snapshot,"database:orders");
+            request.add("user",row.get("principal"));
+            request.addProperty("accessType","select");
+            cases.add(new GreenplumParity.Query(row.get("principal").getAsString(),request,null,row.get("policyId").getAsLong() >= 0));
+        }
+        runner.compare("principal/regex-"+family,snapshot,cases,false);
+    }
+
+    // Both PDPs see the resource, principal and groups which the pinned HTTP fixture sent.
+    // For batch requests check every individual database decision at the native engine boundary.
+    static void mappedWireAccess(GreenplumParity runner, String fixture) throws Exception {
+        String base = "requestprocessor/"+fixture.substring(0,fixture.lastIndexOf('/')+1);
+        var wire = runner.read("requestprocessor/"+fixture+".json");
+        var snapshot = runner.read(base+wire.get("snapshot").getAsString());
+        var plugin = new JsonObject();
+        plugin.add("ranger.plugin.greenplum.supports.name.transformation",wire.get("nameTransformation"));
+        snapshot.add("pluginConfig",plugin);
+        if (wire.has("rolesFile")) snapshot.add("roles",runner.read(base+wire.get("rolesFile").getAsString()));
+        var queries = new ArrayList<GreenplumParity.Query>();
+        for (var entry : wire.getAsJsonArray("cases")) {
+            var row = entry.getAsJsonObject();
+            var body = JsonParser.parseString(row.get("body").getAsString()).getAsJsonObject();
+            var response = row.getAsJsonObject("expected").getAsJsonObject("json");
+            boolean multi = body.has("accesses");
+            int count = multi ? body.getAsJsonArray("accesses").size() : 1;
+            for (int i = 0; i < count; i++) {
+                var part = body.deepCopy();
+                if (multi) part.add("access",body.getAsJsonArray("accesses").get(i));
+                var expected = multi ? response.getAsJsonArray("accesses").get(i).getAsJsonObject() : response;
+                var request = GreenplumParity.project(part,Map.of());
+                if (request == null) throw new AssertionError("incomplete database in "+part);
+                for (var permission : part.getAsJsonObject("access").getAsJsonArray("permissions")) {
+                    var decision = expected.getAsJsonObject("permissions").getAsJsonObject(permission.getAsString()).getAsJsonObject("access");
+                    boolean allow = decision.get("decision").getAsString().equals("ALLOW");
+                    var individual = request.deepCopy();
+                    individual.add("accessType",permission);
+                    queries.add(new GreenplumParity.Query(body.get("requestId").getAsString()+"/"+i+"/"+permission.getAsString(),individual,null,allow));
+                }
+            }
+        }
+        runner.compare("principal/wire-"+fixture,snapshot,queries,false);
     }
 }

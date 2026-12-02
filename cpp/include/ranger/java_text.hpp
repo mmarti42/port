@@ -22,6 +22,7 @@ inline bool javaBlank(const std::string &text) {
 } // namespace ranger
 
 namespace ranger::java_text {
+char16_t lowerChar(char16_t value);
 std::string lower(const std::string &value);
 std::string convertNameCase(const std::string &value, bool upper, const std::string &locale);
 std::string trim(const std::string &value);

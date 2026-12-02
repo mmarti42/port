@@ -33,6 +33,7 @@ private:
 // RangerDefaultPolicyResourceMatcher with the resource definitions and
 // implied access grants prepared by RangerServiceDefHelper.
 class RangerPolicyResourceMatcher {
+    friend class RangerSecurityZoneMatcher;
 public:
     explicit RangerPolicyResourceMatcher(const nlohmann::json& serviceDef);
     CompiledResources compile(const nlohmann::json& policy, bool typed = false) const;

@@ -188,7 +188,7 @@ struct RangerPolicyEngine::State {
         if (zoneMatcher) prepared.zones = zoneMatcher->select(request);
         else prepared.zones.primary.emplace_back("");
         request["resourceZones"] = prepared.zones.matched;
-        context["RESOURCE_ZONE_NAMES"] = prepared.zones.matched.empty() ? json(nullptr) : json(prepared.zones.matched);
+        context["RESOURCE_ZONE_NAMES"] = prepared.zones.hasCandidates ? json(prepared.zones.matched) : json(nullptr);
         // A RangerUserStore is an opaque Java object to nonscript conditions.
         // Its nullness and object type matter; copying every member per check does not.
         context["USERSTORE"] = attachUserStore ? json::object() : json(nullptr);

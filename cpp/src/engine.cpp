@@ -333,7 +333,10 @@ bool matches(const RangerDefaultPolicyEvaluator& p, ItemList k, const Identity& 
     });
 }
 
-enum class Decision { noMatch, deny, allow };
+enum class Decision { noMatch, deny, denyAllElse, allow };
+bool isDenied(Decision decision) {
+    return decision == Decision::deny || decision == Decision::denyAllElse;
+}
 
 bool hasMatchableItem(const RangerDefaultPolicyEvaluator& p, const Identity& id, const std::string& outerAccess,
                       const Names& requested, bool denyEnabled) {
@@ -361,7 +364,7 @@ Decision decide(const RangerDefaultPolicyEvaluator& p, const Identity& id, const
     if (matches(p, allowItems, id, access, matcher) && !(denyEnabled && matches(p, allowExceptions, id, access, matcher))) {
         return Decision::allow;
     }
-    return p.denyAllElse ? Decision::deny : Decision::noMatch;
+    return p.denyAllElse ? Decision::denyAllElse : Decision::noMatch;
 }
 
 struct PolicyDecision {
@@ -371,27 +374,27 @@ struct PolicyDecision {
 
 struct CompositeResults {
     std::map<std::string, bool> allowed;
-    std::map<std::string, const RangerDefaultPolicyEvaluator*> origins;
+    std::map<std::string, PolicyDecision> origins;
 
     PolicyDecision evaluate(const RequestedAccess& wanted, const RangerDefaultPolicyEvaluator& p, const Identity& id,
                             const RangerPolicyResourceMatcher& matcher, bool denyEnabled,
                             bool ignoreDescendantDeny, ResourceMatch match) {
         for (const auto& access : wanted.types) {
             const auto outcome = decide(p, id, access, matcher, denyEnabled);
-            if (outcome == Decision::noMatch || (outcome == Decision::deny && ignoreDescendantDeny &&
+            if (outcome == Decision::noMatch || (isDenied(outcome) && ignoreDescendantDeny &&
                                                  match == ResourceMatch::descendant)) continue;
             const bool permit = outcome == Decision::allow;
             const auto previous = origins.find(access);
-            if (previous == origins.end() || p.priority > previous->second->priority ||
-                (p.priority == previous->second->priority && allowed.at(access) != permit && (!permit || wanted.any))) {
+            if (previous == origins.end() || p.priority > previous->second.origin->priority ||
+                (p.priority == previous->second.origin->priority && allowed.at(access) != permit && (!permit || wanted.any))) {
                 allowed[access] = permit;
-                origins[access] = &p;
+                origins[access] = {outcome,&p};
             }
             if (wanted.any && permit == ignoreDescendantDeny) break;
         }
         const auto [permit, origin] = wanted.combine(allowed);
         if (!permit.has_value()) return {};
-        return {*permit ? Decision::allow : Decision::deny, origin.empty() ? nullptr : origins.at(origin)};
+        return origin.empty() ? PolicyDecision{Decision::allow,nullptr} : origins.at(origin);
     }
 };
 
@@ -748,7 +751,8 @@ json RangerPolicyRepository::evaluate(const json& request) const {
             result["isAccessDetermined"] = true;
             result["policyId"] = outcome->policy ? outcome->policy->id : -1;
             result["policyVersion"] = outcome->policy ? outcome->policy->version : json(nullptr);
-            result["additionalInfo"] = outcome->info ? *outcome->info : json(nullptr);
+            result["additionalInfo"] = outcome->info ? *outcome->info : json::object();
+            result.erase("reason");
             return true;
         };
         bool tagSelected = hasInitial;
@@ -790,23 +794,31 @@ json RangerPolicyRepository::evaluate(const json& request) const {
             outcome = memberResults.evaluate(wanted, p, identity, resources, denyEnabled, ignoreDescendantDeny, match);
         } else {
             outcome = {decide(p, identity, access, resources, denyEnabled), &p};
-            if (outcome.decision == Decision::deny && match == ResourceMatch::descendant && ignoreDescendantDeny)
+            if (isDenied(outcome.decision) && match == ResourceMatch::descendant && ignoreDescendantDeny)
                 outcome.decision = Decision::noMatch;
         }
-        if (outcome.decision == Decision::deny || (outcome.decision == Decision::allow && (!allowed || composite))) {
+        if (isDenied(outcome.decision) || (outcome.decision == Decision::allow && (!allowed || composite))) {
             allowed = outcome.decision == Decision::allow;
             winningPriority = outcome.origin ? outcome.origin->priority : 0;
             result["policyId"] = outcome.origin ? outcome.origin->id : -1;
             result["policyVersion"] = outcome.origin ? outcome.origin->version : json(nullptr);
+            if (outcome.decision == Decision::denyAllElse) result["reason"] = "matched deny-all-else policy";
+            else result.erase("reason");
+            // Even the usual singleton access runs through an intermediate
+            // RangerAccessResult. setAccessResultFrom copies null info to an empty map.
+            if (!wanted.types.empty()) result["additionalInfo"] = json::object();
         }
-        if (outcome.decision == Decision::deny || (allowed && !p.hasDeny)) determined = true;
+        if (isDenied(outcome.decision) || (allowed && !p.hasDeny)) determined = true;
     };
     for (const auto& candidate : tagCandidates) {
         const auto& p = *candidate.policy;
         const auto tagId = requestIdentity(candidate.request);
         if (!p.blocked && !p.appliesConditions(tagId)) continue;
         audit = audit || p.audit;
+        const bool wasDetermined = determined, wasAllowed = allowed;
         applyAccess(p, tagId, *s.tags->matcher, s.tags->denyEnabled, candidate.scope);
+        if (!wasDetermined && (determined || (!wasAllowed && allowed)))
+            result["additionalInfo"] = json::object();
         if (determined && audit) break;
     }
     const bool deniedByTag = determined && !allowed;
