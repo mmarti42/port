@@ -42,6 +42,22 @@ services:
   oracle-image:
     build: ./oracle
     profiles: ["verification"]
+  cpp-engine:
+    profiles: ["cpp"]
+    build:
+      context: .
+      dockerfile: cpp/Dockerfile
+      target: engine
+    volumes:
+      - .:/data:ro
+  cpp-parity:
+    profiles: ["cpp"]
+    build:
+      context: .
+      dockerfile: cpp/Dockerfile
+      target: parity
+      additional_contexts:
+        oracle-image: service:oracle-image
   kerberos-test:
     extends: dev
     profiles: ["verification"]

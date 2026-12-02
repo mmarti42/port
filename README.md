@@ -1,5 +1,7 @@
 # Ranger PDP на Go для Greenplum 6
 
+В ветке `feature/greenplum-cpp-engine` начат порт движка ACCESS на C++17. Библиотека принимает готовый снимок политик Greenplum. [Запуск в Docker и пример вызова](cpp/README.md) · [Соответствия C++ и Java Ranger](cpp/CLASS-MAP.md)
+
 [Развёртывание в Docker](#развёртывание-в-docker) · [Подключение к Ranger Admin](#обновление-из-ranger-admin) · [Навигация по исходникам](#навигация-по-исходникам) · [Тестовые кейсы](#тестовые-кейсы) · [Руководство пользователя](docs/users/README.md) · [Справочник для агентов](docs/agents/README.md) · [Приёмка](docs/acceptance.md) · [Результаты](docs/status.md)
 
 Эталон поведения — Apache Ranger 2.9.0, коммит `0aad6958efb0bd40b1fcac28a7cab2837e80e20e`. Имена ресурсов и прав задаёт определение сервиса. Модель переносится для всех допустимых политик Greenplum.

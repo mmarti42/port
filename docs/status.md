@@ -2,6 +2,12 @@
 
 Срез прежней реализации JavaScript закреплён тегом `js-execution-baseline` на `8994867`. Действующее ожидание для любого скрипта в применимой политике — `DENY` с точной причиной `JavaScript execution is disabled` и данными политики. Протоколы ниже описывают состояние на указанных в них ревизиях. [Текущая приёмка](acceptance.md) · [Что совпало с Rhino и какие случаи оставались открыты](agents/javascript-baseline.md)
 
+## C++17 для готового снимка Greenplum
+
+Первый этап ветки `feature/greenplum-cpp-engine` основан на `b7b4704`. Проверены отдельная сборка CLI командой `docker compose build cpp-engine`, сравнение с Apache Ranger 2.9.0 командой `docker compose --profile verification run --rm --build cpp-parity` и существующий набор Go командой `docker compose run --rm dev`. Ручная проверка примера из README вернула PERMIT на SELECT и явный DENY на INSERT, оба по политике 101 версии 7. [Вызов библиотеки и пределы поддержки](../cpp/README.md) · [Карта Java ↔ C++](../cpp/CLASS-MAP.md)
+
+В Docker 3 218 решений совпали с Java по пяти полям. В это число входят 180 исходных пар вход/результат Apache Ranger для статических настроек `RangerDefaultResourceMatcher`. Каждая пара проверена в ресурсном ACCESS-запросе Greenplum с исходным селектором. В дополнительных корпусах сравниваются пути, аудит, календарные границы UTC, роли, регистр, наборы ресурсов, приоритеты и исключения. Отдельно прошли 24 проверки запрета JavaScript. Семь снимков с неподдерживаемыми функциями отклонены при загрузке. Проверены ошибка подстановки числового значения токена и обработка валидного запроса после каждого из пяти некорректных. [Компаратор](../cpp/tests/GreenplumParity.java) · [Исходный набор Apache](../testdata/apache/resourcematcher/test_resourcematcher_default.json)
+
 ## Go PDP в процессе bgworker Greenplum 6.27.1
 
 Ветка `feature/gp6-bgw-go-pdp` основана на `88a0dd1`. В Docker прошли тесты основного PDP и 19 групп проверок SQL-стенда. Для `alice` запрос SELECT count(*) вернул 2, а INSERT и чтение от `bob` получили `42501`. В восьми одновременных сеансах обе роли получили ожидаемые решения. Linux показал библиотеку Go в процессе воркера, ноль дочерних процессов и восемь потоков ОС. В картах памяти postmaster и активного backend библиотека отсутствовала. После SIGTERM новый воркер повторил обе проверки. [Команды запуска](../greenplum/README.md) · [SQL-сценарии](../greenplum/scripts/smoke.py)

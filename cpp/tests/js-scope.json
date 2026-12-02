@@ -1,0 +1,25 @@
+{
+  "serviceName":"gpdb_dev", "policyVersion":1,
+  "serviceDef":{
+    "name":"greenplum",
+    "resources":[{"name":"database","level":1,"type":"string","mandatory":true,"isValidLeaf":true}],
+    "accessTypes":[{"name":"select"},{"name":"insert"}],
+    "policyConditions":[{"name":"rule","evaluator":"org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator"}]
+  },
+  "policies":[
+    {"id":8001,"version":2,"name":"scripted sales read","isAuditEnabled":true,
+     "resources":{"database":{"values":["sales"]}},
+     "policyItems":[{"users":["alice"],"accesses":[{"type":"select"}],"conditions":[{"type":"rule","values":["true;"]}]}]},
+    {"id":8002,"version":3,"name":"higher priority public grant","policyPriority":1,"isAuditEnabled":true,
+     "resources":{"database":{"values":["*"]}},
+     "policyItems":[{"groups":["public"],"accesses":[{"type":"select"},{"type":"insert"}]}]}
+  ],
+  "tests":[
+    {"name":"Applicable script takes precedence over a higher priority static grant",
+     "request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"sales"}}},
+     "contract":{"isAllowed":false,"isAccessDetermined":true,"isAudited":true,"policyId":8001,"policyVersion":2,"reason":"JavaScript execution is disabled"}},
+    {"name":"Other resource retains its static grant","request":{"user":"alice","accessType":"select","resource":{"elements":{"database":"inventory"}}}},
+    {"name":"Other user retains their static grant","request":{"user":"bob","accessType":"select","resource":{"elements":{"database":"sales"}}}},
+    {"name":"Other access retains its static grant","request":{"user":"alice","accessType":"insert","resource":{"elements":{"database":"sales"}}}}
+  ]
+}
