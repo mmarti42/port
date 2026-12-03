@@ -6,12 +6,13 @@ import os
 from pathlib import Path
 import signal
 import socket
+import struct
 import subprocess
 import tempfile
 import threading
 import time
 
-from ranger_lab import Ranger
+from ranger_lab import Ranger, growth_table
 
 
 class Session:
@@ -114,6 +115,70 @@ def assert_mapping(state):
     length = segment(state["handle"]).stat().st_size
     assert length >= state["bytes"] > 0, (length, state)
     return length
+
+
+def image_tables(state):
+    image = segment(state["handle"]).read_bytes()
+    header = struct.Struct("=IIQ16sQ")
+    magic, version, cbor_bytes, _, count = header.unpack_from(image)
+    assert (magic, version) == (0x52445047, 2)
+    start = header.size + cbor_bytes
+    assert start + count * 64 == state["bytes"] == len(image)
+    names = set()
+    for offset in range(start, len(image), 64):
+        name, nul, padding = image[offset:offset + 64].partition(b"\0")
+        assert name and nul and not any(padding)
+        names.add(name.decode("utf-8"))
+    return names, count, image[header.size:start]
+
+
+def check_table_decisions(reader, expected):
+    # Test relations disappear on rollback. A missing-policy DENY has ID -1,
+    # whereas a matched DENY must identify the policy that blocked SELECT.
+    reader.query("BEGIN")
+    try:
+        for name in expected:
+            reader.query(f'CREATE TABLE public."{name}" (id integer) DISTRIBUTED BY (id)')
+            reader.query(f'GRANT SELECT ON public."{name}" TO alice')
+        reader.query("SET LOCAL ROLE alice")
+        for name, decision in expected.items():
+            if decision == "PERMIT":
+                assert reader.query(f'SELECT count(*) FROM public."{name}"') == "0"
+                continue
+            reader.query("SAVEPOINT before_check")
+            failure = reader.query(f'SELECT id FROM public."{name}"', deny=True)
+            reader.query("ROLLBACK TO SAVEPOINT before_check")
+            reader.query("RELEASE SAVEPOINT before_check")
+            assert f"Policy ID {decision}" in failure, (name, failure)
+    finally:
+        reader.query("ROLLBACK")
+
+
+def shared_table_names(reader, state, policy):
+    names, count, cbor = image_tables(state)
+    assert count == policy["tables"] and names == {"orders", *(growth_table(i) for i in range(count - 1))}
+    assert b"dsm_growth_" not in cbor
+    decisions = {growth_table(i): policy["id"] for i in (0, (count - 1) // 2, count - 2)}
+    decisions[growth_table(count - 1)] = -1
+    check_table_decisions(reader, decisions)
+    report("shared_table_names", version=state["version"], count=count, slot_bytes=count * 64,
+           cbor_bytes=len(cbor), backend_pid=reader.pid, denied_by_policy=decisions)
+
+
+def unicode_and_patterns(ranger, control, reader):
+    ascii_name = "a" * 63
+    unicode_name = "я" * 31 + "z"
+    glob, long_value = "dsm_glob_*", "b" * 64
+    policy = ranger.table_policy([ascii_name, unicode_name, glob, long_value], True)
+    names, count, cbor = image_tables(installed(control, policy))
+    assert count == 2 and names == {ascii_name, unicode_name}
+    assert glob.encode() in cbor and long_value.encode() in cbor
+    # A 64-byte Ranger value must not authorize its 63-byte prefix in GP6.
+    cases = {ascii_name: "PERMIT", unicode_name: "PERMIT", "dsm_glob_hit": "PERMIT",
+             long_value[:-1]: -1, "dsm_other": -1}
+    check_table_decisions(reader, cases)
+    report("utf8_and_pattern_fallback", version=policy["version"], byte_lengths=sorted(
+           len(name.encode()) for name in names), count=count, backend_pid=reader.pid, decisions=cases)
 
 
 def cancelled_hold(control, policy):
@@ -270,6 +335,7 @@ def main():
             cancelled_hold(control, initial)
             large = transition(ranger, control, reader, executor, initial, 5000, False)
             state = installed(control, large)
+            shared_table_names(reader, state, large)
             updated = wait_status(control, "HTTP 304", lambda s: s["last_http_status"] == 304
                                   and s["not_modified"] > state["not_modified"])
             assert (updated["handle"], updated["generation"]) == (state["handle"], state["generation"])
@@ -292,6 +358,9 @@ def main():
             paused_publisher(control, installed(control, final), final)
             retried = no_space(ranger, control, reader, final)
             final = transition(ranger, control, reader, executor, retried, 0, True)
+            unicode_and_patterns(ranger, control, reader)
+            final = ranger.policy(0, True)
+            installed(control, final)
             report("final", version=final["version"], access=reader.check(final))
         except BaseException:
             # Return the dedicated demo to its documented size and access rules

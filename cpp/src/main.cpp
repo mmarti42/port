@@ -1,5 +1,8 @@
 #include "ranger/engine.hpp"
 #include "ranger/java_json.hpp"
+#ifdef RANGER_VERIFY_COMPILED_IMAGE
+#include "ranger/table_names.hpp"
+#endif
 
 #include <nlohmann/json.hpp>
 
@@ -25,7 +28,13 @@ int main(int argc, char** argv) {
         const std::string document{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
         auto engine = ranger::RangerPolicyEngine::fromOrderedJson(ranger::parseJavaJson(document));
 #ifdef RANGER_VERIFY_COMPILED_IMAGE
-        const auto image = nlohmann::json::to_cbor(engine.freeze());
+        std::vector<ranger::TableNameSlot> slots;
+        std::vector<std::uint8_t> image;
+        {
+            ranger::TableNameScope writer(slots);
+            image = nlohmann::json::to_cbor(engine.freeze());
+        }
+        ranger::TableNameScope reader(slots.data(), slots.size());
         engine = ranger::RangerPolicyEngine::thaw(nlohmann::json::from_cbor(image));
 #endif
 

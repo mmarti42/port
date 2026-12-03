@@ -1,4 +1,4 @@
-"""Measure the live glibc allocations of RangerPolicyEngine::thaw, outside SQL."""
+"""Compare the C++ heap of owning and DSM-slot policy engines on identical snapshots."""
 import argparse
 import copy
 import json
@@ -27,15 +27,14 @@ def distinct_policies(full, count):
     return sample
 
 
-def measure(profile, source, directory, repeats):
-    doc = json.loads(source.read_text())
-    compiled = directory / (profile + ".cbor")
-    subprocess.run([PROBE, "compile", source, compiled], check=True)
+def allocations(compiled, repeats, shared):
     # Tcache can count recently freed allocations as in use. Disable it for
     # this isolated attribution experiment before starting each C++ process.
     env = dict(os.environ, GLIBC_TUNABLES="glibc.malloc.tcache_count=0")
 
     def run(mode):
+        if shared:
+            mode += "-shared"
         data = subprocess.check_output([PROBE, mode, compiled], env=env, text=True)
         return json.loads(data)
 
@@ -44,17 +43,34 @@ def measure(profile, source, directory, repeats):
     allocated = [sample["live_minus_before"] for sample in samples]
     freed = [sample["live_minus_destroyed"] for sample in samples]
     residuals = [sample["destroyed_minus_before"] for sample in samples]
-    tables = sum(len(p.get("resources", {}).get("table", {}).get("values", [])) for p in doc["policies"])
     result = {
-        "profile": profile, "policy_count": len(doc["policies"]), "table_values": tables,
-        "policy_version": doc["policyVersion"], "compiled_cbor_bytes": compiled.stat().st_size,
-        "glibc": platform.libc_ver()[1], "thread_cache": "disabled", "fresh_processes": repeats,
         "retained_bytes_median": statistics.median(allocated), "retained_bytes_range": [min(allocated), max(allocated)],
         "released_bytes_range": [min(freed), max(freed)], "residual_bytes_range": [min(residuals), max(residuals)],
         "control_bytes": control["live_minus_before"], "samples": samples,
     }
     if control["live_minus_before"] != 0 or control["destroyed_minus_before"] != 0:
         raise RuntimeError(f"unexplained allocation in empty control: {control}")
+    return result
+
+
+def measure(profile, source, directory, repeats):
+    doc = json.loads(source.read_text())
+    compiled = directory / (profile + ".cbor")
+    image = directory / (profile + ".dsm")
+    layout = json.loads(subprocess.check_output([PROBE, "compile", source, compiled, image], text=True))
+    if layout["image_bytes"] != image.stat().st_size:
+        raise RuntimeError(f"unexpected DSM image size: {layout}")
+    owned = allocations(compiled, repeats, False)
+    shared = allocations(image, repeats, True)
+    tables = sum(len(p.get("resources", {}).get("table", {}).get("values", [])) for p in doc["policies"])
+    result = {
+        "profile": profile, "policy_count": len(doc["policies"]), "table_values": tables,
+        "tag_policy_count": len((doc.get("tagPolicies") or {}).get("policies") or []),
+        "policy_version": doc["policyVersion"], "owned_cbor_bytes": compiled.stat().st_size, "dsm": layout,
+        "glibc": platform.libc_ver()[1], "thread_cache": "disabled", "fresh_processes_per_storage": repeats,
+        "owning": owned, "shared_slots": shared,
+        "private_bytes_saved": owned["retained_bytes_median"] - shared["retained_bytes_median"],
+    }
     print(json.dumps(result, separators=(",", ":"), sort_keys=True), flush=True)
 
 

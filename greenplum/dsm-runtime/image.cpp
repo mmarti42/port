@@ -1,4 +1,5 @@
 #include "image.h"
+#include "image.hpp"
 #include "../native/cpp_access.hpp"
 #include "ranger/java_json.hpp"
 
@@ -7,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <new>
 #include <optional>
 #include <stdexcept>
 #include <string_view>
@@ -17,46 +19,129 @@ namespace {
 using ranger::RangerPolicyEngine;
 using Json = nlohmann::json;
 constexpr uint32_t magic = 0x52445047; // readable as "GPDR" on the GP6 test platform
-constexpr uint32_t format = 1;
-struct Header {
+// Fixed-width, native-endian fields shared by processes on the same host.
+// In v1 the entire payload was CBOR. In v2 the CBOR is followed by fixed-size
+// table names, referenced by record indexes, with no pointers or alignment gap.
+struct Prefix {
     uint32_t magic, format;
-    uint64_t payload;
-    std::array<unsigned char, 16> build;
+    uint64_t cborBytes;
+    std::array<uint8_t, 16> generation;
 };
-static_assert(sizeof(Header) == 32);
+struct Header {
+    Prefix prefix;
+    uint64_t slotCount;
+};
+static_assert(sizeof(Prefix) == 32 && sizeof(Header) == 40);
+static_assert(sizeof(ranger::TableNameSlot) == 64);
 
-void identify(Header& header) {
+void identify(std::array<uint8_t, 16>& generation) {
     size_t written = 0;
-    while (written < header.build.size()) {
-        const auto count = getrandom(header.build.data() + written, header.build.size() - written, 0);
+    while (written < generation.size()) {
+        const auto count = getrandom(generation.data() + written, generation.size() - written, 0);
         if (count < 0 && errno == EINTR) continue;
         if (count <= 0) throw std::system_error(errno, std::generic_category(), "DSM generation identifier");
         written += static_cast<size_t>(count);
     }
 }
 
-const RangerPolicyEngine& engineFor(const void* image, size_t size) {
-    Header header;
-    if (!image || size < sizeof(header)) throw std::invalid_argument("missing compiled policy image");
-    std::memcpy(&header, image, sizeof(header));
-    if (header.magic != magic || header.format != format || header.payload != size - sizeof(header))
-        throw std::invalid_argument("invalid compiled policy image header");
+struct EncodedImage {
+    std::vector<uint8_t> cbor;
+    std::vector<ranger::TableNameSlot> slots;
+    Header header{};
+    size_t size;
 
-    // dsm_attach() may choose an address used by a previous generation, or a
-    // different address on each statement. Never use the address as a cache key.
-    static thread_local std::optional<RangerPolicyEngine> engine;
-    static thread_local std::array<unsigned char, 16> current;
-    if (!engine || current != header.build) {
-        const auto* payload = static_cast<const uint8_t*>(image) + sizeof(header);
-        engine = RangerPolicyEngine::thaw(Json::from_cbor(payload, payload + header.payload));
-        current = header.build;
+    explicit EncodedImage(const RangerPolicyEngine& engine) {
+        ranger::TableNameScope collect(slots);
+        cbor = Json::to_cbor(engine.freeze());
+        header.prefix = {magic, 2, cbor.size(), {}};
+        identify(header.prefix.generation);
+        header.slotCount = slots.size();
+        const auto max = std::numeric_limits<size_t>::max();
+        if (cbor.size() > max - sizeof(header) ||
+            slots.size() > (max - sizeof(header) - cbor.size()) / sizeof(ranger::TableNameSlot))
+            throw std::length_error("compiled DSM policy image too large");
+        size = sizeof(header) + cbor.size() + slots.size() * sizeof(ranger::TableNameSlot);
     }
-    return *engine;
+
+    void write(uint8_t* output) const noexcept {
+        std::memcpy(output, &header, sizeof(header));
+        std::memcpy(output + sizeof(header), cbor.data(), cbor.size());
+        if (!slots.empty())
+            std::memcpy(output + sizeof(header) + cbor.size(), slots.data(),
+                        slots.size() * sizeof(ranger::TableNameSlot));
+    }
+};
+
+const RangerPolicyEngine& engineFor(const gp_dsm::ImageView& view) {
+    struct Cached {
+        std::optional<RangerPolicyEngine> engine;
+        std::array<uint8_t, 16> generation{};
+        size_t cborBytes = 0, slots = 0;
+        uint32_t format = 0;
+    };
+    static thread_local Cached cache;
+    if (!cache.engine || cache.generation != view.generation()) {
+        cache.engine = view.thaw(view.decoded());
+        cache.generation = view.generation();
+        cache.cborBytes = view.cborSize();
+        cache.slots = view.slotCount();
+        cache.format = view.version();
+    } else if (cache.cborBytes != view.cborSize() || cache.slots != view.slotCount() ||
+               cache.format != view.version()) {
+        throw std::invalid_argument("compiled policy generation changed its section bounds");
+    }
+    return *cache.engine;
 }
 } // namespace
 
+namespace gp_dsm {
+
+std::vector<uint8_t> compileImage(const RangerPolicyEngine& engine) {
+    const EncodedImage encoded(engine);
+    std::vector<uint8_t> image(encoded.size);
+    encoded.write(image.data());
+    return image;
+}
+
+ImageView::ImageView(const void* image, size_t size) {
+    Prefix prefix;
+    if (!image || size < sizeof(prefix)) throw std::invalid_argument("missing compiled policy image");
+    const auto* base = static_cast<const uint8_t*>(image);
+    std::memcpy(&prefix, base, sizeof(prefix));
+    if (prefix.magic != magic || (prefix.format != 1 && prefix.format != 2))
+        throw std::invalid_argument("invalid compiled policy image version");
+    format_ = prefix.format;
+    headerSize_ = format_ == 1 ? sizeof(Prefix) : sizeof(Header);
+    if (size < headerSize_ || !prefix.cborBytes || prefix.cborBytes > size - headerSize_)
+        throw std::invalid_argument("invalid compiled policy CBOR size");
+    cborSize_ = static_cast<size_t>(prefix.cborBytes);
+    cbor_ = base + headerSize_;
+    const size_t slotBytes = size - headerSize_ - cborSize_;
+    uint64_t records = 0;
+    if (format_ == 2) std::memcpy(&records, base + sizeof(Prefix), sizeof(records));
+    if (slotBytes % sizeof(ranger::TableNameSlot) || records != slotBytes / sizeof(ranger::TableNameSlot))
+        throw std::invalid_argument("invalid compiled policy table section");
+    slotCount_ = static_cast<size_t>(records);
+    generation_ = prefix.generation;
+}
+
+nlohmann::json ImageView::decoded() const {
+    return Json::from_cbor(cbor_, cbor_ + cborSize_);
+}
+
+ranger::TableNameScope ImageView::bindTables() const {
+    return ranger::TableNameScope(cbor_ + cborSize_, slotCount_);
+}
+
+RangerPolicyEngine ImageView::thaw(const Json& decoded) const {
+    const auto scope = bindTables();
+    return RangerPolicyEngine::thaw(decoded);
+}
+
+} // namespace gp_dsm
+
 extern "C" int gp_dsm_compile(const char* bytes, size_t len, const char* service, void** out,
-                              size_t* size, int64_t* version, char* error, size_t capacity) {
+                              size_t* size, int64_t* version, char* error, size_t capacity) noexcept {
     if (!out || !size || !version) return -1;
     *out = nullptr;
     *size = 0;
@@ -69,17 +154,12 @@ extern "C" int gp_dsm_compile(const char* bytes, size_t len, const char* service
         if (!rev.is_number_integer() || (rev.is_number_unsigned() && rev.get<uint64_t>() > INT64_MAX) ||
             rev.get<int64_t>() < 0) throw std::invalid_argument("expected nonnegative ServicePolicies.policyVersion");
         const auto revision = rev.get<int64_t>();
-        auto payload = Json::to_cbor(RangerPolicyEngine::fromOrderedJson(snapshot).freeze());
-        Header header{magic, format, payload.size(), {}};
-        identify(header);
-        if (payload.size() > std::numeric_limits<size_t>::max() - sizeof(header)) throw std::length_error("DSM image too large");
-        const size_t total = sizeof(header) + payload.size();
-        auto* result = static_cast<uint8_t*>(std::malloc(total));
+        const EncodedImage encoded(RangerPolicyEngine::fromOrderedJson(snapshot));
+        auto* result = static_cast<uint8_t*>(std::malloc(encoded.size));
         if (!result) throw std::bad_alloc();
-        std::memcpy(result, &header, sizeof(header));
-        std::memcpy(result + sizeof(header), payload.data(), payload.size());
+        encoded.write(result);
         *out = result;
-        *size = total;
+        *size = encoded.size;
         *version = revision;
         return 0;
     } catch (const std::exception& e) {
@@ -90,16 +170,19 @@ extern "C" int gp_dsm_compile(const char* bytes, size_t len, const char* service
     return -1;
 }
 
-extern "C" void gp_dsm_free(void* image) { std::free(image); }
+extern "C" void gp_dsm_free(void* image) noexcept { std::free(image); }
 
 extern "C" int gp_dsm_evaluate(const void* image, size_t size, const char* batch, size_t length,
-                               int32_t pid, gp_pdp_result_v1* out) {
+                               int32_t pid, gp_pdp_result_v1* out) noexcept {
     if (!out) return -1;
     *out = {};
     out->policy_id = out->policy_version = -1;
     try {
         if (!batch || !length || length > GP_PDP_MAX_REQUEST) throw std::invalid_argument("invalid backend batch length");
-        gp_access::evaluateBatch(engineFor(image, size), ranger::parseJavaJson(std::string_view(batch, length)), pid, *out);
+        const gp_dsm::ImageView view(image, size);
+        const auto& engine = engineFor(view);
+        const auto scope = view.bindTables();
+        gp_access::evaluateBatch(engine, ranger::parseJavaJson(std::string_view(batch, length)), pid, *out);
         return 0;
     } catch (const std::exception& e) {
         out->text_len = gp_access::copyText(out->text, sizeof(out->text), e.what());

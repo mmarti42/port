@@ -240,13 +240,13 @@ struct RangerDefaultPolicyEvaluator {
     bool allPermissions = false;
     bool hasPolicyConditions = false;
 
-    json freeze(const json& definition, const RangerRolesUtil* roles) const {
+    json freeze(const json& definition, const RangerRolesUtil* roles, const RangerPolicyResourceMatcher* matcher) const {
         auto itemLists = json::array();
         for (const auto& group : items) itemLists.push_back(frozen::list(group));
         auto summary = aclSummary ? *aclSummary : RangerResourceACLs::summarize(aclPolicy, definition, blocked, roles);
         return {{"id", id}, {"version", version}, {"kind", kind}, {"priority", priority},
             {"audit", audit}, {"denyAllElse", denyAllElse}, {"hasDeny", hasDeny}, {"blocked", blocked},
-            {"order", order}, {"name", fromJavaString(name)}, {"resources", resources.freeze()},
+            {"order", order}, {"name", fromJavaString(name)}, {"resources", resources.freeze(matcher)},
             {"windows", frozen::list(windows)}, {"conditions", conditions.freeze()}, {"items", std::move(itemLists)},
             {"permissions", permissions}, {"allPermissions", allPermissions}, {"acl", std::move(summary)},
             {"hasPolicyConditions", hasPolicyConditions}};
@@ -505,11 +505,14 @@ struct RangerPolicyRepository::State {
         mutable std::mutex evaluation;
     };
 
-    static json encodeSets(const PolicySets& sets, const json& def, const RangerRolesUtil* roles) {
+    using TypedMatchers = std::array<std::optional<RangerPolicyResourceMatcher>, 2>;
+    static json encodeSets(const PolicySets& sets, const json& def, const RangerRolesUtil* roles,
+                           const RangerPolicyResourceMatcher* matcher, const TypedMatchers* typed = nullptr) {
         auto result = json::array();
-        for (const auto& policies : sets) {
+        for (std::size_t k = 0; k < sets.size(); ++k) {
             auto group = json::array();
-            for (const auto& policy : policies) group.push_back(policy.freeze(def, roles));
+            const auto* active = k && typed && (*typed)[k - 1] ? &*(*typed)[k - 1] : matcher;
+            for (const auto& policy : sets[k]) group.push_back(policy.freeze(def, roles, active));
             result.push_back(std::move(group));
         }
         return result;
@@ -526,14 +529,14 @@ struct RangerPolicyRepository::State {
         json tag;
         if (!base || base->tags != tags) {
             tag = {{"matcher", frozen::optional(tags->matcher)}, {"definition", tags->definition},
-                   {"sets", encodeSets(tags->policies, tags->definition, roles)},
+                   {"sets", encodeSets(tags->policies, tags->definition, roles, tags->matcher ? &*tags->matcher : nullptr)},
                    {"deny", tags->denyEnabled}, {"js", tags->hasJavaScript}};
         }
         return {{"matcher", matcher.freeze()}, {"typed", json::array({frozen::optional(typedMatchers[0]), frozen::optional(typedMatchers[1])})},
             {"config", config.freeze()}, {"cache", auditCache.freeze()}, {"auditEmpty", auditEmptyService},
             {"definition", definition}, {"hierarchies", aclHierarchies}, {"flags", {{"fallback", fallbackSupported},
                 {"trieDisabled", disabledTrie}, {"deny", denyEnabled}, {"repository", hasRepository}, {"js", hasJavaScript}}},
-            {"auditMode", auditMode}, {"sets", encodeSets(policies, definition, roles)}, {"tags", std::move(tag)}};
+            {"auditMode", auditMode}, {"sets", encodeSets(policies, definition, roles, &matcher, &typedMatchers)}, {"tags", std::move(tag)}};
     }
 
     State(const json& image, const State* base)
@@ -697,7 +700,7 @@ struct RangerPolicyRepository::State {
     RangerServiceConfig config;
     bool auditEmptyService;
     bool fallbackSupported = false;
-    std::array<std::optional<RangerPolicyResourceMatcher>, 2> typedMatchers;
+    TypedMatchers typedMatchers;
     PolicySets policies;
     std::shared_ptr<TagEvaluators> tags;
     bool disabledTrie;

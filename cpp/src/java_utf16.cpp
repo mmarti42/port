@@ -15,11 +15,8 @@ void appendUtf8(std::string& out, std::uint32_t cp) {
     for (unsigned i = tails; i > 0; --i)
         out.push_back(static_cast<char>(0x80 | ((cp >> (6 * (i - 1))) & 0x3f)));
 }
-}
-
-std::u16string javaString(std::string_view text) {
-    std::u16string result;
-    result.reserve(text.size());
+template<class Emit>
+void decodeUtf8(std::string_view text, bool allowSurrogates, Emit emit) {
     for (std::size_t i = 0; i < text.size();) {
         const auto first = static_cast<unsigned char>(text[i++]);
         std::uint32_t cp = first;
@@ -39,14 +36,30 @@ std::u16string javaString(std::string_view text) {
             if ((tails == 2 && cp < 0x800) || (tails == 3 && cp < 0x10000) || cp > 0x10ffff)
                 throw std::invalid_argument("invalid UTF-8 code point");
         }
+        if (!allowSurrogates && cp >= 0xd800 && cp <= 0xdfff)
+            throw std::invalid_argument("surrogate in UTF-8 table name");
         if (cp > 0xffff) {
             cp -= 0x10000;
-            result.push_back(static_cast<char16_t>(0xd800 + (cp >> 10)));
+            emit(static_cast<char16_t>(0xd800 + (cp >> 10)));
             cp = 0xdc00 + (cp & 0x3ff);
         }
-        result.push_back(static_cast<char16_t>(cp));
+        emit(static_cast<char16_t>(cp));
     }
+}
+}
+
+std::u16string javaString(std::string_view text) {
+    std::u16string result;
+    result.reserve(text.size());
+    decodeUtf8(text, true, [&](char16_t ch) { result.push_back(ch); });
     return result;
+}
+
+std::u16string_view utf16FromUtf8(std::string_view text, char16_t* buffer, std::size_t capacity) {
+    if (text.size() > capacity) throw std::length_error("table name exceeds conversion buffer");
+    std::size_t used = 0;
+    decodeUtf8(text, false, [&](char16_t ch) { buffer[used++] = ch; });
+    return {buffer, used};
 }
 
 std::string fromJavaString(std::u16string_view text) {

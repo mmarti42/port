@@ -13,6 +13,7 @@ final class ResourceScopeParity {
     private static final String PKG = "org.apache.ranger.plugin.resourcematcher.";
 
     static void run(GreenplumParity parity) throws Exception {
+        tableNameBoundaries(parity);
         for (String matcher : List.of("RangerDefaultResourceMatcher","RangerPathResourceMatcher","RangerURLResourceMatcher")) {
             for (boolean recursive : List.of(false, true)) {
                 if (recursive && matcher.equals("RangerDefaultResourceMatcher")) continue;
@@ -22,6 +23,41 @@ final class ResourceScopeParity {
                 }
             }
         }
+    }
+
+    private static void tableNameBoundaries(GreenplumParity parity) throws Exception {
+        JsonObject snapshot = parity.read("greenplum_access.json");
+        JsonObject policy = snapshot.getAsJsonArray("policies").get(0).getAsJsonObject();
+        JsonArray policies = new JsonArray();
+        policies.add(policy);
+        snapshot.add("policies", policies);
+        String ascii63 = "a".repeat(63), ascii64 = "b".repeat(64);
+        String utf8_63 = "я".repeat(31) + "z", utf8_64 = "ю".repeat(32);
+        List<String> patterns = List.of(ascii63, "sales_*", utf8_63, "продажи", "k", ascii64,
+                "owner_{USER}", "𐐀", utf8_64, "orders", "nul\u0000inside");
+        policy.getAsJsonObject("resources").getAsJsonObject("table").add("values", JSON.toJsonTree(patterns));
+        var template = GreenplumParity.fixtureQueries(snapshot).get(0).request();
+        List<GreenplumParity.Query> queries = new ArrayList<>();
+        for (String table : List.of(ascii63, ascii63 + "a", ascii64, ascii64.substring(1),
+                utf8_63, utf8_63 + "z", utf8_64, utf8_64.substring(1), "ПРОДАЖИ", "k", "K",
+                "owner_alice", "owner_bob", "sales_q1", "𐐀", "𐐨", "ORDERS", "absent", "nul\u0000inside", "nul")) {
+            JsonObject request = template.deepCopy();
+            request.getAsJsonObject("resource").getAsJsonObject("elements").addProperty("table", table);
+            queries.add(new GreenplumParity.Query("table-name-" + queries.size(), request));
+        }
+        parity.compare("scope/table-name-storage-boundaries", snapshot, queries, false);
+
+        JsonObject zoned = snapshot.deepCopy();
+        zoned.add("policies", new JsonArray());
+        var zoneResources = List.of(Map.of("database", List.of("analytics"), "schema", List.of("public"),
+                "table", List.of(ascii63, utf8_63, "Продажи", "sales_*", "orders", "k")));
+        var zone = Map.of("zoneName", "tables", "resources", zoneResources, "policies", policies);
+        zoned.add("securityZones", JSON.toJsonTree(Map.of("tables", zone)));
+        var auditTables = Map.of("database", Map.of("values", List.of("analytics")),
+                "schema", Map.of("values", List.of("public")), "table", Map.of("values", List.of(utf8_63, "orders")));
+        String filters = JSON.toJson(List.of(Map.of("isAudited", false, "resources", auditTables)));
+        zoned.add("serviceConfig", JSON.toJsonTree(Map.of("ranger.plugin.audit.filters", filters)));
+        parity.compare("scope/table-name-zones-and-audit", zoned, queries, false);
     }
 
     private static void compare(GreenplumParity parity, String matcher, boolean recursive, String mode) throws Exception {

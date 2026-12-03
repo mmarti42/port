@@ -26,11 +26,16 @@ private:
         std::u16string text;
         bool subtree;
     };
+    struct TablePrefixes {
+        std::size_t first, count;
+        bool subtree;
+    };
     struct Selector {
         std::string zone;
         CompiledResources resources;
         std::string leaf;
         std::map<std::string,std::vector<Prefix>> prefixes;
+        std::vector<TablePrefixes> tablePrefixes;
     };
     bool candidate(const Selector& selector, const nlohmann::json& elements) const;
     RangerPolicyResourceMatcher matcher_;

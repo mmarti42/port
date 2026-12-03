@@ -13,6 +13,10 @@ POLICY = "dsm-orders-access"
 API = "/service/public/v2/api"
 
 
+def growth_table(index):
+    return f"dsm_growth_{index:08d}_financial_reporting_line_items_by_customer"
+
+
 class Ranger:
     def __init__(self):
         self.base = os.environ["GP_DSM_RANGER_URL"].rstrip("/")
@@ -67,7 +71,9 @@ class Ranger:
     def policy(self, extra_tables, allow):
         # Distinct table names fit in the GP6 identifier limit. Size changes
         # are real policy predicates, not descriptions or JSON padding.
-        tables = ["orders"] + [f"dsm_growth_{i:08d}_financial_reporting_line_items_by_customer" for i in range(extra_tables)]
+        return self.table_policy(["orders"] + [growth_table(i) for i in range(extra_tables)], allow)
+
+    def table_policy(self, tables, allow):
         get_path = API + f"/service/{SERVICE}/policy/{POLICY}"
         old, _ = self.request(get_path, missing_ok=True)
         body = {"name": POLICY, "service": SERVICE, "policyType": 0, "isEnabled": True, "isAuditEnabled": True,

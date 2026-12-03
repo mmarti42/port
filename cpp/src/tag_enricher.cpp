@@ -77,7 +77,7 @@ json RangerTagEnricher::freeze() const {
                         {"periods", frozen::list(tag.periods)}});
     }
     for (const auto& binding : assignments_)
-        assignments.push_back({{"selector", binding.selector.freeze()}, {"ids", binding.tagIds}});
+        assignments.push_back({{"selector", binding.selector.freeze(&matcher_)}, {"ids", binding.tagIds}});
     return {{"matcher", matcher_.freeze()}, {"tags", tags}, {"assignments", assignments}, {"js", hasScriptSelector_}};
 }
 

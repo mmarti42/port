@@ -1,6 +1,7 @@
 #include "ranger/security_zone.hpp"
 #include "ranger/java_text.hpp"
 #include "ranger/java_hash_order.hpp"
+#include "ranger/table_names.hpp"
 
 #include <algorithm>
 #include <stdexcept>
@@ -10,6 +11,15 @@
 namespace ranger {
 
 using nlohmann::json;
+
+namespace {
+std::u16string_view zonePrefix(std::string_view utf8, bool ignoreCase, std::array<char16_t, 63>& buffer) {
+    const auto text = utf16FromUtf8(utf8, buffer.data(), buffer.size());
+    if (ignoreCase)
+        std::transform(text.begin(), text.end(), buffer.begin(), java_text::lowerChar);
+    return text;
+}
+}
 
 RangerSecurityZoneMatcher::RangerSecurityZoneMatcher(const json& serviceDef, const json& zones,
                                                      const std::vector<std::string>& zoneOrder)
@@ -33,7 +43,7 @@ RangerSecurityZoneMatcher::RangerSecurityZoneMatcher(const json& serviceDef, con
                 fields[key] = {{"values", values}, {"isRecursive", recursive[key]}};
             }
             if (auto resource = matcher_.compileServiceResource(fields)) {
-                Selector compiled{name, std::move(*resource), {}, {}};
+                Selector compiled{name, std::move(*resource), {}, {}, {}};
                 std::set<std::string> parents;
                 for (const auto& [key, values] : selector.items()) {
                     const auto& def = matcher_.fields_.at(key);
@@ -65,12 +75,49 @@ RangerSecurityZoneMatcher::RangerSecurityZoneMatcher(const json& serviceDef, con
 json RangerSecurityZoneMatcher::freeze() const {
     auto selectors = json::array();
     for (const auto& s : selectors_) {
+        auto resources = s.resources.freeze(&matcher_);
+        // The trie normalizes UTF-16 code units with Java lowerChar, which
+        // differs from equalsIgnoreCase. Reuse an emitted selector slot when
+        // it supplies the same normalized prefix, including for mixed lists.
+        std::map<std::u16string,std::size_t,std::less<>> tableSlots;
+        const auto table = matcher_.fields_.find("table");
+        const bool ignoreCase = table != matcher_.fields_.end() && table->second.ignoreCase;
+        std::array<char16_t, 63> scratch;
+        for (const auto& set : resources.at("sets")) {
+            if (!set.contains("table") || !set.at("table").contains("tableRanges")) continue;
+            const auto& output = *TableNameScope::writer_->output_;
+            for (const auto& range : set.at("table").at("tableRanges")) {
+                const auto first = range.at(1).get<std::size_t>(), count = range.at(2).get<std::size_t>();
+                for (std::size_t i = first; i - first < count; ++i)
+                    tableSlots.emplace(zonePrefix(output.at(i).data(), ignoreCase, scratch), i);
+            }
+        }
         auto prefixes = json::object();
+        auto ranges = json::array();
         for (const auto& [key, entries] : s.prefixes) {
             auto& out = prefixes[key] = json::array();
-            for (const auto& entry : entries) out.push_back(json::array({fromJavaString(entry.text), entry.subtree}));
+            const auto append = [&](std::u16string_view text, bool subtree) {
+                auto slot = key == "table" ? tableSlots.find(text) : tableSlots.end();
+                if (slot == tableSlots.end()) {
+                    out.push_back(json::array({fromJavaString(text), subtree}));
+                } else if (!ranges.empty() && ranges.back().at(2) == subtree &&
+                           ranges.back().at(0).get<std::size_t>() + ranges.back().at(1).get<std::size_t>() == slot->second) {
+                    auto& count = ranges.back().at(1);
+                    count = count.get<std::size_t>() + 1;
+                } else ranges.push_back(json::array({slot->second, 1, subtree}));
+            };
+            for (const auto& entry : entries) append(entry.text, entry.subtree);
+            if (key == "table") {
+                for (const auto& range : s.tablePrefixes) {
+                    CompiledResources::validateRange(range.first, range.count);
+                    for (std::size_t i = 0; i < range.count; ++i)
+                        append(zonePrefix(CompiledResources::tableName(range.first + i), ignoreCase, scratch), range.subtree);
+                }
+            }
         }
-        selectors.push_back({{"zone", s.zone}, {"leaf", s.leaf}, {"resources", s.resources.freeze()}, {"prefixes", prefixes}});
+        json encoded{{"zone", s.zone}, {"leaf", s.leaf}, {"resources", std::move(resources)}, {"prefixes", std::move(prefixes)}};
+        if (!ranges.empty()) encoded["tablePrefixRanges"] = std::move(ranges);
+        selectors.push_back(std::move(encoded));
     }
     return {{"matcher", matcher_.freeze()}, {"selectors", selectors}, {"names", names_}};
 }
@@ -80,10 +127,20 @@ RangerSecurityZoneMatcher RangerSecurityZoneMatcher::thaw(const json& raw) {
     raw.at("names").get_to(result.names_);
     for (const auto& spec : raw.at("selectors")) {
         Selector selector{spec.at("zone").get<std::string>(), CompiledResources::thaw(spec.at("resources")),
-                          spec.at("leaf").get<std::string>(), {}};
+                          spec.at("leaf").get<std::string>(), {}, {}};
         for (const auto& [key, entries] : spec.at("prefixes").items()) {
+            auto& local = selector.prefixes[key];
             for (const auto& entry : entries)
-                selector.prefixes[key].push_back({javaString(entry.at(0).get_ref<const std::string&>()), entry.at(1).get<bool>()});
+                local.push_back({javaString(entry.at(0).get_ref<const std::string&>()), entry.at(1).get<bool>()});
+        }
+        if (const auto ranges = spec.find("tablePrefixRanges"); ranges != spec.end()) {
+            if (!selector.prefixes.count("table") || !ranges->is_array()) throw std::invalid_argument("invalid zone table prefixes");
+            for (const auto& r : *ranges) {
+                if (!r.is_array() || r.size() != 3) throw std::invalid_argument("invalid zone table prefix range");
+                TablePrefixes range{CompiledResources::tableIndex(r.at(0)), CompiledResources::tableIndex(r.at(1)), r.at(2).get<bool>()};
+                CompiledResources::validateRange(range.first, range.count);
+                selector.tablePrefixes.push_back(range);
+            }
         }
         result.selectors_.push_back(std::move(selector));
     }
@@ -108,9 +165,20 @@ bool RangerSecurityZoneMatcher::candidate(const Selector& selector, const json& 
             if (!val.is_string()) return false;
             auto text = javaString(val.get_ref<const std::string&>());
             if (def->second.ignoreCase) std::transform(text.begin(),text.end(),text.begin(),java_text::lowerChar);
-            return std::any_of(entries->second.begin(),entries->second.end(),[&](const auto& p) {
+            if (std::any_of(entries->second.begin(),entries->second.end(),[&](const auto& p) {
                 return p.subtree ? text.compare(0,p.text.size(),p.text)==0 : text==p.text;
-            });
+            })) return true;
+            if (key == "table") {
+                std::array<char16_t, 63> scratch;
+                for (const auto& range : selector.tablePrefixes) {
+                    CompiledResources::validateRange(range.first, range.count);
+                    for (std::size_t i = 0; i < range.count; ++i) {
+                        const auto prefix = zonePrefix(CompiledResources::tableName(range.first + i), def->second.ignoreCase, scratch);
+                        if (range.subtree ? text.compare(0, prefix.size(), prefix) == 0 : text == prefix) return true;
+                    }
+                }
+            }
+            return false;
         };
         if (!(value.is_array() ? std::any_of(value.begin(),value.end(),matches) : matches(value))) return false;
     }

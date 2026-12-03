@@ -2,10 +2,13 @@
 #include "ranger/java_hash_order.hpp"
 #include "ranger/java_value.hpp"
 #include "ranger/java_text.hpp"
+#include "ranger/table_names.hpp"
 
 #include <algorithm>
 #include <cstdint>
+#include <cstring>
 #include <iterator>
+#include <limits>
 #include <set>
 #include <stdexcept>
 #include <string_view>
@@ -13,6 +16,56 @@
 #include <nlohmann/json.hpp>
 
 namespace ranger {
+
+thread_local const TableNameScope* TableNameScope::writer_ = nullptr;
+thread_local const TableNameScope* TableNameScope::reader_ = nullptr;
+
+TableNameScope::TableNameScope(std::vector<TableNameSlot>& output)
+    : writing_(true), previous_(writer_), output_(&output) { writer_ = this; }
+
+TableNameScope::TableNameScope(const void* slots, std::size_t count)
+    : writing_(false), previous_(reader_), data_(static_cast<const char*>(slots)), count_(count) {
+    if ((!slots && count) || count > std::numeric_limits<std::size_t>::max() / sizeof(TableNameSlot))
+        throw std::invalid_argument("invalid compiled table name mapping");
+    reader_ = this;
+}
+
+TableNameScope::~TableNameScope() {
+    (writing_ ? writer_ : reader_) = previous_;
+}
+
+void CompiledResources::validateRange(std::size_t first, std::size_t count) {
+    const auto* reader = TableNameScope::reader_;
+    if (!reader || !count || first > reader->count_ || count > reader->count_ - first)
+        throw std::invalid_argument("compiled table name range outside active mapping");
+}
+
+std::string_view CompiledResources::tableName(std::size_t index) {
+    validateRange(index, 1);
+    const char* text = TableNameScope::reader_->data_ + index * sizeof(TableNameSlot);
+    const auto* end = static_cast<const char*>(std::memchr(text, 0, sizeof(TableNameSlot)));
+    if (!end || end == text || std::any_of(end + 1, text + sizeof(TableNameSlot), [](char c) { return c != 0; }))
+        throw std::invalid_argument("invalid compiled table name slot");
+    return {text, static_cast<std::size_t>(end - text)};
+}
+
+template<class Local, class Shared>
+bool CompiledResources::Selector::anyPattern(Local&& localMatch, Shared&& sharedMatch) const {
+    std::size_t local = 0;
+    for (const auto& range : tableRanges) {
+        while (local < range.afterLocal)
+            if (localMatch(std::u16string_view(patterns[local++]))) return true;
+        CompiledResources::validateRange(range.first, range.count);
+        for (std::size_t i = 0; i < range.count; ++i) {
+            const auto utf8 = CompiledResources::tableName(range.first + i);
+            if (sharedMatch(utf8)) return true;
+        }
+    }
+    while (local < patterns.size())
+        if (localMatch(std::u16string_view(patterns[local++]))) return true;
+    return false;
+}
+
 namespace {
 
 using json = nlohmann::json;
@@ -56,6 +109,18 @@ bool equalText(View a, View b, bool ignoreCase) {
         if (fold(nextCodePoint(a, i)) != fold(nextCodePoint(b, j))) return false;
     }
     return i == a.size() && j == b.size();
+}
+
+// Equal Java text when the input is ASCII. A non-ASCII policy byte may fold
+// to an ASCII letter; delegate that case to the existing Unicode matcher.
+std::optional<bool> asciiLiteral(std::string_view pattern, View value, bool ignoreCase) {
+    for (std::size_t i = 0; i < pattern.size(); ++i) {
+        const auto ch = static_cast<unsigned char>(pattern[i]);
+        if (ch >= 128) return std::nullopt;
+        if (i == value.size()) return false;
+        if (ch != value[i] && (!ignoreCase || fold(ch) != fold(value[i]))) return false;
+    }
+    return pattern.size() == value.size();
 }
 
 bool equalName(const std::string& a, const std::string& b) {
@@ -450,7 +515,7 @@ Text RangerPolicyResourceMatcher::substitute(const Field& f, const Text& source,
     return result;
 }
 
-bool RangerPolicyResourceMatcher::matchesPattern(const Field& f, const Text& pattern, const Text& value,
+bool RangerPolicyResourceMatcher::matchesPattern(const Field& f, View pattern, const Text& value,
                                                 bool recursive, ElementScope scope, const json& request) {
     const bool quoted = f.quoted && f.kind != Kind::path && !(f.kind == Kind::url && recursive) &&
                         !value.empty() && f.quoteChars.find(value.front()) != Text::npos;
@@ -473,8 +538,13 @@ bool RangerPolicyResourceMatcher::matchesPattern(const Field& f, const Text& pat
             source = source.substr(0, last + 1);
         } else shape = wildcard;
     }
-    const auto expanded = source.size() == pattern.size() ? substitute(f, pattern, request)
-                                                           : substitute(f, Text(source), request);
+    Text storage;
+    View expanded = source;
+    if (f.replaceTokens && (source.find(f.escape) != View::npos ||
+        (source.find(f.start) != View::npos && source.find(f.end) != View::npos))) {
+        storage = substitute(f, Text(source), request);
+        expanded = storage;
+    }
     View expected = expanded;
     View candidate = value;
     if (recursive && shape == literal && !expected.empty() && expected.back() == f.separator)
@@ -516,25 +586,29 @@ bool RangerPolicyResourceMatcher::indexedForScope(const Field& def, const Compil
     // RangerResourceTrie indexes literal prefixes before running any element matcher.
     // E.g. PathStartsWithResourceMatcher sees "alpha/x/y" as a possible child of
     // "alpha/bravo*", but the trie never selects that policy for this input.
-    for (const auto& pattern : selector.patterns) {
+    const auto indexed = [&](View pattern) {
         const auto stop = pattern.find_first_of(def.indexMetacharacters);
         const auto prefix = View(pattern).substr(0, stop);
         if (equalText(input, prefix, def.ignoreCase)) return true;
         if ((selector.recursive || stop != Text::npos) &&
             equalText(prefix, View(input).substr(0, prefix.size()), def.ignoreCase)) return true;
         if (scope == ElementScope::self || !equalText(input, prefix.substr(0, input.size()), def.ignoreCase))
-            continue;
+            return false;
         if (scope == ElementScope::prefix) return true;
-        if (input.empty()) continue;
+        if (input.empty()) return false;
         View child = prefix.substr(input.size());
         if (input.back() != def.separator) {
-            if (child.empty() || child.front() != def.separator) continue;
+            if (child.empty() || child.front() != def.separator) return false;
             child.remove_prefix(1);
         }
         const auto boundary = child.find(def.separator);
         if (boundary == View::npos || boundary + 1 == child.size()) return true;
-    }
-    return false;
+        return false;
+    };
+    std::array<char16_t, 63> scratch;
+    return selector.anyPattern(indexed, [&](std::string_view utf8) {
+        return indexed(utf16FromUtf8(utf8, scratch.data(), scratch.size()));
+    });
 }
 
 bool RangerPolicyResourceMatcher::matchesElement(const Field& def, const CompiledResources::Selector& selector,
@@ -550,9 +624,19 @@ bool RangerPolicyResourceMatcher::matchesElement(const Field& def, const Compile
     const auto visit = [&](const json& candidate) {
         const auto input = units(candidate.get_ref<const std::string&>());
         if (!indexed) indexed = indexedForScope(def, selector, input, scope);
-        if (!matched) matched = std::any_of(selector.patterns.begin(), selector.patterns.end(), [&](const Text& p) {
-            return matchesPattern(def, p, input, selector.recursive, scope, request);
-        });
+        if (!matched) {
+            const auto ordinary = [&](View p) { return matchesPattern(def, p, input, selector.recursive, scope, request); };
+            const bool exactAscii = !selector.tableRanges.empty() && scope == ElementScope::self && def.kind == Kind::plain &&
+                std::all_of(input.begin(), input.end(), [](char16_t ch) { return ch < 128; });
+            const bool ignoreCase = def.ignoreCase && !(def.quoted && !input.empty() && def.quoteChars.find(input.front()) != View::npos);
+            std::array<char16_t, 63> scratch;
+            matched = selector.anyPattern(ordinary, [&](std::string_view utf8) {
+                if (exactAscii && (!def.wildcard || utf8.find_first_of("*?") == std::string_view::npos)) {
+                    if (const auto result = asciiLiteral(utf8, input, ignoreCase)) return *result;
+                }
+                return ordinary(utf16FromUtf8(utf8, scratch.data(), scratch.size()));
+            });
+        }
     };
     if (element.is_array()) {
         for (const auto& candidate : element) {
@@ -701,15 +785,66 @@ bool rangerFilenameMatches(const std::string& pattern, const std::string& candid
     return wildcardMatch(units(pattern),units(candidate),false);
 }
 
-json CompiledResources::freeze() const {
+namespace {
+bool isSlotName(View text, std::string_view utf8) {
+    if (utf8.empty() || utf8.size() >= sizeof(TableNameSlot) || utf8.find('\0') != std::string_view::npos ||
+        text.find_first_not_of(u'*') == View::npos)
+        return false;
+    // The local representation also supports isolated Java surrogates (WTF-8).
+    // Only Unicode scalar UTF-8 is permitted in a shared table name.
+    for (std::size_t i = 0; i < text.size();) {
+        const auto cp = nextCodePoint(text, i);
+        if (cp >= 0xd800 && cp <= 0xdfff) return false;
+    }
+    return true;
+}
+
+}
+
+std::size_t CompiledResources::tableIndex(const json& field) {
+    if (!field.is_number_integer() || (!field.is_number_unsigned() && field.get<std::int64_t>() < 0))
+        throw std::invalid_argument("invalid compiled table range index");
+    const auto index = field.get<std::uint64_t>();
+    if (index > std::numeric_limits<std::size_t>::max()) throw std::invalid_argument("compiled table index overflow");
+    return static_cast<std::size_t>(index);
+}
+
+json CompiledResources::freeze(const RangerPolicyResourceMatcher* matcher) const {
     auto encoded = json::array();
     for (const auto& set : sets) {
         auto fields = json::object();
         for (const auto& [key, selector] : set) {
-            std::vector<std::string> patterns;
-            for (const auto& text : selector.patterns) patterns.push_back(fromJavaString(text));
-            fields[key] = {{"patterns", patterns}, {"any", selector.any},
-                           {"excludes", selector.excludes}, {"recursive", selector.recursive}};
+            auto patterns = json::array();
+            auto ranges = json::array();
+            auto* slots = TableNameScope::writer_ && matcher && key == "table" ? TableNameScope::writer_->output_ : nullptr;
+            const auto* def = slots ? &matcher->fields_.at(key) : nullptr;
+            const auto store = [&](View text) {
+                auto utf8 = fromJavaString(text);
+                // Match the evaluator's switches. For example a lone '$' is
+                // an index prefix boundary but not a request expression.
+                const bool literal = def && !(def->wildcard && text.find_first_of(u"*?") != View::npos) &&
+                    !(def->replaceTokens && (text.find(def->escape) != View::npos ||
+                        (text.find(def->start) != View::npos && text.find(def->end) != View::npos))) &&
+                    !(def->expressions && hasExpression(text));
+                if (literal && isSlotName(text, utf8)) {
+                    if (ranges.empty() || ranges.back().at(0) != patterns.size())
+                        ranges.push_back(json::array({patterns.size(), slots->size(), 0}));
+                    auto& count = ranges.back().at(2);
+                    count = count.get<std::size_t>() + 1;
+                    auto& slot = slots->emplace_back();
+                    slot.fill(0);
+                    std::memcpy(slot.data(), utf8.data(), utf8.size());
+                } else patterns.push_back(std::move(utf8));
+                return false;
+            };
+            std::array<char16_t, 63> scratch;
+            selector.anyPattern(store, [&](std::string_view utf8) {
+                return store(utf16FromUtf8(utf8, scratch.data(), scratch.size()));
+            });
+            auto& field = fields[key];
+            field = {{"patterns", std::move(patterns)}, {"any", selector.any},
+                     {"excludes", selector.excludes}, {"recursive", selector.recursive}};
+            if (!ranges.empty()) field["tableRanges"] = std::move(ranges);
         }
         encoded.push_back(std::move(fields));
     }
@@ -729,6 +864,21 @@ CompiledResources CompiledResources::thaw(const json& image) {
             spec.at("recursive").get_to(selector.recursive);
             for (const auto& text : spec.at("patterns"))
                 selector.patterns.push_back(javaString(text.get_ref<const std::string&>()));
+            const auto ranges = spec.find("tableRanges");
+            if (ranges == spec.end()) continue;
+            if (key != "table" || !ranges->is_array()) throw std::invalid_argument("unexpected compiled table ranges");
+            for (const auto& raw : *ranges) {
+                if (!raw.is_array() || raw.size() != 3) throw std::invalid_argument("invalid compiled table range");
+                Selector::Range range{tableIndex(raw.at(0)), tableIndex(raw.at(1)), tableIndex(raw.at(2))};
+                if (range.afterLocal > selector.patterns.size() ||
+                    (!selector.tableRanges.empty() && range.afterLocal <= selector.tableRanges.back().afterLocal))
+                    throw std::invalid_argument("invalid order of compiled table ranges");
+                validateRange(range.first, range.count);
+                std::array<char16_t, 63> scratch;
+                for (std::size_t i = 0; i < range.count; ++i)
+                    (void)utf16FromUtf8(tableName(range.first + i), scratch.data(), scratch.size());
+                selector.tableRanges.push_back(range);
+            }
         }
     }
     return result;

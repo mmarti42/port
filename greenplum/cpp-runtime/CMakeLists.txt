@@ -19,5 +19,7 @@ if(GP_PDP_BUILD_DSM)
     target_link_libraries(gp_pdp_dsm PRIVATE ranger_greenplum_engine CURL::libcurl)
     target_link_options(gp_pdp_dsm PRIVATE -Wl,-z,defs)
     add_executable(measure-pdp-objects EXCLUDE_FROM_ALL ../dsm-runtime/measure_objects.cpp)
-    target_link_libraries(measure-pdp-objects PRIVATE ranger_greenplum_engine)
+    target_link_libraries(measure-pdp-objects PRIVATE gp_pdp_dsm ranger_greenplum_engine)
+    # In the GP6 image the probe lives in /opt/gp-pdp/dsm-tests, beside the DSO's directory.
+    set_target_properties(measure-pdp-objects PROPERTIES BUILD_RPATH_USE_ORIGIN TRUE BUILD_RPATH "$ORIGIN/..")
 endif()

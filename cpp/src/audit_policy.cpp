@@ -76,10 +76,10 @@ struct Filter {
     std::optional<bool> audited;
     std::optional<CompiledResources> resources;
 
-    json freeze() const {
+    json freeze(const RangerPolicyResourceMatcher* matcher) const {
         return {{"users", users}, {"groups", groups}, {"roles", roles}, {"actions", actions}, {"accesses", accesses},
                 {"outcome", outcome}, {"audited", audited ? json(*audited) : json(nullptr)},
-                {"resources", frozen::optional(resources)}};
+                {"resources", resources ? resources->freeze(matcher) : json(nullptr)}};
     }
 
     static Filter thaw(const json& raw) {
@@ -222,7 +222,10 @@ struct RangerAuditPolicyEvaluator::Rules {
           rules(frozen::readList<Filter>(image.at("rules"))), tags(image.at("tags").get<bool>()) {}
 
     json freeze() const {
-        return {{"matcher", frozen::optional(matcher)}, {"rules", frozen::list(rules)}, {"tags", tags}};
+        auto encoded = json::array();
+        for (const auto& rule : rules)
+            encoded.push_back(rule.freeze(matcher ? &*matcher : nullptr));
+        return {{"matcher", frozen::optional(matcher)}, {"rules", std::move(encoded)}, {"tags", tags}};
     }
 
     Rules(const json& snapshot, bool tags) : tags(tags) {

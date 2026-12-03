@@ -8,6 +8,8 @@ namespace ranger {
 
 // UTF-8 for Unicode scalars, WTF-8 for an unpaired Java UTF-16 code unit.
 std::u16string javaString(std::string_view text);
+// Decode scalar UTF-8 directly into caller-provided temporary storage.
+std::u16string_view utf16FromUtf8(std::string_view text, char16_t* buffer, std::size_t capacity);
 std::string fromJavaString(std::u16string_view text);
 
 inline bool javaBlank(const std::string &text) {
