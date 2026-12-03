@@ -193,11 +193,11 @@ static bool check_permissions(List *range_table,bool report_error) {
     error=exchange(out.data,&decision,&policy_id,&pid,&reason);pfree(out.data);
     if(error==0 && decision==GP_PDP_PERMIT){pfree(reason);return true;}
     if(!report_error)return false;
-    if(error)ereport(ERROR,(errcode(ERRCODE_CONNECTION_FAILURE),errmsg("Go PDP unavailable; access blocked"),errdetail("%s",strerror(error))));
-    if(decision==GP_PDP_DENY)ereport(ERROR,(errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),errmsg("Go PDP denied access for role %s",GetUserNameFromId(user)),errdetail("Policy ID " INT64_FORMAT "%s%s",policy_id,reason[0]?". ":"",reason)));
-    if(decision==5)ereport(ERROR,(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),errmsg("Go PDP requires masking or row filtering; SQL execution blocked"),errdetail("Policy ID " INT64_FORMAT " requires query rewrite enforcement.",policy_id)));
-    if(decision==6)ereport(ERROR,(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),errmsg("Go PDP snapshot changed since SQL planning; replan required")));
-    ereport(ERROR,(errcode(ERRCODE_CONNECTION_FAILURE),errmsg("Go PDP evaluation failed; access blocked")));
+    if(error)ereport(ERROR,(errcode(ERRCODE_CONNECTION_FAILURE),errmsg(GP_PDP_ENGINE " PDP unavailable; access blocked"),errdetail("%s",strerror(error))));
+    if(decision==GP_PDP_DENY)ereport(ERROR,(errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),errmsg(GP_PDP_ENGINE " PDP denied access for role %s",GetUserNameFromId(user)),errdetail("Policy ID " INT64_FORMAT "%s%s",policy_id,reason[0]?". ":"",reason)));
+    if(decision==5)ereport(ERROR,(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),errmsg(GP_PDP_ENGINE " PDP requires masking or row filtering; SQL execution blocked"),errdetail("Policy ID " INT64_FORMAT " requires query rewrite enforcement.",policy_id)));
+    if(decision==6)ereport(ERROR,(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),errmsg(GP_PDP_ENGINE " PDP snapshot changed since SQL planning; replan required")));
+    ereport(ERROR,(errcode(ERRCODE_CONNECTION_FAILURE),errmsg(GP_PDP_ENGINE " PDP evaluation failed; access blocked"),reason && reason[0] ? errdetail("%s",reason) : 0));
     return false;
 }
 
@@ -311,22 +311,31 @@ void _PG_init(void) {
     DefineCustomStringVariable("gp_pdp.service","Ranger service instance.",NULL,&service_name,"gpdb_dev",PGC_POSTMASTER,0,NULL,NULL,NULL);
     DefineCustomIntVariable("gp_pdp.timeout_ms","PDP deadline in milliseconds.",NULL,&timeout_ms,2500,100,60000,PGC_POSTMASTER,0,NULL,NULL,NULL);
     previous_permissions=ExecutorCheckPerms_hook;ExecutorCheckPerms_hook=check_permissions;
+#ifndef GP_PDP_CPP_SHMEM_TEST
     previous_planner=planner_hook;planner_hook=pdp_planner;
     previous_executor_start=ExecutorStart_hook;ExecutorStart_hook=pdp_executor_start;
+#endif
     worker.bgw_flags=0;worker.bgw_start_time=BgWorkerStart_RecoveryFinished;worker.bgw_restart_time=2;
-    strlcpy(worker.bgw_name,"Go Ranger PDP",BGW_MAXLEN);strlcpy(worker.bgw_library_name,"gp_pdp",BGW_MAXLEN);strlcpy(worker.bgw_function_name,"gp_pdp_worker_main",BGW_MAXLEN);RegisterBackgroundWorker(&worker);
+#ifdef GP_PDP_CPP_SHMEM_TEST
+    worker.bgw_flags=BGWORKER_SHMEM_ACCESS;
+#endif
+    strlcpy(worker.bgw_name,GP_PDP_ENGINE " Ranger PDP",BGW_MAXLEN);strlcpy(worker.bgw_library_name,"gp_pdp",BGW_MAXLEN);strlcpy(worker.bgw_function_name,"gp_pdp_worker_main",BGW_MAXLEN);RegisterBackgroundWorker(&worker);
 }
 
 void gp_pdp_worker_main(Datum ignored) {
     char *default_policy = psprintf("%s/gp_pdp.policies.json", DataDir);
     GpPdpFiles files = {service_name, policy_file[0] ? policy_file : default_policy,
                         roles_file, tags_file, userstore_file};
+#ifdef GP_PDP_CPP_SHMEM_TEST
+    elog(LOG, "gp_pdp shmem test worker pid=%d bgw_flags=%d BGWORKER_SHMEM_ACCESS=%d",
+         MyProcPid, MyBgworkerEntry->bgw_flags, BGWORKER_SHMEM_ACCESS);
+#endif
     gp_pdp_serve(&files, timeout_ms);
 }
 
 Datum gp_pdp_pid(PG_FUNCTION_ARGS) {
     uint32 decision=0,pid=0;int64 policy=-1;
     int error=exchange("{\"version\":1,\"ping\":true}",&decision,&policy,&pid,NULL);
-    if(error || decision!=4)ereport(ERROR,(errcode(ERRCODE_CONNECTION_FAILURE),errmsg("Go PDP is not ready")));
+    if(error || decision!=4)ereport(ERROR,(errcode(ERRCODE_CONNECTION_FAILURE),errmsg(GP_PDP_ENGINE " PDP is not ready")));
     PG_RETURN_INT32(pid);
 }

@@ -20,7 +20,6 @@
 #include "gp_pdp_go.h"
 #include "gp_pdp_worker.h"
 
-#define GP_PDP_LIBRARY "/opt/gp-pdp/libgp_pdp_go.so"
 #define GP_PDP_POLL_MS 200
 
 /* All of this state belongs to the forked worker. SQL backends only use the
@@ -157,7 +156,7 @@ load_symbol(void *library, const char *name)
 }
 
 static void
-init_go(const GpPdpFiles *files)
+init_engine(const GpPdpFiles *files)
 {
     char error[512] = {0};
     void *library = dlopen(GP_PDP_LIBRARY, RTLD_NOW | RTLD_LOCAL);
@@ -168,13 +167,13 @@ init_go(const GpPdpFiles *files)
     open_store = (gp_pdp_open_fn) load_symbol(library, "gp_pdp_open_v1");
     reload = (gp_pdp_reload_fn) load_symbol(library, "gp_pdp_reload_v1");
     evaluate = (gp_pdp_evaluate_fn) load_symbol(library, "gp_pdp_evaluate_v1");
-    /* The library constructor started the Go runtime with worker signals
-     * blocked. Allow the C thread to receive shutdown during snapshot I/O. */
+    /* Load the library with worker signals blocked. Allow the C thread
+     * to receive shutdown during snapshot I/O. */
     BackgroundWorkerUnblockSignals();
     if (open_store(files->service, files->policies, files->roles, files->tags,
                    files->userstore, error, sizeof(error)) != 0)
         elog(ERROR, "gp_pdp could not open policy store: %s", error);
-    /* Go runtime threads live until process exit. Never dlclose this handle. */
+    /* The worker owns this library for its entire lifetime. */
 }
 
 static void
@@ -314,9 +313,9 @@ gp_pdp_serve(const GpPdpFiles *files, int timeout_ms)
         elog(ERROR, "gp_pdp could not monitor postmaster death: %m");
     if (getppid() != PostmasterPid)
         _exit(2);
-    init_go(files);
+    init_engine(files);
     open_listener();
-    elog(LOG, "gp_pdp in-process Go PDP ready (worker PID %d)", MyProcPid);
+    elog(LOG, "gp_pdp in-process " GP_PDP_ENGINE " PDP ready (worker PID %d)", MyProcPid);
     next_reload = gp_pdp_now_ms() + GP_PDP_POLL_MS;
     while (!stopping && PostmasterIsAlive())
     {

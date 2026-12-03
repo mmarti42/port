@@ -1,0 +1,11 @@
+cmake_minimum_required(VERSION 3.16)
+project(gp_pdp_cpp_worker LANGUAGES CXX)
+
+add_subdirectory(../../cpp engine EXCLUDE_FROM_ALL)
+option(GP_PDP_BUILD_BRIDGE "Link the in-process GP6 worker library" ON)
+if(GP_PDP_BUILD_BRIDGE)
+    add_library(gp_pdp_cpp SHARED bridge.cpp)
+    target_include_directories(gp_pdp_cpp PRIVATE ../native)
+    target_link_libraries(gp_pdp_cpp PRIVATE ranger_greenplum_engine)
+    target_link_options(gp_pdp_cpp PRIVATE -Wl,-z,defs)
+endif()

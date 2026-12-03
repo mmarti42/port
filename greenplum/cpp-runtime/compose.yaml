@@ -1,0 +1,21 @@
+name: port-gp6-cpp-shmem
+services:
+  gp6:
+    extends:
+      file: ../compose.yaml
+      service: gp6
+    image: port-gp6-cpp-shmem:local
+    build:
+      context: ../..
+      dockerfile: greenplum/cpp-runtime/Dockerfile
+    hostname: gp-cpp
+    ulimits:
+      core: 0
+volumes:
+  gp-pdp-data:
+networks:
+  default:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${GP_PDP_CPP_SUBNET:-10.215.64.0/28}
