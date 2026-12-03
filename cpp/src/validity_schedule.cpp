@@ -799,6 +799,45 @@ RangerValidityScheduleEvaluator RangerValidityScheduleEvaluator::fromCondition(c
     return RangerValidityScheduleEvaluator(std::make_shared<State>(State{compileCondition(raw)}));
 }
 
+json RangerValidityScheduleEvaluator::freeze() const {
+    const auto &cal = state_->calendar;
+    json rows = json::array();
+    for (const auto &recurrence : cal.recurrences) {
+        json fields = json::array();
+        for (const auto &ranges : recurrence.fields) {
+            json field = json::array();
+            for (const auto &span : ranges) field.push_back({span.lo, span.hi});
+            fields.push_back(std::move(field));
+        }
+        rows.push_back({{"fields", std::move(fields)}, {"days", recurrence.days},
+                        {"hours", recurrence.hours}, {"minutes", recurrence.minutes}});
+    }
+    return {{"zone", cal.local.name()}, {"start", cal.start ? json(*cal.start) : json(nullptr)},
+            {"end", cal.end ? json(*cal.end) : json(nullptr)}, {"rows", std::move(rows)}};
+}
+
+RangerValidityScheduleEvaluator RangerValidityScheduleEvaluator::thaw(const json &image) {
+    Calendar cal;
+    if (!cctz::load_time_zone(image.at("zone").get<std::string>(), &cal.local))
+        throw std::invalid_argument("compiled calendar time zone unavailable");
+    if (!image.at("start").is_null()) cal.start = image.at("start").get<Millis>();
+    if (!image.at("end").is_null()) cal.end = image.at("end").get<Millis>();
+    for (const auto &row : image.at("rows")) {
+        Recurrence recurrence;
+        row.at("days").get_to(recurrence.days);
+        row.at("hours").get_to(recurrence.hours);
+        row.at("minutes").get_to(recurrence.minutes);
+        const auto &fields = row.at("fields");
+        if (fields.size() != recurrence.fields.size())
+            throw std::invalid_argument("invalid compiled recurrence field count");
+        for (size_t i = 0; i < fields.size(); ++i)
+            for (const auto &range : fields.at(i))
+                recurrence.fields[i].push_back({range.at(0).get<int>(), range.at(1).get<int>()});
+        cal.recurrences.push_back(std::move(recurrence));
+    }
+    return RangerValidityScheduleEvaluator(std::make_shared<State>(State{std::move(cal)}));
+}
+
 bool RangerValidityScheduleEvaluator::isApplicable(std::int64_t ms) const {
     const auto &cal = state_->calendar;
     if ((cal.start && ms < *cal.start) || (cal.end && ms > *cal.end))

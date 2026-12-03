@@ -13,10 +13,13 @@ struct TagSelection {
 
 class RangerTagEnricher {
 public:
+    nlohmann::json freeze() const;
+    static RangerTagEnricher thaw(const nlohmann::json&);
     RangerTagEnricher(const nlohmann::json& serviceDef, const nlohmann::json& serviceTags);
     TagSelection enrich(const nlohmann::json& request) const;
 
 private:
+    explicit RangerTagEnricher(RangerPolicyResourceMatcher m) : matcher_(std::move(m)) {}
     struct Tag {
         nlohmann::json value;
         std::string identity;

@@ -1,0 +1,304 @@
+"""Verify Ranger download, compiled DSM publication and SQL decisions on the dedicated GP6 lab."""
+
+import concurrent.futures
+import json
+import os
+from pathlib import Path
+import signal
+import socket
+import subprocess
+import tempfile
+import threading
+import time
+
+from ranger_lab import Ranger
+
+
+class Session:
+    """Keep the same psql pipe, backend PID and statement results for an entire phase."""
+
+    def __init__(self):
+        env = {**os.environ, "PGHOST": "127.0.0.1", "PGPORT": "5432", "PGDATABASE": "analytics",
+               "PGUSER": "gpadmin", "PGPASSWORD": os.environ["GREENPLUM_PASSWORD"],
+               "PGCONNECT_TIMEOUT": "5", "PGOPTIONS": "-c statement_timeout=105000"}
+        self.proc = subprocess.Popen(["psql", "-XqAt", "-v", "VERBOSITY=verbose", "-f", "-"], env=env,
+                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                     text=True, bufsize=1)
+        self.pid = int(self.query("SELECT pg_backend_pid()"))
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.proc.stdin.close()
+        try:
+            self.proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+            self.proc.wait()
+        self.proc.stdout.close()
+
+    def query(self, query, deny=False, expect_error=None):
+        self.proc.stdin.write(query + ";\n\\echo _dsm_result_end_\n")
+        self.proc.stdin.flush()
+        lines = []
+        for line in self.proc.stdout:
+            line = line.rstrip("\n")
+            if line == "_dsm_result_end_":
+                break
+            lines.append(line)
+        else:
+            raise RuntimeError(f"lost SQL connection during {query}: {lines}")
+        result = "\n".join(lines)
+        if deny or expect_error:
+            expected = expect_error or "42501"
+            assert "ERROR:" in result and expected + ":" in result, (query, result)
+        else:
+            assert "ERROR:" not in result and "FATAL:" not in result, (query, result)
+        return result
+
+    def status(self):
+        return json.loads(self.query("SELECT gp_pdp_dsm_status()"))
+
+    def check(self, policy):
+        self.query("SET ROLE alice")
+        try:
+            select = self.query("SELECT count(*) FROM public.orders", deny=not policy["allow"])
+            if policy["allow"]:
+                assert select == "2", select
+            else:
+                assert f'Policy ID {policy["id"]}' in select, select
+            insert = self.query("INSERT INTO public.orders VALUES (991,'denied')", deny=True)
+            assert f'Policy ID {policy["id"]}' in insert, insert
+        finally:
+            self.query("RESET ROLE")
+        status = self.status()
+        assert self.pid == int(self.query("SELECT pg_backend_pid()")) == status["eval_pid"]
+        assert self.pid != status["worker_pid"] and status["eval_count"] >= 2, status
+        return {"pid": self.pid, "eval_pid": status["eval_pid"], "eval_count": status["eval_count"],
+                "select": "PERMIT" if policy["allow"] else "DENY 42501", "insert": "DENY 42501"}
+
+
+def wait_status(control, description, predicate, timeout=70):
+    deadline = time.monotonic() + timeout
+    while True:
+        status = control.status()
+        if predicate(status):
+            return status
+        if time.monotonic() >= deadline:
+            raise AssertionError((description, status))
+        time.sleep(0.06)
+
+
+def installed(control, policy):
+    return wait_status(control, "waiting for Ranger version " + str(policy["version"]),
+                       lambda state: state["version"] == policy["version"] and state["bytes"] > 0)
+
+
+def report(event, **details):
+    print(json.dumps({"case": event, **details}, sort_keys=True), flush=True)
+
+
+def segment(handle):
+    return Path(f"/dev/shm/PostgreSQL.{handle}")
+
+
+def reaped(handle):
+    deadline = time.monotonic() + 10
+    while segment(handle).exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert not segment(handle).exists(), ("old POSIX DSM was not reclaimed", handle)
+
+
+def assert_mapping(state):
+    length = segment(state["handle"]).stat().st_size
+    assert length >= state["bytes"] > 0, (length, state)
+    return length
+
+
+def cancelled_hold(control, policy):
+    with Session() as sql:
+        sql.query("SET statement_timeout = '150ms'")
+        diagnostic = sql.query("SELECT gp_pdp_dsm_hold(9223372036854775807,30000)", expect_error="57014")
+        sql.query("RESET statement_timeout")
+        status = wait_status(control, "cancelled reader released its DSM pin",
+                             lambda s: s["active_holds"] == 0 and s["version"] == policy["version"])
+        report("cancelled_reader", version=status["version"], handle=status["handle"], active_holds=0,
+               diagnostic=diagnostic, same_connection=sql.check(policy))
+
+
+def stopped(pid):
+    status = Path(f"/proc/{pid}/status").read_text().splitlines()
+    return any(line.startswith("State:") and "(stopped)" in line for line in status)
+
+
+def paused_publisher(control, state, policy):
+    worker = state["worker_pid"]
+    # Check the library and parent. The supplied PID was returned by this
+    # coordinator's publisher, which remains in our isolated container.
+    data_dir = Path(control.query("SHOW data_directory"))
+    postmaster = int((data_dir / "postmaster.pid").read_text().splitlines()[0])
+    target = Path(f"/proc/{worker}")
+    assert f"PPid:\t{postmaster}" in (target / "status").read_text().splitlines()
+    assert "/opt/gp-pdp/libgp_pdp_dsm.so" in (target / "maps").read_text()
+    assert not (data_dir / ".gp_pdp.sock").exists()
+    # A worker could be stopped in the brief LWLock publication interval.
+    # Bound its pause independently even if the foreground SQL stalls.
+    watchdog = threading.Timer(8, os.kill, args=(worker, signal.SIGCONT))
+    watchdog.start()
+    try:
+        os.kill(worker, signal.SIGSTOP)
+        deadline = time.monotonic() + 5
+        while not stopped(worker):
+            assert time.monotonic() < deadline, "publisher did not stop"
+            time.sleep(0.01)
+        with Session() as fresh:
+            fresh.query("SET statement_timeout = '4s'")
+            access = fresh.check(policy)
+            assert stopped(worker) and fresh.status()["version"] == state["version"]
+    finally:
+        os.kill(worker, signal.SIGCONT)
+        watchdog.cancel()
+        watchdog.join()
+    resumed = wait_status(control, "publisher polling again after SIGCONT",
+                          lambda s: s["worker_pid"] == worker and s["polls"] > state["polls"])
+    report("fresh_backend_while_publisher_stopped", pid=worker, version=resumed["version"],
+           access=access, signal="SIGSTOP/SIGCONT", evaluation_socket=False)
+
+
+def no_space(ranger, control, reader, small):
+    before = installed(control, small)
+    filesystem = os.statvfs("/dev/shm")
+    total = filesystem.f_frsize * filesystem.f_blocks
+    available = filesystem.f_frsize * filesystem.f_bavail
+    # This injection is specific to the lab's bounded container-private tmpfs.
+    # Release the anonymous file even on failure. No existing object is removed.
+    assert socket.gethostname() == "gp-dsm" and 8 * 1024**2 <= total <= 40 * 1024**2, total
+    reserve = 64 * 1024
+    assert available > reserve + 1024**2, available
+    with tempfile.TemporaryFile(dir="/dev/shm") as allocation:
+        os.posix_fallocate(allocation.fileno(), 0, available - reserve)
+        candidate = ranger.policy(5000, False)
+        assert candidate["download_bytes"] < 1048576
+        failed = wait_status(control, "real ENOSPC during larger DSM allocation", lambda s:
+                             s["refresh_errors"] > before["refresh_errors"] and "No space left on device" in s["last_error"])
+        assert (failed["version"], failed["handle"], failed["generation"], failed["worker_pid"]) == (
+            before["version"], before["handle"], before["generation"], before["worker_pid"]), failed
+        assert_mapping(failed)
+        previous = reader.check(small)
+    # No publication request or Ranger PUT follows release: polling must retry
+    # the exact same candidate version and retire the original mapping.
+    after = installed(control, candidate)
+    assert after["worker_pid"] == before["worker_pid"] and after["handle"] != before["handle"]
+    assert after["generation"] == before["generation"] + 1 and after["bytes"] > reserve
+    assert_mapping(after)
+    reaped(before["handle"])
+    report("dsm_enospc_retry", tmpfs_bytes=total, space_reserved_for_system=reserve,
+           previous=before["version"], previous_handle=before["handle"], candidate=candidate["version"],
+           failed_status=failed["last_http_status"], error=failed["last_error"], worker_pid=after["worker_pid"],
+           previous_access=previous, retried_version=after["version"], new_handle=after["handle"],
+           new_bytes=after["bytes"], new_access=reader.check(candidate))
+    return candidate
+
+
+def transition(ranger, control, reader, executor, old, target_tables, allow):
+    before = installed(control, old)
+    old_mapped_bytes = assert_mapping(before)
+    with Session() as holder:
+        future = executor.submit(holder.query, f"SELECT gp_pdp_dsm_hold({old['version'] + 1},90000)")
+        wait_status(control, "reader pinned old DSM", lambda state: state["active_holds"] >= 1)
+        # A long reader of the previous revision must not prevent unrelated
+        # SQL backends from checking policy or keep publication locked.
+        original = reader.check(old)
+        assert segment(before["handle"]).exists()
+        new = ranger.policy(target_tables, allow)
+        after = installed(control, new)
+        held = json.loads(future.result(timeout=100))
+        assert held["pid"] == holder.pid and held["handle"] == before["handle"], held
+        assert held["version"] == old["version"] and held["policy_id"] == old["id"], held
+        assert held["decision"] == ("PERMIT" if old["allow"] else "DENY"), held
+    assert after["worker_pid"] == before["worker_pid"] and after["handle"] != before["handle"], (before, after)
+    assert after["generation"] > before["generation"] and new["version"] > old["version"], (before, after)
+    if target_tables + 1 > old["tables"]:
+        assert after["bytes"] > before["bytes"], (before, after)
+    else:
+        assert after["bytes"] < before["bytes"], (before, after)
+    new_mapped_bytes = assert_mapping(after)
+    assert (new_mapped_bytes > old_mapped_bytes) == (new["tables"] > old["tables"])
+    assert old_mapped_bytes != new_mapped_bytes
+    same = reader.check(new)
+    with Session() as fresh:
+        first = fresh.check(new)
+        assert first["pid"] != original["pid"] == same["pid"]
+    reaped(before["handle"])
+    report("publish", previous=old, next=new, sizes=[before["bytes"], after["bytes"]],
+           posix_sizes=[old_mapped_bytes, new_mapped_bytes], handles=[before["handle"], after["handle"]],
+           generations=[before["generation"], after["generation"]], worker_pid=after["worker_pid"],
+           pinned_read=held, original_reader=original, same_reader=same, new_reader=first,
+           previous_segment_unlinked=True)
+    return new
+
+
+def main():
+    ranger = Ranger()
+    with Session() as control, Session() as reader, concurrent.futures.ThreadPoolExecutor(1) as executor:
+        assert control.query("SHOW dynamic_shared_memory_type") == "posix"
+        probe = json.loads(control.query("SELECT gp_pdp_dsm_resize_probe(4096,1048576)"))
+        assert [probe[key] for key in ("initial_bytes", "expanded_bytes", "final_bytes",
+                                       "expanded_last_byte", "preserved")] == [4096, 1048576, 4096, 199, True], probe
+        reaped(probe["handle"])
+        report("native_dsm_resize", **probe)
+        data_dir = Path(control.query("SHOW data_directory"))
+        assert not (data_dir / ".gp_pdp.sock").exists()
+        maximum = int(control.query("SHOW gp_pdp.ranger_max_bytes"))
+        assert maximum == 1048576, ("run in the dedicated 1 MiB DSM test profile", maximum)
+        assert control.query("SELECT has_table_privilege('alice','public.orders','INSERT')") == "t"
+        cold = control.status()
+        if cold["handle"] == 0:
+            reader.query("SET ROLE alice")
+            try:
+                diagnostic = reader.query("SELECT count(*) FROM public.orders", expect_error="08006")
+            finally:
+                reader.query("RESET ROLE")
+            report("before_initial_publication", state=cold, failed_closed="08006", diagnostic=diagnostic)
+        ranger.prepare()
+        initial = ranger.policy(0, True)
+        state = installed(control, initial)
+        report("baseline", database=control.query("SELECT version()"), snapshot=initial, state=state,
+               mapped_bytes=assert_mapping(state), access=reader.check(initial), evaluation_socket=False)
+        try:
+            cancelled_hold(control, initial)
+            large = transition(ranger, control, reader, executor, initial, 5000, False)
+            state = installed(control, large)
+            updated = wait_status(control, "HTTP 304", lambda s: s["last_http_status"] == 304
+                                  and s["not_modified"] > state["not_modified"])
+            assert (updated["handle"], updated["generation"]) == (state["handle"], state["generation"])
+            report("unchanged", version=large["version"], status=updated["last_http_status"],
+                   handle=updated["handle"], generation=updated["generation"])
+
+            # Use a valid larger policy from the real Admin. This response is
+            # intentionally too large for this worker's configured 1 MiB limit.
+            over = ranger.policy(20000, True)
+            assert over["download_bytes"] > maximum and large["download_bytes"] < maximum, (large, over)
+            failed = wait_status(control, "oversized policy rejected", lambda s: s["refresh_errors"] > updated["refresh_errors"]
+                                 and "ranger_max_bytes" in s["last_error"])
+            assert (failed["version"], failed["handle"], failed["generation"]) == (
+                state["version"], state["handle"], state["generation"]), failed
+            report("failed_refresh", rejected=over, limit=maximum, error=failed["last_error"],
+                   kept_version=failed["version"], generation=failed["generation"], handle=failed["handle"],
+                   access=reader.check(large))
+            final = transition(ranger, control, reader, executor, large, 0, True)
+            assert not (data_dir / ".gp_pdp.sock").exists()
+            paused_publisher(control, installed(control, final), final)
+            retried = no_space(ranger, control, reader, final)
+            final = transition(ranger, control, reader, executor, retried, 0, True)
+            report("final", version=final["version"], access=reader.check(final))
+        except BaseException:
+            # Return the dedicated demo to its documented size and access rules
+            # after partial progress as well as after a normal completed run.
+            ranger.policy(0, True)
+            raise
+
+
+if __name__ == "__main__":
+    main()

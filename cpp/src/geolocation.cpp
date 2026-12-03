@@ -128,6 +128,7 @@ bool rowLess(const Row &a, const Row &b) {
 }
 
 struct GeolocationFileStore {
+    GeolocationFileStore() = default;
     Strings attributes;
     std::vector<Row> nodes;
 
@@ -240,6 +241,31 @@ RangerFileBasedGeolocationProvider::RangerFileBasedGeolocationProvider(const jso
         state->providers.push_back({store, "LOCATION_" + option(opts, "geolocation.meta.prefix")});
     }
     state_ = std::move(state);
+}
+
+json RangerFileBasedGeolocationProvider::freeze() const {
+    auto encoded = json::array();
+    for (const auto& p : state_->providers) {
+        auto nodes = json::array();
+        for (const auto& row : p.database->nodes)
+            nodes.push_back(json::array({row.from, row.to, row.values}));
+        encoded.push_back({{"prefix", p.prefix}, {"attributes", p.database->attributes}, {"nodes", std::move(nodes)}});
+    }
+    return encoded;
+}
+
+RangerFileBasedGeolocationProvider RangerFileBasedGeolocationProvider::thaw(const json& raw) {
+    auto state = std::make_shared<State>();
+    for (const auto& item : raw) {
+        auto store = std::make_shared<GeolocationFileStore>();
+        item.at("attributes").get_to(store->attributes);
+        for (const auto& row : item.at("nodes"))
+            store->nodes.push_back({row.at(0).get<std::int64_t>(), row.at(1).get<std::int64_t>(), row.at(2).get<Strings>()});
+        state->providers.push_back({std::move(store), item.at("prefix").get<std::string>()});
+    }
+    RangerFileBasedGeolocationProvider result;
+    result.state_ = std::move(state);
+    return result;
 }
 
 void RangerFileBasedGeolocationProvider::enrich(json &request) const {

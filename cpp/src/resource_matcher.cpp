@@ -701,4 +701,73 @@ bool rangerFilenameMatches(const std::string& pattern, const std::string& candid
     return wildcardMatch(units(pattern),units(candidate),false);
 }
 
+json CompiledResources::freeze() const {
+    auto encoded = json::array();
+    for (const auto& set : sets) {
+        auto fields = json::object();
+        for (const auto& [key, selector] : set) {
+            std::vector<std::string> patterns;
+            for (const auto& text : selector.patterns) patterns.push_back(fromJavaString(text));
+            fields[key] = {{"patterns", patterns}, {"any", selector.any},
+                           {"excludes", selector.excludes}, {"recursive", selector.recursive}};
+        }
+        encoded.push_back(std::move(fields));
+    }
+    return {{"sets", encoded}, {"js", usesJavaScript}, {"dynamic", dynamic}};
+}
+
+CompiledResources CompiledResources::thaw(const json& image) {
+    CompiledResources result;
+    image.at("js").get_to(result.usesJavaScript);
+    image.at("dynamic").get_to(result.dynamic);
+    for (const auto& raw : image.at("sets")) {
+        auto& set = result.sets.emplace_back();
+        for (const auto& [key, spec] : raw.items()) {
+            auto& selector = set[key];
+            spec.at("any").get_to(selector.any);
+            spec.at("excludes").get_to(selector.excludes);
+            spec.at("recursive").get_to(selector.recursive);
+            for (const auto& text : spec.at("patterns"))
+                selector.patterns.push_back(javaString(text.get_ref<const std::string&>()));
+        }
+    }
+    return result;
+}
+
+json RangerPolicyResourceMatcher::freeze() const {
+    auto fields = json::object();
+    for (const auto& [name, f] : fields_) {
+        fields[name] = {{"parent", f.parent}, {"kind", f.kind}, {"wildcard", f.wildcard},
+            {"ignoreCase", f.ignoreCase}, {"quoted", f.quoted}, {"expressions", f.expressions},
+            {"replaceTokens", f.replaceTokens}, {"quoteChars", fromJavaString(f.quoteChars)},
+            {"meta", fromJavaString(f.indexMetacharacters)}, {"prefix", fromJavaString(f.prefix)},
+            {"separator", f.separator}, {"start", f.start}, {"end", f.end}, {"escape", f.escape}};
+    }
+    return {{"fields", fields}, {"accessTypes", accessTypes_}, {"implied", implied_}};
+}
+
+RangerPolicyResourceMatcher RangerPolicyResourceMatcher::thaw(const json& raw) {
+    RangerPolicyResourceMatcher result;
+    raw.at("accessTypes").get_to(result.accessTypes_);
+    raw.at("implied").get_to(result.implied_);
+    for (const auto& [key, spec] : raw.at("fields").items()) {
+        auto& f = result.fields_[key];
+        spec.at("parent").get_to(f.parent);
+        spec.at("kind").get_to(f.kind);
+        spec.at("wildcard").get_to(f.wildcard);
+        spec.at("ignoreCase").get_to(f.ignoreCase);
+        spec.at("quoted").get_to(f.quoted);
+        spec.at("expressions").get_to(f.expressions);
+        spec.at("replaceTokens").get_to(f.replaceTokens);
+        f.quoteChars = javaString(spec.at("quoteChars").get_ref<const std::string&>());
+        f.indexMetacharacters = javaString(spec.at("meta").get_ref<const std::string&>());
+        f.prefix = javaString(spec.at("prefix").get_ref<const std::string&>());
+        spec.at("separator").get_to(f.separator);
+        spec.at("start").get_to(f.start);
+        spec.at("end").get_to(f.end);
+        spec.at("escape").get_to(f.escape);
+    }
+    return result;
+}
+
 } // namespace ranger

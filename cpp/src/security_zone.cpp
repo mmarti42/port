@@ -62,6 +62,34 @@ RangerSecurityZoneMatcher::RangerSecurityZoneMatcher(const json& serviceDef, con
     javaHashSetOrder(names_);
 }
 
+json RangerSecurityZoneMatcher::freeze() const {
+    auto selectors = json::array();
+    for (const auto& s : selectors_) {
+        auto prefixes = json::object();
+        for (const auto& [key, entries] : s.prefixes) {
+            auto& out = prefixes[key] = json::array();
+            for (const auto& entry : entries) out.push_back(json::array({fromJavaString(entry.text), entry.subtree}));
+        }
+        selectors.push_back({{"zone", s.zone}, {"leaf", s.leaf}, {"resources", s.resources.freeze()}, {"prefixes", prefixes}});
+    }
+    return {{"matcher", matcher_.freeze()}, {"selectors", selectors}, {"names", names_}};
+}
+
+RangerSecurityZoneMatcher RangerSecurityZoneMatcher::thaw(const json& raw) {
+    RangerSecurityZoneMatcher result(RangerPolicyResourceMatcher::thaw(raw.at("matcher")));
+    raw.at("names").get_to(result.names_);
+    for (const auto& spec : raw.at("selectors")) {
+        Selector selector{spec.at("zone").get<std::string>(), CompiledResources::thaw(spec.at("resources")),
+                          spec.at("leaf").get<std::string>(), {}};
+        for (const auto& [key, entries] : spec.at("prefixes").items()) {
+            for (const auto& entry : entries)
+                selector.prefixes[key].push_back({javaString(entry.at(0).get_ref<const std::string&>()), entry.at(1).get<bool>()});
+        }
+        result.selectors_.push_back(std::move(selector));
+    }
+    return result;
+}
+
 // RangerResourceTrie indexes a literal prefix up to the first wildcard/token.
 // The retriever intersects potential matches for all supplied dimensions before
 // RangerSecurityZoneMatcher tests the full policy pattern.

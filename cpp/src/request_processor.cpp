@@ -65,6 +65,26 @@ RangerDefaultRequestProcessor::RangerDefaultRequestProcessor(const json& snapsho
     }
 }
 
+json RangerDefaultRequestProcessor::freeze() const {
+    return {{"names", names_.freeze()}, {"groups", groups_}, {"emails", emails_}, {"proxies", proxies_},
+            {"clusterName", clusterName_}, {"clusterType", clusterType_}, {"useForwarded", useForwarded_},
+            {"convertEmail", convertEmail_}, {"useGroups", useGroups_}, {"onlyGroups", onlyGroups_}};
+}
+
+RangerDefaultRequestProcessor RangerDefaultRequestProcessor::thaw(const json& raw) {
+    RangerDefaultRequestProcessor result(RangerNameMapper::thaw(raw.at("names")));
+    result.groups_ = raw.at("groups");
+    raw.at("emails").get_to(result.emails_);
+    raw.at("proxies").get_to(result.proxies_);
+    raw.at("clusterName").get_to(result.clusterName_);
+    raw.at("clusterType").get_to(result.clusterType_);
+    raw.at("useForwarded").get_to(result.useForwarded_);
+    raw.at("convertEmail").get_to(result.convertEmail_);
+    raw.at("useGroups").get_to(result.useGroups_);
+    raw.at("onlyGroups").get_to(result.onlyGroups_);
+    return result;
+}
+
 void RangerDefaultRequestProcessor::prepareIdentity(json& request) const {
     if (missing(request, "clientIPAddress")) {
         if (!missing(request, "remoteIPAddress")) request["clientIPAddress"] = request.at("remoteIPAddress");

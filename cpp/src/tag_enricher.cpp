@@ -1,4 +1,5 @@
 #include "ranger/tag_enricher.hpp"
+#include "ranger/frozen.hpp"
 #include "ranger/java_json.hpp"
 
 #include <algorithm>
@@ -67,6 +68,33 @@ RangerTagEnricher::RangerTagEnricher(const json& def, const json& document) : ma
             assignment.tagIds = bindings.at(key).get<std::vector<std::int64_t>>();
         assignments_.push_back(std::move(assignment));
     }
+}
+
+json RangerTagEnricher::freeze() const {
+    auto tags = json::array(), assignments = json::array();
+    for (const auto& [id, tag] : tags_) {
+        tags.push_back({{"id", id}, {"value", tag.value}, {"identity", tag.identity},
+                        {"periods", frozen::list(tag.periods)}});
+    }
+    for (const auto& binding : assignments_)
+        assignments.push_back({{"selector", binding.selector.freeze()}, {"ids", binding.tagIds}});
+    return {{"matcher", matcher_.freeze()}, {"tags", tags}, {"assignments", assignments}, {"js", hasScriptSelector_}};
+}
+
+RangerTagEnricher RangerTagEnricher::thaw(const json& raw) {
+    RangerTagEnricher result(RangerPolicyResourceMatcher::thaw(raw.at("matcher")));
+    for (const auto& item : raw.at("tags")) {
+        auto& tag = result.tags_[item.at("id").get<std::int64_t>()];
+        tag.value = item.at("value");
+        item.at("identity").get_to(tag.identity);
+        tag.periods = frozen::readList<RangerValidityScheduleEvaluator>(item.at("periods"));
+    }
+    for (const auto& item : raw.at("assignments")) {
+        result.assignments_.push_back({CompiledResources::thaw(item.at("selector")),
+                                       item.at("ids").get<std::vector<std::int64_t>>()});
+    }
+    raw.at("js").get_to(result.hasScriptSelector_);
+    return result;
 }
 
 TagSelection RangerTagEnricher::enrich(const json& request) const {

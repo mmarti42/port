@@ -1,0 +1,19 @@
+#ifndef GP_DSM_IMAGE_H
+#define GP_DSM_IMAGE_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+#include "../native/gp_pdp_go.h"
+
+/* The publishing worker owns *out until gp_dsm_free. The process reading a
+ * generation must hold its DSM attachment through gp_dsm_evaluate. */
+int gp_dsm_compile(const char *json, size_t len, const char *service, void **out,
+                   size_t *size, int64_t *version, char *error, size_t error_cap);
+void gp_dsm_free(void *image);
+int gp_dsm_evaluate(const void *image, size_t size, const char *batch, size_t len,
+                    int32_t pid, gp_pdp_result_v1 *result);
+#ifdef __cplusplus
+}
+#endif
+#endif

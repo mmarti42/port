@@ -25,6 +25,8 @@ class RangerValidityScheduleEvaluator {
     explicit RangerValidityScheduleEvaluator(const nlohmann::json &schedule);
     static RangerValidityScheduleEvaluator fromCondition(const nlohmann::json &schedule);
     bool isApplicable(std::int64_t instantMillis) const;
+    nlohmann::json freeze() const;
+    static RangerValidityScheduleEvaluator thaw(const nlohmann::json &image);
 
   private:
     struct State;

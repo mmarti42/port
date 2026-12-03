@@ -1,4 +1,5 @@
 #include "ranger/audit_policy.hpp"
+#include "ranger/frozen.hpp"
 
 #include <algorithm>
 #include <iterator>
@@ -74,6 +75,25 @@ struct Filter {
     std::string outcome;
     std::optional<bool> audited;
     std::optional<CompiledResources> resources;
+
+    json freeze() const {
+        return {{"users", users}, {"groups", groups}, {"roles", roles}, {"actions", actions}, {"accesses", accesses},
+                {"outcome", outcome}, {"audited", audited ? json(*audited) : json(nullptr)},
+                {"resources", frozen::optional(resources)}};
+    }
+
+    static Filter thaw(const json& raw) {
+        Filter f;
+        raw.at("users").get_to(f.users);
+        raw.at("groups").get_to(f.groups);
+        raw.at("roles").get_to(f.roles);
+        raw.at("actions").get_to(f.actions);
+        raw.at("accesses").get_to(f.accesses);
+        raw.at("outcome").get_to(f.outcome);
+        if (!raw.at("audited").is_null()) f.audited = raw.at("audited").get<bool>();
+        f.resources = frozen::readOptional<CompiledResources>(raw.at("resources"));
+        return f;
+    }
 
     bool matchesIdentity(const json& request) const {
         const auto user = text(request, "user");
@@ -197,6 +217,14 @@ struct RangerAuditPolicyEvaluator::Rules {
     std::vector<Filter> rules;
     bool tags;
 
+    explicit Rules(const json& image)
+        : matcher(frozen::readOptional<RangerPolicyResourceMatcher>(image.at("matcher"))),
+          rules(frozen::readList<Filter>(image.at("rules"))), tags(image.at("tags").get<bool>()) {}
+
+    json freeze() const {
+        return {{"matcher", frozen::optional(matcher)}, {"rules", frozen::list(rules)}, {"tags", tags}};
+    }
+
     Rules(const json& snapshot, bool tags) : tags(tags) {
         auto encoded = text(field(snapshot, "serviceConfig"), "ranger.plugin.audit.filters");
         if (encoded.empty()) return;
@@ -264,6 +292,44 @@ struct RangerAuditPolicyEvaluator::Rules {
 RangerAuditPolicyEvaluator::RangerAuditPolicyEvaluator(const json& snapshot)
     : config_(snapshot), auditMode_(text(snapshot, "auditMode")), resource_(std::make_shared<Rules>(snapshot, false)),
       tag_(std::make_shared<Rules>(field(snapshot, "tagPolicies"), true)) {}
+
+json RangerResourceAuditCache::freeze() const {
+    return {{"capacity", capacity_}, {"dimensions", dimensions_}};
+}
+
+RangerResourceAuditCache RangerResourceAuditCache::thaw(const json& raw) {
+    RangerResourceAuditCache result;
+    raw.at("capacity").get_to(result.capacity_);
+    raw.at("dimensions").get_to(result.dimensions_);
+    return result;
+}
+
+json RangerServiceConfig::freeze() const {
+    return {{"superUsers", superUsers_}, {"superGroups", superGroups_}, {"excludedUsers", excludedUsers_},
+            {"excludedGroups", excludedGroups_}, {"excludedRoles", excludedRoles_}};
+}
+
+RangerServiceConfig RangerServiceConfig::thaw(const json& raw) {
+    RangerServiceConfig result;
+    raw.at("superUsers").get_to(result.superUsers_);
+    raw.at("superGroups").get_to(result.superGroups_);
+    raw.at("excludedUsers").get_to(result.excludedUsers_);
+    raw.at("excludedGroups").get_to(result.excludedGroups_);
+    raw.at("excludedRoles").get_to(result.excludedRoles_);
+    return result;
+}
+
+json RangerAuditPolicyEvaluator::freeze() const {
+    return {{"config", config_.freeze()}, {"mode", auditMode_}, {"resource", resource_->freeze()}, {"tag", tag_->freeze()}};
+}
+
+RangerAuditPolicyEvaluator RangerAuditPolicyEvaluator::thaw(const json& raw) {
+    RangerAuditPolicyEvaluator result(RangerServiceConfig::thaw(raw.at("config")));
+    raw.at("mode").get_to(result.auditMode_);
+    result.resource_ = std::make_shared<Rules>(raw.at("resource"));
+    result.tag_ = std::make_shared<Rules>(raw.at("tag"));
+    return result;
+}
 
 bool RangerAuditPolicyEvaluator::scriptRestriction(const json& request, bool acl) const {
     return tag_->restricted(request, acl) || resource_->restricted(request, acl);

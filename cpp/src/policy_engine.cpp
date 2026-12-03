@@ -1,4 +1,5 @@
 #include "ranger/engine.hpp"
+#include "ranger/frozen.hpp"
 #include "ranger/java_value.hpp"
 #include "ranger/audit_policy.hpp"
 #include "ranger/geolocation.hpp"
@@ -100,6 +101,35 @@ json tagRepository(const json& source, const std::string& zone) {
 } // namespace
 
 struct RangerPolicyEngine::State {
+    explicit State(const json& image)
+        : audit(frozen::readOptional<RangerAuditPolicyEvaluator>(image.at("audit"))),
+          processor(RangerDefaultRequestProcessor::thaw(image.at("processor"))),
+          geolocation(frozen::readOptional<RangerFileBasedGeolocationProvider>(image.at("geo"))),
+          zoneMatcher(frozen::readOptional<RangerSecurityZoneMatcher>(image.at("zones"))),
+          tagEnricher(frozen::readOptional<RangerTagEnricher>(image.at("tags"))),
+          roles(frozen::readOptional<RangerRolesUtil>(image.at("roles"))),
+          resolveACLRoles(image.at("resolveACLRoles").get<bool>()),
+          attachUserStore(image.at("attachUserStore").get<bool>()), hasTagPolicies(image.at("hasTagPolicies").get<bool>()) {
+        const auto& encoded = image.at("repositories");
+        auto base = repositories.emplace("", RangerPolicyRepository::thaw(encoded.at(""), nullptr)).first;
+        for (const auto& [name, repository] : encoded.items()) {
+            if (!name.empty()) repositories.emplace(name, RangerPolicyRepository::thaw(repository, &base->second));
+        }
+    }
+
+    json freeze() const {
+        auto encoded = json::object();
+        const auto& base = repositories.at("");
+        const auto* aclRoles = resolveACLRoles && roles ? &*roles : nullptr;
+        for (const auto& [name, repository] : repositories)
+            encoded[name] = repository.freeze(aclRoles, name.empty() ? nullptr : &base);
+        return {{"format", 1}, {"audit", frozen::optional(audit)}, {"processor", processor.freeze()},
+                {"geo", frozen::optional(geolocation)}, {"zones", frozen::optional(zoneMatcher)},
+                {"tags", frozen::optional(tagEnricher)}, {"roles", frozen::optional(roles)},
+                {"resolveACLRoles", resolveACLRoles}, {"attachUserStore", attachUserStore},
+                {"hasTagPolicies", hasTagPolicies}, {"repositories", std::move(encoded)}};
+    }
+
     State(const json& snapshot, const std::vector<std::string>& userOrder, const std::vector<std::string>& zoneOrder)
         : processor(snapshot, userOrder) {
         const auto tags = snapshot.find("serviceTags");
@@ -250,6 +280,15 @@ RangerPolicyEngine RangerPolicyEngine::fromSnapshots(RangerEngineInputs inputs) 
     install("pluginConfig", inputs.pluginConfig);
     install("geoData", inputs.geoData);
     return fromOrderedJson(snapshot);
+}
+
+json RangerPolicyEngine::freeze() const { return state_->freeze(); }
+
+RangerPolicyEngine RangerPolicyEngine::thaw(const json& image) {
+    if (image.at("format") != 1) throw std::invalid_argument("unsupported compiled Ranger engine image");
+    RangerPolicyEngine result;
+    result.state_ = std::make_shared<State>(image);
+    return result;
 }
 
 json RangerPolicyEngine::getResourceACLs(const json& source) const { return getResourceACLs(source, nullptr); }

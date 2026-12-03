@@ -1106,16 +1106,33 @@ public:
     State(const json& config, const json& plugin)
         : active(enabled(plugin)), locale(java_text::lower(setting(plugin, "ranger.cpp.name.case.locale").value_or("root"))),
           user(config, "username", active), group(config, "groupname", active) {
+        // ICU regex handles belong to this address space. Preserve only mapper
+        // configuration needed to bind those handles in a reader process.
+        for (const auto& [key, value] : config.items()) {
+            if (key.rfind(mapping, 0) == 0 || key == "ranger.plugins.conf.ldap.username.caseconversion" ||
+                key == "ranger.plugins.conf.ldap.groupname.caseconversion") settings[key] = value;
+        }
         locale = locale.substr(0, locale.find_first_of("-_"));
         if (locale.empty() || locale == "und") locale = "root";
     }
     bool active;
+    json settings = json::object();
     std::string locale;
     PrincipalMapper user, group;
 };
 
 RangerNameMapper::RangerNameMapper(const json& snapshot, const json& plugin)
     : state_(std::make_shared<State>(snapshot.value("serviceConfig", json::object()), plugin)) {}
+
+json RangerNameMapper::freeze() const {
+    return {{"settings", state_->settings}, {"active", state_->active}, {"locale", state_->locale}};
+}
+
+RangerNameMapper RangerNameMapper::thaw(const json& raw) {
+    return RangerNameMapper({{"serviceConfig", raw.at("settings")}},
+                            {{"ranger.plugin.greenplum.supports.name.transformation", raw.at("active")},
+                             {"ranger.cpp.name.case.locale", raw.at("locale")}});
+}
 
 void RangerNameMapper::transform(json& request) const {
     if (!state_->active) return;

@@ -32,7 +32,7 @@ ENTRYPOINT ["/usr/local/bin/greenplum-pdp"]
 FROM build AS schedule-probe-build
 COPY cpp/tests/schedule_probe.cpp cpp/tests/name_mapper_probe.cpp cpp/tests/embed_smoke.cpp cpp/tests/
 RUN cmake -S cpp -B /build -DRANGER_BUILD_SCHEDULE_PROBE=ON \
-    && cmake --build /build --target ranger-calendar-probe ranger-name-mapper-probe ranger-embed-smoke --parallel 2
+    && cmake --build /build --target ranger-calendar-probe ranger-name-mapper-probe ranger-embed-smoke greenplum-compiled-pdp --parallel 2
 
 FROM oracle-image AS parity
 COPY --from=build /pdp-zoneinfo /usr/share/zoneinfo
@@ -41,6 +41,7 @@ COPY --from=schedule-probe-build /build/ranger-name-mapper-probe /usr/local/bin/
 COPY --from=schedule-probe-build /build/ranger-embed-smoke /usr/local/bin/ranger-embed-smoke
 COPY --from=build /build/greenplum-pdp /usr/local/bin/greenplum-pdp
 COPY cpp/tests/ /cpp/tests/
+COPY --from=schedule-probe-build /build/greenplum-compiled-pdp /usr/local/bin/greenplum-compiled-pdp
 COPY testdata/greenplum/ /fixtures/greenplum/
 COPY testdata/apache/resourcematcher/test_resourcematcher_*.json /fixtures/apache/resourcematcher/
 COPY testdata/apache/resourcematcher/test_defaultpolicyresourcematcher.json testdata/apache/resourcematcher/test_defaultpolicyresourcematcher_quoted.json /fixtures/apache/resourcematcher/

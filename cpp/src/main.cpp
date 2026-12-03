@@ -24,6 +24,10 @@ int main(int argc, char** argv) {
         }
         const std::string document{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
         auto engine = ranger::RangerPolicyEngine::fromOrderedJson(ranger::parseJavaJson(document));
+#ifdef RANGER_VERIFY_COMPILED_IMAGE
+        const auto image = nlohmann::json::to_cbor(engine.freeze());
+        engine = ranger::RangerPolicyEngine::thaw(nlohmann::json::from_cbor(image));
+#endif
 
         bool had_error = false;
         std::string line;

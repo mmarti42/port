@@ -37,6 +37,9 @@
 #include "mb/pg_wchar.h"
 #include "gp_pdp_go.h"
 #include "gp_pdp_worker.h"
+#ifdef GP_PDP_DSM_TEST
+#include "pg_dsm.h"
+#endif
 
 PG_MODULE_MAGIC;
 PG_FUNCTION_INFO_V1(gp_pdp_pid);
@@ -52,6 +55,9 @@ static char *roles_file, *tags_file, *userstore_file;
 static int timeout_ms;
 
 static int exchange(const char *json, uint32 *decision, int64 *policy_id, uint32 *pid, char **expression) {
+#ifdef GP_PDP_DSM_TEST
+    return gp_dsm_backend_check(json, decision, policy_id, pid, expression);
+#else
     struct sockaddr_un address={.sun_family=AF_UNIX};
     struct ucred peer;
     socklen_t peer_length=sizeof(peer), error_length=sizeof(int);
@@ -88,6 +94,7 @@ static int exchange(const char *json, uint32 *decision, int64 *policy_id, uint32
         }
     } PG_CATCH(); {close(fd);PG_RE_THROW();} PG_END_TRY();
     close(fd);return error;
+#endif
 }
 
 static void json_string(StringInfo out,const char *value) {
@@ -311,18 +318,24 @@ void _PG_init(void) {
     DefineCustomStringVariable("gp_pdp.service","Ranger service instance.",NULL,&service_name,"gpdb_dev",PGC_POSTMASTER,0,NULL,NULL,NULL);
     DefineCustomIntVariable("gp_pdp.timeout_ms","PDP deadline in milliseconds.",NULL,&timeout_ms,2500,100,60000,PGC_POSTMASTER,0,NULL,NULL,NULL);
     previous_permissions=ExecutorCheckPerms_hook;ExecutorCheckPerms_hook=check_permissions;
-#ifndef GP_PDP_CPP_SHMEM_TEST
+#if !defined(GP_PDP_CPP_SHMEM_TEST) && !defined(GP_PDP_DSM_TEST)
     previous_planner=planner_hook;planner_hook=pdp_planner;
     previous_executor_start=ExecutorStart_hook;ExecutorStart_hook=pdp_executor_start;
 #endif
     worker.bgw_flags=0;worker.bgw_start_time=BgWorkerStart_RecoveryFinished;worker.bgw_restart_time=2;
-#ifdef GP_PDP_CPP_SHMEM_TEST
+#if defined(GP_PDP_CPP_SHMEM_TEST) || defined(GP_PDP_DSM_TEST)
     worker.bgw_flags=BGWORKER_SHMEM_ACCESS;
+#endif
+#ifdef GP_PDP_DSM_TEST
+    gp_dsm_register();
 #endif
     strlcpy(worker.bgw_name,GP_PDP_ENGINE " Ranger PDP",BGW_MAXLEN);strlcpy(worker.bgw_library_name,"gp_pdp",BGW_MAXLEN);strlcpy(worker.bgw_function_name,"gp_pdp_worker_main",BGW_MAXLEN);RegisterBackgroundWorker(&worker);
 }
 
 void gp_pdp_worker_main(Datum ignored) {
+#ifdef GP_PDP_DSM_TEST
+    gp_dsm_publisher(service_name);
+#else
     char *default_policy = psprintf("%s/gp_pdp.policies.json", DataDir);
     GpPdpFiles files = {service_name, policy_file[0] ? policy_file : default_policy,
                         roles_file, tags_file, userstore_file};
@@ -331,11 +344,16 @@ void gp_pdp_worker_main(Datum ignored) {
          MyProcPid, MyBgworkerEntry->bgw_flags, BGWORKER_SHMEM_ACCESS);
 #endif
     gp_pdp_serve(&files, timeout_ms);
+#endif
 }
 
 Datum gp_pdp_pid(PG_FUNCTION_ARGS) {
+#ifdef GP_PDP_DSM_TEST
+    PG_RETURN_INT32(gp_dsm_publisher_pid());
+#else
     uint32 decision=0,pid=0;int64 policy=-1;
     int error=exchange("{\"version\":1,\"ping\":true}",&decision,&policy,&pid,NULL);
     if(error || decision!=4)ereport(ERROR,(errcode(ERRCODE_CONNECTION_FAILURE),errmsg(GP_PDP_ENGINE " PDP is not ready")));
     PG_RETURN_INT32(pid);
+#endif
 }

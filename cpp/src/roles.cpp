@@ -97,4 +97,15 @@ std::vector<std::string> RangerRolesUtil::forUserAndGroups(const std::string& us
     return result;
 }
 
+json RangerRolesUtil::freeze() const {
+    return {{"byUser", byUser_}, {"byGroup", byGroup_}};
+}
+
+RangerRolesUtil RangerRolesUtil::thaw(const json& raw) {
+    RangerRolesUtil result;
+    raw.at("byUser").get_to(result.byUser_);
+    raw.at("byGroup").get_to(result.byGroup_);
+    return result;
+}
+
 } // namespace ranger

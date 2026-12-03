@@ -1,4 +1,5 @@
 #include "ranger/policy_repository.hpp"
+#include "ranger/frozen.hpp"
 #include "ranger/java_text.hpp"
 #include "ranger/java_json.hpp"
 #include "ranger/audit_policy.hpp"
@@ -145,6 +146,23 @@ struct RangerDefaultPolicyItemEvaluator {
     // The optimized Java evaluator installs its case-sensitive prefilter lazily.
     mutable bool visited = false;
 
+    json freeze() const {
+        return {{"users", users}, {"groups", groups}, {"roles", roles}, {"grants", grants},
+                {"conditions", conditions.freeze()}, {"info", additionalInfo}, {"delegate", delegateAdmin}};
+    }
+
+    static RangerDefaultPolicyItemEvaluator thaw(const json& raw) {
+        RangerDefaultPolicyItemEvaluator item;
+        raw.at("users").get_to(item.users);
+        raw.at("groups").get_to(item.groups);
+        raw.at("roles").get_to(item.roles);
+        raw.at("grants").get_to(item.grants);
+        raw.at("delegate").get_to(item.delegateAdmin);
+        item.additionalInfo = raw.at("info");
+        item.conditions = RangerPolicyConditions::thaw(raw.at("conditions"));
+        return item;
+    }
+
     bool hasSubject(const Identity& id) const {
         return contains(groups, "public") ||
                (id.user && (contains(users, "{USER}") || contains(users, *id.user))) ||
@@ -220,6 +238,43 @@ struct RangerDefaultPolicyEvaluator {
     std::array<std::vector<RangerDefaultPolicyItemEvaluator>, 5> items;
     std::set<std::string> permissions;
     bool allPermissions = false;
+    bool hasPolicyConditions = false;
+
+    json freeze(const json& definition, const RangerRolesUtil* roles) const {
+        auto itemLists = json::array();
+        for (const auto& group : items) itemLists.push_back(frozen::list(group));
+        auto summary = aclSummary ? *aclSummary : RangerResourceACLs::summarize(aclPolicy, definition, blocked, roles);
+        return {{"id", id}, {"version", version}, {"kind", kind}, {"priority", priority},
+            {"audit", audit}, {"denyAllElse", denyAllElse}, {"hasDeny", hasDeny}, {"blocked", blocked},
+            {"order", order}, {"name", fromJavaString(name)}, {"resources", resources.freeze()},
+            {"windows", frozen::list(windows)}, {"conditions", conditions.freeze()}, {"items", std::move(itemLists)},
+            {"permissions", permissions}, {"allPermissions", allPermissions}, {"acl", std::move(summary)},
+            {"hasPolicyConditions", hasPolicyConditions}};
+    }
+
+    static RangerDefaultPolicyEvaluator thaw(const json& raw) {
+        RangerDefaultPolicyEvaluator p;
+        raw.at("id").get_to(p.id);
+        p.version = raw.at("version");
+        raw.at("kind").get_to(p.kind);
+        raw.at("priority").get_to(p.priority);
+        raw.at("audit").get_to(p.audit);
+        raw.at("denyAllElse").get_to(p.denyAllElse);
+        raw.at("hasDeny").get_to(p.hasDeny);
+        raw.at("blocked").get_to(p.blocked);
+        raw.at("order").get_to(p.order);
+        p.name = javaString(raw.at("name").get_ref<const std::string&>());
+        p.resources = CompiledResources::thaw(raw.at("resources"));
+        p.windows = frozen::readList<RangerValidityScheduleEvaluator>(raw.at("windows"));
+        p.conditions = RangerPolicyConditions::thaw(raw.at("conditions"));
+        for (std::size_t k = 0; k < p.items.size(); ++k)
+            p.items[k] = frozen::readList<RangerDefaultPolicyItemEvaluator>(raw.at("items").at(k));
+        raw.at("permissions").get_to(p.permissions);
+        raw.at("allPermissions").get_to(p.allPermissions);
+        p.aclSummary = raw.at("acl");
+        raw.at("hasPolicyConditions").get_to(p.hasPolicyConditions);
+        return p;
+    }
 
     bool appliesConditions(const Identity& id) const {
         return conditions.matches(id.request,id.time);
@@ -256,6 +311,7 @@ RangerDefaultPolicyEvaluator compilePolicy(const json& raw, const RangerPolicyRe
     RangerDefaultPolicyEvaluator p;
     p.aclPolicy = raw;
     if (disableConditions) p.aclPolicy.erase("conditions");
+    p.hasPolicyConditions = !list(p.aclPolicy, "conditions").empty();
     p.id = integer(raw.at("id"), "id");
     p.version = field(raw, "version");
     if (!p.version.is_null()) p.version = integer(p.version, "version");
@@ -449,6 +505,64 @@ struct RangerPolicyRepository::State {
         mutable std::mutex evaluation;
     };
 
+    static json encodeSets(const PolicySets& sets, const json& def, const RangerRolesUtil* roles) {
+        auto result = json::array();
+        for (const auto& policies : sets) {
+            auto group = json::array();
+            for (const auto& policy : policies) group.push_back(policy.freeze(def, roles));
+            result.push_back(std::move(group));
+        }
+        return result;
+    }
+
+    static PolicySets decodeSets(const json& encoded) {
+        PolicySets result;
+        for (std::size_t k = 0; k < result.size(); ++k)
+            result[k] = frozen::readList<RangerDefaultPolicyEvaluator>(encoded.at(k));
+        return result;
+    }
+
+    json freeze(const RangerRolesUtil* roles, const State* base) const {
+        json tag;
+        if (!base || base->tags != tags) {
+            tag = {{"matcher", frozen::optional(tags->matcher)}, {"definition", tags->definition},
+                   {"sets", encodeSets(tags->policies, tags->definition, roles)},
+                   {"deny", tags->denyEnabled}, {"js", tags->hasJavaScript}};
+        }
+        return {{"matcher", matcher.freeze()}, {"typed", json::array({frozen::optional(typedMatchers[0]), frozen::optional(typedMatchers[1])})},
+            {"config", config.freeze()}, {"cache", auditCache.freeze()}, {"auditEmpty", auditEmptyService},
+            {"definition", definition}, {"hierarchies", aclHierarchies}, {"flags", {{"fallback", fallbackSupported},
+                {"trieDisabled", disabledTrie}, {"deny", denyEnabled}, {"repository", hasRepository}, {"js", hasJavaScript}}},
+            {"auditMode", auditMode}, {"sets", encodeSets(policies, definition, roles)}, {"tags", std::move(tag)}};
+    }
+
+    State(const json& image, const State* base)
+        : matcher(RangerPolicyResourceMatcher::thaw(image.at("matcher"))), definition(image.at("definition")),
+          aclHierarchies(image.at("hierarchies").get<RangerResourceACLs::Hierarchies>()),
+          config(RangerServiceConfig::thaw(image.at("config"))), auditEmptyService(image.at("auditEmpty").get<bool>()),
+          policies(decodeSets(image.at("sets"))), disabledTrie(image.at("flags").at("trieDisabled").get<bool>()),
+          auditCache(RangerResourceAuditCache::thaw(image.at("cache"))), auditMode(image.at("auditMode").get<std::string>()) {
+        for (std::size_t k = 0; k < typedMatchers.size(); ++k)
+            typedMatchers[k] = frozen::readOptional<RangerPolicyResourceMatcher>(image.at("typed").at(k));
+        const auto& flags = image.at("flags");
+        flags.at("fallback").get_to(fallbackSupported);
+        flags.at("deny").get_to(denyEnabled);
+        flags.at("repository").get_to(hasRepository);
+        flags.at("js").get_to(hasJavaScript);
+        const auto& tag = image.at("tags");
+        if (tag.is_null()) {
+            if (!base) throw std::invalid_argument("missing shared compiled tag repository");
+            tags = base->tags;
+        } else {
+            tags = std::make_shared<TagEvaluators>();
+            tags->matcher = frozen::readOptional<RangerPolicyResourceMatcher>(tag.at("matcher"));
+            tags->definition = tag.at("definition");
+            tags->policies = decodeSets(tag.at("sets"));
+            tag.at("deny").get_to(tags->denyEnabled);
+            tag.at("js").get_to(tags->hasJavaScript);
+        }
+    }
+
     State(const json& snapshot, bool auditEmptyService, const State* shared)
         : matcher(snapshot.at("serviceDef")), config(snapshot), auditEmptyService(auditEmptyService),
           tags(shared ? shared->tags : std::make_shared<TagEvaluators>()),
@@ -638,7 +752,7 @@ json RangerPolicyRepository::getResourceACLs(const json& request, const RangerRo
                 priority = policy.priority;
             }
             const bool conditional = !policy.blocked && (candidate.conditional || !policy.windows.empty() ||
-                                                        !list(policy.aclPolicy,"conditions").empty());
+                                                        policy.hasPolicyConditions);
             result.merge(*policy.aclSummary,conditional,policy.id,policy.version);
         }
         result.finalize();
@@ -650,6 +764,17 @@ RangerPolicyRepository::RangerPolicyRepository(const json& snapshot, bool auditE
                                                const RangerPolicyRepository* sharedTagRepository)
     : state_(std::make_shared<State>(snapshot, auditEmptyService,
                                     sharedTagRepository ? sharedTagRepository->state_.get() : nullptr)) {}
+
+json RangerPolicyRepository::freeze(const RangerRolesUtil* roles, const RangerPolicyRepository* base) const {
+    std::lock_guard<std::mutex> lock(state_->tags->evaluation);
+    return state_->freeze(roles, base ? base->state_.get() : nullptr);
+}
+
+RangerPolicyRepository RangerPolicyRepository::thaw(const json& image, const RangerPolicyRepository* base) {
+    RangerPolicyRepository result;
+    result.state_ = std::make_shared<State>(image, base ? base->state_.get() : nullptr);
+    return result;
+}
 
 std::optional<json> RangerPolicyRepository::disabledJavaScriptResult(const json& request) const {
     const auto& s = *state_;

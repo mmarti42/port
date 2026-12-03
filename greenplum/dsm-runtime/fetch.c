@@ -1,0 +1,176 @@
+#include "fetch.h"
+
+#include <curl/curl.h>
+#include <inttypes.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+struct download {
+    char *data;
+    size_t length, capacity, maximum;
+    const char *failure;
+};
+
+static size_t append_body(char *data, size_t size, size_t count, void *user)
+{
+    struct download *out = user;
+    if (size && count > (out->maximum - out->length) / size) {
+        out->failure = "Ranger response exceeds ranger_max_bytes";
+        return 0;
+    }
+    size_t bytes = size * count;
+    if (!bytes) return 0;
+    size_t needed = out->length + bytes + 1;
+    if (needed > out->capacity) {
+        size_t maximum = out->maximum + 1;
+        size_t capacity = out->capacity ? out->capacity : (maximum < 4096 ? maximum : 4096);
+        while (capacity < needed) capacity = capacity > maximum / 2 ? maximum : capacity * 2;
+        char *larger = realloc(out->data, capacity);
+        if (!larger) {
+            out->failure = "cannot allocate memory for Ranger response";
+            return 0;
+        }
+        out->data = larger;
+        out->capacity = capacity;
+    }
+    memcpy(out->data + out->length, data, bytes);
+    out->length += bytes;
+    out->data[out->length] = '\0';
+    return bytes;
+}
+
+static int has_part(CURLU *url, CURLUPart part)
+{
+    char *value = NULL;
+    CURLUcode status = curl_url_get(url, part, &value, 0);
+    curl_free(value);
+    return status == CURLUE_OK;
+}
+
+/* Preserve an optional Ranger Admin context path. Escape the service as a
+ * single path component and always request a full image instead of deltas. */
+static char *download_url(CURL *easy, const GpRangerFetchConfig *config,
+                          int64_t version, int64_t activation)
+{
+    char *url = NULL, *scheme = NULL, *escaped = NULL;
+    CURLU *base = curl_url();
+    if (!base || curl_url_set(base, CURLUPART_URL, config->base_url, CURLU_DISALLOW_USER) != CURLUE_OK ||
+        curl_url_get(base, CURLUPART_SCHEME, &scheme, 0) != CURLUE_OK ||
+        (strcmp(scheme, "http") && strcmp(scheme, "https")) ||
+        !has_part(base, CURLUPART_HOST) || has_part(base, CURLUPART_QUERY) || has_part(base, CURLUPART_FRAGMENT))
+        goto done;
+    size_t base_len = strlen(config->base_url);
+    while (base_len && config->base_url[base_len - 1] == '/') --base_len;
+    if (base_len > INT_MAX || strlen(config->service) > INT_MAX ||
+        !strcmp(config->service, ".") || !strcmp(config->service, "..")) goto done;
+    escaped = curl_easy_escape(easy, config->service, 0);
+    if (!escaped) goto done;
+    const char *format = "%.*s/service/plugins/secure/policies/download/%s?"
+                         "lastKnownVersion=%" PRId64 "&lastActivationTime=%" PRId64
+                         "&pluginId=gp6-dsm&pluginCapabilities=0&supportsPolicyDeltas=false";
+    int length = snprintf(NULL, 0, format, (int)base_len, config->base_url, escaped, version, activation);
+    if (length >= 0) {
+        url = malloc((size_t)length + 1);
+        if (url) snprintf(url, (size_t)length + 1, format, (int)base_len, config->base_url,
+                          escaped, version, activation);
+    }
+done:
+    curl_free(escaped);
+    curl_free(scheme);
+    curl_url_cleanup(base);
+    return url;
+}
+
+int gp_dsm_fetch(const GpRangerFetchConfig *config, int64_t known_version, int64_t activation_ms,
+                 char **body, size_t *body_size, long *http_status, char *error, size_t error_cap)
+{
+    static int initialized;
+    const char *failure = NULL;
+    int result = -1;
+    CURL *easy = NULL;
+    char *url = NULL;
+    struct curl_slist *headers = NULL;
+    struct download output = {0};
+    CURLcode status = CURLE_OK;
+    if (body) *body = NULL;
+    if (body_size) *body_size = 0;
+    if (http_status) *http_status = 0;
+    if (error && error_cap) *error = '\0';
+    if (!body || !body_size || !http_status || !config || !config->base_url ||
+        !config->service || !*config->service || known_version < -1 || activation_ms < 0 ||
+        config->timeout_ms <= 0 || !config->max_bytes || config->max_bytes > INT64_MAX ||
+        config->max_bytes >= SIZE_MAX) {
+        failure = "invalid Ranger download parameters";
+        goto done;
+    }
+    if (!initialized) {
+        status = curl_global_init(CURL_GLOBAL_DEFAULT);
+        if (status != CURLE_OK) goto done;
+        initialized = 1;
+    }
+    easy = curl_easy_init();
+    if (!easy) { failure = "cannot create Ranger HTTP client"; goto done; }
+    url = download_url(easy, config, known_version, activation_ms);
+    if (!url) { failure = "invalid Ranger Admin base URL or service name"; goto done; }
+    headers = curl_slist_append(NULL, "Accept: application/json");
+    if (!headers) { failure = "cannot allocate HTTP request headers"; goto done; }
+    output.maximum = config->max_bytes;
+
+#define SET_OPTION(key, value) do { status = curl_easy_setopt(easy, key, value); if (status != CURLE_OK) goto done; } while (0)
+    SET_OPTION(CURLOPT_URL, url);
+    SET_OPTION(CURLOPT_HTTPHEADER, headers);
+    SET_OPTION(CURLOPT_NOSIGNAL, 1L);
+    SET_OPTION(CURLOPT_CONNECTTIMEOUT_MS, config->timeout_ms);
+    SET_OPTION(CURLOPT_TIMEOUT_MS, config->timeout_ms);
+    SET_OPTION(CURLOPT_WRITEFUNCTION, append_body);
+    SET_OPTION(CURLOPT_WRITEDATA, &output);
+    SET_OPTION(CURLOPT_ACCEPT_ENCODING, "");
+    SET_OPTION(CURLOPT_MAXFILESIZE_LARGE, (curl_off_t)config->max_bytes);
+    SET_OPTION(CURLOPT_SSL_VERIFYPEER, 1L);
+    SET_OPTION(CURLOPT_SSL_VERIFYHOST, 2L);
+    if (config->ca_file && *config->ca_file) SET_OPTION(CURLOPT_CAINFO, config->ca_file);
+    if (config->auth && !strcmp(config->auth, "basic")) {
+        if (!config->username || !*config->username) { failure = "Ranger Basic auth needs a user"; goto done; }
+        SET_OPTION(CURLOPT_HTTPAUTH, (long)CURLAUTH_BASIC);
+        SET_OPTION(CURLOPT_USERNAME, config->username);
+        SET_OPTION(CURLOPT_PASSWORD, config->password ? config->password : "");
+    } else if (config->auth && !strcmp(config->auth, "negotiate")) {
+        if (!(curl_version_info(CURLVERSION_NOW)->features & CURL_VERSION_SPNEGO)) {
+            failure = "libcurl lacks SPNEGO support"; goto done;
+        }
+        SET_OPTION(CURLOPT_HTTPAUTH, (long)CURLAUTH_NEGOTIATE);
+        SET_OPTION(CURLOPT_USERPWD, ":");
+    } else if (config->auth && *config->auth && strcmp(config->auth, "none")) {
+        failure = "ranger_auth must be none, basic or negotiate"; goto done;
+    }
+#undef SET_OPTION
+    status = curl_easy_perform(easy);
+    curl_easy_getinfo(easy, CURLINFO_RESPONSE_CODE, http_status);
+    if (status != CURLE_OK) {
+        failure = output.failure;
+        if (status == CURLE_FILESIZE_EXCEEDED) failure = "Ranger response exceeds ranger_max_bytes";
+        goto done;
+    }
+    if (*http_status == 304 || *http_status == 204) {
+        if (known_version < 0) failure = "Ranger returned no policies for initial download";
+        else result = 0;
+    } else if (*http_status == 200 && output.length) {
+        *body = output.data;
+        *body_size = output.length;
+        output.data = NULL;
+        result = 1;
+    } else {
+        failure = *http_status == 200 ? "empty Ranger policy response" : "Ranger policy download rejected";
+    }
+done:
+    if (result < 0 && error && error_cap)
+        snprintf(error, error_cap, "%s (HTTP %ld)", failure ? failure : curl_easy_strerror(status),
+                 http_status ? *http_status : 0L);
+    free(output.data);
+    curl_slist_free_all(headers);
+    free(url);
+    if (easy) curl_easy_cleanup(easy);
+    return result;
+}

@@ -14,11 +14,14 @@ struct ZoneSelection {
 
 class RangerSecurityZoneMatcher {
 public:
+    nlohmann::json freeze() const;
+    static RangerSecurityZoneMatcher thaw(const nlohmann::json&);
     RangerSecurityZoneMatcher(const nlohmann::json& serviceDef, const nlohmann::json& zones,
                               const std::vector<std::string>& zoneOrder);
     ZoneSelection select(const nlohmann::json& request) const;
 
 private:
+    explicit RangerSecurityZoneMatcher(RangerPolicyResourceMatcher m) : matcher_(std::move(m)) {}
     struct Prefix {
         std::u16string text;
         bool subtree;

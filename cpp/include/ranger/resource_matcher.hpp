@@ -15,6 +15,8 @@ enum class ResourceMatch { none, descendant, self };
 enum class ServiceResourceMatch { none, ancestor, self, descendant, selfAndAllDescendants };
 
 struct CompiledResources {
+    nlohmann::json freeze() const;
+    static CompiledResources thaw(const nlohmann::json&);
     bool usesJavaScript = false;
     bool dynamic = false;
 
@@ -36,6 +38,8 @@ class RangerPolicyResourceMatcher {
     friend class RangerSecurityZoneMatcher;
 public:
     explicit RangerPolicyResourceMatcher(const nlohmann::json& serviceDef);
+    nlohmann::json freeze() const;
+    static RangerPolicyResourceMatcher thaw(const nlohmann::json&);
     CompiledResources compile(const nlohmann::json& policy, bool typed = false) const;
     static bool containsRequestExpression(const std::string& text);
     void validateRequest(const nlohmann::json& request, bool requireComplete = true) const;
@@ -48,6 +52,7 @@ public:
     const std::vector<std::string>& accessTypes() const noexcept { return accessTypes_; }
 
 private:
+    RangerPolicyResourceMatcher() = default;
     enum class Kind { plain, path, url };
     enum class ElementScope { self, prefix, child };
     struct Field {

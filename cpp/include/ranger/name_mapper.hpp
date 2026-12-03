@@ -8,6 +8,8 @@ namespace ranger {
 // RangerDefaultRequestProcessor name normalization and the built-in RegEx mapper.
 class RangerNameMapper {
 public:
+    nlohmann::json freeze() const;
+    static RangerNameMapper thaw(const nlohmann::json&);
     RangerNameMapper(const nlohmann::json& snapshot, const nlohmann::json& pluginConfig);
     void transform(nlohmann::json& request) const;
 

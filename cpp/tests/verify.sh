@@ -52,8 +52,11 @@ if [ "${RANGER_CPP_PARITY_SUITE:-}" = names ]; then
     run_names
     exit
 fi
-java -Duser.timezone=UTC -Duser.language=en -Duser.country=US -cp "$classes:$classpath" \
-    org.apache.ranger.plugin.policyengine.GreenplumParity "$1" "$2" "$classes"
+for evaluator in "$1" /usr/local/bin/greenplum-compiled-pdp; do
+    echo "Comparing $evaluator with the Java PDP"
+    java -Duser.timezone=UTC -Duser.language=en -Duser.country=US -cp "$classes:$classpath" \
+        org.apache.ranger.plugin.policyengine.GreenplumParity "$evaluator" "$2" "$classes"
+done
 if [ "${RANGER_CPP_PARITY_SUITE:-}" = utf16 ]; then
     run_utf16
 fi

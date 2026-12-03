@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 #include <nlohmann/json.hpp>
@@ -17,9 +18,12 @@ class RangerPolicyConditions {
     RangerPolicyConditions() = default;
     RangerPolicyConditions(const nlohmann::json &conditions, const Definitions &definitions);
     bool matches(const nlohmann::json &request, std::int64_t instantMillis) const;
+    nlohmann::json freeze() const;
+    static RangerPolicyConditions thaw(const nlohmann::json &image);
 
   private:
-    std::vector<Predicate> predicates_;
+    struct Program;
+    std::shared_ptr<const Program> program_;
 };
 
 } // namespace ranger

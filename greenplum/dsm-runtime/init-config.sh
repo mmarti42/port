@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+python3 - "${GREENPLUM_DATA_DIRECTORY}/master/${GREENPLUM_SEG_PREFIX}-1/postgresql.conf" <<'PY'
+import os
+import sys
+
+settings = {
+    "gp_pdp.ranger_url": os.environ["GP_DSM_RANGER_URL"],
+    "gp_pdp.ranger_auth": "basic",
+    "gp_pdp.ranger_user": os.environ["GP_DSM_RANGER_USER"],
+    "gp_pdp.ranger_password": os.environ["GP_DSM_RANGER_PASSWORD"],
+    "gp_pdp.refresh_ms": "500",
+    "gp_pdp.ranger_max_bytes": "1048576",
+}
+with open(sys.argv[1], "a", encoding="utf-8") as conf:
+    for key, value in settings.items():
+        if "\n" in value or "\r" in value:
+            raise ValueError(f"line break in {key}")
+        value = value.replace("\\", "\\\\").replace("'", "''")
+        conf.write(f"\n{key} = '{value}'\n")
+PY

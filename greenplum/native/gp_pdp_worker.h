@@ -3,7 +3,9 @@
 
 #include <sys/un.h>
 
-#ifdef GP_PDP_CPP_SHMEM_TEST
+#ifdef GP_PDP_DSM_TEST
+#define GP_PDP_ENGINE "C++ DSM"
+#elif defined(GP_PDP_CPP_SHMEM_TEST)
 #define GP_PDP_ENGINE "C++"
 #define GP_PDP_LIBRARY "/opt/gp-pdp/libgp_pdp_cpp.so"
 #else

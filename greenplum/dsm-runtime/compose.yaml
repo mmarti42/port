@@ -1,0 +1,74 @@
+name: port-gp6-dsm
+services:
+  ranger-db:
+    image: apache/ranger-db:2.9.0
+    hostname: ranger-db.rangernw
+    environment: &ranger_env
+      POSTGRES_PASSWORD: rangerR0cks!
+      RANGER_DB_USER: rangeradmin
+      RANGER_DB_PASSWORD: rangerR0cks!
+    networks:
+      default:
+        aliases: [ranger-db.rangernw]
+    volumes:
+      - ranger-db:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -q, -U, rangeradmin, -d, ranger]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+  ranger-solr:
+    image: apache/ranger-solr:2.9.0
+    hostname: ranger-solr.rangernw
+    command: [solr-precreate, ranger_audits, /opt/solr/server/solr/configsets/ranger_audits/]
+    networks:
+      default:
+        aliases: [ranger-solr.rangernw]
+    volumes:
+      - ranger-solr:/var/solr
+  ranger-admin:
+    image: apache/ranger:2.9.0
+    hostname: ranger-admin.rangernw
+    environment: *ranger_env
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, http://127.0.0.1:6080/login.jsp]
+      interval: 3s
+      timeout: 5s
+      retries: 80
+    depends_on:
+      ranger-db: {condition: service_healthy}
+      ranger-solr: {condition: service_started}
+  engine-build:
+    profiles: [build]
+    build:
+      context: ../..
+      dockerfile: greenplum/cpp-runtime/Dockerfile
+      target: engine
+  gp6:
+    extends:
+      file: ../compose.yaml
+      service: gp6
+    hostname: gp-dsm
+    shm_size: 32mb
+    image: port-gp6-dsm:local
+    build:
+      context: ../..
+      dockerfile: greenplum/dsm-runtime/Dockerfile
+      additional_contexts:
+        engine_base: service:engine-build
+    environment:
+      GP_DSM_RANGER_URL: http://ranger-admin:6080
+      GP_DSM_RANGER_USER: admin
+      GP_DSM_RANGER_PASSWORD: rangerR0cks!
+    healthcheck:
+      test: [CMD, bash, -ec, 'test -f /data/gp-pdp.ready; . /usr/local/greenplum-db/greenplum_path.sh; export PGPASSWORD=$$GREENPLUM_PASSWORD; exec psql -XqAt -h 127.0.0.1 -U gpadmin -d analytics -c "SELECT 1"']
+volumes:
+  gp-pdp-data:
+  ranger-db:
+  ranger-solr:
+networks:
+  default:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${GP_PDP_DSM_SUBNET:-10.215.65.0/28}
