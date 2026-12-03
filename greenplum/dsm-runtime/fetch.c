@@ -153,8 +153,8 @@ int gp_dsm_fetch(const GpRangerFetchConfig *config, int64_t known_version, int64
         if (status == CURLE_FILESIZE_EXCEEDED) failure = "Ranger response exceeds ranger_max_bytes";
         goto done;
     }
-    if (*http_status == 304 || *http_status == 204) {
-        if (known_version < 0) failure = "Ranger returned no policies for initial download";
+    if (*http_status == 304) {
+        if (known_version < 0) failure = "Ranger returned 304 for a required full policy download";
         else result = 0;
     } else if (*http_status == 200 && output.length) {
         *body = output.data;

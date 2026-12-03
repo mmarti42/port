@@ -51,6 +51,8 @@ typedef struct PolicyControl
     uint64 polls;
     uint64 not_modified;
     uint64 refresh_errors;
+    uint64 invalidation_epoch;
+    bool refresh_blocked;
     int worker_pid;
     int active_holds;
     long last_http_status;
@@ -107,6 +109,8 @@ start_control(void)
         memset(control, 0, sizeof(*control));
         control->lock = LWLockAssign();
         control->current.version = control->last_version = -1;
+        control->refresh_blocked = true;
+        strlcpy(control->last_error, "no policy snapshot has been published", sizeof(control->last_error));
     }
     LWLockRelease(AddinShmemInitLock);
 }
@@ -172,6 +176,9 @@ unpublish(int code, Datum argument)
         control->current.handle = DSM_HANDLE_INVALID;
         control->current.size = 0;
         control->current.version = -1;
+        control->refresh_blocked = true;
+        control->invalidation_epoch++;
+        strlcpy(control->last_error, "policy publisher stopped", sizeof(control->last_error));
     }
     LWLockRelease(control->lock);
 }
@@ -215,25 +222,34 @@ create_image(const void *image, Size size, char *error, Size error_cap)
 }
 
 static void
-record_response(long http_status, const char *error, bool unchanged)
+record_response(long http_status, const char *error, bool unchanged, const PolicyImage *next)
 {
+    bool log_failure = false;
+
     LWLockAcquire(control->lock, LW_EXCLUSIVE);
     control->polls++;
     control->last_http_status = http_status;
     if (error[0])
-        control->refresh_errors++;
-    if (unchanged)
-        control->not_modified++;
-    if (error[0] && strcmp(control->last_error, error) != 0)
     {
-        /* Print after releasing the extension lock. */
+        log_failure = strcmp(control->last_error, error) != 0;
         strlcpy(control->last_error, error, sizeof(control->last_error));
-        LWLockRelease(control->lock);
-        elog(LOG, "Ranger policy refresh failed: %s", error);
-        return;
+        control->refresh_blocked = true;
+        control->invalidation_epoch++;
+        control->refresh_errors++;
     }
-    strlcpy(control->last_error, error, sizeof(control->last_error));
+    else if (next)
+    {
+        control->current = *next;
+        control->last_version = next->version;
+        control->generation++;
+        control->refresh_blocked = false;
+        control->last_error[0] = '\0';
+    }
+    else if (unchanged)
+        control->not_modified++;
     LWLockRelease(control->lock);
+    if (log_failure)
+        elog(LOG, "Ranger policy refresh failed: %s", error);
 }
 
 static void
@@ -251,7 +267,8 @@ refresh(const PublisherAPI *api, const char *service)
     long http_status = 0;
     char error[256] = "";
     void *image = NULL;
-    int result = api->fetch(&config, before.current.version, activation_ms, &body,
+    int result = api->fetch(&config, before.refresh_blocked ? -1 : before.current.version,
+                            before.refresh_blocked ? 0 : activation_ms, &body,
                             &body_size, &http_status, error, sizeof(error));
     dsm_segment *candidate = NULL;
 
@@ -263,11 +280,13 @@ refresh(const PublisherAPI *api, const char *service)
         }
         else if (!image || !image_size || version < 0 || version < before.last_version)
             strlcpy(error, "invalid or regressing compiled policy generation", sizeof(error));
-        else if (version != before.current.version)
+        else if (before.refresh_blocked || version != before.current.version)
             candidate = create_image(image, image_size, error, sizeof(error));
     }
     else if (result < 0 && !error[0])
         strlcpy(error, "policy download failed", sizeof(error));
+    else if (result == 0 && before.refresh_blocked)
+        strlcpy(error, "full policy snapshot required after refresh failure", sizeof(error));
 
     free(body);
     if (image)
@@ -276,11 +295,7 @@ refresh(const PublisherAPI *api, const char *service)
     {
         dsm_segment *prior = published_mapping;
         PolicyImage next = { dsm_segment_handle(candidate), image_size, version };
-        LWLockAcquire(control->lock, LW_EXCLUSIVE);
-        control->current = next;
-        control->last_version = version;
-        control->generation++;
-        LWLockRelease(control->lock);
+        record_response(http_status, "", false, &next);
         published_mapping = candidate;
         activation_ms = GetCurrentTimestamp() / 1000 + PG_EPOCH_MS;
         if (prior)
@@ -288,7 +303,8 @@ refresh(const PublisherAPI *api, const char *service)
         elog(LOG, "Ranger DSM published version " INT64_FORMAT " (%zu bytes, handle %u)",
              (int64) version, image_size, next.handle);
     }
-    record_response(http_status, error, result == 0);
+    else
+        record_response(http_status, error, result == 0, NULL);
 }
 
 void
@@ -343,18 +359,42 @@ gp_dsm_publisher_pid(void)
     return snapshot.worker_pid;
 }
 
+/* A reference to the old mapping survives an ordinary publication. A failed
+ * poll or publisher shutdown invalidates every decision still in progress,
+ * even if a full new image becomes available before the reader finishes. */
+static bool
+refresh_allows(const PolicyControl *s, uint64 epoch, gp_pdp_result_v1 *result)
+{
+    const char *reason;
+
+    if (!s->refresh_blocked && s->current.handle && epoch == s->invalidation_epoch)
+        return true;
+    reason = s->refresh_blocked ? s->last_error : "refresh failure or publisher shutdown during evaluation";
+    result->decision = GP_PDP_DENY;
+    result->policy_id = result->policy_version = -1;
+    result->text_len = snprintf(result->text, sizeof(result->text),
+                                "Ranger policy refresh blocked: %s", reason);
+    return false;
+}
+
 static dsm_segment *
-attach_current(PolicyImage *image)
+attach_current(PolicyImage *image, uint64 *epoch, gp_pdp_result_v1 *result)
 {
     dsm_segment *segment = NULL;
     if (!control)
         elog(ERROR, "Ranger DSM control block is unavailable");
     LWLockAcquire(control->lock, LW_SHARED);
     *image = control->current;
+    *epoch = control->invalidation_epoch;
+    if (!refresh_allows(control, *epoch, result))
+    {
+        LWLockRelease(control->lock);
+        image->version = -1;
+        return NULL;
+    }
     /* Attach while publication is excluded. Once attached, the backend owns a
      * DSM reference and evaluation proceeds without the publication lock. */
-    if (image->handle)
-        segment = dsm_attach(image->handle);
+    segment = dsm_attach(image->handle);
     LWLockRelease(control->lock);
     if (!segment)
         ereport(ERROR, (errcode(ERRCODE_CONNECTION_FAILURE), errmsg("compiled Ranger policy image is unavailable")));
@@ -364,14 +404,25 @@ attach_current(PolicyImage *image)
 }
 
 static void
-evaluate(dsm_segment *segment, Size size, const char *batch, gp_pdp_result_v1 *result)
+evaluate_and_detach(dsm_segment *segment, PolicyImage *image, uint64 epoch, const char *batch,
+                    gp_pdp_result_v1 *result)
 {
     int status;
+    bool allowed;
     if (!evaluate_image)
         evaluate_image = load_symbol("gp_dsm_evaluate");
     local_evals++;
-    status = evaluate_image(dsm_segment_address(segment), size, batch, strlen(batch),
+    status = evaluate_image(dsm_segment_address(segment), image->size, batch, strlen(batch),
                             MyProcPid, result);
+    dsm_detach(segment);
+    LWLockAcquire(control->lock, LW_SHARED);
+    allowed = refresh_allows(control, epoch, result);
+    LWLockRelease(control->lock);
+    if (!allowed)
+    {
+        image->version = -1;
+        return;
+    }
     if (result->text_len > GP_PDP_MAX_TEXT)
         ereport(ERROR, (errcode(ERRCODE_CONNECTION_FAILURE), errmsg("C++ DSM PDP evaluation failed")));
     if (status != 0)
@@ -383,11 +434,12 @@ int
 gp_dsm_backend_check(const char *batch, uint32 *decision, int64 *policy, uint32 *pid, char **reason)
 {
     PolicyImage image;
+    uint64 epoch;
     gp_pdp_result_v1 result = {0};
-    dsm_segment *segment = attach_current(&image);
+    dsm_segment *segment = attach_current(&image, &epoch, &result);
     /* On PostgreSQL ERROR its transaction ResourceOwner unmaps the segment. */
-    evaluate(segment, image.size, batch, &result);
-    dsm_detach(segment);
+    if (segment)
+        evaluate_and_detach(segment, &image, epoch, batch, &result);
     *decision = result.decision;
     *policy = result.policy_id;
     *pid = MyProcPid;
@@ -405,10 +457,11 @@ gp_pdp_dsm_status(PG_FUNCTION_ARGS)
     appendStringInfo(&out, "{\"generation\":" UINT64_FORMAT ",\"version\":" INT64_FORMAT
                      ",\"handle\":%u,\"bytes\":%zu,\"worker_pid\":%d,\"polls\":" UINT64_FORMAT
                      ",\"not_modified\":" UINT64_FORMAT ",\"refresh_errors\":" UINT64_FORMAT
-                     ",\"last_http_status\":%ld,\"eval_count\":" UINT64_FORMAT
+                     ",\"refresh_blocked\":%s,\"last_http_status\":%ld,\"eval_count\":" UINT64_FORMAT
                      ",\"eval_pid\":%d,\"active_holds\":%d,\"last_error\":",
                      s.generation, s.current.version, s.current.handle, s.current.size, s.worker_pid,
-                     s.polls, s.not_modified, s.refresh_errors, s.last_http_status, local_evals,
+                     s.polls, s.not_modified, s.refresh_errors, s.refresh_blocked ? "true" : "false",
+                     s.last_http_status, local_evals,
                      local_evals ? MyProcPid : 0, s.active_holds);
     escape_json(&out, s.last_error);
     appendStringInfoChar(&out, '}');
@@ -423,23 +476,11 @@ release_hold(dsm_segment *segment, Datum unused)
     LWLockRelease(control->lock);
 }
 
-Datum
-gp_pdp_dsm_hold(PG_FUNCTION_ARGS)
+static void
+wait_for_version(int64 target, int timeout)
 {
-    int64 target = PG_GETARG_INT64(0);
-    int timeout = PG_GETARG_INT32(1);
-    PolicyImage image;
-    gp_pdp_result_v1 result = {0};
     TimestampTz started = GetCurrentTimestamp();
-    dsm_segment *segment;
-    char *batch;
-    if (timeout <= 0 || timeout > 120000)
-        elog(ERROR, "DSM probe timeout must be between 1 and 120000 milliseconds");
-    segment = attach_current(&image);
-    on_dsm_detach(segment, release_hold, (Datum) 0);
-    LWLockAcquire(control->lock, LW_EXCLUSIVE);
-    control->active_holds++;
-    LWLockRelease(control->lock);
+
     while (read_control().current.version < target)
     {
         CHECK_FOR_INTERRUPTS();
@@ -447,18 +488,47 @@ gp_pdp_dsm_hold(PG_FUNCTION_ARGS)
             elog(ERROR, "timed out waiting for Ranger DSM policy version");
         pg_usleep(10000L);
     }
-    batch = psprintf("{\"version\":1,\"backendPid\":%d,\"statementId\":" INT64_FORMAT
+}
+
+Datum
+gp_pdp_dsm_hold(PG_FUNCTION_ARGS)
+{
+    int64 target = PG_GETARG_INT64(0);
+    int timeout = PG_GETARG_INT32(1);
+    PolicyImage image;
+    uint64 epoch;
+    gp_pdp_result_v1 result = {0};
+    dsm_segment *segment;
+    StringInfoData out;
+
+    if (timeout <= 0 || timeout > 120000)
+        elog(ERROR, "DSM probe timeout must be between 1 and 120000 milliseconds");
+    segment = attach_current(&image, &epoch, &result);
+    if (segment)
+    {
+        char *batch;
+        on_dsm_detach(segment, release_hold, (Datum) 0);
+        LWLockAcquire(control->lock, LW_EXCLUSIVE);
+        control->active_holds++;
+        LWLockRelease(control->lock);
+        wait_for_version(target, timeout);
+        batch = psprintf("{\"version\":1,\"backendPid\":%d,\"statementId\":" INT64_FORMAT
                      ",\"checks\":[{\"user\":\"alice\",\"userGroups\":[],\"accessType\":\"select\","
                      "\"resource\":{\"elements\":{\"database\":\"analytics\",\"schema\":\"public\","
                      "\"table\":\"orders\"}}}]}", MyProcPid, GetCurrentStatementStartTimestamp());
-    evaluate(segment, image.size, batch, &result);
-    dsm_detach(segment);
+        evaluate_and_detach(segment, &image, epoch, batch, &result);
+    }
     if (result.decision != GP_PDP_PERMIT && result.decision != GP_PDP_DENY)
         elog(ERROR, "old Ranger DSM generation evaluation failed: %s", result.text);
-    PG_RETURN_TEXT_P(cstring_to_text(psprintf("{\"version\":" INT64_FORMAT ",\"handle\":%u,"
-                     "\"decision\":\"%s\",\"policy_id\":" INT64_FORMAT ",\"pid\":%d}",
+    initStringInfo(&out);
+    appendStringInfo(&out, "{\"version\":" INT64_FORMAT ",\"handle\":%u,"
+                     "\"decision\":\"%s\",\"policy_id\":" INT64_FORMAT ",\"pid\":%d,\"reason\":",
                      image.version, image.handle, result.decision == GP_PDP_PERMIT ? "PERMIT" : "DENY",
-                     (int64) result.policy_id, MyProcPid)));
+                     (int64) result.policy_id, MyProcPid);
+    result.text[result.text_len] = '\0';
+    escape_json(&out, result.text);
+    appendStringInfoChar(&out, '}');
+    PG_RETURN_TEXT_P(cstring_to_text_with_len(out.data, out.len));
 }
 
 /* Exercise GP6's physical resize on a private test handle. dsm_resize can

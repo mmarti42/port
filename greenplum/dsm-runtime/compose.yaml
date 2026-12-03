@@ -62,8 +62,17 @@ services:
       GP_DSM_RANGER_PASSWORD: rangerR0cks!
     healthcheck:
       test: [CMD, bash, -ec, 'test -f /data/gp-pdp.ready; . /usr/local/greenplum-db/greenplum_path.sh; export PGPASSWORD=$$GREENPLUM_PASSWORD; exec psql -XqAt -h 127.0.0.1 -U gpadmin -d analytics -c "SELECT 1"']
+  gp6-faults:
+    extends: gp6
+    profiles: [faults]
+    hostname: gp-refresh-faults
+    environment:
+      GP_DSM_RANGER_URL: http://127.0.0.1:16080
+    volumes:
+      - gp-refresh-fault-data:/data
 volumes:
   gp-pdp-data:
+  gp-refresh-fault-data:
   ranger-db:
   ranger-solr:
 networks:
