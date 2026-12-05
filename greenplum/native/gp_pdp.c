@@ -39,6 +39,7 @@
 #include "gp_pdp_worker.h"
 #ifdef GP_PDP_DSM_TEST
 #include "pg_dsm.h"
+#include "libpq/libpq-be.h"
 #endif
 
 PG_MODULE_MAGIC;
@@ -56,7 +57,7 @@ static int timeout_ms;
 
 static int exchange(const char *json, uint32 *decision, int64 *policy_id, uint32 *pid, char **expression) {
 #ifdef GP_PDP_DSM_TEST
-    return gp_dsm_backend_check(json, decision, policy_id, pid, expression);
+    return gp_dsm_backend_check(json, service_name, decision, policy_id, pid, expression);
 #else
     struct sockaddr_un address={.sun_family=AF_UNIX};
     struct ucred peer;
@@ -194,8 +195,35 @@ static bool check_permissions(List *range_table,bool report_error) {
         pfree(table);pfree(owner);
         if(rte->requiredPerms & ~(ACL_SELECT|ACL_INSERT|ACL_UPDATE|ACL_DELETE|ACL_TRUNCATE|ACL_REFERENCES|ACL_TRIGGER))elog(ERROR,"gp_pdp cannot map native relation privilege");
     }
-    list_free(groups);appendStringInfoString(&out,"]}");
+    list_free(groups);appendStringInfoChar(&out,']');
     if(first){pfree(out.data);return true;}
+#ifdef GP_PDP_DSM_TEST
+    if (gp_audit_enabled()) {
+        int checks_length = out.len;
+        char address[INET6_ADDRSTRLEN];
+        if (MyProcPort) {
+            const struct sockaddr_storage *addr = &MyProcPort->raddr.addr;
+            const void *ip = NULL;
+            if (addr->ss_family == AF_INET) ip = &((const struct sockaddr_in *)addr)->sin_addr;
+            if (addr->ss_family == AF_INET6) ip = &((const struct sockaddr_in6 *)addr)->sin6_addr;
+            if (ip && inet_ntop(addr->ss_family, ip, address, sizeof(address))) {
+                appendStringInfoString(&out,",\"clientIP\":");
+                json_string(&out,address);
+            }
+        }
+        appendStringInfo(&out,",\"sessionId\":\"%d\"",gp_session_id);
+        if (application_name && *application_name) {
+            appendStringInfoString(&out,",\"clientType\":");
+            json_string(&out,application_name);
+        }
+        /* Optional audit metadata must not change the 64 KiB ACCESS limit. */
+        if (out.len >= GP_PDP_MAX_REQUEST) {
+            out.len = checks_length;
+            out.data[out.len] = '\0';
+        }
+    }
+#endif
+    appendStringInfoChar(&out,'}');
     if(out.len>65536)elog(ERROR,"gp_pdp request exceeds 64 KiB");
     error=exchange(out.data,&decision,&policy_id,&pid,&reason);pfree(out.data);
     if(error==0 && decision==GP_PDP_PERMIT){pfree(reason);return true;}

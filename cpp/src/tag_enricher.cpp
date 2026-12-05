@@ -1,4 +1,7 @@
 #include "ranger/tag_enricher.hpp"
+#include "ranger/engine.hpp"
+#include "ranger/java_hash_order.hpp"
+#include "ranger/java_value.hpp"
 #include "ranger/frozen.hpp"
 #include "ranger/java_json.hpp"
 
@@ -27,9 +30,64 @@ const json& fieldOr(const json& object, const char* field, const json& fallback)
     return it == object.end() || it->is_null() ? fallback : *it;
 }
 
+// AuthzAuditEvent.tags contains Jackson JSON *strings*. Preserve nested Gson
+// map order and Double formatting before the policy compiler sorts JSON keys.
+std::string jacksonString(std::string_view text) {
+    static constexpr char hex[] = "0123456789ABCDEF";
+    std::string out = "\"";
+    for (unsigned char c : text) {
+        switch (c) {
+        case '"': out += "\\\""; break;
+        case '\\': out += "\\\\"; break;
+        case '\b': out += "\\b"; break;
+        case '\t': out += "\\t"; break;
+        case '\n': out += "\\n"; break;
+        case '\f': out += "\\f"; break;
+        case '\r': out += "\\r"; break;
+        default:
+            if (c < 0x20) { out += "\\u00"; out += hex[c >> 4]; out += hex[c & 15]; }
+            else out += static_cast<char>(c);
+        }
+    }
+    return out + '"';
+}
+
+std::string auditValue(const nlohmann::ordered_json& value, bool rehash = false) {
+    if (value.is_string()) return jacksonString(value.get_ref<const std::string&>());
+    if (value.is_number()) return javaValueString(json(value));
+    if (!value.is_structured()) return value.dump();
+    std::string out = value.is_object() ? "{" : "[";
+    if (value.is_object()) {
+        std::vector<std::string> keys;
+        for (auto it = value.begin(); it != value.end(); ++it) keys.push_back(it.key());
+        if (rehash) javaHashSetOrder(keys, keys.size());
+        for (const auto& key : keys) {
+            if (out.size() > 1) out += ',';
+            out += jacksonString(key) + ':' + auditValue(value.at(key));
+        }
+    } else {
+        for (const auto& member : value) {
+            if (out.size() > 1) out += ',';
+            out += auditValue(member);
+        }
+    }
+    return out + (value.is_object() ? '}' : ']');
+}
+
+std::string tagAuditPrefix(const nlohmann::ordered_json& tag, bool dedup) {
+    std::string out = "{";
+    for (const auto* key : {"type", "attributes", "options"}) {
+        const auto it = tag.find(key);
+        if (it == tag.end() || it->is_null() || it->empty() || *it == "") continue;
+        out += jacksonString(key) + ':' + auditValue(*it, dedup) + ',';
+    }
+    return out + "\"matchType\":\"";
+}
+
 } // namespace
 
-RangerTagEnricher::RangerTagEnricher(const json& def, const json& document) : matcher_(def) {
+RangerTagEnricher::RangerTagEnricher(const json& def, const json& document, const nlohmann::ordered_json* ordered,
+                                     bool dedup) : matcher_(def) {
     const json none = json::object(), empty = json::array();
     if (!document.is_object()) throw std::invalid_argument("serviceTags must be an object");
     if (document.value("isDelta", false)) throw std::invalid_argument("a full ServiceTags snapshot is required");
@@ -54,6 +112,7 @@ RangerTagEnricher::RangerTagEnricher(const json& def, const json& document) : ma
         if (!periods.is_array()) throw std::invalid_argument("tag validityPeriods must be an array");
         for (const auto& period : periods) tag.periods.emplace_back(period);
         tag.identity = dumpJavaJson(json::array({tag.value, periods}));
+        tag.auditPrefix = ordered ? tagAuditPrefix(ordered->at("tags").at(key), dedup) : tagAuditPrefix(raw, dedup);
         tags_.emplace(id, std::move(tag));
     }
     const auto& bindings = fieldOr(document, "resourceToTagIds", none);
@@ -73,7 +132,7 @@ RangerTagEnricher::RangerTagEnricher(const json& def, const json& document) : ma
 json RangerTagEnricher::freeze() const {
     auto tags = json::array(), assignments = json::array();
     for (const auto& [id, tag] : tags_) {
-        tags.push_back({{"id", id}, {"value", tag.value}, {"identity", tag.identity},
+        tags.push_back({{"id", id}, {"value", tag.value}, {"identity", tag.identity}, {"auditPrefix", tag.auditPrefix},
                         {"periods", frozen::list(tag.periods)}});
     }
     for (const auto& binding : assignments_)
@@ -87,6 +146,8 @@ RangerTagEnricher RangerTagEnricher::thaw(const json& raw) {
         auto& tag = result.tags_[item.at("id").get<std::int64_t>()];
         tag.value = item.at("value");
         item.at("identity").get_to(tag.identity);
+        const auto prefix = item.find("auditPrefix");
+        tag.auditPrefix = prefix == item.end() ? tagAuditPrefix(tag.value, true) : prefix->get<std::string>();
         tag.periods = frozen::readList<RangerValidityScheduleEvaluator>(item.at("periods"));
     }
     for (const auto& item : raw.at("assignments")) {
@@ -97,7 +158,7 @@ RangerTagEnricher RangerTagEnricher::thaw(const json& raw) {
     return result;
 }
 
-TagSelection RangerTagEnricher::enrich(const json& request) const {
+TagSelection RangerTagEnricher::enrich(const json& request, RangerAuditContext* audit) const {
     TagSelection result;
     std::set<std::pair<std::string, ServiceResourceMatch>> seen;
     const auto instant = requestTimeMillis(request);
@@ -107,6 +168,11 @@ TagSelection RangerTagEnricher::enrich(const json& request) const {
     };
     const auto add = [&](const Tag& tag, ServiceResourceMatch relation, bool active) {
         if (!seen.emplace(tag.identity, relation).second) return;
+        if (audit && !audit->incompleteTags) {
+            try { audit->tagStrings.push_back(tag.auditPrefix + matchName(relation) + "\"}"); }
+            catch (const std::bad_alloc&) { audit->incompleteTags = true; }
+            catch (const std::length_error&) { audit->incompleteTags = true; }
+        }
         auto value = tag.value;
         value["matchType"] = matchName(relation);
         value["hasValidityPeriods"] = !tag.periods.empty();

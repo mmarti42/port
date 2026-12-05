@@ -44,8 +44,9 @@ def prepare_ranger():
         report("keytab_anonymous_challenge", http_status=error.code, scheme="Negotiate")
     admin.prepare()
     service, _ = admin.request(API + "/service/name/" + SERVICE)
-    service["configs"]["policy.download.auth.users"] = "admin,gp-publisher"
-    admin.request(API + "/service/" + str(service["id"]), "PUT", service)
+    if service["configs"].get("policy.download.auth.users") != "admin,gp-publisher":
+        service["configs"]["policy.download.auth.users"] = "admin,gp-publisher"
+        admin.request(API + "/service/" + str(service["id"]), "PUT", service)
     for name in ("gp-publisher", "gp-untrusted"):
         admin.ensure("/service/xusers/users/userName/" + name, "/service/xusers/users/external", {"name": name})
     return admin

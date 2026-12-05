@@ -45,8 +45,15 @@ inline size_t copyText(char* target, size_t capacity, const char* message) noexc
 
 using BeforeAccess = void (*)(const Json&);
 
+class AuditHandler {
+public:
+    virtual void record(const ranger::RangerAuditContext& context, const nlohmann::json& decision) noexcept = 0;
+protected:
+    ~AuditHandler() = default;
+};
+
 inline void evaluateBatch(const ranger::RangerPolicyEngine& engine, const Json& batch, int32_t peer,
-                          gp_pdp_result_v1& out, BeforeAccess beforeAccess = nullptr) {
+                          gp_pdp_result_v1& out, BeforeAccess beforeAccess = nullptr, AuditHandler* audit = nullptr) {
     if (batch.at("version") != 1)
         throw std::invalid_argument("expected initialized PDP and protocol version 1");
     if (batch.value("ping", false)) {
@@ -70,7 +77,9 @@ inline void evaluateBatch(const ranger::RangerPolicyEngine& engine, const Json& 
         check.erase("columns");
         check["accessTime"] = statement / 1000 + postgresEpochMillis;
         if (beforeAccess) beforeAccess(check);
-        const auto decision = engine.evaluateOrdered(check);
+        ranger::RangerAuditContext effective;
+        const auto decision = audit ? engine.evaluateOrdered(check, effective) : engine.evaluateOrdered(check);
+        if (audit && decision.at("isAudited").get<bool>()) audit->record(effective, decision);
         out.policy_id = decision.at("policyId").get<int64_t>();
         const auto version = decision.find("policyVersion");
         out.policy_version = version == decision.end() || version->is_null() ? -1 : version->get<int64_t>();

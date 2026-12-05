@@ -6,6 +6,8 @@
 
 namespace ranger {
 
+struct RangerAuditContext;
+
 struct TagSelection {
     nlohmann::json tags = nlohmann::json::array();
     bool scriptSelector = false;
@@ -15,14 +17,16 @@ class RangerTagEnricher {
 public:
     nlohmann::json freeze() const;
     static RangerTagEnricher thaw(const nlohmann::json&);
-    RangerTagEnricher(const nlohmann::json& serviceDef, const nlohmann::json& serviceTags);
-    TagSelection enrich(const nlohmann::json& request) const;
+    RangerTagEnricher(const nlohmann::json& serviceDef, const nlohmann::json& serviceTags,
+                      const nlohmann::ordered_json* orderedTags = nullptr, bool dedup = true);
+    TagSelection enrich(const nlohmann::json& request, RangerAuditContext* audit = nullptr) const;
 
 private:
     explicit RangerTagEnricher(RangerPolicyResourceMatcher m) : matcher_(std::move(m)) {}
     struct Tag {
         nlohmann::json value;
         std::string identity;
+        std::string auditPrefix;
         std::vector<RangerValidityScheduleEvaluator> periods;
     };
     struct Assignment {

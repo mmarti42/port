@@ -73,10 +73,10 @@ class Ranger:
         # are real policy predicates, not descriptions or JSON padding.
         return self.table_policy(["orders"] + [growth_table(i) for i in range(extra_tables)], allow)
 
-    def table_policy(self, tables, allow):
+    def table_policy(self, tables, allow, audited=True):
         get_path = API + f"/service/{SERVICE}/policy/{POLICY}"
         old, _ = self.request(get_path, missing_ok=True)
-        body = {"name": POLICY, "service": SERVICE, "policyType": 0, "isEnabled": True, "isAuditEnabled": True,
+        body = {"name": POLICY, "service": SERVICE, "policyType": 0, "isEnabled": True, "isAuditEnabled": audited,
                 "resources": {"database": {"values": ["analytics"]}, "schema": {"values": ["public"]},
                               "table": {"values": tables}},
                 "policyItems": [{"users": ["alice"], "accesses": [{"type": "select", "isAllowed": True}]}] if allow else [],
@@ -98,7 +98,7 @@ class Ranger:
             snapshot, size = self.request(url)
             for policy in snapshot["policies"]:
                 if (policy["id"] == obj["id"] and set(policy["resources"]["table"]["values"]) == set(tables)
-                        and bool(policy.get("policyItems")) == allow):
+                        and bool(policy.get("policyItems")) == allow and bool(policy.get("isAuditEnabled")) == audited):
                     return {"version": snapshot["policyVersion"], "id": policy["id"],
                             "download_bytes": size, "tables": len(tables), "allow": allow}
             time.sleep(0.1)

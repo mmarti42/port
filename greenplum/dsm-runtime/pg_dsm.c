@@ -3,6 +3,7 @@
 #include <dlfcn.h>
 #include <errno.h>
 #include <signal.h>
+#include <time.h>
 
 #include "access/xact.h"
 #include "fmgr.h"
@@ -25,6 +26,7 @@
 #include "fetch.h"
 #include "gp_pdp_go.h"
 #include "pg_dsm.h"
+#include "pg_audit.h"
 
 PG_FUNCTION_INFO_V1(gp_pdp_dsm_status);
 PG_FUNCTION_INFO_V1(gp_pdp_dsm_hold);
@@ -80,6 +82,10 @@ static int64 activation_ms;
 static uint64 local_evals;
 static int (*evaluate_image)(const void *, size_t, const char *, size_t,
                              int32_t, gp_pdp_result_v1 *);
+static int (*evaluate_audited)(const void *, size_t, const char *, size_t, int32_t,
+                               gp_pdp_result_v1 *, const char *, GpDsmAuditEvents *);
+static void (*blocked_audit)(const char *, size_t, const char *, const char *, GpDsmAuditEvents *);
+static void (*release_audit)(void *);
 
 static void *
 load_symbol(const char *name)
@@ -113,12 +119,14 @@ start_control(void)
         control->refresh_blocked = true;
         strlcpy(control->last_error, "no policy snapshot has been published", sizeof(control->last_error));
     }
+    gp_audit_start();
     LWLockRelease(AddinShmemInitLock);
 }
 
 void
 gp_dsm_register(void)
 {
+    gp_audit_register();
     RequestAddinShmemSpace(MAXALIGN(sizeof(*control)));
     RequestAddinLWLocks(1);
     previous_startup = shmem_startup_hook;
@@ -186,6 +194,7 @@ unpublish(int code, Datum argument)
         strlcpy(control->last_error, "policy publisher stopped", sizeof(control->last_error));
     }
     LWLockRelease(control->lock);
+    gp_audit_stop();
 }
 
 /* dsm_create can raise ERROR (e.g. /dev/shm exhausted). Give an incomplete
@@ -313,10 +322,21 @@ refresh(const PublisherAPI *api, const char *service)
         record_response(http_status, error, result == 0, NULL);
 }
 
+static int64
+monotonic_ms(void)
+{
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (int64) now.tv_sec * 1000 + now.tv_nsec / 1000000;
+}
+
 void
 gp_dsm_publisher(const char *service)
 {
     PublisherAPI api;
+    GpAuditSend send_audit = NULL;
+    void (*close_audit)(void) = NULL;
+    int64 next_refresh = 0, next_audit = 0;
     MemoryContext refresh_context;
     InitLatch(&publisher_latch);
     pqsignal(SIGTERM, publisher_signal);
@@ -334,25 +354,50 @@ gp_dsm_publisher(const char *service)
     while (!stopping)
     {
         int events;
+        int64 now, delay;
         MemoryContext previous;
         ResetLatch(&publisher_latch);
         if (reloading)
         {
             reloading = false;
             ProcessConfigFile(PGC_SIGHUP);
+            next_refresh = next_audit = 0;
+            if (!gp_audit_enabled())
+            {
+                if (close_audit) close_audit();
+                gp_audit_stop();
+            }
         }
         previous = MemoryContextSwitchTo(refresh_context);
-        refresh(&api, service);
+        if (monotonic_ms() >= next_refresh)
+        {
+            refresh(&api, service);
+            next_refresh = monotonic_ms() + refresh_ms;
+        }
+        if (!stopping && gp_audit_enabled() && monotonic_ms() >= next_audit)
+        {
+            int interval;
+            if (!send_audit)
+            {
+                send_audit = load_symbol("gp_dsm_audit_kafka_send");
+                close_audit = load_symbol("gp_dsm_audit_kafka_close");
+            }
+            interval = gp_audit_deliver(send_audit);
+            next_audit = monotonic_ms() + interval;
+        }
         MemoryContextSwitchTo(previous);
         MemoryContextReset(refresh_context);
         if (stopping)
             break;
-        events = WaitLatch(&publisher_latch, WL_LATCH_SET | WL_TIMEOUT | WL_POSTMASTER_DEATH, refresh_ms);
+        now = monotonic_ms();
+        delay = gp_audit_enabled() ? Min(next_refresh, next_audit) - now : next_refresh - now;
+        events = WaitLatch(&publisher_latch, WL_LATCH_SET | WL_TIMEOUT | WL_POSTMASTER_DEATH, Max(delay, 0));
         if (events & WL_POSTMASTER_DEATH)
             proc_exit(1);
     }
     /* Code 1 requests a restart in this registered GP6 worker; before_shmem_exit
      * clears the handle before the publisher mapping is automatically detached. */
+    if (close_audit) close_audit();
     proc_exit(1);
 }
 
@@ -411,15 +456,22 @@ attach_current(PolicyImage *image, uint64 *epoch, gp_pdp_result_v1 *result)
 
 static void
 evaluate_and_detach(dsm_segment *segment, PolicyImage *image, uint64 epoch, const char *batch,
-                    gp_pdp_result_v1 *result)
+                    gp_pdp_result_v1 *result, const char *service, GpDsmAuditEvents *events)
 {
     int status;
     bool allowed;
-    if (!evaluate_image)
-        evaluate_image = load_symbol("gp_dsm_evaluate");
     local_evals++;
-    status = evaluate_image(dsm_segment_address(segment), image->size, batch, strlen(batch),
-                            MyProcPid, result);
+    if (events)
+    {
+        if (!evaluate_audited) evaluate_audited = load_symbol("gp_dsm_evaluate_audited");
+        status = evaluate_audited(dsm_segment_address(segment), image->size, batch, strlen(batch),
+                                  MyProcPid, result, service, events);
+    }
+    else
+    {
+        if (!evaluate_image) evaluate_image = load_symbol("gp_dsm_evaluate");
+        status = evaluate_image(dsm_segment_address(segment), image->size, batch, strlen(batch), MyProcPid, result);
+    }
     dsm_detach(segment);
     LWLockAcquire(control->lock, LW_SHARED);
     allowed = refresh_allows(control, epoch, result);
@@ -437,15 +489,42 @@ evaluate_and_detach(dsm_segment *segment, PolicyImage *image, uint64 epoch, cons
 }
 
 int
-gp_dsm_backend_check(const char *batch, uint32 *decision, int64 *policy, uint32 *pid, char **reason)
+gp_dsm_backend_check(const char *batch, const char *service, uint32 *decision, int64 *policy, uint32 *pid, char **reason)
 {
     PolicyImage image;
     uint64 epoch;
     gp_pdp_result_v1 result = {0};
     dsm_segment *segment = attach_current(&image, &epoch, &result);
-    /* On PostgreSQL ERROR its transaction ResourceOwner unmaps the segment. */
-    if (segment)
-        evaluate_and_detach(segment, &image, epoch, batch, &result);
+    /* A SQL ERROR releases the DSM via the transaction ResourceOwner. Audit
+     * candidates have DSO-owned storage until the final health gate is known. */
+    if (gp_audit_enabled())
+    {
+        GpDsmAuditEvents *events = palloc0(sizeof(*events));
+        if (!release_audit) release_audit = load_symbol("gp_dsm_free");
+        PG_TRY();
+        {
+            if (segment)
+                evaluate_and_detach(segment, &image, epoch, batch, &result, service, events);
+            if (image.version < 0)
+            {
+                release_audit(events->documents);
+                memset(events, 0, sizeof(*events));
+                if (!blocked_audit) blocked_audit = load_symbol("gp_dsm_blocked_audit");
+                blocked_audit(batch, strlen(batch), service, result.text, events);
+            }
+            gp_audit_enqueue(events);
+        }
+        PG_CATCH();
+        {
+            release_audit(events->documents);
+            PG_RE_THROW();
+        }
+        PG_END_TRY();
+        release_audit(events->documents);
+        pfree(events);
+    }
+    else if (segment)
+        evaluate_and_detach(segment, &image, epoch, batch, &result, service, NULL);
     *decision = result.decision;
     *policy = result.policy_id;
     *pid = MyProcPid;
@@ -470,6 +549,7 @@ gp_pdp_dsm_status(PG_FUNCTION_ARGS)
                      s.last_http_status, local_evals,
                      local_evals ? MyProcPid : 0, s.active_holds);
     escape_json(&out, s.last_error);
+    gp_audit_status(&out);
     appendStringInfoChar(&out, '}');
     PG_RETURN_TEXT_P(cstring_to_text_with_len(out.data, out.len));
 }
@@ -522,7 +602,7 @@ gp_pdp_dsm_hold(PG_FUNCTION_ARGS)
                      ",\"checks\":[{\"user\":\"alice\",\"userGroups\":[],\"accessType\":\"select\","
                      "\"resource\":{\"elements\":{\"database\":\"analytics\",\"schema\":\"public\","
                      "\"table\":\"orders\"}}}]}", MyProcPid, GetCurrentStatementStartTimestamp());
-        evaluate_and_detach(segment, &image, epoch, batch, &result);
+        evaluate_and_detach(segment, &image, epoch, batch, &result, NULL, NULL);
     }
     if (result.decision != GP_PDP_PERMIT && result.decision != GP_PDP_DENY)
         elog(ERROR, "old Ranger DSM generation evaluation failed: %s", result.text);

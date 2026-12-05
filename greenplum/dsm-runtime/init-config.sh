@@ -14,6 +14,11 @@ settings = {
     "gp_pdp.refresh_ms": "500",
     "gp_pdp.ranger_max_bytes": "1048576",
 }
+for option in ("brokers", "topic", "security_protocol", "sasl_mechanism", "principal", "keytab",
+               "service_name", "user", "password", "ca_file", "timeout_ms"):
+    value = os.environ.get("GP_DSM_AUDIT_KAFKA_" + option.upper())
+    if value is not None:
+        settings["gp_pdp.audit_kafka_" + option] = value
 with open(sys.argv[1], "a", encoding="utf-8") as conf:
     for key, value in settings.items():
         if "\n" in value or "\r" in value:

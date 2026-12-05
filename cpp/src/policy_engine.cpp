@@ -130,7 +130,8 @@ struct RangerPolicyEngine::State {
                 {"hasTagPolicies", hasTagPolicies}, {"repositories", std::move(encoded)}};
     }
 
-    State(const json& snapshot, const std::vector<std::string>& userOrder, const std::vector<std::string>& zoneOrder)
+    State(const json& snapshot, const std::vector<std::string>& userOrder, const std::vector<std::string>& zoneOrder,
+          const nlohmann::ordered_json* orderedTags)
         : processor(snapshot, userOrder) {
         const auto tags = snapshot.find("serviceTags");
         const auto roleDoc = snapshot.find("roles");
@@ -152,7 +153,7 @@ struct RangerPolicyEngine::State {
         const bool implicitTags = !skipEnrichers && !skipTagPolicies && !enrichers.explicitTagDeclaration &&
             (!hasTagDocument || hasTagRepository);
         if ((enrichers.tags || implicitTags) && tags != snapshot.end() && !tags->is_null())
-            tagEnricher.emplace(base.at("serviceDef"), *tags);
+            tagEnricher.emplace(base.at("serviceDef"), *tags, orderedTags, flag(options, "ranger.plugin.greenplum.dedup.strings", true));
         attachUserStore = enrichers.users && snapshot.contains("userStore") && snapshot.at("userStore").is_object();
         if (!enrichers.locations.empty()) {
             json inputs{{"serviceDef", {{"contextEnrichers", std::move(enrichers.locations)}}}};
@@ -191,7 +192,7 @@ struct RangerPolicyEngine::State {
         }
     }
 
-    PreparedRequest prepare(const json& source, const json& tokenText) const {
+    PreparedRequest prepare(const json& source, const json& tokenText, RangerAuditContext* auditContext = nullptr) const {
         if (!source.is_object()) throw std::invalid_argument("request must be an object");
         PreparedRequest prepared{source, {}, false};
         auto& request = prepared.request;
@@ -224,7 +225,7 @@ struct RangerPolicyEngine::State {
         context["USERSTORE"] = attachUserStore ? json::object() : json(nullptr);
         if (geolocation) geolocation->enrich(request);
         TagSelection selected;
-        if (tagEnricher) selected = tagEnricher->enrich(request);
+        if (tagEnricher) selected = tagEnricher->enrich(request, auditContext);
         request["tags"] = std::move(selected.tags);
         if (request.at("tags").empty()) context.erase("TAGS");
         else {
@@ -262,11 +263,12 @@ RangerPolicyEngine::RangerPolicyEngine(const json& snapshot)
     : RangerPolicyEngine(snapshot, userNames(snapshot), zoneNames(snapshot)) {}
 
 RangerPolicyEngine::RangerPolicyEngine(const json& snapshot, const std::vector<std::string>& userOrder,
-                                     const std::vector<std::string>& zoneOrder)
-    : state_(std::make_shared<State>(snapshot, userOrder, zoneOrder)) {}
+                                     const std::vector<std::string>& zoneOrder, const nlohmann::ordered_json* orderedTags)
+    : state_(std::make_shared<State>(snapshot, userOrder, zoneOrder, orderedTags)) {}
 
 RangerPolicyEngine RangerPolicyEngine::fromOrderedJson(const nlohmann::ordered_json& snapshot) {
-    return RangerPolicyEngine(json(snapshot), userNames(snapshot), zoneNames(snapshot));
+    const auto tags = snapshot.find("serviceTags");
+    return RangerPolicyEngine(json(snapshot), userNames(snapshot), zoneNames(snapshot), tags == snapshot.end() ? nullptr : &*tags);
 }
 
 RangerPolicyEngine RangerPolicyEngine::fromSnapshots(RangerEngineInputs inputs) {
@@ -298,6 +300,14 @@ json RangerPolicyEngine::evaluateOrdered(const nlohmann::ordered_json& request) 
     return evaluate(json(request), orderedTokenStrings(request));
 }
 
+json RangerPolicyEngine::evaluateOrdered(const nlohmann::ordered_json& request, RangerAuditContext& auditContext) const {
+    auditContext.tagStrings.clear();
+    auditContext.incompleteTags = false;
+    return evaluate(json(request), orderedTokenStrings(request), &auditContext);
+}
+
+const json& RangerPolicyEngine::serviceDefinition() const { return state_->repositories.at("").serviceDefinition(); }
+
 json RangerPolicyEngine::getResourceACLsOrdered(const nlohmann::ordered_json& request) const {
     return getResourceACLs(json(request), orderedTokenStrings(request));
 }
@@ -311,10 +321,11 @@ json RangerPolicyEngine::getResourceACLs(const json& source, const json& tokenTe
         prepared.scriptSelector || s.audit->scriptRestriction(prepared.request, true));
 }
 
-json RangerPolicyEngine::evaluate(const json& sourceRequest, const json& tokenText) const {
+json RangerPolicyEngine::evaluate(const json& sourceRequest, const json& tokenText, RangerAuditContext* auditContext) const {
     const auto& state = *state_;
-    const auto prepared = state.prepare(sourceRequest, tokenText);
-    const auto& request = prepared.request;
+    auto prepared = state.prepare(sourceRequest, tokenText, auditContext);
+    if (auditContext) auditContext->request.swap(prepared.request);
+    const auto& request = auditContext ? auditContext->request : prepared.request;
     const auto& selection = prepared.zones;
     const auto& context = request.at("context");
     // createAccessResult reads this key as a java.util.Set. A JSON value

@@ -709,6 +709,8 @@ struct RangerPolicyRepository::State {
     bool denyEnabled = true, hasRepository = false, hasJavaScript = false;
 };
 
+const json& RangerPolicyRepository::serviceDefinition() const { return state_->definition; }
+
 json RangerPolicyRepository::getResourceACLs(const json& request, const RangerRolesUtil* roles, bool denyService) const {
     const State& s = *state_;
     if (denyService) return RangerResourceACLs::deniedService(s.definition);
