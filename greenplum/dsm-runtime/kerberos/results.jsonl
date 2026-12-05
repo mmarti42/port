@@ -1,0 +1,7 @@
+{"case": "keytab_anonymous_challenge", "http_status": 401, "scheme": "Negotiate"}
+{"access": {"eval_count": 2, "eval_pid": 573, "insert": "DENY 42501", "pid": 573, "select": "PERMIT"}, "case": "keytab_initial_download", "version": 5, "worker": 469}
+{"access": {"eval_count": 4, "eval_pid": 573, "insert": "DENY 42501", "pid": 573, "select": "PERMIT"}, "case": "unchanged", "generation": 2, "handle": 2136532854, "status": 304, "version": 5}
+{"backend": 573, "case": "keytab_ranger_principal", "cause": "Ranger policy download rejected (HTTP 403)", "denied": {"existing": "42501", "fresh": "42501"}, "http_status": 403, "recovered": "PERMIT", "version": 5}
+{"backend": 573, "case": "keytab_ranger_keytab", "cause": "Cannot access Ranger keytab: No such file or directory (HTTP 0)", "denied": {"existing": "42501", "fresh": "42501"}, "http_status": 0, "recovered": "PERMIT", "version": 5}
+{"access": {"eval_count": 10, "eval_pid": 573, "insert": "DENY 42501", "pid": 573, "select": "DENY 42501"}, "case": "keytab_after_ticket_expiry", "elapsed_seconds": 96, "lifetime_seconds": 90, "version": 6, "worker": 469}
+{"access": {"eval_count": 12, "eval_pid": 573, "insert": "DENY 42501", "pid": 573, "select": "PERMIT"}, "case": "keytab_restored_demo", "version": 7}

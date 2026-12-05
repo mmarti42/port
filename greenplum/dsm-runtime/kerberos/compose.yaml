@@ -1,0 +1,62 @@
+name: port-gp6-dsm-keytab
+services:
+  kdc:
+    image: woblerr/greenplum:6.27.1-ubuntu22.04@sha256:e59bf5a08893c5e7f3c1d6b98e0034e9893ab411eecdfc41e151b7fb4da8b6b3
+    entrypoint: [bash, /lab/kdc.sh]
+    volumes:
+      - ./kdc.sh:/lab/kdc.sh:ro
+      - ./krb5.conf:/etc/krb5.conf:ro
+      - client-keys:/client-keys
+      - server-keys:/server-keys
+    tmpfs: [/run/kdc]
+    healthcheck:
+      test: [CMD, bash, -ec, "echo > /dev/tcp/127.0.0.1/88"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+  ranger-db:
+    extends: {file: ../compose.yaml, service: ranger-db}
+  ranger-solr:
+    extends: {file: ../compose.yaml, service: ranger-solr}
+  ranger-admin:
+    extends: {file: ../compose.yaml, service: ranger-admin}
+    entrypoint: [bash, /lab/ranger.sh]
+    depends_on:
+      kdc: {condition: service_healthy}
+    volumes:
+      - ./ranger.sh:/lab/ranger.sh:ro
+      - ./core-site.xml:/lab/core-site.xml:ro
+      - ./krb5.conf:/etc/krb5.conf:ro
+      - server-keys:/server-keys:ro
+    networks:
+      default:
+        aliases: [ranger.pdp.test]
+  engine-build:
+    extends: {file: ../compose.yaml, service: engine-build}
+  gp6:
+    extends: {file: ../compose.yaml, service: gp6}
+    hostname: gp-keytab
+    image: port-gp6-dsm-keytab:local
+    environment:
+      GP_DSM_RANGER_URL: http://ranger.pdp.test:6080
+      GP_DSM_RANGER_AUTH: negotiate
+      GP_DSM_RANGER_PRINCIPAL: gp-publisher@PDP.TEST
+      GP_DSM_RANGER_KEYTAB: /client-keys/plugin.keytab
+    depends_on:
+      kdc: {condition: service_healthy}
+    volumes:
+      - client-keys:/client-keys:ro
+      - ./krb5.conf:/etc/krb5.conf:ro
+      - ./verify_keytab.py:/opt/gp-pdp/dsm-tests/verify_keytab.py:ro
+volumes:
+  client-keys:
+  server-keys:
+  gp-pdp-data:
+  ranger-db:
+  ranger-solr:
+networks:
+  default:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${GP_PDP_KEYTAB_SUBNET:-10.215.85.0/28}

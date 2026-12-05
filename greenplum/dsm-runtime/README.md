@@ -48,10 +48,45 @@ docker compose -f greenplum/dsm-runtime/compose.yaml --profile faults stop gp6-f
 | Параметр postgresql.conf | Назначение |
 |---|---|
 | `gp_pdp.ranger_url`, `gp_pdp.service` | Базовый URL Ranger Admin и имя сервиса |
-| `gp_pdp.ranger_auth` | `none`, `basic` или `negotiate`. Для SPNEGO libcurl использует доступные воркеру учётные данные Kerberos |
+| `gp_pdp.ranger_auth` | `none`, `basic` или `negotiate`. В режиме `negotiate` воркер использует HTTP SPNEGO |
+| `gp_pdp.ranger_principal`, `gp_pdp.ranger_keytab` | В режиме `negotiate` задайте оба параметра для входа по keytab. При двух пустых параметрах используется внешний кеш Kerberos |
 | `gp_pdp.ranger_user`, `gp_pdp.ranger_password`, `gp_pdp.ranger_ca_file` | Логин и пароль для Basic, необязательный файл CA для HTTPS. Клиент проверяет сертификат и имя сервера |
 | `gp_pdp.refresh_ms`, `gp_pdp.ranger_timeout_ms` | Интервал опроса и предельная длительность HTTP-запроса, в миллисекундах |
 | `gp_pdp.ranger_max_bytes` | Ограничение на распакованный ответ Admin. По умолчанию 64 МиБ, в отдельном тесте 1 МиБ |
+
+## Kerberos по keytab
+
+На координаторе Greenplum укажите в `postgresql.conf` полное имя клиентского principal из выданного keytab и абсолютный путь к файлу. В примере `gpplugin/gp-coord.example.org@EXAMPLE.ORG` скачивает политики для Ranger-сервиса `gpdb_dev`. Пользователь SQL, для которого движок вычисляет PERMIT или DENY, передаётся отдельно в каждой проверке.
+
+```ini
+gp_pdp.ranger_url = 'https://ranger.example.org:6182'
+gp_pdp.service = 'gpdb_dev'
+gp_pdp.ranger_auth = 'negotiate'
+gp_pdp.ranger_principal = 'gpplugin/gp-coord.example.org@EXAMPLE.ORG'
+gp_pdp.ranger_keytab = '/etc/security/keytabs/gpplugin.keytab'
+# При использовании собственного УЦ
+gp_pdp.ranger_ca_file = '/etc/ranger/ranger-ca.pem'
+```
+
+Файл keytab должен читаться пользователем ОС, под которым работает bgworker (обычно `gpadmin`). Имена записей можно посмотреть локально командой `klist -kt /etc/security/keytabs/gpplugin.keytab`. На координаторе должен быть доступен KDC нужного realm, обычно заданного в `/etc/krb5.conf`. Для Docker смонтируйте этот конфиг и каталог с keytab в контейнер GP6 только для чтения. Монтирование каталога позволяет контейнеру увидеть атомарную замену файла при ротации.
+
+На стороне Ranger Admin включите SPNEGO. Имя в `ranger_url` должно соответствовать серверному principal, например `HTTP/ranger.example.org@EXAMPLE.ORG`. В конфигурации сервиса Greenplum выдайте клиенту право скачивать политики через `policy.download.auth.users`. Для обычного отображения приведённого principal в короткое имя это `gpplugin`. При собственных правилах `auth_to_local` используйте имя, которое видит Ranger. [Проверка права скачивания в Ranger 2.9.0](https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/security-admin/src/main/java/org/apache/ranger/rest/ServiceREST.java#L2933-L3018)
+
+При переходе с прежней сборки установите вместе `gp_pdp.so` и `/opt/gp-pdp/libgp_pdp_dsm.so` из нового образа и перезапустите координатор. Затем параметры `ranger_auth`, `ranger_principal` и `ranger_keytab` можно менять через `SELECT pg_reload_conf();`. Изменение `ranger_url` или `service` требует перезапуска координатора.
+
+Воркер получает TGT через MIT Kerberos и хранит билеты в своей памяти. Он получает новый TGT за пять минут до истечения срока или на середине срока для билетов короче десяти минут. Проверка выполняется при каждом опросе Ranger. При замене файла по тому же пути воркер заново входит по keytab на следующем опросе. Отдельный процесс `kinit` и ручное продление билета не требуются.
+
+Проверяйте `SELECT gp_pdp_dsm_status()::json;`. При успешной первой загрузке появляется версия снимка и `refresh_blocked=false`. После ошибки получения билета или отказа Ranger воркер выставляет `refresh_blocked=true` и записывает причину в `last_error`. Защищённые SQL-проверки возвращают `DENY` с SQLSTATE `42501` до следующей полной загрузки и публикации политик.
+
+### Проверка с Ranger Admin в Docker
+
+Выполните из корня репозитория. Проект Compose запускает отдельные GP6, Apache Ranger Admin 2.9.0 и MIT KDC. Внутри изолированной сети стенд использует HTTP с SPNEGO. В примере для своего кластера выше содержимое снимка шифрует HTTPS. Первый тест настраивает сервис и тестовую политику в этом экземпляре Ranger. Команда `kinit` во втором тесте нужна для проверки совместимости с внешним кешем.
+
+```sh
+docker compose -f greenplum/dsm-runtime/kerberos/compose.yaml --profile sql --profile build up -d --wait --build ranger-admin gp6
+docker compose -f greenplum/dsm-runtime/kerberos/compose.yaml --profile sql exec -T --user gpadmin gp6 bash -c '. /usr/local/greenplum-db/greenplum_path.sh && exec python3 /opt/gp-pdp/dsm-tests/verify_keytab.py'
+docker compose -f greenplum/dsm-runtime/kerberos/compose.yaml --profile sql exec -T --user gpadmin gp6 python3 /opt/gp-pdp/dsm-tests/kerberos_cache_test.py
+```
 
 ## Проверки размера
 

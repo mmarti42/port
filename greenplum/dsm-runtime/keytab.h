@@ -1,0 +1,12 @@
+#ifndef GP_DSM_RANGER_KEYTAB_H
+#define GP_DSM_RANGER_KEYTAB_H
+
+#include <stddef.h>
+
+/* Single publisher thread only. Select the private cache around exactly one
+ * curl transfer. No environment changes or disk credential caches. */
+int gp_keytab_select(const char *path, const char *principal, char *error, size_t capacity);
+int gp_keytab_unselect(char *error, size_t capacity);
+void gp_keytab_clear(void);
+
+#endif

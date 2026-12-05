@@ -1,10 +1,11 @@
 FROM engine_base AS build
-RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libcurl4-openssl-dev && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libcurl4-openssl-dev libkrb5-dev pkg-config && rm -rf /var/lib/apt/lists/*
 COPY greenplum/native/ /src/greenplum/native/
 COPY greenplum/dsm-runtime/pg_dsm.c greenplum/dsm-runtime/pg_dsm.h greenplum/dsm-runtime/functions.sql \
      greenplum/dsm-runtime/fetch.h /src/greenplum/dsm-runtime/
 RUN bash -ec '. /usr/local/greenplum-db/greenplum_path.sh; make -C /src/greenplum/native GP_PDP_DSM_TEST=1 install DESTDIR=/build/native'
 COPY greenplum/dsm-runtime/image.cpp greenplum/dsm-runtime/image.h greenplum/dsm-runtime/image.hpp greenplum/dsm-runtime/fetch.c \
+     greenplum/dsm-runtime/keytab.c greenplum/dsm-runtime/keytab.h \
      greenplum/dsm-runtime/measure_objects.cpp /src/greenplum/dsm-runtime/
 RUN cmake -S /src/greenplum/cpp-runtime -B /build -DGP_PDP_BUILD_DSM=ON \
     && cmake --build /build --target gp_pdp_dsm measure-pdp-objects --parallel 2

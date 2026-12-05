@@ -1,4 +1,5 @@
 #include "fetch.h"
+#include "keytab.h"
 
 #include <curl/curl.h>
 #include <inttypes.h>
@@ -12,6 +13,46 @@ struct download {
     size_t length, capacity, maximum;
     const char *failure;
 };
+
+struct negotiate_headers {
+    size_t matched;
+    int next_request, sent;
+};
+
+/* Some libcurl versions continue anonymously if GSS cannot generate a
+ * token. Record only whether the final request had an origin Negotiate
+ * header. libcurl may split a line or a large AD token between callbacks. */
+void gp_keytab_observe_headers(struct negotiate_headers *state, const char *data, size_t size)
+{
+    static const char prefix[] = "authorization: negotiate ";
+    for (size_t i = 0; i < size; i++) {
+        char ch = data[i];
+        if (state->next_request) {
+            state->sent = 0;
+            state->next_request = 0;
+        }
+        if (ch == '\n') {
+            state->next_request = state->matched == 0;
+            state->matched = 0;
+        } else if (ch != '\r' && state->matched != SIZE_MAX) {
+            if (state->matched == sizeof(prefix) - 1) {
+                if (ch != ' ' && ch != '\t') state->sent = 1;
+                state->matched = SIZE_MAX;
+            } else {
+                if (ch >= 'A' && ch <= 'Z') ch += 'a' - 'A';
+                if (ch == prefix[state->matched]) state->matched++;
+                else state->matched = SIZE_MAX;
+            }
+        }
+    }
+}
+
+static int observe_negotiate(CURL *easy, curl_infotype type, char *data, size_t size, void *user)
+{
+    (void)easy;
+    if (type == CURLINFO_HEADER_OUT) gp_keytab_observe_headers(user, data, size);
+    return 0;
+}
 
 static size_t append_body(char *data, size_t size, size_t count, void *user)
 {
@@ -83,7 +124,7 @@ done:
     return url;
 }
 
-int gp_dsm_fetch(const GpRangerFetchConfig *config, int64_t known_version, int64_t activation_ms,
+int gp_dsm_fetch_v2(const GpRangerFetchConfig *config, int64_t known_version, int64_t activation_ms,
                  char **body, size_t *body_size, long *http_status, char *error, size_t error_cap)
 {
     static int initialized;
@@ -94,6 +135,9 @@ int gp_dsm_fetch(const GpRangerFetchConfig *config, int64_t known_version, int64
     struct curl_slist *headers = NULL;
     struct download output = {0};
     CURLcode status = CURLE_OK;
+    int use_keytab = 0;
+    struct negotiate_headers auth_headers = {0};
+    char auth_error[256];
     if (body) *body = NULL;
     if (body_size) *body_size = 0;
     if (http_status) *http_status = 0;
@@ -105,6 +149,9 @@ int gp_dsm_fetch(const GpRangerFetchConfig *config, int64_t known_version, int64
         failure = "invalid Ranger download parameters";
         goto done;
     }
+    use_keytab = config->auth && !strcmp(config->auth, "negotiate") &&
+                 ((config->keytab && *config->keytab) || (config->principal && *config->principal));
+    if (!use_keytab) gp_keytab_clear();
     if (!initialized) {
         status = curl_global_init(CURL_GLOBAL_DEFAULT);
         if (status != CURLE_OK) goto done;
@@ -142,18 +189,33 @@ int gp_dsm_fetch(const GpRangerFetchConfig *config, int64_t known_version, int64
         }
         SET_OPTION(CURLOPT_HTTPAUTH, (long)CURLAUTH_NEGOTIATE);
         SET_OPTION(CURLOPT_USERPWD, ":");
+        if (use_keytab) {
+            SET_OPTION(CURLOPT_DEBUGFUNCTION, observe_negotiate);
+            SET_OPTION(CURLOPT_DEBUGDATA, &auth_headers);
+            SET_OPTION(CURLOPT_VERBOSE, 1L);
+            if (gp_keytab_select(config->keytab, config->principal, auth_error, sizeof(auth_error)) != 0) {
+                failure = auth_error;
+                goto done;
+            }
+        }
     } else if (config->auth && *config->auth && strcmp(config->auth, "none")) {
         failure = "ranger_auth must be none, basic or negotiate"; goto done;
     }
 #undef SET_OPTION
     status = curl_easy_perform(easy);
     curl_easy_getinfo(easy, CURLINFO_RESPONSE_CODE, http_status);
+    if (use_keytab && gp_keytab_unselect(auth_error, sizeof(auth_error)) != 0) {
+        failure = auth_error;
+        goto done;
+    }
     if (status != CURLE_OK) {
         failure = output.failure;
         if (status == CURLE_FILESIZE_EXCEEDED) failure = "Ranger response exceeds ranger_max_bytes";
         goto done;
     }
-    if (*http_status == 304) {
+    if (use_keytab && !auth_headers.sent && (*http_status == 200 || *http_status == 304)) {
+        failure = "Ranger keytab authentication failed to send a Negotiate token";
+    } else if (*http_status == 304) {
         if (known_version < 0) failure = "Ranger returned 304 for a required full policy download";
         else result = 0;
     } else if (*http_status == 200 && output.length) {

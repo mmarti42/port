@@ -71,6 +71,7 @@ typedef struct PublisherAPI
 static PolicyControl *control;
 static shmem_startup_hook_type previous_startup;
 static char *ranger_url, *ranger_auth, *ranger_user, *ranger_password, *ranger_ca;
+static char *ranger_keytab, *ranger_principal;
 static int ranger_timeout_ms, refresh_ms, ranger_max_bytes;
 static volatile sig_atomic_t stopping, reloading;
 static Latch publisher_latch;
@@ -126,6 +127,10 @@ gp_dsm_register(void)
                                &ranger_url, "", PGC_POSTMASTER, 0, NULL, NULL, NULL);
     DefineCustomStringVariable("gp_pdp.ranger_auth", "Ranger HTTP authentication.", NULL,
                                &ranger_auth, "none", PGC_SIGHUP, 0, NULL, NULL, NULL);
+    DefineCustomStringVariable("gp_pdp.ranger_keytab", "Absolute path to the Ranger client keytab.", NULL,
+                               &ranger_keytab, "", PGC_SIGHUP, 0, NULL, NULL, NULL);
+    DefineCustomStringVariable("gp_pdp.ranger_principal", "Kerberos client principal for the Ranger keytab.", NULL,
+                               &ranger_principal, "", PGC_SIGHUP, 0, NULL, NULL, NULL);
     DefineCustomStringVariable("gp_pdp.ranger_user", "Ranger HTTP user.", NULL,
                                &ranger_user, "", PGC_SIGHUP, 0, NULL, NULL, NULL);
     DefineCustomStringVariable("gp_pdp.ranger_password", "Ranger HTTP password.", NULL,
@@ -259,7 +264,8 @@ refresh(const PublisherAPI *api, const char *service)
     GpRangerFetchConfig config = {
         .base_url = ranger_url, .service = service, .username = ranger_user,
         .password = ranger_password, .ca_file = ranger_ca, .auth = ranger_auth,
-        .timeout_ms = ranger_timeout_ms, .max_bytes = (size_t) ranger_max_bytes
+        .timeout_ms = ranger_timeout_ms, .max_bytes = (size_t) ranger_max_bytes,
+        .keytab = ranger_keytab, .principal = ranger_principal
     };
     char *body = NULL;
     size_t body_size = 0, image_size = 0;
@@ -317,7 +323,7 @@ gp_dsm_publisher(const char *service)
     pqsignal(SIGHUP, publisher_signal);
     before_shmem_exit(unpublish, (Datum) 0);
     BackgroundWorkerUnblockSignals();
-    api.fetch = load_symbol("gp_dsm_fetch");
+    api.fetch = load_symbol("gp_dsm_fetch_v2");
     api.compile = load_symbol("gp_dsm_compile");
     api.release = load_symbol("gp_dsm_free");
     refresh_context = AllocSetContextCreate(TopMemoryContext, "Ranger policy refresh",

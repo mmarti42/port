@@ -13,12 +13,13 @@ from urllib.parse import parse_qs, urlsplit
 class Config(c.Structure):
     _fields_ = [(name, c.c_char_p) for name in ("base_url", "service", "username", "password", "ca_file", "auth")]
     _fields_ += [("timeout_ms", c.c_long), ("max_bytes", c.c_size_t)]
+    _fields_ += [("keytab", c.c_char_p), ("principal", c.c_char_p)]
 
 
 lib = c.CDLL("/opt/gp-pdp/libgp_pdp_dsm.so")
-lib.gp_dsm_fetch.argtypes = [c.POINTER(Config), c.c_int64, c.c_int64, c.POINTER(c.c_void_p),
+lib.gp_dsm_fetch_v2.argtypes = [c.POINTER(Config), c.c_int64, c.c_int64, c.POINTER(c.c_void_p),
                              c.POINTER(c.c_size_t), c.POINTER(c.c_long), c.c_char_p, c.c_size_t]
-lib.gp_dsm_fetch.restype = c.c_int
+lib.gp_dsm_fetch_v2.restype = c.c_int
 lib.gp_dsm_compile.argtypes = [c.c_char_p, c.c_size_t, c.c_char_p, c.POINTER(c.c_void_p),
                                c.POINTER(c.c_size_t), c.POINTER(c.c_int64), c.c_char_p, c.c_size_t]
 lib.gp_dsm_compile.restype = c.c_int
@@ -47,6 +48,32 @@ class RangerStub(BaseHTTPRequestHandler):
         pass
 
 
+class NegotiateHeaderTest(unittest.TestCase):
+    def test_fragmented_outgoing_headers(self):
+        class Probe(c.Structure):
+            _fields_ = [("matched", c.c_size_t), ("next_request", c.c_int), ("sent", c.c_int)]
+
+        observe = lib.gp_keytab_observe_headers
+        observe.argtypes = [c.POINTER(Probe), c.c_char_p, c.c_size_t]
+        observe.restype = None
+        probe = Probe()
+        request = b"GET /service/plugins/secure/policies/download/gp HTTP/1.1\r\n"
+        token = b"A" * (32 * 1024)
+        # libcurl can split the name, value and terminating CRLF across writes.
+        for chunk in [request + b"aUtH", b"oriZation: Nego", b"tiate ", token[:16384],
+                      token[16384:], b"\r", b"\nHost: ranger\r\n\r", b"\n"]:
+            observe(c.byref(probe), chunk, len(chunk))
+        self.assertEqual(probe.sent, 1)
+
+        # A following request only carries proxy auth and a similarly named
+        # diagnostic header. Neither authenticates it to the origin server.
+        for chunk in [b"G", request[1:], b"Proxy-Authorization: Negotiate QQ==\r\n",
+                      b"X-Note: Authorization: Negotiate QQ==\r\n",
+                      b"Authorization: Negotiate \r\n\r\n"]:
+            observe(c.byref(probe), chunk, len(chunk))
+        self.assertEqual(probe.sent, 0)
+
+
 class FetchTest(unittest.TestCase):
     def setUp(self):
         # libcurl inherits proxy settings even in a network-isolated test image.
@@ -63,12 +90,13 @@ class FetchTest(unittest.TestCase):
         self.addCleanup(self.server.shutdown)
         self.addCleanup(self.server.release.set)
 
-    def fetch(self, version=7, maximum=4096, timeout=1200, base=None):
+    def fetch(self, version=7, maximum=4096, timeout=1200, base=None, auth=b"none", keytab=None,
+              principal=None, username=None, password=None):
         base = base or f"http://127.0.0.1:{self.server.server_port}/ranger/"
-        config = Config(base.encode(), b"gp db/dev", None, None, None, b"none", timeout, maximum)
+        config = Config(base.encode(), b"gp db/dev", username, password, None, auth, timeout, maximum, keytab, principal)
         ptr, length, http = c.c_void_p(1), c.c_size_t(123), c.c_long(-1)
         error = c.create_string_buffer(512)
-        ret = lib.gp_dsm_fetch(c.byref(config), version, 9753, c.byref(ptr), c.byref(length),
+        ret = lib.gp_dsm_fetch_v2(c.byref(config), version, 9753, c.byref(ptr), c.byref(length),
                                c.byref(http), error, len(error))
         if ret == 1:
             self.assertTrue(ptr.value)
@@ -115,6 +143,24 @@ class FetchTest(unittest.TestCase):
                 self.assertEqual(ret, -1)
                 self.assertTrue(reason.value)
                 self.assertEqual((ptr.value, size.value, version.value), (None, 0, -1))
+
+    def test_invalid_keytab_credentials_fail_before_http(self):
+        self.server.response = 200, {}, b'{"ok":true}'
+        for keytab, principal in [(None, b"reader@TEST"), (b"/missing.keytab", None),
+                                  (b"relative.keytab", b"reader@TEST"), (b"/missing.keytab", b"reader@TEST")]:
+            with self.subTest(keytab=keytab, principal=principal):
+                result, http, _, reason = self.fetch(auth=b"negotiate", keytab=keytab, principal=principal)
+                self.assertEqual((result, http), (-1, 0))
+                self.assertIn("keytab", reason.lower())
+                self.assertFalse(hasattr(self.server, "request_seen"))
+
+    def test_basic_uses_only_basic_credentials(self):
+        self.server.response = 200, {}, b'{"ok":true}'
+        result, http, _, error = self.fetch(auth=b"basic", keytab=b"/missing.keytab", principal=b"reader@TEST",
+                                            username=b"test", password=b"test")
+        self.assertEqual((result, http), (1, 200), error)
+        _, headers = self.server.request_seen
+        self.assertEqual(headers["Authorization"], "Basic dGVzdDp0ZXN0")
 
     def test_transfer_errors(self):
         compressed = gzip.compress(b"x" * 2048)
