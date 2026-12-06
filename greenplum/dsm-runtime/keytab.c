@@ -10,8 +10,8 @@
 #include <sys/stat.h>
 #include <time.h>
 
-/* This DSO is first called after fork. Only the single publisher owns this
- * state. SQL backends never enter the policy fetcher. */
+/* Each cache belongs to its caller after fork. The policy publisher and
+ * individual SQL backend Kafka producers use independent MEMORY caches. */
 struct GpKeytabCache {
     krb5_context ctx;
     krb5_ccache cache;

@@ -87,6 +87,7 @@ static int (*evaluate_audited)(const void *, size_t, const char *, size_t, int32
                                gp_pdp_result_v1 *, const char *, GpDsmAuditEvents *);
 static void (*blocked_audit)(const char *, size_t, const char *, const char *, GpDsmAuditEvents *);
 static void (*release_audit)(void *);
+static GpAuditTransport audit_transport;
 
 static void *
 load_symbol(const char *name)
@@ -195,7 +196,6 @@ unpublish(int code, Datum argument)
         strlcpy(control->last_error, "policy publisher stopped", sizeof(control->last_error));
     }
     LWLockRelease(control->lock);
-    gp_audit_stop();
 }
 
 /* dsm_create can raise ERROR (e.g. /dev/shm exhausted). Give an incomplete
@@ -335,9 +335,7 @@ void
 gp_dsm_publisher(const char *service)
 {
     PublisherAPI api;
-    GpAuditSend send_audit = NULL;
-    void (*close_audit)(void) = NULL;
-    int64 next_refresh = 0, next_audit = 0;
+    int64 next_refresh = 0;
     MemoryContext refresh_context;
     pqsignal(SIGTERM, publisher_signal);
     pqsignal(SIGHUP, publisher_signal);
@@ -361,12 +359,7 @@ gp_dsm_publisher(const char *service)
         {
             reloading = false;
             ProcessConfigFile(PGC_SIGHUP);
-            next_refresh = next_audit = 0;
-            if (!gp_audit_can_deliver())
-            {
-                if (close_audit) close_audit();
-                gp_audit_stop();
-            }
+            next_refresh = 0;
         }
         previous = MemoryContextSwitchTo(refresh_context);
         if (monotonic_ms() >= next_refresh)
@@ -374,30 +367,18 @@ gp_dsm_publisher(const char *service)
             refresh(&api, service);
             next_refresh = monotonic_ms() + refresh_ms;
         }
-        if (!stopping && gp_audit_can_deliver())
-        {
-            int interval;
-            if (!send_audit)
-            {
-                send_audit = load_symbol("gp_dsm_audit_kafka_send");
-                close_audit = load_symbol("gp_dsm_audit_kafka_close");
-            }
-            interval = gp_audit_deliver(send_audit);
-            next_audit = monotonic_ms() + interval;
-        }
         MemoryContextSwitchTo(previous);
         MemoryContextReset(refresh_context);
         if (stopping)
             break;
         now = monotonic_ms();
-        delay = gp_audit_can_deliver() ? Min(next_refresh, next_audit) - now : next_refresh - now;
+        delay = next_refresh - now;
         events = WaitLatch(&MyProc->procLatch, WL_LATCH_SET | WL_TIMEOUT | WL_POSTMASTER_DEATH, Max(delay, 0));
         if (events & WL_POSTMASTER_DEATH)
             proc_exit(1);
     }
     /* Code 1 requests a restart in this registered GP6 worker; before_shmem_exit
      * clears the handle before the publisher mapping is automatically detached. */
-    if (close_audit) close_audit();
     proc_exit(1);
 }
 
@@ -495,7 +476,7 @@ audit_refresh_denial(const char *batch, const char *service, const char *reason,
     memset(events, 0, sizeof(*events));
     if (!blocked_audit) blocked_audit = load_symbol("gp_dsm_blocked_audit");
     blocked_audit(batch, strlen(batch), service, reason, events);
-    gp_audit_wait_for_ack(events);
+    gp_audit_wait_for_ack(events, &audit_transport);
 }
 
 static void
@@ -506,6 +487,12 @@ check_with_audit(dsm_segment *segment, PolicyImage *image, uint64 epoch, const c
      * candidates have DSO-owned storage until the final health gate is known. */
     GpDsmAuditEvents *events = palloc0(sizeof(*events));
     if (!release_audit) release_audit = load_symbol("gp_dsm_free");
+    if (!audit_transport.send)
+    {
+        audit_transport.close = load_symbol("gp_dsm_audit_kafka_close");
+        audit_transport.shutdown = load_symbol("gp_dsm_audit_kafka_shutdown");
+        audit_transport.send = load_symbol("gp_dsm_audit_kafka_send");
+    }
     PG_TRY();
     {
         if (segment)
@@ -514,7 +501,7 @@ check_with_audit(dsm_segment *segment, PolicyImage *image, uint64 epoch, const c
             audit_refresh_denial(batch, service, result->text, events);
         else
         {
-            gp_audit_wait_for_ack(events);
+            gp_audit_wait_for_ack(events, &audit_transport);
             if (events->count && result->decision == GP_PDP_PERMIT)
             {
                 PolicyControl current = read_control();

@@ -29,6 +29,7 @@ native = c.CDLL("/opt/gp-pdp/libgp_pdp_dsm.so")
 send_events = bind(native, "gp_dsm_audit_kafka_send", c.c_int, c.POINTER(Config),
                    c.c_char_p, c.c_size_t, c.c_char_p, c.c_size_t)
 close = bind(native, "gp_dsm_audit_kafka_close", None)
+shutdown = bind(native, "gp_dsm_audit_kafka_shutdown", None)
 rk = c.CDLL("librdkafka.so.1")
 ptr = c.c_void_p
 new = bind(rk, "rd_kafka_new", ptr, c.c_int, ptr, c.c_char_p, c.c_size_t)
@@ -49,7 +50,7 @@ class Transport(unittest.TestCase):
         self.cluster = cluster_new(owner, 1)
         self.assertTrue(self.cluster)
         self.addCleanup(cluster_destroy, self.cluster)
-        self.addCleanup(close)
+        self.addCleanup(shutdown)
         self.config = Config(bootstrap(self.cluster), b"ranger_audits", b"PLAINTEXT", None,
                              None, None, None, None, None, None, 3000)
         self.assertEqual(topic_create(self.cluster, self.config.topic, 1, 1), 0)
@@ -85,7 +86,7 @@ class Transport(unittest.TestCase):
         self.assertEqual(self.send([permit, {}])[0], -1)
         self.assertEqual(self.send([permit, permit])[0], -1)
         # Fail one Produce request with TOPIC_AUTHORIZATION_FAILED. A local
-        # produce() success alone must never delete this durable batch.
+        # produce() success alone must never authorize the SQL operation.
         inject(self.cluster, 0, 1, (c.c_int * 1)(29))
         again = {"id": "retry-same-id", "result": 1}
         ret, diagnostic = self.send([again])
@@ -133,7 +134,7 @@ class Transport(unittest.TestCase):
         self.config.timeout_ms = 3000
         self.assertEqual(self.send(event), (0, ""))
 
-    def test_slow_kdc_does_not_block_publisher_or_disable(self):
+    def test_slow_kdc_does_not_block_backend_poll_or_cancellation(self):
         release = threading.Event()
         received = threading.Event()
         with tempfile.TemporaryDirectory(dir="/dev/shm") as tmp, socket.socket() as listener:

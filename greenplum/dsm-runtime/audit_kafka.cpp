@@ -72,7 +72,7 @@ class Producer {
     static void delivered(rd_kafka_t *, const rd_kafka_message_t *message, void *opaque) {
         auto& self = *static_cast<Producer *>(opaque);
         if (message->err) self.failure = message->err;
-        --self.awaiting; // delivery reports run on this worker's poll
+        --self.awaiting; // delivery reports run on the producer thread's poll
     }
 
     void security(rd_kafka_conf_t *conf) {
@@ -153,31 +153,32 @@ public:
                (!cache || gp_keytab_cache_current(cache.get(), s.keytab.c_str(), s.principal.c_str()));
     }
 
-    void submit(const std::string& documents) {
-        // Validate the entire audit batch before emitting its first record.
-        // KafkaAuditProvider sends MiscUtil.stringify(event) with a null key.
-        auto array = nlohmann::ordered_json::parse(documents, nullptr, false);
-        if (!array.is_array() || array.empty()) throw std::runtime_error("Invalid Kafka audit event array");
-        std::set<std::string> ids;
-        std::vector<std::string> records;
-        records.reserve(array.size());
-        for (const auto& event : array) {
-            const auto id = event.find("id");
-            if (!event.is_object() || id == event.end() || !id->is_string() ||
-                id->get_ref<const std::string&>().empty() || !ids.insert(id->get_ref<const std::string&>()).second)
-                throw std::runtime_error("Kafka audit event requires a unique, nonempty string id");
-            records.emplace_back(event.dump());
-        }
-        failure = RD_KAFKA_RESP_ERR_NO_ERROR;
-        for (auto& json : records) {
-            failure = rd_kafka_producev(client, RD_KAFKA_V_TOPIC(settings.topic.c_str()),
-                       RD_KAFKA_V_VALUE(static_cast<void *>(json.data()), json.size()),
+    void submit(std::string& record) {
+        auto err = rd_kafka_producev(client, RD_KAFKA_V_TOPIC(settings.topic.c_str()),
+                       RD_KAFKA_V_VALUE(static_cast<void *>(record.data()), record.size()),
                        RD_KAFKA_V_MSGFLAGS(RD_KAFKA_MSG_F_COPY), RD_KAFKA_V_END);
-            if (failure) break;
-            ++awaiting;
-        }
+        if (err) throw std::runtime_error(std::string("Kafka audit delivery failed: ") + rd_kafka_err2str(err));
+        ++awaiting;
     }
 };
+
+// Validate the full batch before submitting a record. Each event is a Kafka
+// message with a null key, as in Apache's KafkaAuditProvider.
+std::vector<std::string> encodeRecords(const std::string& documents) {
+    auto array = nlohmann::ordered_json::parse(documents, nullptr, false);
+    if (!array.is_array() || array.empty()) throw std::runtime_error("Invalid Kafka audit event array");
+    std::set<std::string> ids;
+    std::vector<std::string> records;
+    records.reserve(array.size());
+    for (const auto& event : array) {
+        const auto id = event.find("id");
+        if (!event.is_object() || id == event.end() || !id->is_string() ||
+            id->get_ref<const std::string&>().empty() || !ids.insert(id->get_ref<const std::string&>()).second)
+            throw std::runtime_error("Kafka audit event requires a unique, nonempty string id");
+        records.emplace_back(event.dump());
+    }
+    return records;
+}
 
 using Clock = std::chrono::steady_clock;
 
@@ -198,8 +199,16 @@ struct Session {
     std::condition_variable changed;
     std::shared_ptr<Batch> batch;
     std::atomic<bool> stopping{false};
-    bool launched = false;  // accessed only on the publisher thread
+    bool launched = false;  // accessed only on the SQL backend's main thread
     std::atomic<bool> finished{false};
+
+    void stop() {
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            stopping = true;
+        }
+        changed.notify_one();
+    }
 
     void run() {
         std::unique_ptr<Producer> producer;
@@ -217,16 +226,20 @@ struct Session {
                     producer.reset();
                     producer = std::make_unique<Producer>(settings);
                 }
-                bool submitted = false;
-                // A KDC request can return well after cancellation. Check
-                // the owning job again before submitting its first record.
+                if (stopping) break;
+                for (auto& record : encodeRecords(job->documents)) {
+                    // Cancellation and each nonblocking submit are serialized.
+                    // Even a slow KDC or a large batch cannot start another
+                    // send once the backend has retired this request.
+                    std::lock_guard<std::mutex> lock(mutex);
+                    if (stopping) break;
+                    if (Clock::now() >= job->deadline)
+                        throw std::runtime_error("Kafka audit acknowledgment timed out");
+                    producer->submit(record);
+                }
                 while (!stopping) {
                     if (Clock::now() >= job->deadline)
                         throw std::runtime_error("Kafka audit acknowledgment timed out");
-                    if (!submitted) {
-                        producer->submit(job->documents);
-                        submitted = true;
-                    }
                     if (!producer->progress()) break;
                     std::unique_lock<std::mutex> lock(mutex);
                     changed.wait_for(lock, std::chrono::milliseconds(20), [&]{ return stopping.load(); });
@@ -243,7 +256,7 @@ struct Session {
                 std::snprintf(job->error, sizeof(job->error), "%s", error);
             }
             // Discard ambiguous records and cached topic authorization errors.
-            // Do not join broker threads under the PG publisher's mutex.
+            // Do not join broker threads under the SQL backend's mutex.
             if (*error) producer.reset();
         }
         producer.reset();
@@ -251,27 +264,36 @@ struct Session {
     }
 };
 
-// Only the publisher touches the slot table. A retired session owns its
-// input, credentials and client until its synchronous MIT call returns.
-// One spare slot lets new credentials work immediately after a slow KDC.
-std::weak_ptr<Session> slots[2];
+// Only this backend's main thread creates or joins its helpers. One spare
+// lets a subsequent query use new credentials while a cancelled KDC call exits.
+struct Helper {
+    std::weak_ptr<Session> owner;
+    std::thread thread;
+
+    void shutdown() {
+        if (!thread.joinable()) return;
+        if (auto session = owner.lock()) session->stop();
+        thread.join();
+    }
+
+    ~Helper() { shutdown(); }
+};
+
+Helper helpers[2];
 std::shared_ptr<Session> active;
 
 void retire() {
     if (!active) return;
-    {
-        std::lock_guard<std::mutex> lock(active->mutex);
-        active->stopping = true;
-    }
-    active->changed.notify_one();
+    active->stop();
     active.reset();
 }
 
 void launchIfAvailable(const std::shared_ptr<Session>& session) {
     if (session->launched) return;
-    for (auto& slot : slots) {
-        auto previous = slot.lock();
+    for (auto& helper : helpers) {
+        auto previous = helper.owner.lock();
         if (previous && !previous->finished.load()) continue;
+        helper.shutdown();
         // The helper and all its librdkafka children must inherit a blocked
         // signal mask before they can execute code in the GP6 process.
         sigset_t all, saved;
@@ -279,14 +301,14 @@ void launchIfAvailable(const std::shared_ptr<Session>& session) {
         if (pthread_sigmask(SIG_BLOCK, &all, &saved))
             throw std::runtime_error("Cannot set Kafka thread signal mask");
         try {
-            std::thread([session]{ session->run(); }).detach();
+            helper.thread = std::thread([session]{ session->run(); });
         } catch (...) {
             pthread_sigmask(SIG_SETMASK, &saved, nullptr);
             throw;
         }
         pthread_sigmask(SIG_SETMASK, &saved, nullptr);
         session->launched = true;
-        slot = session;
+        helper.owner = session;
         return;
     }
 }
@@ -336,4 +358,9 @@ extern "C" int gp_dsm_audit_kafka_send(const GpAuditKafkaConfig *config, const c
 
 extern "C" void gp_dsm_audit_kafka_close(void) {
     retire();
+}
+
+extern "C" void gp_dsm_audit_kafka_shutdown(void) {
+    retire();
+    for (auto& helper : helpers) helper.shutdown();
 }

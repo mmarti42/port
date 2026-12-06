@@ -1,69 +1,101 @@
-"""Verify that GP6 backends wait for their own Kafka batch, including after query cancellation."""
+"""Verify the GP6 SQL producer's ownership, cancellation and independence from the publisher."""
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
+import os
 from pathlib import Path
+import signal
 import socket
+import threading
+import time
 
-from verify import Session, installed, report, wait_status
-from verify_kafka import AUDIT_UNAVAILABLE, Consumer
-from verify_keytab import prepare_ranger, temporary_setting
-
-
-def spool_state(directory):
-    """A retained directory from the former implementation must also stay untouched."""
-    spool = directory / "gp_pdp_audit"
-    if not spool.exists():
-        return None
-    return {entry.name: (entry.stat().st_size, entry.stat().st_mtime_ns) for entry in spool.iterdir()}
+from verify import Session, installed, report, stopped, wait_status
+from verify_kafka import Consumer, delayed_bootstrap
+from verify_keytab import prepare_ranger
 
 
-def capacity(control, sessions, policy):
-    consumer = Consumer()
-    before = wait_status(control, "all acknowledgments processed", lambda s: not s["audit_pending_batches"])
-    writer = sessions[0]
-    writer.query("SET ROLE alice")
-    writer.query("CREATE TEMP TABLE capacity_effect (id integer) DISTRIBUTED BY (id)")
-    writer.query("RESET ROLE")
-
-    def write(label, expect_error=None):
-        writer.query("SET ROLE alice")
+def broker_sockets(pid):
+    """Match this process's fd symlinks to established TCP connections to the Kafka listener."""
+    descriptors = set()
+    for fd in Path(f"/proc/{pid}/fd").iterdir():
         try:
-            return writer.query(f"INSERT /* {consumer.marker} {label} */ INTO pg_temp.capacity_effect "
-                                "SELECT id FROM public.orders", expect_error=expect_error)
-        finally:
-            writer.query("RESET ROLE")
+            target = os.readlink(fd)
+        except FileNotFoundError:
+            continue
+        if target.startswith("socket:["):
+            descriptors.add(target[8:-1])
+    owned = set()
+    for table in (Path("/proc/net/tcp"), Path("/proc/net/tcp6")):
+        if not table.exists():
+            continue
+        for line in table.read_text().splitlines()[1:]:
+            fields = line.split()
+            if fields[9] in descriptors and fields[3] == "01" and int(fields[2].split(":")[1], 16) == 9093:
+                owned.add(fields[9])
+    return owned
 
-    admitted = [f"slot{i}" for i in range(32)]
-    with temporary_setting(control, "audit_kafka_timeout_ms", "500"), \
-            temporary_setting(control, "audit_kafka_brokers", "127.0.0.1:1"), ThreadPoolExecutor(len(sessions)) as pool:
-        wait_status(control, "apply admission settings", lambda s: s["polls"] > before["polls"] + 1)
-        for start in range(0, len(admitted), len(sessions)):
-            futures = [pool.submit(consumer.sql, sql, label, "select", expect_error=AUDIT_UNAVAILABLE)
-                       for sql, label in zip(sessions, admitted[start:start + len(sessions)])]
-            for future in futures:
-                future.result(timeout=5)
-        full = control.status()
-        assert full["audit_pending_batches"] == len(admitted) and full["audit_enqueued"] == before["audit_enqueued"] + 32, full
-        message = write("overflow", AUDIT_UNAVAILABLE)
-        assert "queue" in message.lower() and "full" in message.lower(), message
-        assert writer.query("SELECT count(*) FROM pg_temp.capacity_effect") == "0"
-        assert control.status()["audit_enqueued"] == full["audit_enqueued"]
-    drained = wait_status(control, "all 32 occupied slots freed", lambda s: not s["audit_pending_batches"])
+
+def direct_senders(consumer, control, permit_session, deny_session, policy):
+    state = control.status()
+    worker = state["worker_pid"]
+    data_dir = Path(control.query("SHOW data_directory"))
+    parent = int((data_dir / "postmaster.pid").read_text().splitlines()[0])
+    assert f"PPid:\t{parent}" in Path(f"/proc/{worker}/status").read_text().splitlines()
+    assert len({worker, permit_session.pid, deny_session.pid}) == 3
+    # In the unlikely event we stop the publisher while it holds a policy lock,
+    # always resume it, even when both foreground statements are still waiting.
+    watchdog = threading.Timer(10, os.kill, args=(worker, signal.SIGCONT))
+    watchdog.start()
+    try:
+        os.kill(worker, signal.SIGSTOP)
+        deadline = time.monotonic() + 2
+        while not stopped(worker):
+            assert time.monotonic() < deadline, "publisher did not stop"
+            time.sleep(0.01)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            permit = pool.submit(consumer.sql, permit_session, "directpermit", "select")
+            deny = pool.submit(consumer.sql, deny_session, "directdeny", "insert", denied=True)
+            permit.result(timeout=5)
+            deny.result(timeout=5)
+        records = consumer.records()
+        consumer.check(records, "directpermit", "select", 1, policy["id"])
+        consumer.check(records, "directdeny", "insert", 0, policy["id"])
+        assert stopped(worker), "publisher resumed before both Kafka records were consumed"
+        try:
+            allowed = broker_sockets(permit_session.pid)
+            denied = broker_sockets(deny_session.pid)
+            publisher = broker_sockets(worker)
+        except PermissionError:
+            # Some container policies disallow /proc/<other pid>/fd reads.
+            # The completed audit with the publisher still stopped is observable there too.
+            sockets = None
+        else:
+            assert allowed and denied and allowed.isdisjoint(denied) and not publisher, (allowed, denied, publisher)
+            sockets = {"permit_backend": len(allowed), "deny_backend": len(denied), "publisher": len(publisher)}
+    finally:
+        os.kill(worker, signal.SIGCONT)
+        watchdog.cancel()
+        watchdog.join()
+    wait_status(control, "publisher resumed", lambda s: s["worker_pid"] == worker and s["polls"] > state["polls"])
+    report("kafka_direct_sql_senders", backend_pids=[permit_session.pid, deny_session.pid], publisher_pid=worker,
+           publisher_stopped_during_ack=True, confirmed_records=2, established_kafka_sockets=sockets)
+
+
+def cancel_wait(consumer, control, reader, other, policy):
+    with ThreadPoolExecutor(max_workers=1) as pool, delayed_bootstrap(control, reader, other) as (connected, release):
+        waiting = pool.submit(consumer.sql, reader, "cancelled", "select", expect_error="57014")
+        assert connected.wait(5), "audit producer never reached the bootstrap listener"
+        assert not waiting.done() and other.query("SELECT 1") == "1"
+        assert control.query(f"SELECT pg_cancel_backend({reader.pid})") == "t"
+        waiting.result(timeout=5)
+        assert not consumer.records().get("cancelled")
+        release.set()
+    consumer.sql(reader, "aftercancel", "select")
+    consumer.sql(other, "unaffected", "insert", denied=True)
     records = consumer.records()
-    assert records.keys() == set(admitted) and drained["audit_sent"] == before["audit_sent"] + 32, records.keys()
-    ids = {consumer.check(records, label, "select", 1, policy["id"])["id"] for label in admitted}
-    assert len(ids) == len(admitted)
-    with temporary_setting(control, "audit_kafka_brokers", "127.0.0.1:1"):
-        reloaded = control.status()
-        wait_status(control, "new request on a reused slot", lambda s: s["polls"] > reloaded["polls"] + 1)
-        write("reused", AUDIT_UNAVAILABLE)
-        assert writer.query("SELECT count(*) FROM pg_temp.capacity_effect") == "0"
-    consumer.check(consumer.wait(["reused"]), "reused", "select", 1, policy["id"])
-    write("healthy")
-    consumer.check(consumer.records(), "healthy", "select", 1, policy["id"])
-    assert writer.query("SELECT count(*) FROM pg_temp.capacity_effect") == "2"
-    report("kafka_ack_queue_capacity", slots=len(admitted), overflow_sqlstate=AUDIT_UNAVAILABLE,
-           overflow_rows=0, reused_slot_offline_rows=0, rows_after_ack=2, recovered_ids=len(ids))
+    consumer.check(records, "aftercancel", "select", 1, policy["id"])
+    consumer.check(records, "unaffected", "insert", 0, policy["id"])
+    assert "cancelled" not in records
+    report("kafka_direct_cancel", cancel_sqlstate="57014", cancelled_before_broker_exchange=True,
+           same_session_after_cancel="PERMIT", other_session="DENY 42501", replayed=0)
 
 
 def run():
@@ -71,50 +103,18 @@ def run():
     admin = prepare_ranger()
     consumer = Consumer()
     policy = admin.policy(0, True)
-    labels = ["cancelled", "permit1", "deny1", "permit2", "deny2", "permit3", "deny3", "permit4"]
-    with Session() as control, ExitStack() as stack:
+    with Session() as control:
         installed(control, policy)
-        directory = Path(control.query("SHOW data_directory"))
-        original_spool = spool_state(directory)
-        sessions = [stack.enter_context(Session()) for _ in labels]
-        with temporary_setting(control, "audit_kafka_timeout_ms", "45000"), ThreadPoolExecutor(len(labels)) as pool:
-            baseline = wait_status(control, "empty shared audit queue", lambda s: not s["audit_pending_batches"])
-            wait_status(control, "publisher picked up timeout", lambda s: s["polls"] > baseline["polls"] + 1)
-            for session in sessions:
-                assert session.query("SHOW gp_pdp.audit_kafka_timeout_ms") == "45000"
-            futures = []
-            with temporary_setting(control, "audit_kafka_brokers", "127.0.0.1:1"):
-                reloaded = control.status()
-                wait_status(control, "publisher picked up unreachable broker", lambda s: s["polls"] > reloaded["polls"] + 1)
-                for label, sql in zip(labels, sessions):
-                    denied = label.startswith("deny")
-                    futures.append(pool.submit(consumer.sql, sql, label, "insert" if denied else "select",
-                                               denied=denied, expect_error="57014" if label == "cancelled" else None))
-                queued = wait_status(control, "every backend waiting on its own audit batch",
-                                     lambda s: s["audit_pending_batches"] == len(labels), timeout=10)
-                assert all(not future.done() for future in futures)
-                assert queued["audit_queue_bytes"] > 0 and queued["audit_sent"] == baseline["audit_sent"], queued
-                assert not consumer.records() and spool_state(directory) == original_spool
-                assert control.query(f"SELECT pg_cancel_backend({sessions[0].pid})") == "t"
-                futures[0].result(timeout=5)
-                assert all(not future.done() for future in futures[1:])
-                assert control.status()["audit_pending_batches"] == len(labels)
-            for future in futures[1:]:
-                future.result(timeout=45)
-            drained = wait_status(control, "all batches acknowledged", lambda s: not s["audit_pending_batches"])
-        records = consumer.records()
-        assert records.keys() == set(labels), records.keys()
-        ids = set()
-        for label in labels:
-            denied = label.startswith("deny")
-            event = consumer.check(records, label, "insert" if denied else "select", 0 if denied else 1, policy["id"])
-            ids.add(event["id"])
-        assert len(ids) == len(labels) and drained["audit_sent"] == baseline["audit_sent"] + len(labels)
-        assert spool_state(directory) == original_spool
-        report("kafka_ack_concurrent", waiting=len(labels), cancelled=1, permits=4, denies=3,
-               acknowledged=len(ids), pending=drained["audit_pending_batches"], spool_unchanged=True)
-        capacity(control, sessions, policy)
-        assert spool_state(directory) == original_spool
+        publisher = control.status()["worker_pid"]
+        with Session() as reader, Session() as other:
+            direct_senders(consumer, control, reader, other, policy)
+            cancel_wait(consumer, control, reader, other, policy)
+        deadline = time.monotonic() + 10
+        while any(Path(f"/proc/{pid}").exists() for pid in (reader.pid, other.pid)):
+            assert time.monotonic() < deadline, "SQL backend still running after producer shutdown"
+            time.sleep(0.05)
+        assert control.status()["worker_pid"] == publisher
+        report("kafka_backend_shutdown", backends_exited=2, publisher_unchanged=True)
 
 
 if __name__ == "__main__":
