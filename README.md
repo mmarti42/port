@@ -8,7 +8,7 @@ flowchart TB
         worker["bgworker расширения sdpgp-add-auth"]
         dsm[("Разделяемая память (DSM)<br/>правила и имена таблиц")]
         subgraph backend["SQL-бэкенд"]
-            hook["Расширение sdpgp-add-auth<br/>ExecutorCheckPerms_hook"]
+            hook["Расширение sdpgp-add-auth<br/>хук"]
             pdp["sdp_authz · движок C++"]
             hook -->|проверка права| pdp
             pdp -->|PERMIT или DENY| hook
@@ -54,7 +54,7 @@ docker compose -f greenplum/dsm-runtime/compose.yaml --profile sql exec -T --use
 | Каталог | Содержимое |
 |---|---|
 | [cpp/include/ranger](cpp/include/ranger/) и [cpp/src](cpp/src/) | Публичные классы и реализация движка |
-| [greenplum/native](greenplum/native/) и [greenplum/dsm-runtime](greenplum/dsm-runtime/) | SQL-хук, bgworker, обмен через DSM, обновление политик и аудит Kafka |
+| [greenplum/native](greenplum/native/) и [greenplum/dsm-runtime](greenplum/dsm-runtime/) | Хук, bgworker, обмен через DSM, обновление политик и аудит Kafka |
 | [cpp/tests](cpp/tests/) и [oracle](oracle/) | Сравнения с Java и закреплённые классы и тесты Apache Ranger |
 | [testdata/apache](testdata/apache/) и [testdata/greenplum](testdata/greenplum/) | Данные исходных тестов и сценарии Greenplum |
 | [internal/requestprocessor](internal/requestprocessor/), [internal/geolocation](internal/geolocation/) и [internal/tzdb](internal/tzdb/) | Таблицы Unicode, геоданные и часовые пояса, используемые C++ |
