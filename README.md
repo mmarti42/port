@@ -5,10 +5,10 @@ flowchart TB
     ranger["Ranger Admin"]
     client["SQL-клиент"]
     subgraph gp["Greenplum 6 · координатор"]
-        worker["bgworker расширения sdpgp-add-auth"]
+        worker["bgworker расширения sdpgp-author"]
         dsm[("Разделяемая память (DSM)<br/>правила и имена таблиц")]
         subgraph backend["SQL-бэкенд"]
-            hook["Расширение sdpgp-add-auth<br/>хук"]
+            hook["Расширение sdpgp-author<br/>хук"]
             pdp["sdp_authz · движок C++"]
             hook -->|проверка права| pdp
             pdp -->|PERMIT или DENY| hook
@@ -26,7 +26,7 @@ flowchart TB
     worker -.->|отправка событий| kafka
 ```
 
-На схеме `sdpgp-add-auth` — расширение Greenplum (имя для `CREATE EXTENSION` в текущей сборке — `gp_pdp`). Его bgworker опрашивает Ranger Admin и публикует каждое новое поколение политик в DSM. В SQL-бэкенде хук расширения вызывает C++-движок `sdp_authz` для проверки прав. При `PERMIT` выполнение запроса продолжается. При `DENY` хук завершает запрос с ошибкой «недостаточно прав» (`SQLSTATE 42501`). Например, при отказе роли `alice` клиент увидит `sdp_authz denied access for role alice`.
+На схеме `sdpgp-author` — расширение Greenplum (имя для `CREATE EXTENSION` в текущей сборке — `gp_pdp`). Его bgworker опрашивает Ranger Admin и публикует каждое новое поколение политик в DSM. В SQL-бэкенде хук расширения вызывает C++-движок `sdp_authz` для проверки прав. При `PERMIT` выполнение запроса продолжается. При `DENY` хук завершает запрос с ошибкой «недостаточно прав» (`SQLSTATE 42501`). Например, при отказе роли `alice` клиент увидит `sdp_authz denied access for role alice`.
 
 Пунктиром показан путь аудита. Если решение подлежит аудиту, бэкенд записывает событие в дисковую очередь. Затем bgworker отправляет его в Kafka и удаляет из очереди после подтверждения доставки. [Интеграция с GP6](greenplum/dsm-runtime/README.md) · [Протокол аудита Kafka](greenplum/dsm-runtime/kerberos/kafka-results.jsonl)
 
