@@ -9,9 +9,6 @@ DATA =
 DATA_built = dsm-sql/gp_pdp--0.1.sql
 PG_CPPFLAGS += -DGP_PDP_DSM_TEST -I$(CURDIR) -I$(CURDIR)/../dsm-runtime
 endif
-ifeq ($(GP_PDP_CPP_SHMEM_TEST),1)
-PG_CPPFLAGS += -DGP_PDP_CPP_SHMEM_TEST
-endif
 SHLIB_LINK += -ldl
 PG_CONFIG = pg_config
 PGXS := $(shell $(PG_CONFIG) --pgxs)

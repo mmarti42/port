@@ -1,8 +1,6 @@
 // Test adapter for the GP6 coordinator's single-threaded, ACCESS-only bgworker.
 // The C interface carries plain data; no PostgreSQL error can unwind a C++ frame.
-extern "C" {
-#include "gp_pdp_go.h"
-}
+#include "gp_pdp_abi.h"
 
 #include "ranger/engine.hpp"
 #include "ranger/java_json.hpp"

@@ -46,7 +46,7 @@ services:
       target: engine
   gp6:
     extends:
-      file: ../compose.yaml
+      file: ../gp6-base.yaml
       service: gp6
     hostname: gp-dsm
     shm_size: 32mb

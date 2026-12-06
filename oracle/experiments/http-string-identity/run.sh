@@ -17,4 +17,4 @@ done
 java --add-opens java.base/java.lang=ALL-UNNAMED -Duser.timezone=UTC -Duser.language=en -Duser.country=US \
     -cp "$cp" ProfileReference /experiment/data default /results/java-dto-corners.json dto-corners.json >/results/java-dto-corners.log 2>&1
 grep '^REAL_EMBEDDED_HTTP ' /results/java-dto-corners.log
-exec /experiment/verify-native
+java -cp "$cp" ReferenceResults profiles /experiment/data /results

@@ -1,8 +1,0 @@
-name: port-gp6-shmem-check
-services:
-  gp6:
-    image: port-gp6-shmem-tests:local
-    build:
-      target: shmem
-    volumes:
-      - .:/opt/gp-pdp/shmem-tests:ro

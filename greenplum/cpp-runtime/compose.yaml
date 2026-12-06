@@ -2,7 +2,7 @@ name: port-gp6-cpp-shmem
 services:
   gp6:
     extends:
-      file: ../compose.yaml
+      file: ../gp6-base.yaml
       service: gp6
     image: port-gp6-cpp-shmem:local
     build:

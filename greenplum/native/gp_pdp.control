@@ -1,4 +1,4 @@
-comment = 'Go Ranger PDP bridge for Greenplum 6'
+comment = 'C++ Ranger PDP bridge for Greenplum 6'
 default_version = '0.1'
 module_pathname = '$libdir/gp_pdp'
 relocatable = true

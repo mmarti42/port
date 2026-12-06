@@ -29,7 +29,7 @@ COPY AuthorizationOracle.java ./
 COPY GeneratedCorpus.java ./
 ADD --checksum=sha256:b016ef6b1c3454d6d7c2c88ce081dabf289699686af6622d6e4e2e1b54b4a2fc https://repo.maven.apache.org/maven2/org/junit/platform/junit-platform-console-standalone/1.11.4/junit-platform-console-standalone-1.11.4.jar jupiter.jar
 # The release test is compiled unchanged. Its companion adds an observation
-# after the built-in ACCESS assertions so the Go runner gets the actual results.
+# after the built-in ACCESS assertions to expose the actual Ranger results.
 RUN echo '837d01a58e88dd126622aa9ab64909fda31b0ff42db945ce8d4e9d4437756b09  TestPolicyEngine.java' | sha256sum -c - \
     && echo '9993af0a5c2c7d6703d1286817d9869dd32b72924c98496c875173edf16f7d3f  TestTagEnricher.java' | sha256sum -c - \
     && awk -f capture.awk TestPolicyEngine.java > ObservedPolicyEngineTest.java \

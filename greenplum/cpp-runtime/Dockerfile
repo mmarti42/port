@@ -16,7 +16,7 @@ RUN mkdir -p /opt/cctz && tar -xzf /tmp/cctz.tar.gz -C /opt/cctz --strip-compone
 FROM toolchain AS native
 WORKDIR /src/greenplum/native
 COPY greenplum/native/ ./
-RUN bash -ec '. /usr/local/greenplum-db/greenplum_path.sh; make GP_PDP_CPP_SHMEM_TEST=1 install DESTDIR=/build/native'
+RUN bash -ec '. /usr/local/greenplum-db/greenplum_path.sh; make install DESTDIR=/build/native'
 
 FROM toolchain AS engine
 WORKDIR /src

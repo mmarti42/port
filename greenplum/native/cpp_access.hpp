@@ -1,8 +1,6 @@
 #pragma once
 
-extern "C" {
-#include "gp_pdp_go.h"
-}
+#include "gp_pdp_abi.h"
 #include "ranger/engine.hpp"
 #include <algorithm>
 #include <cstring>

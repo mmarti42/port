@@ -73,8 +73,6 @@ RangerUserStoreUtil возвращает сам ключ пользовател�
 
 Исходные Java-точки для следующего переноса находятся в RangerUserStoreUtil.buildUserEmailToNameMap, RangerUserStore.dedupStrings, StringUtil.dedupStringsMapOfMap и dedupString, RangerUserStoreRefresher.loadFromCache, GetFromURL.toUserAttributes и RangerMultiSourceUserStoreRetriever.mergeUserAttributes. Поиск закреплённых исходников описан в [агентской проверке](../../../../docs/agents/verification.md).
 
-В Go порядок пользовательских карт уже учитывает [model/userstore_string.go](../../../../internal/model/userstore_string.go). Материализацию внешних источников делает [userstoreretriever](../../../../internal/userstoreretriever/retriever.go), публикацию и восстановление документов делает [policystore/usersources.go](../../../../internal/policystore/usersources.go). Эти пути пока не передают полный контракт объектного происхождения. Это исследование их не меняет.
-
 [EmailSourceProfiles](EmailSourceProfiles.java) задаёт входы и настоящий источник. [HTTP adapter](EmailSourceHttpOracle.java) добавляет к существующему harness конфигурацию и seed/restart. [EmailDecoderOrigins](EmailDecoderOrigins.java) проверяет ключи, значения, dedup и реальные файлы кэша. Никакие ответы политики не подменяются. Исходные варианты, количества, SHA декодеров и canonical hashes ответов закреплены в [expected.json](expected.json) и [inputs.sha256](inputs.sha256). Изменение всех исходов на DENY также ломает проверку.
 
 Журналы, вызовы loopback-источников, полные ответы и сохранённые cache-файлы появляются в `out/email-string-origins`. Они не входят в Git. Совпадение этого корпуса не означает полное покрытие ссылочной идентичности Java.

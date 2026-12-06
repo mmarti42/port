@@ -24,7 +24,7 @@
 #include "utils/timestamp.h"
 
 #include "fetch.h"
-#include "gp_pdp_go.h"
+#include "gp_pdp_abi.h"
 #include "pg_dsm.h"
 #include "pg_audit.h"
 

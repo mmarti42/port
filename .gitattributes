@@ -9,8 +9,6 @@ testdata/apache/plugin/*.json -text -whitespace
 LICENSE.txt -text -whitespace
 NOTICE.txt -text -whitespace
 internal/requestprocessor/UNICODE-LICENSE.md -text -whitespace
-internal/requestprocessor/regexp2/ATTRIB -text -whitespace
-internal/requestprocessor/regexp2/LICENSE -text -whitespace
 oracle/TestPolicyEngine.java -text -whitespace
 oracle/TestTagEnricher.java -text -whitespace
 oracle/admin-tls/TestRangerDefaultHostnameVerifier.java -text -whitespace
@@ -31,7 +29,6 @@ testdata/apache/deltas/*.json -text -whitespace
 testdata/apache/test_hive/*.properties -text -whitespace
 testdata/apache/policyengine/*.json -text -whitespace
 internal/geolocation/data/*.txt -text -whitespace
-internal/thirdparty/goja/direct-eval.patch -text -whitespace
 oracle/resource-paths/src/*.java -text -whitespace
 oracle/resource-paths/fixtures/** -text -whitespace
 oracle/policy-source/src/*.java -text -whitespace

@@ -20,11 +20,6 @@
 #include "lib/stringinfo.h"
 #include "miscadmin.h"
 #include "postmaster/bgworker.h"
-#include "optimizer/planner.h"
-#include "nodes/nodeFuncs.h"
-#include "parser/analyze.h"
-#include "parser/parser.h"
-#include "rewrite/rewriteManip.h"
 #include "tcop/tcopprot.h"
 #include "utils/builtins.h"
 #include "utils/catcache.h"
@@ -35,7 +30,7 @@
 #include "utils/syscache.h"
 #include "utils/timestamp.h"
 #include "mb/pg_wchar.h"
-#include "gp_pdp_go.h"
+#include "gp_pdp_abi.h"
 #include "gp_pdp_worker.h"
 #ifdef GP_PDP_DSM_TEST
 #include "pg_dsm.h"
@@ -48,9 +43,6 @@ void _PG_init(void);
 void gp_pdp_worker_main(Datum ignored);
 
 static ExecutorCheckPerms_hook_type previous_permissions;
-static planner_hook_type previous_planner;
-static ExecutorStart_hook_type previous_executor_start;
-static uint32 active_plan_id, next_plan_id, planning_plan_id;
 static char *protected_database, *protected_schema, *policy_file, *service_name;
 static char *roles_file, *tags_file, *userstore_file;
 static int timeout_ms;
@@ -162,7 +154,7 @@ static bool check_permissions(List *range_table,bool report_error) {
     schema=get_namespace_oid(protected_schema,true);if(!OidIsValid(schema))return true;
     user=GetOuterUserId();groups=member_roles(user);
     initStringInfo(&out);
-    appendStringInfo(&out,"{\"version\":1,\"backendPid\":%d,\"statementId\":" INT64_FORMAT ",\"planId\":%u,\"checks\":[",MyProcPid,GetCurrentStatementStartTimestamp(),active_plan_id);
+    appendStringInfo(&out,"{\"version\":1,\"backendPid\":%d,\"statementId\":" INT64_FORMAT ",\"checks\":[",MyProcPid,GetCurrentStatementStartTimestamp());
     foreach(cell,range_table) {
         RangeTblEntry *rte=lfirst(cell);
         char *table,*owner;
@@ -236,104 +228,6 @@ static bool check_permissions(List *range_table,bool report_error) {
     return false;
 }
 
-static bool protected_relation(Oid relid) {
-    return OidIsValid(MyDatabaseId) && get_database_oid(protected_database,true)==MyDatabaseId &&
-           get_rel_namespace(relid)==get_namespace_oid(protected_schema,true);
-}
-
-static char *filter_expression(RangeTblEntry *rte) {
-    StringInfoData out;
-    uint32 decision=0,pid=0;
-    int64 policy=-1;
-    char *expression=NULL,*table=get_rel_name(rte->relid),*owner;
-    List *groups=member_roles(GetOuterUserId());
-    ListCell *cell;
-    bool first=true;
-    HeapTuple tuple=SearchSysCache1(RELOID,ObjectIdGetDatum(rte->relid));
-    int error;
-    if(!HeapTupleIsValid(tuple))elog(ERROR,"gp_pdp relation disappeared while planning");
-    owner=GetUserNameFromId(((Form_pg_class)GETSTRUCT(tuple))->relowner);ReleaseSysCache(tuple);
-    initStringInfo(&out);
-    appendStringInfo(&out,"{\"version\":1,\"mode\":\"rowfilter\",\"backendPid\":%d,\"statementId\":" INT64_FORMAT ",\"planId\":%u,\"checks\":[{\"user\":",MyProcPid,GetCurrentStatementStartTimestamp(),planning_plan_id);
-    json_string(&out,GetUserNameFromId(GetOuterUserId()));appendStringInfoString(&out,",\"userGroups\":[");
-    foreach(cell,groups){Oid id=lfirst_oid(cell);if(id==GetOuterUserId())continue;if(!first)appendStringInfoChar(&out,',');first=false;json_string(&out,GetUserNameFromId(id));}
-    appendStringInfoString(&out,"],\"accessType\":\"select\",\"requestData\":");json_string(&out,debug_query_string);
-    appendStringInfoString(&out,",\"resource\":{\"ownerUser\":");json_string(&out,owner);
-    appendStringInfoString(&out,",\"elements\":{\"database\":");json_string(&out,protected_database);
-    appendStringInfoString(&out,",\"schema\":");json_string(&out,protected_schema);
-    appendStringInfoString(&out,",\"table\":");json_string(&out,table);appendStringInfoString(&out,"}}}]}");
-    error=exchange(out.data,&decision,&policy,&pid,&expression);
-    pfree(out.data);pfree(table);pfree(owner);list_free(groups);
-    if(error)ereport(ERROR,(errcode(ERRCODE_CONNECTION_FAILURE),errmsg("Go PDP unavailable during SQL planning; access blocked"),errdetail("%s",strerror(error))));
-    if(decision==GP_PDP_DENY)ereport(ERROR,(errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),errmsg("Go PDP denied access during SQL planning"),errdetail("Policy ID " INT64_FORMAT "%s%s",policy,expression[0]?". ":"",expression)));
-    if(decision!=1)ereport(ERROR,(errcode(ERRCODE_CONNECTION_FAILURE),errmsg("Go PDP evaluation failed during SQL planning; access blocked")));
-    return expression;
-}
-
-static bool rewrite_rows(Query *query) {
-    ListCell *cell;
-    int rtindex=0;
-    bool protected=false;
-    foreach(cell,query->cteList){CommonTableExpr *cte=lfirst(cell);if(IsA(cte->ctequery,Query))protected=rewrite_rows((Query*)cte->ctequery)||protected;}
-    foreach(cell,query->rtable) {
-        RangeTblEntry *rte=lfirst(cell);
-        char *expression;
-        rtindex++;
-        if(rte->rtekind==RTE_SUBQUERY){protected=rewrite_rows(rte->subquery)||protected;continue;}
-        if(rte->rtekind!=RTE_RELATION || rte->requiredPerms==0 || !protected_relation(rte->relid))continue;
-        protected=true;
-        if(!(rte->requiredPerms&ACL_SELECT))continue;
-        expression=filter_expression(rte);
-        if(expression[0]) {
-            StringInfoData sql;
-            List *raw;
-            Query *filter;
-            Node *qual;
-            if(query->commandType!=CMD_SELECT || strcmp(GetConfigOption("optimizer",false,false),"off")!=0)
-                ereport(ERROR,(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),errmsg("Go PDP row filters require SELECT with optimizer=off")));
-            initStringInfo(&sql);appendStringInfo(&sql,"SELECT 1 FROM ONLY %s WHERE (%s)",quote_qualified_identifier(protected_schema,get_rel_name(rte->relid)),expression);
-            raw=raw_parser(sql.data);
-            if(list_length(raw)!=1)ereport(ERROR,(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),errmsg("Go PDP row filter must be a single SQL expression")));
-            filter=parse_analyze(linitial(raw),sql.data,NULL,0);
-            if(filter->hasSubLinks || filter->hasAggs || filter->hasWindowFuncs || list_length(filter->rtable)!=1)
-                ereport(ERROR,(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),errmsg("Go PDP row filter contains an unsupported subquery or aggregate")));
-            qual=copyObject(filter->jointree->quals);ChangeVarNodes(qual,1,rtindex,0);
-            rte->securityQuals=lappend(rte->securityQuals,qual);
-            pfree(sql.data);
-        }
-        pfree(expression);
-    }
-    return protected;
-}
-
-static PlannedStmt *pdp_planner(Query *query,int cursor_options,ParamListInfo parameters) {
-    StringInfoData out;
-    uint32 decision=0,pid=0;
-    int64 policy=-1;
-    int error;
-    bool protected;
-    uint32 candidate,saved=planning_plan_id;
-    if(next_plan_id==UINT_MAX)elog(ERROR,"gp_pdp plan identifier exhausted; reconnect required");
-    candidate=++next_plan_id;planning_plan_id=candidate;
-    PG_TRY();{protected=rewrite_rows(query);}PG_CATCH();{planning_plan_id=saved;PG_RE_THROW();}PG_END_TRY();
-    planning_plan_id=saved;
-    if(!protected)return previous_planner?previous_planner(query,cursor_options,parameters):standard_planner(query,cursor_options,parameters);
-    query->queryId=candidate;
-    initStringInfo(&out);
-    appendStringInfo(&out,"{\"version\":1,\"mode\":\"plan\",\"backendPid\":%d,\"statementId\":" INT64_FORMAT ",\"planId\":%u,\"rewroteRows\":true}",MyProcPid,GetCurrentStatementStartTimestamp(),query->queryId);
-    error=exchange(out.data,&decision,&policy,&pid,NULL);pfree(out.data);
-    if(error || decision!=1)ereport(ERROR,(errcode(ERRCODE_CONNECTION_FAILURE),errmsg("Go PDP could not register SQL plan; access blocked")));
-    return previous_planner?previous_planner(query,cursor_options,parameters):standard_planner(query,cursor_options,parameters);
-}
-
-static void pdp_executor_start(QueryDesc *query,int flags) {
-    uint32 saved=active_plan_id;
-    active_plan_id=query->plannedstmt->queryId;
-    PG_TRY();{if(previous_executor_start)previous_executor_start(query,flags);else standard_ExecutorStart(query,flags);}
-    PG_CATCH();{active_plan_id=saved;PG_RE_THROW();}PG_END_TRY();
-    active_plan_id=saved;
-}
-
 void _PG_init(void) {
     BackgroundWorker worker={0};
     if(!process_shared_preload_libraries_in_progress || Gp_role!=GP_ROLE_DISPATCH)return;
@@ -346,14 +240,9 @@ void _PG_init(void) {
     DefineCustomStringVariable("gp_pdp.service","Ranger service instance.",NULL,&service_name,"gpdb_dev",PGC_POSTMASTER,0,NULL,NULL,NULL);
     DefineCustomIntVariable("gp_pdp.timeout_ms","PDP deadline in milliseconds.",NULL,&timeout_ms,2500,100,60000,PGC_POSTMASTER,0,NULL,NULL,NULL);
     previous_permissions=ExecutorCheckPerms_hook;ExecutorCheckPerms_hook=check_permissions;
-#if !defined(GP_PDP_CPP_SHMEM_TEST) && !defined(GP_PDP_DSM_TEST)
-    previous_planner=planner_hook;planner_hook=pdp_planner;
-    previous_executor_start=ExecutorStart_hook;ExecutorStart_hook=pdp_executor_start;
-#endif
-    worker.bgw_flags=0;worker.bgw_start_time=BgWorkerStart_RecoveryFinished;worker.bgw_restart_time=2;
-#if defined(GP_PDP_CPP_SHMEM_TEST) || defined(GP_PDP_DSM_TEST)
     worker.bgw_flags=BGWORKER_SHMEM_ACCESS;
-#endif
+    worker.bgw_start_time=BgWorkerStart_RecoveryFinished;
+    worker.bgw_restart_time=2;
 #ifdef GP_PDP_DSM_TEST
     gp_dsm_register();
 #endif
@@ -367,10 +256,8 @@ void gp_pdp_worker_main(Datum ignored) {
     char *default_policy = psprintf("%s/gp_pdp.policies.json", DataDir);
     GpPdpFiles files = {service_name, policy_file[0] ? policy_file : default_policy,
                         roles_file, tags_file, userstore_file};
-#ifdef GP_PDP_CPP_SHMEM_TEST
     elog(LOG, "gp_pdp shmem test worker pid=%d bgw_flags=%d BGWORKER_SHMEM_ACCESS=%d",
          MyProcPid, MyBgworkerEntry->bgw_flags, BGWORKER_SHMEM_ACCESS);
-#endif
     gp_pdp_serve(&files, timeout_ms);
 #endif
 }

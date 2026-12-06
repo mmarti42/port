@@ -1,23 +1,15 @@
 """Runs only in the dedicated GP6 BGWORKER_SHMEM_ACCESS fault-test image."""
 
-import argparse
-import json
 import os
 import re
-import signal
 import subprocess
 import time
-from contextlib import ExitStack
 from pathlib import Path
 
-from check import allowed, arm, backend_pid, control_dir, psql, sql, start, until, verify_decisions
+from check import backend_pid, control_dir, psql, sql, start, until
 
 
-CASES = ("SIGTERM", "panic", "bounds", "other-goroutine", "SIGQUIT", "SIGKILL")
-CLEAN_EXIT = {"SIGTERM", "panic", "bounds"}
-
-
-def assert_shmem_worker(data, pid, library="/opt/gp-pdp/libgp_pdp_go.so"):
+def assert_shmem_worker(data, pid, library):
     marker = Path("/opt/gp-pdp/runtime-tests/shmem.enabled")
     assert marker.read_text().strip() == "BGWORKER_SHMEM_ACCESS"
     master = int((data / "postmaster.pid").read_text().splitlines()[0])
@@ -104,39 +96,6 @@ def finish_sessions(sessions, index, table):
     return observations, rows, committed
 
 
-def run_case(case, index, data, table):
-    old = int(sql("SELECT gp_pdp_pid()"))
-    master = assert_shmem_worker(data, old)
-    verify_decisions()
-    with ExitStack() as stack:
-        sessions = open_sessions(stack, index, table)
-
-        arm("pause" if case.startswith("SIG") else case)
-        began = time.monotonic()
-        query = start(allowed)
-        until((control_dir / "entered").exists, "entry into the instrumented evaluator")
-        if case.startswith("SIG"):
-            os.kill(old, getattr(signal, case))
-            if case == "SIGTERM":
-                (control_dir / "release").touch()
-        out, err = query.communicate(timeout=15)
-        assert query.returncode != 0, (case, "protected SQL unexpectedly succeeded", out)
-        caller = outcome(query, out, err)
-        new = until(lambda: replacement(old), "a new ready worker after " + case, seconds=100)
-        recovery_seconds = round(time.monotonic() - began, 3)
-        master_after = assert_shmem_worker(data, new)
-        observations, rows, committed = finish_sessions(sessions, index, table)
-        verify_decisions()
-        assert master == master_after, (case, "postmaster PID changed", master, master_after)
-        for name, info in observations.items():
-            assert info["survived"] == (case in CLEAN_EXIT), (case, name, info)
-        print(json.dumps({"case": case, "worker": [old, new], "postmaster": [master, master_after],
-                          "seconds_to_new_pdp": recovery_seconds, "request": caller,
-                          "sessions": observations, "rows_by_kind": rows,
-                          "open_transaction": "committed" if committed else "rolled_back",
-                          "new_connections": {"alice": "PERMIT", "bob": "DENY 42501"}}), flush=True)
-
-
 def create_ledger():
     schema = f"pdp_shmem_{time.time_ns()}"
     table = schema + ".ledger"
@@ -151,25 +110,3 @@ def clear_markers():
     (control_dir / "release").touch()
     for marker in ("next", "next.new", "entered"):
         (control_dir / marker).unlink(missing_ok=True)
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("cases", nargs="*", help="subset of " + ", ".join(CASES))
-    cases = parser.parse_args().cases or CASES
-    if any(case not in CASES for case in cases):
-        parser.error("unknown case")
-    data = Path(sql("SHOW data_directory"))
-    assert_shmem_worker(data, int(sql("SELECT gp_pdp_pid()")))
-    control_dir.mkdir(mode=0o700, exist_ok=True)
-    table = create_ledger()
-    print(json.dumps({"database": sql("SELECT version()"), "transaction_ledger": table}), flush=True)
-    try:
-        for index, case in enumerate(cases, 1):
-            run_case(case, index, data, table)
-    finally:
-        clear_markers()
-
-
-if __name__ == "__main__":
-    main()

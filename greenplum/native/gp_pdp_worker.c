@@ -17,7 +17,7 @@
 #include "storage/ipc.h"
 #include "storage/pmsignal.h"
 
-#include "gp_pdp_go.h"
+#include "gp_pdp_abi.h"
 #include "gp_pdp_worker.h"
 
 #define GP_PDP_POLL_MS 200
@@ -122,8 +122,7 @@ gp_pdp_transfer(int fd, void *buffer, size_t size, bool writing, int64 deadline)
 static void
 worker_signal(int sig)
 {
-    /* GP6 bgworker_quickdie uses _exit(2) for immediate shutdown. This
-     * remains async-signal-safe even when the main thread is in Go. */
+    /* Match GP6 bgworker_quickdie for immediate shutdown during evaluation. */
     if (sig == SIGQUIT)
         _exit(2);
     if (sig == SIGHUP)
@@ -187,8 +186,6 @@ reload_if_due(void)
         return;
     reload_requested = 0;
     status = reload(error, sizeof(error));
-    if (status == -2)
-        elog(ERROR, "gp_pdp Go reload panicked; restarting worker");
     healthy = status == 0;
     if (!healthy && was_healthy)
         elog(LOG, "gp_pdp snapshot unavailable: %s", error);
@@ -278,8 +275,6 @@ serve_client(int fd, char *request, gp_pdp_result_v1 *result, int timeout_ms)
     /* Reading a fragmented request may have outlasted the poll interval. */
     reload_if_due();
     status = evaluate(request, length, peer.pid, result);
-    if (status == -2)
-        elog(ERROR, "gp_pdp Go evaluation panicked; restarting worker");
     if (status != 0 || result->text_len > GP_PDP_MAX_TEXT)
     {
         result->decision = GP_PDP_ERROR;
@@ -297,8 +292,7 @@ gp_pdp_serve(const GpPdpFiles *files, int timeout_ms)
     gp_pdp_result_v1 *result = palloc(sizeof(*result));
 
     in_worker = true;
-    /* Go-created threads inherit the blocked mask. Cooperative control signals
-     * only set flags, immediate shutdown uses _exit. Neither calls into GP. */
+    /* Install the worker handlers before unblocking signals. */
     BackgroundWorkerBlockSignals();
     set_worker_signal(SIGTERM, worker_signal);
     set_worker_signal(SIGQUIT, worker_signal);
@@ -308,7 +302,7 @@ gp_pdp_serve(const GpPdpFiles *files, int timeout_ms)
     set_worker_signal(SIGUSR2, SIG_IGN);
     set_worker_signal(SIGALRM, SIG_IGN);
     /* A blocked policy file read cannot poll the postmaster-alive pipe.
-     * Arrange an immediate shutdown on supervisor death, even inside Go. */
+     * Arrange an immediate shutdown on supervisor death during evaluation. */
     if (prctl(PR_SET_PDEATHSIG, SIGQUIT) < 0)
         elog(ERROR, "gp_pdp could not monitor postmaster death: %m");
     if (getppid() != PostmasterPid)

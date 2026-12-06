@@ -7,7 +7,7 @@ extern "C" {
 #else
 #define GP_DSM_NOEXCEPT
 #endif
-#include "../native/gp_pdp_go.h"
+#include "../native/gp_pdp_abi.h"
 
 /* The publishing worker owns *out until gp_dsm_free. The process reading a
  * generation must hold its DSM attachment through gp_dsm_evaluate. */
