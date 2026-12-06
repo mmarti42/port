@@ -22,7 +22,7 @@ typedef struct {
 int gp_dsm_audit_kafka_send(const GpAuditKafkaConfig *config, const char *documents,
                             size_t length, char *error, size_t error_cap);
 /* Cancel pending delivery without waiting for a KDC or broker. The library
- * stays loaded for the publisher process lifetime. Retry retained spool
+ * stays loaded for the publisher process lifetime. Retry retained shared-memory
  * records with their original IDs if the prior outcome is ambiguous. */
 void gp_dsm_audit_kafka_close(void);
 

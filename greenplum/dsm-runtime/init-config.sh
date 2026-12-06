@@ -14,6 +14,8 @@ settings = {
     "gp_pdp.refresh_ms": "500",
     "gp_pdp.ranger_max_bytes": "1048576",
 }
+if "GP_DSM_AUDIT_ENABLED" in os.environ:
+    settings["gp_pdp.audit_enabled"] = os.environ["GP_DSM_AUDIT_ENABLED"]
 for option in ("brokers", "topic", "security_protocol", "sasl_mechanism", "principal", "keytab",
                "service_name", "user", "password", "ca_file", "timeout_ms"):
     value = os.environ.get("GP_DSM_AUDIT_KAFKA_" + option.upper())

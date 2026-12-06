@@ -154,7 +154,7 @@ public:
     }
 
     void submit(const std::string& documents) {
-        // Validate the entire spool entry before emitting its first record.
+        // Validate the entire audit batch before emitting its first record.
         // KafkaAuditProvider sends MiscUtil.stringify(event) with a null key.
         auto array = nlohmann::ordered_json::parse(documents, nullptr, false);
         if (!array.is_array() || array.empty()) throw std::runtime_error("Invalid Kafka audit event array");

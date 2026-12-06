@@ -78,6 +78,7 @@ services:
       GP_DSM_RANGER_PRINCIPAL: gp-publisher@PDP.TEST
       GP_DSM_RANGER_KEYTAB: /client-keys/plugin.keytab
       GP_DSM_AUDIT_KAFKA_BROKERS: kafka.pdp.test:9093
+      GP_DSM_AUDIT_ENABLED: "on"
       GP_DSM_AUDIT_KAFKA_TOPIC: ranger_audits
       GP_DSM_AUDIT_KAFKA_SECURITY_PROTOCOL: SASL_PLAINTEXT
       GP_DSM_AUDIT_KAFKA_SASL_MECHANISM: GSSAPI
@@ -91,7 +92,7 @@ services:
       - ./krb5.conf:/etc/krb5.conf:ro
       - ./verify_keytab.py:/opt/gp-pdp/dsm-tests/verify_keytab.py:ro
       - ./verify_kafka.py:/opt/gp-pdp/dsm-tests/verify_kafka.py:ro
-      - ./verify_spool.py:/opt/gp-pdp/dsm-tests/verify_spool.py:ro
+      - ./verify_ack.py:/opt/gp-pdp/dsm-tests/verify_ack.py:ro
 volumes:
   client-keys:
   server-keys:

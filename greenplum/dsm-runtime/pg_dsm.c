@@ -15,6 +15,7 @@
 #include "storage/ipc.h"
 #include "storage/latch.h"
 #include "storage/lwlock.h"
+#include "storage/proc.h"
 #include "storage/shmem.h"
 #include "utils/builtins.h"
 #include "utils/guc.h"
@@ -77,7 +78,6 @@ static char *ranger_url, *ranger_auth, *ranger_user, *ranger_password, *ranger_c
 static char *ranger_keytab, *ranger_principal;
 static int ranger_timeout_ms, refresh_ms, ranger_max_bytes;
 static volatile sig_atomic_t stopping, reloading;
-static Latch publisher_latch;
 static dsm_segment *published_mapping;
 static int64 activation_ms;
 static uint64 local_evals;
@@ -174,7 +174,7 @@ publisher_signal(SIGNAL_ARGS)
         reloading = true;
     else
         stopping = true;
-    SetLatch(&publisher_latch);
+    SetLatch(&MyProc->procLatch);
     errno = saved_errno;
 }
 
@@ -339,7 +339,6 @@ gp_dsm_publisher(const char *service)
     void (*close_audit)(void) = NULL;
     int64 next_refresh = 0, next_audit = 0;
     MemoryContext refresh_context;
-    InitLatch(&publisher_latch);
     pqsignal(SIGTERM, publisher_signal);
     pqsignal(SIGHUP, publisher_signal);
     before_shmem_exit(unpublish, (Datum) 0);
@@ -357,13 +356,13 @@ gp_dsm_publisher(const char *service)
         int events;
         int64 now, delay;
         MemoryContext previous;
-        ResetLatch(&publisher_latch);
+        ResetLatch(&MyProc->procLatch);
         if (reloading)
         {
             reloading = false;
             ProcessConfigFile(PGC_SIGHUP);
             next_refresh = next_audit = 0;
-            if (!gp_audit_enabled())
+            if (!gp_audit_can_deliver())
             {
                 if (close_audit) close_audit();
                 gp_audit_stop();
@@ -375,7 +374,7 @@ gp_dsm_publisher(const char *service)
             refresh(&api, service);
             next_refresh = monotonic_ms() + refresh_ms;
         }
-        if (!stopping && gp_audit_enabled() && monotonic_ms() >= next_audit)
+        if (!stopping && gp_audit_can_deliver())
         {
             int interval;
             if (!send_audit)
@@ -391,8 +390,8 @@ gp_dsm_publisher(const char *service)
         if (stopping)
             break;
         now = monotonic_ms();
-        delay = gp_audit_enabled() ? Min(next_refresh, next_audit) - now : next_refresh - now;
-        events = WaitLatch(&publisher_latch, WL_LATCH_SET | WL_TIMEOUT | WL_POSTMASTER_DEATH, Max(delay, 0));
+        delay = gp_audit_can_deliver() ? Min(next_refresh, next_audit) - now : next_refresh - now;
+        events = WaitLatch(&MyProc->procLatch, WL_LATCH_SET | WL_TIMEOUT | WL_POSTMASTER_DEATH, Max(delay, 0));
         if (events & WL_POSTMASTER_DEATH)
             proc_exit(1);
     }
@@ -489,6 +488,55 @@ evaluate_and_detach(dsm_segment *segment, PolicyImage *image, uint64 epoch, cons
                         result->text_len ? errdetail("%.*s", (int) result->text_len, result->text) : 0));
 }
 
+static void
+audit_refresh_denial(const char *batch, const char *service, const char *reason, GpDsmAuditEvents *events)
+{
+    release_audit(events->documents);
+    memset(events, 0, sizeof(*events));
+    if (!blocked_audit) blocked_audit = load_symbol("gp_dsm_blocked_audit");
+    blocked_audit(batch, strlen(batch), service, reason, events);
+    gp_audit_wait_for_ack(events);
+}
+
+static void
+check_with_audit(dsm_segment *segment, PolicyImage *image, uint64 epoch, const char *batch,
+                 const char *service, gp_pdp_result_v1 *result)
+{
+    /* A SQL ERROR releases the DSM via the transaction ResourceOwner. Audit
+     * candidates have DSO-owned storage until the final health gate is known. */
+    GpDsmAuditEvents *events = palloc0(sizeof(*events));
+    if (!release_audit) release_audit = load_symbol("gp_dsm_free");
+    PG_TRY();
+    {
+        if (segment)
+            evaluate_and_detach(segment, image, epoch, batch, result, service, events);
+        if (image->version < 0)
+            audit_refresh_denial(batch, service, result->text, events);
+        else
+        {
+            gp_audit_wait_for_ack(events);
+            if (events->count && result->decision == GP_PDP_PERMIT)
+            {
+                PolicyControl current = read_control();
+                if (!refresh_allows(&current, epoch, result))
+                    audit_refresh_denial(batch, service, result->text, events);
+                else if (current.current.version != image->version)
+                    ereport(ERROR, (errcode(ERRCODE_T_R_SERIALIZATION_FAILURE),
+                                    errmsg("Ranger policy changed while waiting for Kafka audit acknowledgment"),
+                                    errhint("Retry the statement against the current policy.")));
+            }
+        }
+    }
+    PG_CATCH();
+    {
+        release_audit(events->documents);
+        PG_RE_THROW();
+    }
+    PG_END_TRY();
+    release_audit(events->documents);
+    pfree(events);
+}
+
 int
 gp_dsm_backend_check(const char *batch, const char *service, uint32 *decision, int64 *policy, uint32 *pid, char **reason)
 {
@@ -496,34 +544,8 @@ gp_dsm_backend_check(const char *batch, const char *service, uint32 *decision, i
     uint64 epoch;
     gp_pdp_result_v1 result = {0};
     dsm_segment *segment = attach_current(&image, &epoch, &result);
-    /* A SQL ERROR releases the DSM via the transaction ResourceOwner. Audit
-     * candidates have DSO-owned storage until the final health gate is known. */
     if (gp_audit_enabled())
-    {
-        GpDsmAuditEvents *events = palloc0(sizeof(*events));
-        if (!release_audit) release_audit = load_symbol("gp_dsm_free");
-        PG_TRY();
-        {
-            if (segment)
-                evaluate_and_detach(segment, &image, epoch, batch, &result, service, events);
-            if (image.version < 0)
-            {
-                release_audit(events->documents);
-                memset(events, 0, sizeof(*events));
-                if (!blocked_audit) blocked_audit = load_symbol("gp_dsm_blocked_audit");
-                blocked_audit(batch, strlen(batch), service, result.text, events);
-            }
-            gp_audit_enqueue(events);
-        }
-        PG_CATCH();
-        {
-            release_audit(events->documents);
-            PG_RE_THROW();
-        }
-        PG_END_TRY();
-        release_audit(events->documents);
-        pfree(events);
-    }
+        check_with_audit(segment, &image, epoch, batch, service, &result);
     else if (segment)
         evaluate_and_detach(segment, &image, epoch, batch, &result, service, NULL);
     *decision = result.decision;

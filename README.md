@@ -13,7 +13,7 @@ flowchart TB
             hook -->|проверка права| pdp
             pdp -->|PERMIT или DENY| hook
         end
-        spool[("Очередь аудита на диске")]
+        audit[("Разделяемая память<br/>события аудита и результат доставки")]
     end
     kafka["Apache Kafka<br/>топик ranger_audits"]
 
@@ -21,14 +21,17 @@ flowchart TB
     worker -->|публикует скомпилированные правила| dsm
     dsm -->|правила для проверки| pdp
     client -->|SQL-запрос| hook
-    hook -.->|событие аудита| spool
-    spool -.->|события для отправки| worker
-    worker -.->|отправка событий| kafka
+    hook -.->|события проверки| audit
+    audit -.->|пакет на отправку| worker
+    worker -.->|события| kafka
+    kafka -.->|ACK| worker
+    worker -.->|результат доставки| audit
+    audit -.->|возобновление проверки| hook
 ```
 
-На схеме `sdpgp-author` — расширение Greenplum (имя для `CREATE EXTENSION` в текущей сборке — `gp_pdp`). Его bgworker опрашивает Ranger Admin и публикует каждое новое поколение политик в DSM. В SQL-бэкенде хук расширения вызывает C++-движок `sdp_authz` для проверки прав. При `PERMIT` выполнение запроса продолжается. При `DENY` хук завершает запрос с ошибкой «недостаточно прав» (`SQLSTATE 42501`). Например, при отказе роли `alice` клиент увидит `sdp_authz denied access for role alice`.
+На схеме `sdpgp-author` — расширение Greenplum (имя для `CREATE EXTENSION` в текущей сборке — `gp_pdp`). Его bgworker опрашивает Ranger Admin и публикует каждое новое поколение политик в DSM. В SQL-бэкенде хук расширения вызывает C++-движок `sdp_authz` для проверки прав.
 
-Пунктиром показан путь аудита. Если решение подлежит аудиту, бэкенд записывает событие в дисковую очередь. Затем bgworker отправляет его в Kafka и удаляет из очереди после подтверждения доставки. [Интеграция с GP6](greenplum/dsm-runtime/README.md) · [Протокол аудита Kafka](greenplum/dsm-runtime/kerberos/kafka-results.jsonl)
+Пунктиром показан путь аудита. По умолчанию аудит выключен. На демонстрационном стенде явно задано `gp_pdp.audit_enabled = on`. Когда правила Ranger требуют аудит, бэкенд передаёт события через общую память воркеру и ждёт, пока Kafka подтвердит запись каждого события. Только после этого при `PERMIT` запрос продолжает выполнение, а при `DENY` клиент получает ошибку «недостаточно прав» (`SQLSTATE 42501`). Если подтверждение получить не удалось, защищённая операция завершается ошибкой доставки аудита (`SQLSTATE 08006`). При `off` новые проверки сразу применяют решение PDP и пропускают запись в Kafka. [Доставка аудита и границы гарантии](greenplum/dsm-runtime/README.md#доставка-аудита-в-kafka)
 
 Встраиваемая библиотека C++17 вычисляет решения ACCESS, DATAMASK и ROWFILTER и возвращает ACL ресурса по готовому снимку `ServicePolicies`. Эталон поведения — Java PDP Apache Ranger 2.9.0. [Интерфейс и ручной запуск](cpp/README.md) · [Соответствия классов Java и C++](cpp/CLASS-MAP.md)
 
@@ -42,11 +45,11 @@ flowchart TB
 docker compose --profile cpp --profile verification run --rm --build cpp-parity
 ```
 
-Для проверки через SQL поднимите GP6 с Ranger Admin и запустите драйвер от пользователя `gpadmin`. Драйвер подготавливает политику, проверяет разрешённое чтение и отклонённую запись и меняет политику при открытом соединении.
+Для демонстрации поднимите GP6 с Ranger Admin, Kerberos и Kafka. Драйвер запускает от имени `alice` разрешённый `SELECT` и запрещённый `INSERT` для таблицы `analytics.public.orders`. Независимый потребитель читает из `ranger_audits` соответствующие события с `result=1` и `result=0`.
 
 ```sh
-docker compose -f greenplum/dsm-runtime/compose.yaml --profile sql --profile build up -d --wait --build ranger-admin gp6
-docker compose -f greenplum/dsm-runtime/compose.yaml --profile sql exec -T --user gpadmin gp6 bash -ec '. /usr/local/greenplum-db/greenplum_path.sh && exec python3 /opt/gp-pdp/dsm-tests/verify.py'
+docker compose -f greenplum/dsm-runtime/kerberos/compose.yaml --profile sql --profile build up -d --wait --build ranger-admin gp6
+docker compose -f greenplum/dsm-runtime/kerberos/compose.yaml --profile sql exec -T --user gpadmin gp6 bash -ec '. /usr/local/greenplum-db/greenplum_path.sh && exec python3 /opt/gp-pdp/dsm-tests/verify_kafka.py --demo'
 ```
 
 ## Навигация по исходникам

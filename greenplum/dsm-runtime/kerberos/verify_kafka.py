@@ -1,9 +1,9 @@
 """Verify GP6 access decisions against records read from an independent Kafka consumer."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import copy
 import json
 import os
-from pathlib import Path
 import signal
 import socket
 import subprocess
@@ -13,6 +13,9 @@ import uuid
 from ranger_lab import API, POLICY, SERVICE
 from verify import Session, installed, report, wait_status
 from verify_keytab import prepare_ranger, temporary_setting
+
+
+AUDIT_UNAVAILABLE = "08006"
 
 
 class Consumer:
@@ -49,17 +52,18 @@ class Consumer:
             assert time.monotonic() < deadline, ("missing Kafka events", labels, found.keys())
             time.sleep(0.25)
 
-    def sql(self, reader, label, action, denied=False):
+    def sql(self, reader, label, action, denied=False, expect_error=None):
         comment = f"/* {self.marker} {label} */"
         reader.query("SET ROLE alice")
         try:
             if action == "select":
-                result = reader.query(f"SELECT {comment} count(*) FROM public.orders", deny=denied)
-                if not denied:
+                result = reader.query(f"SELECT {comment} count(*) FROM public.orders", deny=denied, expect_error=expect_error)
+                if not denied and not expect_error:
                     assert result == "2", result
             else:
                 # Even an accidental grant cannot insert rows into the demo.
-                result = reader.query(f"INSERT {comment} INTO public.orders SELECT 991,'denied' WHERE false", deny=denied)
+                result = reader.query(f"INSERT {comment} INTO public.orders SELECT 991,'denied' WHERE false",
+                                      deny=denied, expect_error=expect_error)
             return result
         finally:
             reader.query("RESET ROLE")
@@ -142,6 +146,23 @@ def suppression(admin, consumer, control, reader, policy):
     report("kafka_service_audit_filter", suppressed="select", retained="insert", sql=["PERMIT", "DENY 42501"])
 
 
+def multiple_checks(consumer, control, reader, policy):
+    baseline = control.status()["audit_sent"]
+    reader.query("SET ROLE alice")
+    try:
+        rows = reader.query(f"SELECT /* {consumer.marker} join */ count(*) "
+                            "FROM public.orders a JOIN public.orders b ON a.id=b.id")
+        assert rows == "2", rows
+    finally:
+        reader.query("RESET ROLE")
+    events = consumer.records()["join"]
+    assert len(events) == 2 and len({event["id"] for event in events}) == 2, events
+    for event in events:
+        consumer.check({"join": [event]}, "join", "select", 1, policy["id"])
+    assert control.status()["audit_sent"] == baseline + len(events)
+    report("kafka_ack_batch", rows=2, acknowledged=len(events))
+
+
 def refresh_failure(consumer, control, reader, policy):
     with temporary_setting(control, "ranger_principal", "gp-untrusted@PDP.TEST"):
         fail = wait_status(control, "deny after a rejected download",
@@ -160,90 +181,191 @@ def refresh_failure(consumer, control, reader, policy):
 
 
 def transport_outage(consumer, control, reader, policy):
-    before = wait_status(control, "audit backlog drained", lambda s: not s["audit_pending_batches"])
-    with temporary_setting(control, "audit_kafka_brokers", "127.0.0.1:1"):
-        # SIGHUP is delivered to publisher and backend independently.
-        wait_status(control, "worker reloaded", lambda s: s["polls"] > before["polls"] + 1)
-        consumer.sql(reader, "offlinepermit", "select")
-        consumer.sql(reader, "offlinedeny", "insert", denied=True)
-        down = wait_status(control, "Kafka unavailable while permissions are healthy",
-                           lambda s: s["audit_errors"] > before["audit_errors"] and s["audit_pending_batches"] > 0)
-        assert not down["refresh_blocked"] and down["audit_last_error"], down
-        pending = consumer.records()
-        assert "offlinepermit" not in pending and "offlinedeny" not in pending, pending
-        os.kill(down["worker_pid"], signal.SIGTERM)
-        resumed = wait_status(control, "restarted worker sees pending audit",
-                              lambda s: s["worker_pid"] and s["worker_pid"] != down["worker_pid"] and
-                              not s["refresh_blocked"] and s["audit_pending_batches"] > 0)
-    records = consumer.wait(["offlinepermit", "offlinedeny"])
-    permit = consumer.check(records, "offlinepermit", "select", 1, policy["id"])
-    deny = consumer.check(records, "offlinedeny", "insert", 0, policy["id"])
-    after = wait_status(control, "delivered stored audit", lambda s: not s["audit_pending_batches"])
-    assert after["audit_dropped"] == before["audit_dropped"], after
-    report("kafka_outage_and_worker_restart", old_worker=down["worker_pid"], worker=resumed["worker_pid"],
-           failed_deliveries=down["audit_errors"] - before["audit_errors"], remaining=after["audit_pending_batches"],
-           records=[permit["id"], deny["id"]], sql=["PERMIT", "DENY 42501"])
+    baseline = wait_status(control, "drain previous audit", lambda s: s["audit_pending_batches"] == 0)
+    reader.query("SET ROLE alice")
+    try:
+        # Only public.orders is protected. The temporary target lets us observe
+        # whether this normally permitted SELECT actually ran on the coordinator.
+        reader.query("CREATE TEMP TABLE audit_effect (id integer) DISTRIBUTED BY (id)")
+        def copy_orders(label, expect_error=None):
+            return reader.query(f"INSERT /* {consumer.marker} {label} */ INTO pg_temp.audit_effect "
+                                "SELECT id FROM public.orders", expect_error=expect_error)
+
+        with temporary_setting(control, "audit_kafka_brokers", "127.0.0.1:1"):
+            wait_status(control, "worker reloaded", lambda s: s["polls"] > baseline["polls"] + 1)
+            message = copy_orders("offlinepermit", AUDIT_UNAVAILABLE)
+            assert "audit" in message.lower() and reader.query("SELECT count(*) FROM pg_temp.audit_effect") == "0", message
+            reader.query(f"INSERT /* {consumer.marker} offlinedeny */ INTO public.orders VALUES (991, 'denied')",
+                         expect_error=AUDIT_UNAVAILABLE)
+            down = wait_status(control, "two unacknowledged decisions",
+                               lambda s: s["audit_pending_batches"] == 2 and
+                               s["audit_wait_failures"] >= baseline["audit_wait_failures"] + 2)
+            assert not down["refresh_blocked"] and down["audit_sent"] == baseline["audit_sent"], down
+            pending = consumer.records()
+            assert "offlinepermit" not in pending and "offlinedeny" not in pending, pending
+            os.kill(down["worker_pid"], signal.SIGTERM)
+            resumed = wait_status(control, "replacement worker sees both undelivered decisions",
+                                  lambda s: s["worker_pid"] and s["worker_pid"] != down["worker_pid"]
+                                  and not s["refresh_blocked"] and s["audit_pending_batches"] == 2)
+        events = consumer.wait(["offlinepermit", "offlinedeny"])
+        allowed = consumer.check(events, "offlinepermit", "select", 1, policy["id"])
+        denied = consumer.check(events, "offlinedeny", "insert", 0, policy["id"])
+        assert reader.query("SELECT count(*) FROM pg_temp.audit_effect") == "0"
+        copy_orders("recoveredwrite")
+        assert reader.query("SELECT count(*) FROM pg_temp.audit_effect") == "2"
+        consumer.check(consumer.records(), "recoveredwrite", "select", 1, policy["id"])
+        report("kafka_ack_before_sql", sqlstate=AUDIT_UNAVAILABLE, rows_without_ack=0, rows_after_ack=2,
+               pending_at_failure=down["audit_pending_batches"], worker_restarted=resumed["worker_pid"] != down["worker_pid"],
+               recovered_audit_ids=[allowed["id"], denied["id"]])
+    finally:
+        reader.query("RESET ROLE")
 
 
 def rejected_audit_keytab(consumer, control, reader, policy):
     before = wait_status(control, "drain previous audit", lambda s: not s["audit_pending_batches"])
     with temporary_setting(control, "audit_kafka_keytab", "/client-keys/missing-audit.keytab"):
         wait_status(control, "reload audit keytab", lambda s: s["polls"] > before["polls"] + 1)
-        consumer.sql(reader, "badkeytab", "select")
+        consumer.sql(reader, "badkeytab", "select", expect_error=AUDIT_UNAVAILABLE)
         failed = wait_status(control, "audit login rejected",
                              lambda s: s["audit_errors"] > before["audit_errors"] and s["audit_pending_batches"] > 0)
         assert not failed["refresh_blocked"] and failed["last_http_status"] == 304, failed
         assert "badkeytab" not in consumer.records()
-    delivered = consumer.check(consumer.wait(["badkeytab"]), "badkeytab", "select", 1, policy["id"])
-    report("kafka_keytab_recovery", policy_http=failed["last_http_status"], decision="PERMIT",
-           credential_error=failed["audit_last_error"], delivered=delivered["id"])
+    event = consumer.check(consumer.wait(["badkeytab"]), "badkeytab", "select", 1, policy["id"])
+    report("kafka_keytab_recovery", policy_http=failed["last_http_status"], sqlstate=AUDIT_UNAVAILABLE,
+           credential_error=failed["audit_last_error"], delivered=event["id"])
+
+
+def no_brokers(consumer, control, reader, policy):
+    baseline = wait_status(control, "all prior batches acknowledged", lambda s: not s["audit_pending_batches"])
+    with temporary_setting(control, "audit_kafka_brokers", ""):
+        wait_status(control, "empty broker setting applied", lambda s: s["polls"] > baseline["polls"] + 1)
+        assert reader.query("SHOW gp_pdp.audit_kafka_brokers") == ""
+        reader.query("SET ROLE alice")
+        try:
+            reader.query("CREATE TEMP TABLE no_broker_effect (id integer) DISTRIBUTED BY (id)")
+            reader.query(f"INSERT /* {consumer.marker} unconfigured */ INTO pg_temp.no_broker_effect "
+                         "SELECT id FROM public.orders", expect_error=AUDIT_UNAVAILABLE)
+            assert reader.query("SELECT count(*) FROM pg_temp.no_broker_effect") == "0"
+        finally:
+            reader.query("RESET ROLE")
+        consumer.sql(reader, "unconfigureddeny", "insert", expect_error=AUDIT_UNAVAILABLE)
+        state = control.status()
+        assert state["audit_enqueued"] == baseline["audit_enqueued"] + 2 and state["audit_pending_batches"] == 2, state
+        records = consumer.records()
+        assert "unconfigured" not in records and "unconfigureddeny" not in records, records.keys()
+    records = consumer.wait(["unconfigured", "unconfigureddeny"])
+    consumer.check(records, "unconfigured", "select", 1, policy["id"])
+    consumer.check(records, "unconfigureddeny", "insert", 0, policy["id"])
+    report("kafka_missing_brokers", attempted=2, sqlstate=AUDIT_UNAVAILABLE, rows=0, recovered=2)
+
+
+def audit_switch(consumer, control, reader, policy):
+    baseline = wait_status(control, "empty queue before toggling audit", lambda s: not s["audit_pending_batches"])
+    assert control.query("SELECT boot_val FROM pg_settings WHERE name='gp_pdp.audit_enabled'") == "off"
+    assert reader.query("SHOW gp_pdp.audit_enabled") == "on"
+    reader.query("SET ROLE alice")
+    try:
+        reader.query("SET gp_pdp.audit_enabled = off", expect_error="55P02")
+        assert reader.query("SHOW gp_pdp.audit_enabled") == "on"
+    finally:
+        reader.query("RESET ROLE")
+    good_broker = control.query("SHOW gp_pdp.audit_kafka_brokers")
+    with temporary_setting(control, "audit_kafka_brokers", "127.0.0.1:1"):
+        start = control.status()["polls"]
+        wait_status(control, "publisher disconnected", lambda s: s["polls"] > start + 1)
+        consumer.sql(reader, "beforeoff", "select", expect_error=AUDIT_UNAVAILABLE)
+        queued = control.status()
+        assert queued["audit_pending_batches"] == 1 and queued["audit_enqueued"] == baseline["audit_enqueued"] + 1, queued
+        with temporary_setting(control, "audit_enabled", "off"):
+            start = control.status()["polls"]
+            wait_status(control, "publisher reloaded audit switch", lambda s: s["polls"] > start + 1)
+            assert reader.query("SHOW gp_pdp.audit_enabled") == "off"
+            with temporary_setting(control, "audit_kafka_brokers", good_broker):
+                start = control.status()["polls"]
+                wait_status(control, "valid broker restored during pause", lambda s: s["polls"] > start + 1)
+                consumer.sql(reader, "switchpermit", "select")
+                consumer.sql(reader, "switchdeny", "insert", denied=True)
+                # Exercise a full publisher retry interval with a reachable broker.
+                time.sleep(2)
+                state = control.status()
+                assert state["audit_pending_batches"] == 1 and state["audit_enqueued"] == queued["audit_enqueued"], state
+                assert state["audit_sent"] == baseline["audit_sent"]
+                assert {"beforeoff", "switchpermit", "switchdeny"}.isdisjoint(consumer.records())
+    consumer.check(consumer.wait(["beforeoff"]), "beforeoff", "select", 1, policy["id"])
+    assert reader.query("SHOW gp_pdp.audit_enabled") == "on"
+    consumer.sql(reader, "afteron", "select")
+    records = consumer.records()
+    consumer.check(records, "afteron", "select", 1, policy["id"])
+    assert {"switchpermit", "switchdeny"}.isdisjoint(records)
+    state = control.status()
+    assert state["audit_pending_batches"] == 0 and state["audit_sent"] == baseline["audit_sent"] + 2, state
+    report("kafka_admin_audit_switch", default="off", configured="on", sql_while_off=["PERMIT", "DENY 42501"],
+           new_events_while_off=0, preserved_pending=1, acknowledged_after_on=2, pending=0)
 
 
 def policy_change_during_kafka_ack(admin, consumer, control, reader, policy):
     baseline = wait_status(control, "drain audit before the long timeout", lambda s: not s["audit_pending_batches"])
-    deadline = 12.0
-    with temporary_setting(control, "audit_kafka_timeout_ms", "30000"), \
-            temporary_setting(control, "audit_kafka_brokers", "127.0.0.1:1"):
-        first = control.status()
-        wait_status(control, "apply both Kafka settings", lambda s: s["polls"] > first["polls"] + 1)
-        assert control.query("SHOW gp_pdp.audit_kafka_timeout_ms") == "30000"
-        started = time.monotonic()
-        consumer.sql(reader, "beforechange", "select")
-        active = wait_status(control, "unacknowledged Kafka batch", lambda s: s["audit_inflight"], timeout=5)
-        assert time.monotonic() - started < 5
-        try:
-            changed_at = time.monotonic()
-            revoked = admin.policy(0, False)
-            installed_before_ack = wait_status(control, "apply revocation with Kafka pending",
-                                               lambda s: s["version"] == revoked["version"] and not s["refresh_blocked"],
-                                               timeout=max(0, deadline - (time.monotonic() - changed_at)))
-            message = consumer.sql(reader, "duringchange", "select", denied=True)
-            elapsed = time.monotonic() - changed_at
-            assert elapsed < deadline and f"Policy ID {revoked['id']}" in message, (elapsed, message)
-            state = control.status()
-            assert state["worker_pid"] == baseline["worker_pid"] and state["audit_inflight"], state
-            assert state["audit_sent"] == baseline["audit_sent"] and state["audit_errors"] == baseline["audit_errors"], state
-            assert state["audit_pending_batches"] >= 2 and installed_before_ack["polls"] > active["polls"], state
-            spool = Path(control.query("SHOW data_directory")) / "gp_pdp_audit"
-            saved = set()
-            for path in spool.glob("batch-*"):
-                topic, payload = path.read_text().split("\n", 1)
-                assert topic == os.environ["GP_DSM_AUDIT_KAFKA_TOPIC"]
-                saved.update(row["id"] for row in json.loads(payload) if consumer.marker in (row.get("reqData") or ""))
-            assert len(saved) == 2, saved
-        finally:
-            restored = admin.policy(0, True)
-            installed(control, restored)
-    consumer.sql(reader, "afterchange", "select")
-    records = consumer.wait(["beforechange", "duringchange", "afterchange"])
-    allowed = consumer.check(records, "beforechange", "select", 1, policy["id"])
-    denied = consumer.check(records, "duringchange", "select", 0, revoked["id"])
-    consumer.check(records, "afterchange", "select", 1, restored["id"])
-    assert {allowed["id"], denied["id"]} == saved and allowed["policy_version"] < denied["policy_version"]
-    report("kafka_ack_independent_policy_refresh", timeout_ms=30000, policy_change_to_sql_deny_ms=round(elapsed * 1000),
-           sqlstate="42501", pending_at_deny=state["audit_pending_batches"], inflight_at_deny=state["audit_inflight"],
-           acknowledged_during_change=state["audit_sent"] - baseline["audit_sent"], replayed_ids=sorted(saved),
-           snapshot_version=revoked["version"], restored_snapshot_version=restored["version"])
+    try:
+        with temporary_setting(control, "audit_kafka_timeout_ms", "30000"), ThreadPoolExecutor(max_workers=1) as pool:
+            with temporary_setting(control, "audit_kafka_brokers", "127.0.0.1:1"):
+                wait_status(control, "reload Kafka settings", lambda s: s["polls"] > baseline["polls"] + 1)
+                assert reader.query("SHOW gp_pdp.audit_kafka_timeout_ms") == "30000"
+                waiting_sql = pool.submit(consumer.sql, reader, "waitingpermit", "select", expect_error="40001")
+                wait_status(control, "unacknowledged decision", lambda s: s["audit_inflight"], timeout=5)
+                revoked = admin.policy(0, False)
+                state = installed(control, revoked)
+                assert not waiting_sql.done() and state["audit_inflight"] and state["worker_pid"] == baseline["worker_pid"], state
+            waiting_sql.result(timeout=30)
+        denied = consumer.sql(reader, "revoked", "select", denied=True)
+        assert f"Policy ID {revoked['id']}" in denied, denied
+        records = consumer.wait(["waitingpermit", "revoked"])
+        before = consumer.check(records, "waitingpermit", "select", 1, policy["id"])
+        after = consumer.check(records, "revoked", "select", 0, revoked["id"])
+        assert before["policy_version"] < after["policy_version"]
+        report("kafka_policy_refresh_while_waiting", waiting_sqlstate="40001",
+               policy_update_during_wait=True, policy_version=revoked["version"], next_sqlstate="42501")
+    finally:
+        restored = admin.policy(0, True)
+        installed(control, restored)
+
+
+def refresh_failure_during_kafka_ack(consumer, control, reader, policy):
+    baseline = wait_status(control, "healthy publisher with an empty audit queue",
+                           lambda s: not s["audit_pending_batches"] and not s["refresh_blocked"])
+    good_broker = control.query("SHOW gp_pdp.audit_kafka_brokers")
+    reader.query("SET ROLE alice")
+    try:
+        reader.query("CREATE TEMP TABLE refresh_effect (id integer) DISTRIBUTED BY (id)")
+        sql = (f"INSERT /* {consumer.marker} latefailure */ INTO pg_temp.refresh_effect "
+               "SELECT id FROM public.orders")
+        with temporary_setting(control, "audit_kafka_timeout_ms", "30000"), ThreadPoolExecutor(max_workers=1) as pool:
+            with temporary_setting(control, "audit_kafka_brokers", "127.0.0.1:1"):
+                previous_poll = control.status()["polls"]
+                wait_status(control, "publisher disconnected", lambda s: s["polls"] > previous_poll + 1)
+                waiting_sql = pool.submit(reader.query, sql, expect_error="42501")
+                wait_status(control, "initial permit waiting for Kafka", lambda s: s["audit_inflight"], timeout=5)
+                with temporary_setting(control, "ranger_principal", "gp-untrusted@PDP.TEST"):
+                    blocked = wait_status(control, "refresh rejected before permit acknowledgment",
+                                          lambda s: s["refresh_blocked"] and s["last_http_status"] == 403)
+                    assert not waiting_sql.done() and blocked["audit_sent"] == baseline["audit_sent"], blocked
+                    with temporary_setting(control, "audit_kafka_brokers", good_broker):
+                        message = waiting_sql.result(timeout=30)
+                        assert "Policy ID -1. Ranger policy refresh blocked:" in message, message
+                        assert reader.query("SELECT count(*) FROM pg_temp.refresh_effect") == "0"
+                        state = control.status()
+                        assert not state["audit_pending_batches"] and state["audit_sent"] == baseline["audit_sent"] + 2, state
+        events = consumer.records()["latefailure"]
+        assert len(events) == 2 and len({event["id"] for event in events}) == 2, events
+        for result, policy_id in [(1, policy["id"]), (0, -1)]:
+            record = consumer.check({"latefailure": [e for e in events if e["result"] == result]},
+                                    "latefailure", "select", result, policy_id)
+            if not result:
+                assert "refresh blocked" in record["reason"] and "403" in record["reason"], record
+        report("kafka_post_ack_refresh_failure", http=403, audited_results=[1, 0],
+               policies=[policy["id"], -1], acknowledged=2, sqlstate="42501", rows=0)
+    finally:
+        reader.query("RESET ROLE")
+    installed(control, policy)
 
 
 def run(short):
@@ -262,12 +384,16 @@ def run(short):
         installed(control, policy)
         demo(consumer, reader, policy)
         if not short:
+            multiple_checks(consumer, control, reader, policy)
             suppression(admin, consumer, control, reader, policy)
             current = control.status()
             policy["version"] = current["version"]
             refresh_failure(consumer, control, reader, policy)
             rejected_audit_keytab(consumer, control, reader, policy)
+            no_brokers(consumer, control, reader, policy)
+            audit_switch(consumer, control, reader, policy)
             transport_outage(consumer, control, reader, policy)
+            refresh_failure_during_kafka_ack(consumer, control, reader, policy)
             policy_change_during_kafka_ack(admin, consumer, control, reader, policy)
 
 

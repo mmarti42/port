@@ -18,8 +18,8 @@ int gp_dsm_evaluate(const void *image, size_t size, const char *batch, size_t le
                     int32_t pid, gp_pdp_result_v1 *result) GP_DSM_NOEXCEPT;
 typedef struct {
     char *documents;  /* UTF-8 array of Ranger audit events. Release via gp_dsm_free. */
-    size_t length, count;  /* count includes lost records when error is set. */
-    char error[256];  /* Audit error only. Authorization result remains valid. */
+    size_t length, count;  /* Expected record count, including on serialization errors. */
+    char error[256];  /* The SQL backend blocks execution on audit errors. */
 } GpDsmAuditEvents;
 int gp_dsm_evaluate_audited(const void *image, size_t size, const char *batch, size_t len,
                             int32_t pid, gp_pdp_result_v1 *result, const char *service,
