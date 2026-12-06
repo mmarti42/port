@@ -154,7 +154,7 @@ public final class GreenplumParity {
         // The C++ profile disables scripts. These are contract checks, outside Java parity.
         JsonObject scripts = read("greenplum_programs.json");
         compare("javascript-disabled", scripts, fixtureQueries(scripts), true);
-        JsonObject mixed = JsonParser.parseString(Files.readString(Path.of("/cpp/tests/js-scope.json"))).getAsJsonObject();
+        JsonObject mixed = scriptScopeFixture();
         compare("javascript-scope", mixed, fixtureQueries(mixed), false);
         conditionAndIdentityVariants(mixed);
         checkRejectedInputs(access, order, basics.get(0));
@@ -191,6 +191,13 @@ public final class GreenplumParity {
 
     JsonArray readArray(String file) throws IOException {
         return JsonParser.parseString(Files.readString(fixtures.resolve(file))).getAsJsonArray();
+    }
+
+    static JsonObject scriptScopeFixture() throws IOException {
+        try (var stream = GreenplumParity.class.getResourceAsStream("/js-scope.json")) {
+            if (stream == null) throw new IOException("Missing js-scope.json on the parity classpath");
+            return JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
+        }
     }
 
     static List<Query> fixtureQueries(JsonObject document) {

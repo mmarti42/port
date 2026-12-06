@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.SimpleDateFormat;
 import java.time.Instant;
+import java.time.zone.ZoneRulesProvider;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -100,9 +101,7 @@ public final class ScheduleParity {
         }
         int upstream=verify(probe,pacific,rows,work);
 
-        Files.createDirectories(Path.of("/results"));
-        new ScheduleCalendarOracle().recurringWindowsAroundClockChanges();
-        var generated=JsonParser.parseString(Files.readString(Path.of("/results/java-schedule-calendar.json"))).getAsJsonArray();
+        var generated=JsonParser.parseString(new ScheduleCalendarOracle().clockChangeObservations().toString()).getAsJsonArray();
         Map<String,List<Row>> zones=new TreeMap<>();
         for(JsonElement elem:generated) {
             var test=elem.getAsJsonObject();
@@ -133,7 +132,12 @@ public final class ScheduleParity {
                 spec.addProperty("timeZone",zone);
                 var schedules=new JsonArray(); schedules.add(spec);
                 var observation=observe(zone,schedules,new long[]{start-1,start,start+60000,start+60001},start);
-                if (!observation.bits.equals("0110")) throw new AssertionError("Pinned Java tzdata changed: "+zone);
+                if (!observation.bits.equals("0110")) {
+                    String tzdata = ZoneRulesProvider.getVersions("UTC").lastKey();
+                    throw new AssertionError("Unexpected calendar boundary for " + zone + " on " + date
+                            + " (java.version=" + System.getProperty("java.version") + ", tzdata=" + tzdata
+                            + ", reference tzdata=2026e)");
+                }
                 rows.add(observation);
             }
         }

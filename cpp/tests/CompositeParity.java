@@ -2,12 +2,9 @@ package org.apache.ranger.plugin.policyengine;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import org.apache.ranger.plugin.model.RangerPolicy;
 
 import java.util.ArrayList;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 
 final class CompositeParity {
@@ -94,7 +91,7 @@ final class CompositeParity {
         }
         runner.compare("composite/descendants", hierarchy, descendants, false);
 
-        JsonObject scripts = JsonParser.parseString(Files.readString(Path.of("/cpp/tests/js-scope.json"))).getAsJsonObject();
+        JsonObject scripts = GreenplumParity.scriptScopeFixture();
         GreenplumParity.Query applicable = GreenplumParity.fixtureQueries(scripts).get(0);
         List<GreenplumParity.Query> quarantine = new ArrayList<>();
         for (String key : List.of("ALLACCESSTYPES", "ALLACCESSTYPEGROUPS", "IGNOREIFNOTDENIEDACCESSTYPES", "_any", "empty")) {

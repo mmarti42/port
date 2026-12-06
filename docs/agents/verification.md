@@ -1,6 +1,16 @@
 # Проверки и добавление паритета
 
-Для C++-движка используйте `docker compose --profile cpp --profile verification run --rm --build cpp-parity`. Изменение поведения требует прогона одного и того же снимка и запросов в нативном движке и Apache Ranger 2.9.0. Случаи с отключённым JavaScript проверяются по контракту проекта. [Интерфейс и ручной запуск](../../cpp/README.md) · [Карта классов](../../cpp/CLASS-MAP.md)
+Изменение поведения требует прогона одного и того же снимка и запросов в C++ и Apache Ranger 2.9.0. Случаи с отключённым JavaScript проверяются по контракту проекта. [Интерфейс и ручной запуск](../../cpp/README.md) · [Карта классов](../../cpp/CLASS-MAP.md)
+
+## Нативный запуск на Linux
+
+- Для проверки по ожидаемым решениям из репозитория соберите `cpp/` с `-DRANGER_BUILD_NATIVE_TESTS=ON` и выполните `ctest --output-on-failure` из каталога сборки. Отдельный сценарий выбирается через `ctest -R`, например `ctest -R greenplum_access --output-on-failure`. [Команды сборки и зависимости](../../cpp/README.md#тесты-движка-на-linux-без-docker)
+- Для сравнения с Java PDP нужны JDK 17, библиотеки Ranger 2.9.0 и тестовые программы C++, собранные с `-DRANGER_BUILD_SCHEDULE_PROBE=ON`. Полный прогон и отдельные группы запускает тот же `verify.sh`, что и в контейнере. [Подготовка эталона и запуск](../../cpp/tests/README.md)
+- На готовом тестовом координаторе GP6 проверьте хук и DSM с помощью `psql -X` и `greenplum/dsm-runtime/verify-access.sql`. Задайте реквизиты подключения, роль, таблицу и ожидаемый ID запрета. [Подготовка тестовой политики и запуск](../../greenplum/dsm-runtime/native-test.md)
+
+## Сравнение в Docker
+
+Для полного сравнения используйте `docker compose --profile cpp --profile verification run --rm --build cpp-parity`.
 
 Для локализации расхождения передайте имя набора, например `docker compose run --rm --build -e RANGER_CPP_PARITY_SUITE=interactions cpp-parity`. Есть наборы `acl`, `audit`, `cache`, `composite`, `conditions`, `enrichers`, `geo`, `graphemes`, `hierarchies`, `identity`, `interactions`, `loop-state`, `matchers`, `names`, `scope`, `stock`, `subjects`, `tags`, `tokens`, `transforms`, `utf16`, `zones`. Полная команда запускает также календарные проверки, прямое сравнение преобразованных имён и тест API с несколькими читателями. Счётчики решений, ACL, отказов по JavaScript, диагностик для RegEx и календарных наблюдений измеряют разные результаты. Сохраняйте их раздельно в отчёте. [Точка входа](../../cpp/tests/verify.sh) · [Стенд Ranger](../../cpp/tests/GreenplumParity.java)
 

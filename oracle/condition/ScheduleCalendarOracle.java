@@ -22,6 +22,10 @@ public class ScheduleCalendarOracle {
 
     @Test
     public void recurringWindowsAroundClockChanges() throws Exception {
+        mapper.writeValue(Path.of("/results/java-schedule-calendar.json").toFile(), clockChangeObservations());
+    }
+
+    ArrayNode clockChangeObservations() {
         ArrayNode observations = mapper.createArrayNode();
         TimeZone previous = TimeZone.getDefault();
         try {
@@ -31,7 +35,7 @@ public class ScheduleCalendarOracle {
         } finally {
             TimeZone.setDefault(previous);
         }
-        mapper.writeValue(Path.of("/results/java-schedule-calendar.json").toFile(), observations);
+        return observations;
     }
 
     private void observe(ArrayNode observations, String zone, String... dates) {

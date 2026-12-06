@@ -31,6 +31,30 @@ flowchart TB
 
 При штатном ответе HTTP 304 воркер сохраняет действующее поколение. Ошибка загрузки или публикации политик закрывает доступ до успешной полной загрузки.
 
+## Проверка без Docker
+
+**Движок на Linux.** Для проверки решений по готовым снимкам достаточно компилятора C++17, CMake, Python 3 и библиотек сборки. Из корня репозитория выполните:
+
+```sh
+cmake -S cpp -B out/native -DCMAKE_BUILD_TYPE=Release -DRANGER_BUILD_NATIVE_TESTS=ON
+cmake --build out/native --parallel 2
+(cd out/native && ctest --output-on-failure)
+```
+
+CTest проверяет одни и те же решения при чтении политики из JSON и из скомпилированного снимка, а также работу встраиваемого API. Ranger Admin, Greenplum и JDK для этого запуска не требуются. [Зависимости и автономная сборка](cpp/README.md#тесты-движка-на-linux-без-docker)
+
+**Сравнение с Java PDP.** На Linux с JDK 17 и библиотеками Ranger 2.9.0 можно прогнать существующие группы паритета и полное сравнение с эталоном. [Подготовка Java и команды запуска](cpp/tests/README.md)
+
+**Проверка на своём GP6.** Подключитесь обычным `psql` к координатору с установленным расширением и тестовой политикой. Команда ниже ожидает, что `alice` может читать `analytics.public.orders`, а политика 41 запрещает вставку. Подставьте имя координатора, роли, таблицы и ID своей политики.
+
+```sh
+PGHOST=gp-coordinator.example.org PGPORT=5432 PGDATABASE=analytics PGUSER=gpadmin \
+  psql -X -v test_role=alice -v test_schema=public -v test_table=orders \
+    -v deny_policy_id=41 -f greenplum/dsm-runtime/verify-access.sql
+```
+
+Тест проверяет разрешённый `SELECT`, отказ `INSERT` с кодом `42501` и ID ожидаемой политики, а также счётчик обращений к движку в текущем SQL-бэкенде. [Подготовка роли и таблицы, пример вывода](greenplum/dsm-runtime/native-test.md)
+
 ## Проверка в Docker
 
 Из корня репозитория выполните сравнение на одинаковых снимках и запросах в C++ и Java:
