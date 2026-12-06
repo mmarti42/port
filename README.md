@@ -1,8 +1,36 @@
 # Ranger PDP для Greenplum 6
 
+```mermaid
+flowchart TB
+    ranger["Ranger Admin"]
+    client["SQL-клиент"]
+    subgraph gp["Greenplum 6 · координатор"]
+        worker["bgworker расширения gp_pdp"]
+        dsm[("Разделяемая память (DSM)<br/>правила и имена таблиц")]
+        subgraph backend["SQL-бэкенд"]
+            hook["Расширение gp_pdp<br/>ExecutorCheckPerms_hook"]
+            pdp["Движок C++ (PDP)"]
+            hook -->|проверка права| pdp
+            pdp -->|PERMIT или DENY| hook
+        end
+        spool[("Очередь аудита на диске")]
+    end
+    kafka["Apache Kafka<br/>топик ranger_audits"]
+
+    ranger -->|снимок в ответ на опрос| worker
+    worker -->|публикует скомпилированные правила| dsm
+    dsm -->|правила для проверки| pdp
+    client -->|SQL-запрос| hook
+    hook -.->|событие аудита| spool
+    spool -.->|события для отправки| worker
+    worker -.->|отправка событий| kafka
+```
+
+На координаторе bgworker опрашивает Ranger Admin и публикует каждое новое поколение политик в DSM. SQL-бэкенд проверяет права в своём процессе. При `PERMIT` выполнение запроса продолжается. При `DENY` хук завершает запрос с ошибкой `42501`. Пунктиром показан путь аудита. Если решение подлежит аудиту, бэкенд записывает событие в дисковую очередь. Затем bgworker отправляет его в Kafka и удаляет из очереди после подтверждения доставки. [Интеграция с GP6](greenplum/dsm-runtime/README.md) · [Протокол аудита Kafka](greenplum/dsm-runtime/kerberos/kafka-results.jsonl)
+
 Встраиваемая библиотека C++17 вычисляет решения ACCESS, DATAMASK и ROWFILTER и возвращает ACL ресурса по готовому снимку `ServicePolicies`. Эталон поведения — Java PDP Apache Ranger 2.9.0. [Интерфейс и ручной запуск](cpp/README.md) · [Соответствия классов Java и C++](cpp/CLASS-MAP.md)
 
-На стенде GP6 фоновый процесс координатора загружает политики из Ranger Admin, компилирует их и публикует в DSM. SQL-бэкенд вызывает движок и применяет решение к запросу. Ошибка загрузки или публикации закрывает доступ до успешной полной загрузки. Штатный ответ HTTP 304 сохраняет активную версию. Воркер также доставляет включённые политикой события аудита в Kafka. [Публикация в DSM, SQL и Kerberos](greenplum/dsm-runtime/README.md) · [Протокол аудита Kafka](greenplum/dsm-runtime/kerberos/kafka-results.jsonl)
+При штатном ответе HTTP 304 воркер сохраняет действующее поколение. Ошибка загрузки или публикации политик закрывает доступ до успешной полной загрузки.
 
 ## Проверка в Docker
 
