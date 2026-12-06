@@ -14,19 +14,18 @@ flowchart TB
             pdp -->|PERMIT или DENY| hook
         end
     end
-    kafka["Apache Kafka<br/>топик ranger_audits"]
 
     ranger -->|снимок в ответ на опрос| worker
     worker -->|публикует скомпилированные правила| dsm
     dsm -->|правила для проверки| pdp
     client -->|SQL-запрос| hook
-    hook -.->|события аудита| kafka
-    kafka -.->|подтверждение записи| hook
 ```
 
 На схеме `sdpgp-author` — расширение Greenplum (имя для `CREATE EXTENSION` в текущей сборке — `gp_pdp`). Его bgworker опрашивает Ranger Admin и публикует каждое новое поколение политик в DSM. В SQL-бэкенде хук расширения вызывает C++-движок `sdp_authz` для проверки прав.
 
-По умолчанию аудит выключен. В демо задано `gp_pdp.audit_enabled = on`. Когда правила Ranger требуют аудит, SQL-бэкенд сам отправляет события в Kafka и ждёт подтверждения записи каждого из них. После подтверждения всех событий при `PERMIT` запрос может продолжиться, при `DENY` клиент получает ошибку «недостаточно прав» (`42501`). При таймауте доставки бэкенд останавливает запрос с `08006` до выполнения защищённой операции. [Доставка аудита и границы гарантии](greenplum/dsm-runtime/README.md#доставка-аудита-в-kafka)
+При `PERMIT` хук разрешает продолжить выполнение запроса. При `DENY` бэкенд возвращает ошибку «недостаточно прав» (`SQLSTATE 42501`).
+
+Разработка аудита приостановлена до уточнения требований. [Описание прототипа](greenplum/dsm-runtime/README.md#доставка-аудита-в-kafka)
 
 Встраиваемая библиотека C++17 вычисляет решения ACCESS, DATAMASK и ROWFILTER и возвращает ACL ресурса по готовому снимку `ServicePolicies`. Эталон поведения — Java PDP Apache Ranger 2.9.0. [Интерфейс и ручной запуск](cpp/README.md) · [Соответствия классов Java и C++](cpp/CLASS-MAP.md)
 
@@ -40,11 +39,11 @@ flowchart TB
 docker compose --profile cpp --profile verification run --rm --build cpp-parity
 ```
 
-Для демонстрации поднимите GP6 с Ranger Admin, Kerberos и Kafka. Драйвер запускает от имени `alice` разрешённый `SELECT` и запрещённый `INSERT` для таблицы `analytics.public.orders`. Независимый потребитель читает из `ranger_audits` соответствующие события с `result=1` и `result=0`.
+Для проверки прав поднимите GP6 с Ranger Admin. Драйвер создаёт тестовую политику, проверяет разрешённый `SELECT` и запрещённый `INSERT` от имени `alice` для таблицы `analytics.public.orders`, затем проверяет обновление политик в открытой SQL-сессии.
 
 ```sh
-docker compose -f greenplum/dsm-runtime/kerberos/compose.yaml --profile sql --profile build up -d --wait --build ranger-admin gp6
-docker compose -f greenplum/dsm-runtime/kerberos/compose.yaml --profile sql exec -T --user gpadmin gp6 bash -ec '. /usr/local/greenplum-db/greenplum_path.sh && exec python3 /opt/gp-pdp/dsm-tests/verify_kafka.py --demo'
+docker compose -f greenplum/dsm-runtime/compose.yaml --profile sql --profile build up -d --wait --build ranger-admin gp6
+docker compose -f greenplum/dsm-runtime/compose.yaml --profile sql exec -T --user gpadmin gp6 bash -ec '. /usr/local/greenplum-db/greenplum_path.sh && exec python3 /opt/gp-pdp/dsm-tests/verify.py'
 ```
 
 ## Навигация по исходникам
