@@ -309,7 +309,7 @@ gp_pdp_serve(const GpPdpFiles *files, int timeout_ms)
         _exit(2);
     init_engine(files);
     open_listener();
-    elog(LOG, "gp_pdp in-process " GP_PDP_ENGINE " PDP ready (worker PID %d)", MyProcPid);
+    elog(LOG, "gp_pdp in-process " GP_PDP_NAME " ready (worker PID %d)", MyProcPid);
     next_reload = gp_pdp_now_ms() + GP_PDP_POLL_MS;
     while (!stopping && PostmasterIsAlive())
     {

@@ -25,6 +25,7 @@
 
 #include "fetch.h"
 #include "gp_pdp_abi.h"
+#include "gp_pdp_worker.h"
 #include "pg_dsm.h"
 #include "pg_audit.h"
 
@@ -96,10 +97,10 @@ load_symbol(const char *name)
     if (!library)
         library = dlopen(PDP_DSO, RTLD_NOW | RTLD_LOCAL);
     if (!library)
-        elog(ERROR, "could not load C++ DSM PDP: %s", dlerror());
+        elog(ERROR, "could not load " GP_PDP_NAME ": %s", dlerror());
     symbol = dlsym(library, name);
     if (!symbol)
-        elog(ERROR, "could not resolve DSM PDP function %s: %s", name, dlerror());
+        elog(ERROR, "could not resolve " GP_PDP_NAME " function %s: %s", name, dlerror());
     return symbol;
 }
 
@@ -482,9 +483,9 @@ evaluate_and_detach(dsm_segment *segment, PolicyImage *image, uint64 epoch, cons
         return;
     }
     if (result->text_len > GP_PDP_MAX_TEXT)
-        ereport(ERROR, (errcode(ERRCODE_CONNECTION_FAILURE), errmsg("C++ DSM PDP evaluation failed")));
+        ereport(ERROR, (errcode(ERRCODE_CONNECTION_FAILURE), errmsg(GP_PDP_NAME " evaluation failed")));
     if (status != 0)
-        ereport(ERROR, (errcode(ERRCODE_CONNECTION_FAILURE), errmsg("C++ DSM PDP evaluation failed"),
+        ereport(ERROR, (errcode(ERRCODE_CONNECTION_FAILURE), errmsg(GP_PDP_NAME " evaluation failed"),
                         result->text_len ? errdetail("%.*s", (int) result->text_len, result->text) : 0));
 }
 

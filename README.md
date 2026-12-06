@@ -1,15 +1,15 @@
-# Ranger PDP для Greenplum 6
+# sdp_authz для Greenplum 6
 
 ```mermaid
 flowchart TB
     ranger["Ranger Admin"]
     client["SQL-клиент"]
     subgraph gp["Greenplum 6 · координатор"]
-        worker["bgworker расширения gp_pdp"]
+        worker["bgworker sdp_authz"]
         dsm[("Разделяемая память (DSM)<br/>правила и имена таблиц")]
         subgraph backend["SQL-бэкенд"]
             hook["Расширение gp_pdp<br/>ExecutorCheckPerms_hook"]
-            pdp["Движок C++ (PDP)"]
+            pdp["sdp_authz · движок C++"]
             hook -->|проверка права| pdp
             pdp -->|PERMIT или DENY| hook
         end
@@ -26,7 +26,7 @@ flowchart TB
     worker -.->|отправка событий| kafka
 ```
 
-На координаторе bgworker опрашивает Ranger Admin и публикует каждое новое поколение политик в DSM. SQL-бэкенд проверяет права в своём процессе. При `PERMIT` выполнение запроса продолжается. При `DENY` хук завершает запрос с ошибкой `42501`. Пунктиром показан путь аудита. Если решение подлежит аудиту, бэкенд записывает событие в дисковую очередь. Затем bgworker отправляет его в Kafka и удаляет из очереди после подтверждения доставки. [Интеграция с GP6](greenplum/dsm-runtime/README.md) · [Протокол аудита Kafka](greenplum/dsm-runtime/kerberos/kafka-results.jsonl)
+На координаторе bgworker опрашивает Ranger Admin и публикует каждое новое поколение политик в DSM. SQL-бэкенд проверяет права в своём процессе. При `PERMIT` выполнение запроса продолжается. При `DENY` хук завершает запрос с ошибкой «недостаточно прав» (`SQLSTATE 42501`). Например, при отказе роли `alice` клиент увидит `sdp_authz denied access for role alice`. Пунктиром показан путь аудита. Если решение подлежит аудиту, бэкенд записывает событие в дисковую очередь. Затем bgworker отправляет его в Kafka и удаляет из очереди после подтверждения доставки. [Интеграция с GP6](greenplum/dsm-runtime/README.md) · [Протокол аудита Kafka](greenplum/dsm-runtime/kerberos/kafka-results.jsonl)
 
 Встраиваемая библиотека C++17 вычисляет решения ACCESS, DATAMASK и ROWFILTER и возвращает ACL ресурса по готовому снимку `ServicePolicies`. Эталон поведения — Java PDP Apache Ranger 2.9.0. [Интерфейс и ручной запуск](cpp/README.md) · [Соответствия классов Java и C++](cpp/CLASS-MAP.md)
 

@@ -220,11 +220,11 @@ static bool check_permissions(List *range_table,bool report_error) {
     error=exchange(out.data,&decision,&policy_id,&pid,&reason);pfree(out.data);
     if(error==0 && decision==GP_PDP_PERMIT){pfree(reason);return true;}
     if(!report_error)return false;
-    if(error)ereport(ERROR,(errcode(ERRCODE_CONNECTION_FAILURE),errmsg(GP_PDP_ENGINE " PDP unavailable; access blocked"),errdetail("%s",strerror(error))));
-    if(decision==GP_PDP_DENY)ereport(ERROR,(errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),errmsg(GP_PDP_ENGINE " PDP denied access for role %s",GetUserNameFromId(user)),errdetail("Policy ID " INT64_FORMAT "%s%s",policy_id,reason[0]?". ":"",reason)));
-    if(decision==5)ereport(ERROR,(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),errmsg(GP_PDP_ENGINE " PDP requires masking or row filtering; SQL execution blocked"),errdetail("Policy ID " INT64_FORMAT " requires query rewrite enforcement.",policy_id)));
-    if(decision==6)ereport(ERROR,(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),errmsg(GP_PDP_ENGINE " PDP snapshot changed since SQL planning; replan required")));
-    ereport(ERROR,(errcode(ERRCODE_CONNECTION_FAILURE),errmsg(GP_PDP_ENGINE " PDP evaluation failed; access blocked"),reason && reason[0] ? errdetail("%s",reason) : 0));
+    if(error)ereport(ERROR,(errcode(ERRCODE_CONNECTION_FAILURE),errmsg(GP_PDP_NAME " unavailable; access blocked"),errdetail("%s",strerror(error))));
+    if(decision==GP_PDP_DENY)ereport(ERROR,(errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),errmsg(GP_PDP_NAME " denied access for role %s",GetUserNameFromId(user)),errdetail("Policy ID " INT64_FORMAT "%s%s",policy_id,reason[0]?". ":"",reason)));
+    if(decision==5)ereport(ERROR,(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),errmsg(GP_PDP_NAME " requires masking or row filtering; SQL execution blocked"),errdetail("Policy ID " INT64_FORMAT " requires query rewrite enforcement.",policy_id)));
+    if(decision==6)ereport(ERROR,(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),errmsg(GP_PDP_NAME " snapshot changed since SQL planning; replan required")));
+    ereport(ERROR,(errcode(ERRCODE_CONNECTION_FAILURE),errmsg(GP_PDP_NAME " evaluation failed; access blocked"),reason && reason[0] ? errdetail("%s",reason) : 0));
     return false;
 }
 
@@ -246,7 +246,7 @@ void _PG_init(void) {
 #ifdef GP_PDP_DSM_TEST
     gp_dsm_register();
 #endif
-    strlcpy(worker.bgw_name,GP_PDP_ENGINE " Ranger PDP",BGW_MAXLEN);strlcpy(worker.bgw_library_name,"gp_pdp",BGW_MAXLEN);strlcpy(worker.bgw_function_name,"gp_pdp_worker_main",BGW_MAXLEN);RegisterBackgroundWorker(&worker);
+    strlcpy(worker.bgw_name,GP_PDP_WORKER_NAME,BGW_MAXLEN);strlcpy(worker.bgw_library_name,"gp_pdp",BGW_MAXLEN);strlcpy(worker.bgw_function_name,"gp_pdp_worker_main",BGW_MAXLEN);RegisterBackgroundWorker(&worker);
 }
 
 void gp_pdp_worker_main(Datum ignored) {
@@ -268,7 +268,7 @@ Datum gp_pdp_pid(PG_FUNCTION_ARGS) {
 #else
     uint32 decision=0,pid=0;int64 policy=-1;
     int error=exchange("{\"version\":1,\"ping\":true}",&decision,&policy,&pid,NULL);
-    if(error || decision!=4)ereport(ERROR,(errcode(ERRCODE_CONNECTION_FAILURE),errmsg(GP_PDP_ENGINE " PDP is not ready")));
+    if(error || decision!=4)ereport(ERROR,(errcode(ERRCODE_CONNECTION_FAILURE),errmsg(GP_PDP_NAME " is not ready")));
     PG_RETURN_INT32(pid);
 #endif
 }

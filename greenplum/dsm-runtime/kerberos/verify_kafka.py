@@ -87,7 +87,8 @@ def version_after(admin, previous, predicate):
 
 def demo(consumer, reader, policy):
     consumer.sql(reader, "allowed", "select")
-    consumer.sql(reader, "denied", "insert", denied=True)
+    message = consumer.sql(reader, "denied", "insert", denied=True)
+    assert "42501: sdp_authz denied access for role alice" in message, message
     records = consumer.wait(["allowed", "denied"])
     allowed = consumer.check(records, "allowed", "select", 1, policy["id"])
     denied = consumer.check(records, "denied", "insert", 0, policy["id"])

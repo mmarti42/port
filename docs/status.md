@@ -18,7 +18,7 @@
 
 Наборы из таблицы входят в общую команду `docker compose --profile cpp --profile verification run --rm --build cpp-parity`. Счётчики решений, календарных расчётов и преобразований строк относятся к разным операциям. [Проверка по наборам](agents/verification.md) · [Поддержка преобразования имён](../cpp/README.md)
 
-## C++ PDP в SQL-бэкенде с политиками в DSM
+## sdp_authz в SQL-бэкенде с политиками в DSM
 
 В Docker с GP6.27.1, Apache Ranger Admin 2.9.0 и MIT KDC подтверждён вход нативного воркера по keytab. Служебный principal скачал политики и получил штатный HTTP 304. При отказе Ranger в праве скачивания (HTTP 403) и при недоступном файле keytab обе SQL-сессии получили `42501`. После восстановления настроек доступ вернулся в том же соединении. При сроке действия TGT 90 секунд воркер загрузил новую версию политики через 96 секунд без перезапуска. [Порядок запуска](../greenplum/dsm-runtime/README.md#проверка-с-ranger-admin-в-docker) · [Протокол SQL](../greenplum/dsm-runtime/kerberos/results.jsonl)
 

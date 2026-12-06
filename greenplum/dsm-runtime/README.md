@@ -1,6 +1,6 @@
-# Общие поколения политик Ranger в DSM на Greenplum 6
+# Как sdp_authz публикует политики в DSM на Greenplum 6
 
-На координаторе работает один `bgworker` с `BGWORKER_SHMEM_ACCESS`. Он получает полный `ServicePolicies` у Ranger Admin, компилирует его и публикует неизменяемый бинарный образ в dynamic shared memory (DSM). Проверку права выполняет SQL-бэкенд, который исполняет запрос. На тестовой сборке Greenplum 6.27.1 подтверждены разрешённый SELECT, отказ INSERT по политике и смена результата SELECT после обновления в Ranger. [Код публикации и чтения](pg_dsm.c) · [Интерфейс C++](image.cpp) · [SQL-хук](../native/gp_pdp.c)
+На координаторе работает один `bgworker` с именем `sdp_authz` и флагом `BGWORKER_SHMEM_ACCESS`. Он получает полный `ServicePolicies` у Ranger Admin, компилирует его и публикует неизменяемый бинарный образ в dynamic shared memory (DSM). Проверку права выполняет SQL-бэкенд, который исполняет запрос. На тестовой сборке Greenplum 6.27.1 подтверждены разрешённый SELECT, отказ INSERT по политике и смена результата SELECT после обновления в Ranger. [Код публикации и чтения](pg_dsm.c) · [Интерфейс C++](image.cpp) · [SQL-хук](../native/gp_pdp.c)
 
 ## Как работает обновление
 

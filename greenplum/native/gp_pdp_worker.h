@@ -4,9 +4,11 @@
 #include <sys/un.h>
 
 #ifdef GP_PDP_DSM_TEST
-#define GP_PDP_ENGINE "C++ DSM"
+#define GP_PDP_NAME "sdp_authz"
+#define GP_PDP_WORKER_NAME GP_PDP_NAME
 #else
-#define GP_PDP_ENGINE "C++"
+#define GP_PDP_NAME "C++ PDP"
+#define GP_PDP_WORKER_NAME "C++ Ranger PDP"
 #define GP_PDP_LIBRARY "/opt/gp-pdp/libgp_pdp_cpp.so"
 #endif
 
