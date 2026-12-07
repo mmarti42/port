@@ -32,6 +32,7 @@
 #include "mb/pg_wchar.h"
 #include "gp_pdp_abi.h"
 #include "gp_pdp_worker.h"
+#include "sdp_authz.h"
 #ifdef GP_PDP_DSM_TEST
 #include "pg_dsm.h"
 #include "libpq/libpq-be.h"
@@ -43,13 +44,14 @@ void _PG_init(void);
 void gp_pdp_worker_main(Datum ignored);
 
 static ExecutorCheckPerms_hook_type previous_permissions;
-static char *protected_database, *protected_schema, *policy_file, *service_name;
+static char *protected_database, *protected_schema, *policy_file;
 static char *roles_file, *tags_file, *userstore_file;
 static int timeout_ms;
+static const SdpAuthzSettings *authz_settings;
 
 static int exchange(const char *json, uint32 *decision, int64 *policy_id, uint32 *pid, char **expression) {
 #ifdef GP_PDP_DSM_TEST
-    return gp_dsm_backend_check(json, service_name, decision, policy_id, pid, expression);
+    return gp_dsm_backend_check(json, authz_settings->service, decision, policy_id, pid, expression);
 #else
     struct sockaddr_un address={.sun_family=AF_UNIX};
     struct ucred peer;
@@ -231,13 +233,16 @@ static bool check_permissions(List *range_table,bool report_error) {
 void _PG_init(void) {
     BackgroundWorker worker={0};
     if(!process_shared_preload_libraries_in_progress || Gp_role!=GP_ROLE_DISPATCH)return;
+    load_file("$libdir/sdp_authz", false);
+    authz_settings = *find_rendezvous_variable(SDP_AUTHZ_SETTINGS_RENDEZVOUS);
+    if (!authz_settings)
+        ereport(ERROR, (errmsg("sdp_authz did not publish its configuration")));
     DefineCustomStringVariable("gp_pdp.database","Protected database.",NULL,&protected_database,"analytics",PGC_POSTMASTER,0,NULL,NULL,NULL);
     DefineCustomStringVariable("gp_pdp.schema","Protected schema.",NULL,&protected_schema,"public",PGC_POSTMASTER,0,NULL,NULL,NULL);
     DefineCustomStringVariable("gp_pdp.policy_file","Full snapshot file.",NULL,&policy_file,"",PGC_POSTMASTER,0,NULL,NULL,NULL);
     DefineCustomStringVariable("gp_pdp.roles_file","Full RangerRoles snapshot file.",NULL,&roles_file,"",PGC_POSTMASTER,0,NULL,NULL,NULL);
     DefineCustomStringVariable("gp_pdp.tags_file","Full ServiceTags snapshot file.",NULL,&tags_file,"",PGC_POSTMASTER,0,NULL,NULL,NULL);
     DefineCustomStringVariable("gp_pdp.userstore_file","Full RangerUserStore snapshot file.",NULL,&userstore_file,"",PGC_POSTMASTER,0,NULL,NULL,NULL);
-    DefineCustomStringVariable("gp_pdp.service","Ranger service instance.",NULL,&service_name,"gpdb_dev",PGC_POSTMASTER,0,NULL,NULL,NULL);
     DefineCustomIntVariable("gp_pdp.timeout_ms","PDP deadline in milliseconds.",NULL,&timeout_ms,2500,100,60000,PGC_POSTMASTER,0,NULL,NULL,NULL);
     previous_permissions=ExecutorCheckPerms_hook;ExecutorCheckPerms_hook=check_permissions;
     worker.bgw_flags=BGWORKER_SHMEM_ACCESS;
@@ -251,10 +256,10 @@ void _PG_init(void) {
 
 void gp_pdp_worker_main(Datum ignored) {
 #ifdef GP_PDP_DSM_TEST
-    gp_dsm_publisher(service_name);
+    gp_dsm_publisher(authz_settings);
 #else
     char *default_policy = psprintf("%s/gp_pdp.policies.json", DataDir);
-    GpPdpFiles files = {service_name, policy_file[0] ? policy_file : default_policy,
+    GpPdpFiles files = {authz_settings->service, policy_file[0] ? policy_file : default_policy,
                         roles_file, tags_file, userstore_file};
     elog(LOG, "gp_pdp shmem test worker pid=%d bgw_flags=%d BGWORKER_SHMEM_ACCESS=%d",
          MyProcPid, MyBgworkerEntry->bgw_flags, BGWORKER_SHMEM_ACCESS);

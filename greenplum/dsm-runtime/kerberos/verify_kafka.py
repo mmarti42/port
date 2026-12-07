@@ -35,7 +35,7 @@ def wait_setting(session, name, expected):
 def backend_setting(control, name, value, *sessions):
     # pg_reload_conf() signals the postmaster. Each backend applies SIGHUP independently.
     previous = [session.query(f"SHOW gp_pdp.{name}") for session in sessions]
-    with temporary_setting(control, name, value):
+    with temporary_setting(control, "gp_pdp." + name, value):
         for session in sessions:
             wait_setting(session, name, value)
         yield
@@ -189,7 +189,7 @@ def multiple_checks(consumer, control, reader, policy):
 
 
 def refresh_failure(consumer, control, reader, policy):
-    with temporary_setting(control, "ranger_principal", "gp-untrusted@PDP.TEST"):
+    with temporary_setting(control, "sdp_authz.ranger_principal", "gp-untrusted@PDP.TEST"):
         fail = wait_status(control, "deny after a rejected download",
                            lambda s: s["refresh_blocked"] and s["last_http_status"] == 403)
         message = consumer.sql(reader, "refreshblocked", "select", denied=True)
@@ -358,7 +358,7 @@ def refresh_failure_during_kafka_ack(consumer, control, reader, policy):
         with ThreadPoolExecutor(max_workers=1) as pool, delayed_bootstrap(control, reader) as (connected, release):
             waiting = pool.submit(reader.query, sql, expect_error="42501")
             assert connected.wait(5), "the SQL producer never reached the delayed bootstrap listener"
-            with temporary_setting(control, "ranger_principal", "gp-untrusted@PDP.TEST"):
+            with temporary_setting(control, "sdp_authz.ranger_principal", "gp-untrusted@PDP.TEST"):
                 wait_status(control, "refresh rejected before Kafka ACK",
                             lambda s: s["refresh_blocked"] and s["last_http_status"] == 403)
                 assert not waiting.done()

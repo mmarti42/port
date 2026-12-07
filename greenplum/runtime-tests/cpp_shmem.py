@@ -107,6 +107,8 @@ def main():
     if any(case not in CASES for case in cases):
         parser.error("unknown case")
     data = Path(sql("SHOW data_directory"))
+    assert sql("SELECT name, context FROM pg_settings WHERE name IN ('sdp_authz.service','gp_pdp.service')") == (
+        "sdp_authz.service|postmaster")
     pid = int(sql("SELECT gp_pdp_pid()"))
     master = assert_shmem_worker(data, pid, LIBRARY)
     control_dir.mkdir(mode=0o700, exist_ok=True)

@@ -21,7 +21,7 @@ inline void checkPolicies(const Json& repository) {
 
 inline void checkSnapshot(const Json& snapshot, const char* service) {
     if (!service || snapshot.at("serviceName") != service)
-        throw std::invalid_argument("snapshot serviceName differs from gp_pdp.service");
+        throw std::invalid_argument("snapshot serviceName differs from sdp_authz.service");
     for (const auto& resource : snapshot.at("serviceDef").at("resources")) {
         const auto& name = resource.at("name");
         if (name != "database" && name != "schema" && name != "table")

@@ -74,9 +74,7 @@ typedef struct PublisherAPI
 
 static PolicyControl *control;
 static shmem_startup_hook_type previous_startup;
-static char *ranger_url, *ranger_auth, *ranger_user, *ranger_password, *ranger_ca;
-static char *ranger_keytab, *ranger_principal;
-static int ranger_timeout_ms, refresh_ms, ranger_max_bytes;
+static char *ranger_url;
 static volatile sig_atomic_t stopping, reloading;
 static dsm_segment *published_mapping;
 static int64 activation_ms;
@@ -135,24 +133,6 @@ gp_dsm_register(void)
     shmem_startup_hook = start_control;
     DefineCustomStringVariable("gp_pdp.ranger_url", "Base URL of Ranger Admin.", NULL,
                                &ranger_url, "", PGC_POSTMASTER, 0, NULL, NULL, NULL);
-    DefineCustomStringVariable("gp_pdp.ranger_auth", "Ranger HTTP authentication.", NULL,
-                               &ranger_auth, "none", PGC_SIGHUP, 0, NULL, NULL, NULL);
-    DefineCustomStringVariable("gp_pdp.ranger_keytab", "Absolute path to the Ranger client keytab.", NULL,
-                               &ranger_keytab, "", PGC_SIGHUP, 0, NULL, NULL, NULL);
-    DefineCustomStringVariable("gp_pdp.ranger_principal", "Kerberos client principal for the Ranger keytab.", NULL,
-                               &ranger_principal, "", PGC_SIGHUP, 0, NULL, NULL, NULL);
-    DefineCustomStringVariable("gp_pdp.ranger_user", "Ranger HTTP user.", NULL,
-                               &ranger_user, "", PGC_SIGHUP, 0, NULL, NULL, NULL);
-    DefineCustomStringVariable("gp_pdp.ranger_password", "Ranger HTTP password.", NULL,
-                               &ranger_password, "", PGC_SIGHUP, GUC_SUPERUSER_ONLY, NULL, NULL, NULL);
-    DefineCustomStringVariable("gp_pdp.ranger_ca_file", "Ranger HTTPS CA file.", NULL,
-                               &ranger_ca, "", PGC_SIGHUP, 0, NULL, NULL, NULL);
-    DefineCustomIntVariable("gp_pdp.ranger_timeout_ms", "Ranger HTTP timeout in milliseconds.", NULL,
-                            &ranger_timeout_ms, 5000, 100, 120000, PGC_SIGHUP, 0, NULL, NULL, NULL);
-    DefineCustomIntVariable("gp_pdp.refresh_ms", "Interval between policy requests in milliseconds.", NULL,
-                            &refresh_ms, 1000, 20, 3600000, PGC_SIGHUP, 0, NULL, NULL, NULL);
-    DefineCustomIntVariable("gp_pdp.ranger_max_bytes", "Maximum size of the HTTP snapshot.", NULL,
-                            &ranger_max_bytes, 64 * 1024 * 1024, 1024, MaxAllocSize, PGC_SIGHUP, 0, NULL, NULL, NULL);
 }
 
 static PolicyControl
@@ -268,14 +248,15 @@ record_response(long http_status, const char *error, bool unchanged, const Polic
 }
 
 static void
-refresh(const PublisherAPI *api, const char *service)
+refresh(const PublisherAPI *api, const SdpAuthzSettings *settings)
 {
     PolicyControl before = read_control();
     GpRangerFetchConfig config = {
-        .base_url = ranger_url, .service = service, .username = ranger_user,
-        .password = ranger_password, .ca_file = ranger_ca, .auth = ranger_auth,
-        .timeout_ms = ranger_timeout_ms, .max_bytes = (size_t) ranger_max_bytes,
-        .keytab = ranger_keytab, .principal = ranger_principal
+        .base_url = ranger_url, .service = settings->service, .username = settings->ranger_user,
+        .password = settings->ranger_password, .ca_file = settings->ranger_ca_file,
+        .auth = settings->ranger_auth, .timeout_ms = settings->ranger_timeout_ms,
+        .max_bytes = (size_t) settings->ranger_max_bytes, .keytab = settings->ranger_keytab,
+        .principal = settings->ranger_principal
     };
     char *body = NULL;
     size_t body_size = 0, image_size = 0;
@@ -290,7 +271,7 @@ refresh(const PublisherAPI *api, const char *service)
 
     if (result > 0)
     {
-        if (api->compile(body, body_size, service, &image, &image_size, &version, error, sizeof(error)) != 0)
+        if (api->compile(body, body_size, settings->service, &image, &image_size, &version, error, sizeof(error)) != 0)
         {
             if (!error[0]) strlcpy(error, "snapshot compilation failed", sizeof(error));
         }
@@ -332,7 +313,7 @@ monotonic_ms(void)
 }
 
 void
-gp_dsm_publisher(const char *service)
+gp_dsm_publisher(const SdpAuthzSettings *settings)
 {
     PublisherAPI api;
     int64 next_refresh = 0;
@@ -364,8 +345,8 @@ gp_dsm_publisher(const char *service)
         previous = MemoryContextSwitchTo(refresh_context);
         if (monotonic_ms() >= next_refresh)
         {
-            refresh(&api, service);
-            next_refresh = monotonic_ms() + refresh_ms;
+            refresh(&api, settings);
+            next_refresh = monotonic_ms() + settings->refresh_ms;
         }
         MemoryContextSwitchTo(previous);
         MemoryContextReset(refresh_context);

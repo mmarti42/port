@@ -33,7 +33,9 @@ flowchart TB
 
 ## Параметры конфигурации Greenplum (GUC)
 
-Расширение регистрирует на координаторе 30 параметров с префиксом `gp_pdp.`. Их задают в `postgresql.conf`. В таблицах указаны значения по умолчанию из расширения, `''` означает пустую строку. Для параметров `postmaster` нужен перезапуск координатора. Для `sighup` достаточно перечитать конфигурацию командой `SELECT pg_reload_conf();`.
+В сборке с DSM модуль Greenplum `gp_pdp` регистрирует 20 параметров и автоматически загружает `sdp_authz.so`. Этот модуль регистрирует ещё 10 параметров для опроса Ranger. Для запуска укажите `gp_pdp` в `shared_preload_libraries` и выполните `CREATE EXTENSION gp_pdp` в защищаемой базе. Параметры обоих модулей задаются в конфигурации координатора.
+
+В таблицах приведены значения по умолчанию. Обозначение `''` означает пустую строку. После изменения параметра с контекстом `postmaster` требуется перезапуск координатора, а для `sighup` достаточно выполнить `SELECT pg_reload_conf();`.
 
 **Область проверки и подключение к Ranger**
 
@@ -41,17 +43,17 @@ flowchart TB
 |---|---|---|---|
 | `gp_pdp.database` | `analytics` | `postmaster` | Точное имя базы, в которой хук проверяет права. |
 | `gp_pdp.schema` | `public` | `postmaster` | Точное имя схемы в защищаемой базе. Хук проверяет обращения к таблицам этой схемы. |
-| `gp_pdp.service` | `gpdb_dev` | `postmaster` | Имя экземпляра сервиса в Ranger Admin. По нему воркер запрашивает и проверяет снимок политик. |
 | `gp_pdp.ranger_url` | `''` | `postmaster` | Базовый HTTP(S)-адрес Ranger Admin, например `https://ranger.example.org:6182`. Можно включить префикс пути. Путь загрузки политик воркер добавляет сам. |
-| `gp_pdp.ranger_auth` | `none` | `sighup` | Способ аутентификации HTTP-клиента. `none` — без аутентификации, `basic` — по имени и паролю, `negotiate` — Kerberos через SPNEGO. |
-| `gp_pdp.ranger_user` | `''` | `sighup` | Имя пользователя Ranger Admin. Обязательно для `basic`. |
-| `gp_pdp.ranger_password` | `''` | `sighup` | Пароль пользователя Ranger Admin для `basic`. |
-| `gp_pdp.ranger_principal` | `''` | `sighup` | Клиентский Kerberos principal с realm для доступа к Ranger. Для входа по keytab задайте оба параметра — principal и путь к файлу. |
-| `gp_pdp.ranger_keytab` | `''` | `sighup` | Абсолютный путь к клиентскому keytab, доступному воркеру. В режиме `negotiate` при пустых principal и keytab используются учётные данные Kerberos, доступные процессу. |
-| `gp_pdp.ranger_ca_file` | `''` | `sighup` | Файл доверенных сертификатов CA для HTTPS-соединения с Ranger. Пустое значение использует хранилище доверия по умолчанию в libcurl. |
-| `gp_pdp.ranger_timeout_ms` | `5000` | `sighup` | Таймаут HTTP-запроса к Ranger, включая установление соединения, в миллисекундах. Диапазон 100–120 000. |
-| `gp_pdp.refresh_ms` | `1000` | `sighup` | Пауза после завершения опроса Ranger до следующего опроса, в миллисекундах. Диапазон 20–3 600 000. |
-| `gp_pdp.ranger_max_bytes` | `67108864` | `sighup` | Максимальный размер тела HTTP-ответа со снимком, в байтах. По умолчанию 64 МиБ, диапазон на GP6 — 1 024–1 073 741 823. |
+| `sdp_authz.service` | `gpdb_dev` | `postmaster` | Имя экземпляра сервиса в Ranger Admin. По нему воркер запрашивает и проверяет снимок политик. |
+| `sdp_authz.ranger_auth` | `none` | `sighup` | Способ аутентификации HTTP-клиента. `none` — без аутентификации, `basic` — по имени и паролю, `negotiate` — Kerberos через SPNEGO. |
+| `sdp_authz.ranger_user` | `''` | `sighup` | Имя пользователя Ranger Admin. Обязательно для `basic`. |
+| `sdp_authz.ranger_password` | `''` | `sighup` | Пароль пользователя Ranger Admin для `basic`. |
+| `sdp_authz.ranger_principal` | `''` | `sighup` | Клиентский Kerberos principal с realm для доступа к Ranger. Для входа по keytab задайте оба параметра — principal и путь к файлу. |
+| `sdp_authz.ranger_keytab` | `''` | `sighup` | Абсолютный путь к клиентскому keytab, доступному воркеру. В режиме `negotiate` при пустых principal и keytab используются учётные данные Kerberos, доступные процессу. |
+| `sdp_authz.ranger_ca_file` | `''` | `sighup` | Файл доверенных сертификатов CA для HTTPS-соединения с Ranger. Пустое значение использует хранилище доверия по умолчанию в libcurl. |
+| `sdp_authz.ranger_timeout_ms` | `5000` | `sighup` | Таймаут HTTP-запроса к Ranger, включая установление соединения, в миллисекундах. Диапазон 100–120 000. |
+| `sdp_authz.refresh_ms` | `1000` | `sighup` | Пауза после завершения опроса Ranger до следующего опроса, в миллисекундах. Диапазон 20–3 600 000. |
+| `sdp_authz.ranger_max_bytes` | `67108864` | `sighup` | Максимальный размер тела HTTP-ответа со снимком, в байтах. По умолчанию 64 МиБ, диапазон на GP6 — 1 024–1 073 741 823. |
 
 **Аудит в Kafka** (прототип, по умолчанию выключен)
 
@@ -82,13 +84,28 @@ flowchart TB
 | `gp_pdp.userstore_file` | `''` | `postmaster` | Путь к файлу снимка пользователей и групп (`RangerUserStore`). |
 | `gp_pdp.timeout_ms` | `2500` | `postmaster` | Таймаут обмена с воркером по Unix-сокету, в миллисекундах. Диапазон 100–60 000. |
 
-Список параметров, значения по умолчанию и режим применения можно проверить на своём координаторе под суперпользователем:
+На координаторе под суперпользователем можно проверить зарегистрированные параметры, их значения по умолчанию и файл, из которого прочитано действующее значение.
 
 ```sql
-SELECT name, boot_val, context
+SELECT name, boot_val, context, sourcefile, sourceline
 FROM pg_settings
-WHERE split_part(name, '.', 1) = 'gp_pdp'
+WHERE split_part(name, '.', 1) IN ('gp_pdp', 'sdp_authz')
 ORDER BY name;
+```
+
+### Обновление конфигурации с прежней сборки
+
+1. На координаторе старой сборки выполните `SHOW config_file;` и `SHOW data_directory;`. Сохраните копии основного файла, `postgresql.auto.conf` из каталога данных (если он существует) и файлов, подключённых через `include`, `include_if_exists` и `include_dir`. Запрос к `pg_settings` выше укажет источник действующего значения. Проверьте также более ранние записи, которые могли быть переопределены в другом файле.
+2. При остановленном координаторе найдите в конфигурации параметры, которые в таблице выше начинаются с `sdp_authz.`, и замените у них префикс `gp_pdp.` на `sdp_authz.`. Сохраните их значения и порядок строк. Например, `gp_pdp.service = 'gpdb_dev'` станет `sdp_authz.service = 'gpdb_dev'`. Для адреса Ranger используйте `gp_pdp.ranger_url`, для аудита — имена `gp_pdp.audit_*`. Обновите также шаблоны конфигурации. В Docker-стенде с существующим томом исправьте конфигурацию на томе, поскольку скрипт инициализации выполняется только при создании базы.
+3. Установите `gp_pdp.so` и `sdp_authz.so` одной сборки в каталог, который возвращает `pg_config --pkglibdir` целевой установки GP6. Установите соответствующий `/opt/gp-pdp/libgp_pdp_dsm.so`. Подготовьте эти файлы и конфигурацию на каждом узле, где загружается модуль, включая резервный координатор, если он используется. При старте `gp_pdp` сам загружает `sdp_authz.so`.
+4. После запуска координатора проверьте состав параметров запросом ниже. Столбец `registered` должен содержать 20 для `gp_pdp` и 10 для `sdp_authz`. В защищаемой базе выполните `SELECT gp_pdp_dsm_status()::json;` и убедитесь, что появилось поколение политик и `refresh_blocked` равно `false`.
+
+```sql
+SELECT split_part(name, '.', 1) AS module, count(*) AS registered
+FROM pg_settings
+WHERE split_part(name, '.', 1) IN ('gp_pdp', 'sdp_authz')
+GROUP BY 1
+ORDER BY 1;
 ```
 
 ## Проверка без Docker
@@ -136,6 +153,7 @@ docker compose -f greenplum/dsm-runtime/compose.yaml --profile sql exec -T --use
 |---|---|
 | [cpp/include/ranger](cpp/include/ranger/) и [cpp/src](cpp/src/) | Публичные классы и реализация движка |
 | [greenplum/native](greenplum/native/) и [greenplum/dsm-runtime](greenplum/dsm-runtime/) | Хук, bgworker, обмен через DSM, обновление политик и аудит Kafka |
+| [greenplum/native/sdp_authz.c](greenplum/native/sdp_authz.c) | Регистрация параметров опроса Ranger в модуле Greenplum `sdp_authz` |
 | [cpp/tests](cpp/tests/) и [oracle](oracle/) | Сравнения с Java и закреплённые классы и тесты Apache Ranger |
 | [testdata/apache](testdata/apache/) и [testdata/greenplum](testdata/greenplum/) | Данные исходных тестов и сценарии Greenplum |
 | [internal/requestprocessor](internal/requestprocessor/), [internal/geolocation](internal/geolocation/) и [internal/tzdb](internal/tzdb/) | Таблицы Unicode, геоданные и часовые пояса, используемые C++ |

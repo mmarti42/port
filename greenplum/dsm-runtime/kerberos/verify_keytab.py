@@ -16,7 +16,7 @@ def temporary_setting(control, name, value):
     directory = Path(control.query("SHOW data_directory")).resolve()
     conf = (directory / control.query("SHOW config_file")).resolve()
     assert conf == directory / "postgresql.conf"
-    line = f"\ngp_pdp.{name} = '{value}'  # Kerberos lab only\n".encode()
+    line = f"\n{name} = '{value}'  # Kerberos lab only\n".encode()
     with conf.open("r+b") as output:
         assert line not in output.read()
         start = output.tell()
@@ -54,7 +54,7 @@ def prepare_ranger():
 
 def check_failure(control, reader, policy, setting, value, http_status):
     before = installed(control, policy)
-    with temporary_setting(control, setting, value):
+    with temporary_setting(control, "sdp_authz." + setting, value):
         state = wait_status(control, setting, lambda s: s["refresh_blocked"] and
                             s["refresh_errors"] > before["refresh_errors"] and s["last_http_status"] == http_status)
         assert state["last_error"] and state["generation"] == before["generation"], state
@@ -71,9 +71,9 @@ def run():
     assert socket.gethostname() == "gp-keytab" and os.environ["GP_DSM_RANGER_URL"] == "http://ranger.pdp.test:6080"
     admin = prepare_ranger()
     with Session() as control, Session() as reader:
-        assert control.query("SHOW gp_pdp.ranger_auth") == "negotiate"
-        assert control.query("SHOW gp_pdp.ranger_principal") == "gp-publisher@PDP.TEST"
-        assert control.query("SHOW gp_pdp.ranger_keytab") == "/client-keys/plugin.keytab"
+        assert control.query("SHOW sdp_authz.ranger_auth") == "negotiate"
+        assert control.query("SHOW sdp_authz.ranger_principal") == "gp-publisher@PDP.TEST"
+        assert control.query("SHOW sdp_authz.ranger_keytab") == "/client-keys/plugin.keytab"
         policy = admin.policy(0, True)
         ready = installed(control, policy)
         report("keytab_initial_download", worker=ready["worker_pid"], version=policy["version"], access=reader.check(policy))

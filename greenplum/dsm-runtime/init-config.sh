@@ -6,13 +6,13 @@ import sys
 
 settings = {
     "gp_pdp.ranger_url": os.environ["GP_DSM_RANGER_URL"],
-    "gp_pdp.ranger_auth": os.environ.get("GP_DSM_RANGER_AUTH", "basic"),
-    "gp_pdp.ranger_user": os.environ.get("GP_DSM_RANGER_USER", ""),
-    "gp_pdp.ranger_password": os.environ.get("GP_DSM_RANGER_PASSWORD", ""),
-    "gp_pdp.ranger_principal": os.environ.get("GP_DSM_RANGER_PRINCIPAL", ""),
-    "gp_pdp.ranger_keytab": os.environ.get("GP_DSM_RANGER_KEYTAB", ""),
-    "gp_pdp.refresh_ms": "500",
-    "gp_pdp.ranger_max_bytes": "1048576",
+    "sdp_authz.ranger_auth": os.environ.get("GP_DSM_RANGER_AUTH", "basic"),
+    "sdp_authz.ranger_user": os.environ.get("GP_DSM_RANGER_USER", ""),
+    "sdp_authz.ranger_password": os.environ.get("GP_DSM_RANGER_PASSWORD", ""),
+    "sdp_authz.ranger_principal": os.environ.get("GP_DSM_RANGER_PRINCIPAL", ""),
+    "sdp_authz.ranger_keytab": os.environ.get("GP_DSM_RANGER_KEYTAB", ""),
+    "sdp_authz.refresh_ms": "500",
+    "sdp_authz.ranger_max_bytes": "1048576",
 }
 if "GP_DSM_AUDIT_ENABLED" in os.environ:
     settings["gp_pdp.audit_enabled"] = os.environ["GP_DSM_AUDIT_ENABLED"]

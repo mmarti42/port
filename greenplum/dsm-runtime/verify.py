@@ -119,6 +119,43 @@ def blocked_readers(reader):
         return {"existing": reader.blocked(), "fresh": fresh.blocked()}
 
 
+def verify_guc_registration(control):
+    expected = {
+        "service": ("postmaster", "string"),
+        "ranger_auth": ("sighup", "string"),
+        "ranger_user": ("sighup", "string"),
+        "ranger_password": ("sighup", "string"),
+        "ranger_principal": ("sighup", "string"),
+        "ranger_keytab": ("sighup", "string"),
+        "ranger_ca_file": ("sighup", "string"),
+        "refresh_ms": ("sighup", "integer"),
+        "ranger_timeout_ms": ("sighup", "integer"),
+        "ranger_max_bytes": ("sighup", "integer"),
+    }
+    # GP6 accepts SET on unregistered two-part names as placeholders.
+    # Inspect the registered settings, including metadata only for the password.
+    rows = control.query("SELECT name, context, vartype FROM pg_settings "
+                         "WHERE split_part(name, '.', 1) IN ('gp_pdp', 'sdp_authz')")
+    registered = {}
+    for row in rows.splitlines():
+        name, context, vartype = row.split("|")
+        registered[name] = (context, vartype)
+    authz = {name.split(".")[1]: meta for name, meta in registered.items() if name.startswith("sdp_authz.")}
+    assert authz == expected, authz
+    legacy = {"gp_pdp." + suffix for suffix in expected} & registered.keys()
+    assert not legacy, legacy
+    assert registered["gp_pdp.ranger_url"] == ("postmaster", "string")
+    assert registered["gp_pdp.audit_enabled"] == ("sighup", "bool")
+    control.query("SET sdp_authz.service TO DEFAULT", expect_error="55P02")
+    control.query("SET sdp_authz.refresh_ms TO DEFAULT", expect_error="55P02")
+    control.query("SET ROLE alice")
+    try:
+        assert control.query("SELECT count(*) FROM pg_settings WHERE name = 'sdp_authz.ranger_password'") == "0"
+    finally:
+        control.query("RESET ROLE")
+    report("guc_registration", registered=len(authz), restart=["sdp_authz.service"], reload=len(authz) - 1)
+
+
 def unchanged(control, state, reader, policy):
     updated = wait_status(control, "healthy HTTP 304", lambda s: not s["refresh_blocked"] and
                           s["last_http_status"] == 304 and s["not_modified"] > state["not_modified"])
@@ -132,19 +169,22 @@ def unchanged(control, state, reader, policy):
 def rejected_ranger_user(control):
     # GP6 reloads this GUC in its publisher. Append a single temporary
     # coordinator setting and remove exactly that suffix on all exit paths.
-    assert socket.gethostname() == "gp-dsm" and control.query("SHOW gp_pdp.ranger_auth") == "basic"
+    assert socket.gethostname() == "gp-dsm" and control.query("SHOW sdp_authz.ranger_auth") == "basic"
+    original_user = control.query("SHOW sdp_authz.ranger_user")
     data_dir = Path(control.query("SHOW data_directory")).resolve()
     conf = (data_dir / control.query("SHOW config_file")).resolve()
     assert conf == data_dir / "postgresql.conf", conf
-    override = b"\ngp_pdp.ranger_user = 'dsm-verify-missing-user'  # temporary fail-closed test\n"
+    override = b"\nsdp_authz.ranger_user = 'dsm-verify-missing-user'  # temporary fail-closed test\n"
     with conf.open("r+b") as config:
         assert override not in config.read(), "temporary Ranger login already configured"
         mark = config.tell()
         try:
             config.write(override)
             config.flush()
+            assert control.query("SHOW sdp_authz.ranger_user") == original_user
             assert control.query("SELECT pg_reload_conf()") == "t"
             yield
+            assert control.query("SHOW sdp_authz.ranger_user") == "dsm-verify-missing-user"
         finally:
             config.seek(mark)
             suffix = config.read()
@@ -404,6 +444,7 @@ def transition(ranger, control, reader, executor, old, target_tables, allow):
 def main():
     ranger = Ranger()
     with Session() as control, Session() as reader, concurrent.futures.ThreadPoolExecutor(1) as executor:
+        verify_guc_registration(control)
         assert control.query("SHOW dynamic_shared_memory_type") == "posix"
         probe = json.loads(control.query("SELECT gp_pdp_dsm_resize_probe(4096,1048576)"))
         assert [probe[key] for key in ("initial_bytes", "expanded_bytes", "final_bytes",
@@ -412,7 +453,7 @@ def main():
         report("native_dsm_resize", **probe)
         data_dir = Path(control.query("SHOW data_directory"))
         assert not (data_dir / ".gp_pdp.sock").exists()
-        maximum = int(control.query("SHOW gp_pdp.ranger_max_bytes"))
+        maximum = int(control.query("SHOW sdp_authz.ranger_max_bytes"))
         assert maximum == 1048576, ("run in the dedicated 1 MiB DSM test profile", maximum)
         assert control.query("SELECT has_table_privilege('alice','public.orders','INSERT')") == "t"
         cold = control.status()
