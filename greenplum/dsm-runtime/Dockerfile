@@ -1,21 +1,39 @@
-FROM engine_base AS build
+FROM engine_base AS module-build
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libcurl4-openssl-dev libkrb5-dev librdkafka-dev libssl-dev pkg-config && rm -rf /var/lib/apt/lists/*
 COPY greenplum/native/ /src/greenplum/native/
 COPY greenplum/dsm-runtime/pg_dsm.c greenplum/dsm-runtime/pg_dsm.h greenplum/dsm-runtime/functions.sql \
      greenplum/dsm-runtime/fetch.h greenplum/dsm-runtime/pg_audit.c greenplum/dsm-runtime/pg_audit.h \
      greenplum/dsm-runtime/audit_kafka.h greenplum/dsm-runtime/image.h /src/greenplum/dsm-runtime/
-RUN bash -ec '. /usr/local/greenplum-db/greenplum_path.sh; make -C /src/greenplum/native GP_PDP_DSM_TEST=1 install DESTDIR=/build/native'
 COPY greenplum/dsm-runtime/image.cpp greenplum/dsm-runtime/image.h greenplum/dsm-runtime/image.hpp greenplum/dsm-runtime/fetch.c \
      greenplum/dsm-runtime/keytab.c greenplum/dsm-runtime/keytab.h greenplum/dsm-runtime/audit_kafka.cpp \
      greenplum/dsm-runtime/audit_event.hpp \
-     greenplum/dsm-runtime/measure_objects.cpp /src/greenplum/dsm-runtime/
-RUN cmake -S /src/greenplum/cpp-runtime -B /build -DGP_PDP_BUILD_DSM=ON \
-    && cmake --build /build --target gp_pdp_dsm measure-pdp-objects --parallel 2
+     greenplum/dsm-runtime/measure_objects.cpp greenplum/dsm-runtime/sdp_authz.exports /src/greenplum/dsm-runtime/
+RUN bash -ec '. /usr/local/greenplum-db/greenplum_path.sh; \
+    cmake -S /src/greenplum/cpp-runtime -B /build -DGP_PDP_BUILD_DSM=ON; \
+    cmake --build /build --target sdp_authz --parallel 2; \
+    nm -D --defined-only /build/sdp_authz.so | cut -d" " -f3 | LC_ALL=C sort > /tmp/exports; \
+    printf "%s\n" Pg_magic_func _PG_init sdp_authz_check sdp_authz_worker_main | LC_ALL=C sort | diff - /tmp/exports'
+
+FROM scratch AS sdp-authz-package
+COPY --from=module-build /build/sdp_authz.so /sdp_authz.so
+COPY --from=module-build /src/greenplum/native/sdp_authz.h /sdp_authz.h
+
+FROM module-build AS build
+COPY greenplum/dsm-runtime/api_probe.c /src/greenplum/dsm-runtime/
+RUN bash -ec '. /usr/local/greenplum-db/greenplum_path.sh; \
+    cmake -S /src/greenplum/cpp-runtime -B /build -DGP_PDP_BUILD_DSM=ON -DSDP_AUTHZ_TEST_PROBES=ON; \
+    cmake --build /build --target sdp_authz sdp_authz_test_core measure-pdp-objects --parallel 2; \
+    make -C /src/greenplum/native GP_PDP_DSM_TEST=1 SDP_AUTHZ_LIBDIR=/build install DESTDIR=/build/native; \
+    install -Dm755 /build/sdp_authz.so "/build/native$(pg_config --pkglibdir)/sdp_authz.so"; \
+    install -Dm644 /src/greenplum/native/sdp_authz.h "/build/native$(pg_config --includedir-server)/sdp_authz.h"; \
+    cc -shared -fPIC -I"/build/native$(pg_config --includedir-server)" -I"$(pg_config --includedir-server)" \
+       /src/greenplum/dsm-runtime/api_probe.c -L/build -l:sdp_authz.so -Wl,-rpath,"$(pg_config --pkglibdir)" -o /build/api_probe.so'
 
 FROM woblerr/greenplum:6.27.1-ubuntu22.04@sha256:e59bf5a08893c5e7f3c1d6b98e0034e9893ab411eecdfc41e151b7fb4da8b6b3
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends librdkafka1 libsasl2-modules-gssapi-mit kafkacat && rm -rf /var/lib/apt/lists/*
 COPY --from=build /build/native/ /
-COPY --from=build /build/libgp_pdp_dsm.so /opt/gp-pdp/
+COPY --from=build /build/libsdp_authz_test_core.so /opt/gp-pdp/dsm-tests/
+COPY --from=build /build/api_probe.so /opt/gp-pdp/dsm-tests/
 COPY --from=build /build/measure-pdp-objects /opt/gp-pdp/dsm-tests/
 COPY --from=build /build/pdp-zoneinfo/ /opt/gp-pdp/zoneinfo/
 COPY --from=build /opt/cctz/LICENSE.txt /usr/share/licenses/gp-pdp/cctz.txt
@@ -29,6 +47,6 @@ COPY greenplum/dsm-runtime/audit_oracle/expected.json /opt/gp-pdp/dsm-tests/audi
 COPY testdata/greenplum/audit/tag-events/ /opt/gp-pdp/dsm-tests/audit_oracle/tag-events/
 ENV TZDIR=/opt/gp-pdp/zoneinfo
 RUN chmod +x /docker-entrypoint-initdb.d/09-dsm-config.sh /docker-entrypoint-initdb.d/10-gp-pdp.sh \
-    && ldd -r /opt/gp-pdp/libgp_pdp_dsm.so > /tmp/gp-pdp-ldd \
+    && ldd -r /opt/gp-pdp/dsm-tests/libsdp_authz_test_core.so > /tmp/gp-pdp-ldd \
     && ldd -r /opt/gp-pdp/dsm-tests/measure-pdp-objects >> /tmp/gp-pdp-ldd \
     && ! grep -E 'not found|undefined symbol' /tmp/gp-pdp-ldd && rm /tmp/gp-pdp-ldd

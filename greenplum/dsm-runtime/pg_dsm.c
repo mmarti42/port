@@ -1,6 +1,5 @@
 #include "postgres.h"
 
-#include <dlfcn.h>
 #include <errno.h>
 #include <signal.h>
 #include <time.h>
@@ -30,11 +29,13 @@
 #include "pg_dsm.h"
 #include "pg_audit.h"
 
+#ifdef SDP_AUTHZ_TEST_PROBES
+PG_FUNCTION_INFO_V1(gp_pdp_pid);
 PG_FUNCTION_INFO_V1(gp_pdp_dsm_status);
 PG_FUNCTION_INFO_V1(gp_pdp_dsm_hold);
 PG_FUNCTION_INFO_V1(gp_pdp_dsm_resize_probe);
+#endif
 
-#define PDP_DSO "/opt/gp-pdp/libgp_pdp_dsm.so"
 #define PG_EPOCH_MS INT64CONST(946684800000)
 
 /* The control block is inherited at fork in main shared memory. The image
@@ -63,44 +64,15 @@ typedef struct PolicyControl
     char last_error[256];
 } PolicyControl;
 
-typedef struct PublisherAPI
-{
-    int (*fetch)(const GpRangerFetchConfig *, int64_t, int64_t, char **,
-                 size_t *, long *, char *, size_t);
-    int (*compile)(const char *, size_t, const char *, void **, size_t *,
-                   int64_t *, char *, size_t);
-    void (*release)(void *);
-} PublisherAPI;
-
 static PolicyControl *control;
 static shmem_startup_hook_type previous_startup;
 static volatile sig_atomic_t stopping, reloading;
 static dsm_segment *published_mapping;
 static int64 activation_ms;
 static uint64 local_evals;
-static int (*evaluate_image)(const void *, size_t, const char *, size_t,
-                             int32_t, gp_pdp_result_v1 *);
-static int (*evaluate_audited)(const void *, size_t, const char *, size_t, int32_t,
-                               gp_pdp_result_v1 *, const char *, GpDsmAuditEvents *);
-static void (*blocked_audit)(const char *, size_t, const char *, const char *, GpDsmAuditEvents *);
-static void (*release_audit)(void *);
-static GpAuditTransport audit_transport;
-
-static void *
-load_symbol(const char *name)
-{
-    static void *library;
-    void *symbol;
-
-    if (!library)
-        library = dlopen(PDP_DSO, RTLD_NOW | RTLD_LOCAL);
-    if (!library)
-        elog(ERROR, "could not load " GP_PDP_NAME ": %s", dlerror());
-    symbol = dlsym(library, name);
-    if (!symbol)
-        elog(ERROR, "could not resolve " GP_PDP_NAME " function %s: %s", name, dlerror());
-    return symbol;
-}
+static const GpAuditTransport audit_transport = {
+    gp_dsm_audit_kafka_send, gp_dsm_audit_kafka_close, gp_dsm_audit_kafka_shutdown
+};
 
 static void
 start_control(void)
@@ -245,7 +217,7 @@ record_response(long http_status, const char *error, bool unchanged, const Polic
 }
 
 static void
-refresh(const PublisherAPI *api, const SdpAuthzSettings *settings)
+refresh(const SdpAuthzSettings *settings)
 {
     PolicyControl before = read_control();
     GpRangerFetchConfig config = {
@@ -261,14 +233,14 @@ refresh(const PublisherAPI *api, const SdpAuthzSettings *settings)
     long http_status = 0;
     char error[256] = "";
     void *image = NULL;
-    int result = api->fetch(&config, before.refresh_blocked ? -1 : before.current.version,
+    int result = gp_dsm_fetch_v2(&config, before.refresh_blocked ? -1 : before.current.version,
                             before.refresh_blocked ? 0 : activation_ms, &body,
                             &body_size, &http_status, error, sizeof(error));
     dsm_segment *candidate = NULL;
 
     if (result > 0)
     {
-        if (api->compile(body, body_size, settings->service, &image, &image_size, &version, error, sizeof(error)) != 0)
+        if (gp_dsm_compile(body, body_size, settings->service, &image, &image_size, &version, error, sizeof(error)) != 0)
         {
             if (!error[0]) strlcpy(error, "snapshot compilation failed", sizeof(error));
         }
@@ -284,7 +256,7 @@ refresh(const PublisherAPI *api, const SdpAuthzSettings *settings)
 
     free(body);
     if (image)
-        api->release(image);
+        gp_dsm_free(image);
     if (candidate)
     {
         dsm_segment *prior = published_mapping;
@@ -312,16 +284,12 @@ monotonic_ms(void)
 void
 gp_dsm_publisher(const SdpAuthzSettings *settings)
 {
-    PublisherAPI api;
     int64 next_refresh = 0;
     MemoryContext refresh_context;
     pqsignal(SIGTERM, publisher_signal);
     pqsignal(SIGHUP, publisher_signal);
     before_shmem_exit(unpublish, (Datum) 0);
     BackgroundWorkerUnblockSignals();
-    api.fetch = load_symbol("gp_dsm_fetch_v2");
-    api.compile = load_symbol("gp_dsm_compile");
-    api.release = load_symbol("gp_dsm_free");
     refresh_context = AllocSetContextCreate(TopMemoryContext, "Ranger policy refresh",
                           ALLOCSET_DEFAULT_MINSIZE, ALLOCSET_DEFAULT_INITSIZE, ALLOCSET_DEFAULT_MAXSIZE);
     LWLockAcquire(control->lock, LW_EXCLUSIVE);
@@ -342,7 +310,7 @@ gp_dsm_publisher(const SdpAuthzSettings *settings)
         previous = MemoryContextSwitchTo(refresh_context);
         if (monotonic_ms() >= next_refresh)
         {
-            refresh(&api, settings);
+            refresh(settings);
             next_refresh = monotonic_ms() + settings->refresh_ms;
         }
         MemoryContextSwitchTo(previous);
@@ -360,14 +328,16 @@ gp_dsm_publisher(const SdpAuthzSettings *settings)
     proc_exit(1);
 }
 
-int
-gp_dsm_publisher_pid(void)
+#ifdef SDP_AUTHZ_TEST_PROBES
+Datum
+gp_pdp_pid(PG_FUNCTION_ARGS)
 {
     PolicyControl snapshot = read_control();
     if (!snapshot.current.handle)
         ereport(ERROR, (errcode(ERRCODE_CONNECTION_FAILURE), errmsg("compiled Ranger policy image is unavailable")));
-    return snapshot.worker_pid;
+    PG_RETURN_INT32(snapshot.worker_pid);
 }
+#endif
 
 /* A reference to the old mapping survives an ordinary publication. A failed
  * poll or publisher shutdown invalidates every decision still in progress,
@@ -422,14 +392,12 @@ evaluate_and_detach(dsm_segment *segment, PolicyImage *image, uint64 epoch, cons
     local_evals++;
     if (events)
     {
-        if (!evaluate_audited) evaluate_audited = load_symbol("gp_dsm_evaluate_audited");
-        status = evaluate_audited(dsm_segment_address(segment), image->size, batch, strlen(batch),
+        status = gp_dsm_evaluate_audited(dsm_segment_address(segment), image->size, batch, strlen(batch),
                                   MyProcPid, result, service, events);
     }
     else
     {
-        if (!evaluate_image) evaluate_image = load_symbol("gp_dsm_evaluate");
-        status = evaluate_image(dsm_segment_address(segment), image->size, batch, strlen(batch), MyProcPid, result);
+        status = gp_dsm_evaluate(dsm_segment_address(segment), image->size, batch, strlen(batch), MyProcPid, result);
     }
     dsm_detach(segment);
     LWLockAcquire(control->lock, LW_SHARED);
@@ -450,10 +418,9 @@ evaluate_and_detach(dsm_segment *segment, PolicyImage *image, uint64 epoch, cons
 static void
 audit_refresh_denial(const char *batch, const char *service, const char *reason, GpDsmAuditEvents *events)
 {
-    release_audit(events->documents);
+    gp_dsm_free(events->documents);
     memset(events, 0, sizeof(*events));
-    if (!blocked_audit) blocked_audit = load_symbol("gp_dsm_blocked_audit");
-    blocked_audit(batch, strlen(batch), service, reason, events);
+    gp_dsm_blocked_audit(batch, strlen(batch), service, reason, events);
     gp_audit_wait_for_ack(events, &audit_transport);
 }
 
@@ -464,13 +431,6 @@ check_with_audit(dsm_segment *segment, PolicyImage *image, uint64 epoch, const c
     /* A SQL ERROR releases the DSM via the transaction ResourceOwner. Audit
      * candidates have DSO-owned storage until the final health gate is known. */
     GpDsmAuditEvents *events = palloc0(sizeof(*events));
-    if (!release_audit) release_audit = load_symbol("gp_dsm_free");
-    if (!audit_transport.send)
-    {
-        audit_transport.close = load_symbol("gp_dsm_audit_kafka_close");
-        audit_transport.shutdown = load_symbol("gp_dsm_audit_kafka_shutdown");
-        audit_transport.send = load_symbol("gp_dsm_audit_kafka_send");
-    }
     PG_TRY();
     {
         if (segment)
@@ -494,33 +454,57 @@ check_with_audit(dsm_segment *segment, PolicyImage *image, uint64 epoch, const c
     }
     PG_CATCH();
     {
-        release_audit(events->documents);
+        gp_dsm_free(events->documents);
         PG_RE_THROW();
     }
     PG_END_TRY();
-    release_audit(events->documents);
+    gp_dsm_free(events->documents);
     pfree(events);
 }
 
-int
-gp_dsm_backend_check(const char *batch, const char *service, uint32 *decision, int64 *policy, uint32 *pid, char **reason)
+bool
+gp_dsm_check(const char *batch, const char *service, bool report_error)
 {
     PolicyImage image;
     uint64 epoch;
     gp_pdp_result_v1 result = {0};
-    dsm_segment *segment = attach_current(&image, &epoch, &result);
+    dsm_segment *segment;
+    if (!batch || strnlen(batch, GP_PDP_MAX_REQUEST + 1) > GP_PDP_MAX_REQUEST)
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("invalid sdp_authz request")));
+    segment = attach_current(&image, &epoch, &result);
     if (gp_audit_enabled())
         check_with_audit(segment, &image, epoch, batch, service, &result);
     else if (segment)
         evaluate_and_detach(segment, &image, epoch, batch, &result, service, NULL);
-    *decision = result.decision;
-    *policy = result.policy_id;
-    *pid = MyProcPid;
-    if (reason)
-        *reason = pnstrdup(result.text, result.text_len);
-    return 0;
+    if (result.decision == GP_PDP_PERMIT)
+        return true;
+    if (!report_error)
+        return false;
+    switch (result.decision)
+    {
+        case GP_PDP_DENY:
+            ereport(ERROR, (errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),
+                            errmsg("sdp_authz denied access for role %s", GetUserNameFromId(GetOuterUserId())),
+                            errdetail("Policy ID " INT64_FORMAT "%s%s", result.policy_id,
+                                      result.text_len ? ". " : "", result.text)));
+            break;
+        case GP_PDP_OBLIGATION:
+            ereport(ERROR, (errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+                            errmsg("sdp_authz requires masking or row filtering; SQL execution blocked"),
+                            errdetail("Policy ID " INT64_FORMAT " requires query rewrite enforcement.", result.policy_id)));
+            break;
+        case GP_PDP_STALE_PLAN:
+            ereport(ERROR, (errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+                            errmsg("sdp_authz snapshot changed since SQL planning; replan required")));
+            break;
+        default:
+            ereport(ERROR, (errcode(ERRCODE_CONNECTION_FAILURE), errmsg("sdp_authz evaluation failed"),
+                            result.text_len ? errdetail("%s", result.text) : 0));
+    }
+    return false;
 }
 
+#ifdef SDP_AUTHZ_TEST_PROBES
 Datum
 gp_pdp_dsm_status(PG_FUNCTION_ARGS)
 {
@@ -640,3 +624,4 @@ gp_pdp_dsm_resize_probe(PG_FUNCTION_ARGS)
                    "\"expanded_bytes\":%d,\"final_bytes\":%d,\"preserved\":true,"
                    "\"expanded_last_byte\":199}", handle, initial, expanded, initial)));
 }
+#endif

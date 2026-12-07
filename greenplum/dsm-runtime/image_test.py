@@ -12,7 +12,7 @@ class Result(c.Structure):
                 ("decision", c.c_uint32), ("length", c.c_uint32), ("text", c.c_char * 16385)]
 
 
-lib = c.CDLL("/opt/gp-pdp/libgp_pdp_dsm.so")
+lib = c.CDLL("/opt/gp-pdp/dsm-tests/libsdp_authz_test_core.so")
 lib.gp_dsm_compile.argtypes = [c.c_char_p, c.c_size_t, c.c_char_p, c.POINTER(c.c_void_p),
                                c.POINTER(c.c_size_t), c.POINTER(c.c_int64), c.c_char_p, c.c_size_t]
 lib.gp_dsm_free.argtypes = [c.c_void_p]

@@ -330,7 +330,9 @@ def paused_publisher(control, state, policy):
     postmaster = int((data_dir / "postmaster.pid").read_text().splitlines()[0])
     target = Path(f"/proc/{worker}")
     assert f"PPid:\t{postmaster}" in (target / "status").read_text().splitlines()
-    assert "/opt/gp-pdp/libgp_pdp_dsm.so" in (target / "maps").read_text()
+    maps = (target / "maps").read_text()
+    assert any(line.endswith("/sdp_authz.so") for line in maps.splitlines())
+    assert "/libsdp_authz_test_core.so" not in maps
     assert not (data_dir / ".gp_pdp.sock").exists()
     # A worker could be stopped in the brief LWLock publication interval.
     # Bound its pause independently even if the foreground SQL stalls.
@@ -468,6 +470,13 @@ def main():
         state = installed(control, initial)
         report("baseline", database=control.query("SELECT version()"), snapshot=initial, state=state,
                mapped_bytes=assert_mapping(state), access=reader.check(initial), evaluation_socket=False)
+        control.query("CREATE FUNCTION pg_temp.api_probe(boolean,boolean) RETURNS boolean "
+                      "AS '/opt/gp-pdp/dsm-tests/api_probe.so','probe_check' LANGUAGE C STRICT EXECUTE ON MASTER")
+        assert control.query("SELECT pg_temp.api_probe(true,false), pg_temp.api_probe(true,true)") == "t|t"
+        assert control.query("SELECT pg_temp.api_probe(false,false)") == "f"
+        denial = control.query("SELECT pg_temp.api_probe(false,true)", expect_error="42501")
+        assert f'Policy ID {initial["id"]}' in denial, denial
+        report("public_c_api", permit=True, deny=False, sqlstate="42501", policy=initial["id"])
         try:
             unchanged(control, state, reader, initial)
             authentication_failure(control, reader, initial)

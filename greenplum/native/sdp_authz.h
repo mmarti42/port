@@ -1,23 +1,18 @@
 #ifndef SDP_AUTHZ_H
 #define SDP_AUTHZ_H
 
-/* The module owns these GUC slots for the lifetime of the process. PostgreSQL
- * replaces their values on reload. Consumers retain only the struct pointer. */
-#define SDP_AUTHZ_SETTINGS_RENDEZVOUS "sdp_authz.settings.v2"
+#include "postgres.h"
 
-typedef struct SdpAuthzSettings
-{
-    char *service;
-    char *ranger_url;
-    char *ranger_auth;
-    char *ranger_user;
-    char *ranger_password;
-    char *ranger_principal;
-    char *ranger_keytab;
-    char *ranger_ca_file;
-    int refresh_ms;
-    int ranger_timeout_ms;
-    int ranger_max_bytes;
-} SdpAuthzSettings;
+#ifdef __cplusplus
+extern "C" {
+#endif
 
+/* Run a version-1 JSON batch in the calling coordinator backend.
+ * True permits the batch. With report_error, a denial raises SQLSTATE 42501;
+ * otherwise a denial returns false. Operational errors can raise PG ERROR. */
+extern bool sdp_authz_check(const char *request_json, bool report_error);
+
+#ifdef __cplusplus
+}
+#endif
 #endif

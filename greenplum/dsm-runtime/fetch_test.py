@@ -16,7 +16,7 @@ class Config(c.Structure):
     _fields_ += [("keytab", c.c_char_p), ("principal", c.c_char_p)]
 
 
-lib = c.CDLL("/opt/gp-pdp/libgp_pdp_dsm.so")
+lib = c.CDLL("/opt/gp-pdp/dsm-tests/libsdp_authz_test_core.so")
 lib.gp_dsm_fetch_v2.argtypes = [c.POINTER(Config), c.c_int64, c.c_int64, c.POINTER(c.c_void_p),
                              c.POINTER(c.c_size_t), c.POINTER(c.c_long), c.c_char_p, c.c_size_t]
 lib.gp_dsm_fetch_v2.restype = c.c_int

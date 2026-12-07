@@ -5,19 +5,22 @@
 #include "utils/guc.h"
 #include "utils/memutils.h"
 
-#include "sdp_authz.h"
+#include "sdp_authz_settings.h"
+#ifndef GP_PDP_SOCKET_SETTINGS_ONLY
+#include "cdb/cdbvars.h"
+#include "postmaster/bgworker.h"
+#include "pg_dsm.h"
 
 PG_MODULE_MAGIC;
 void _PG_init(void);
+void sdp_authz_worker_main(Datum arg);
+#endif
 
 static SdpAuthzSettings settings;
 
-void
-_PG_init(void)
+const SdpAuthzSettings *
+sdp_authz_register_gucs(void)
 {
-    if (!process_shared_preload_libraries_in_progress)
-        ereport(ERROR, (errmsg("sdp_authz must be loaded at server start")));
-
     DefineCustomStringVariable("sdp_authz.service", "Ranger service instance.", NULL,
                                &settings.service, "gpdb_dev", PGC_POSTMASTER, 0, NULL, NULL, NULL);
     DefineCustomStringVariable("sdp_authz.ranger_url", "Base URL of Ranger Admin.", NULL,
@@ -41,5 +44,44 @@ _PG_init(void)
     DefineCustomIntVariable("sdp_authz.ranger_max_bytes", "Maximum size of the HTTP snapshot.", NULL,
                             &settings.ranger_max_bytes, 64 * 1024 * 1024, 1024, MaxAllocSize, PGC_SIGHUP, 0, NULL, NULL, NULL);
 
-    *find_rendezvous_variable(SDP_AUTHZ_SETTINGS_RENDEZVOUS) = &settings;
+    return &settings;
 }
+
+#ifndef GP_PDP_SOCKET_SETTINGS_ONLY
+void
+_PG_init(void)
+{
+    static bool registered = false;
+    BackgroundWorker worker = {0};
+
+    /* GP6 can resolve a client's missing _PG_init through its DT_NEEDED
+     * libraries. A forked backend already inherited this registration. */
+    if (registered || Gp_role != GP_ROLE_DISPATCH)
+        return;
+    if (!process_shared_preload_libraries_in_progress)
+        ereport(ERROR, (errmsg("sdp_authz must be loaded at server start")));
+
+    sdp_authz_register_gucs();
+    gp_dsm_register();
+    worker.bgw_flags = BGWORKER_SHMEM_ACCESS;
+    worker.bgw_start_time = BgWorkerStart_RecoveryFinished;
+    worker.bgw_restart_time = 2;
+    strlcpy(worker.bgw_name, "sdp_authz", BGW_MAXLEN);
+    strlcpy(worker.bgw_library_name, "sdp_authz", BGW_MAXLEN);
+    strlcpy(worker.bgw_function_name, "sdp_authz_worker_main", BGW_MAXLEN);
+    RegisterBackgroundWorker(&worker);
+    registered = true;
+}
+
+void
+sdp_authz_worker_main(Datum arg)
+{
+    gp_dsm_publisher(&settings);
+}
+
+bool
+sdp_authz_check(const char *request_json, bool report_error)
+{
+    return gp_dsm_check(request_json, settings.service, report_error);
+}
+#endif

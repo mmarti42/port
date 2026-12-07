@@ -1,0 +1,13 @@
+{
+    global:
+        Pg_magic_func;
+        _PG_init;
+        sdp_authz_worker_main;
+        sdp_authz_check;
+        /* SQL diagnostics compiled only for the GP6 test stand. */
+        gp_pdp_pid;
+        pg_finfo_gp_pdp_pid;
+        gp_pdp_dsm_*;
+        pg_finfo_gp_pdp_dsm_*;
+    local: *;
+};

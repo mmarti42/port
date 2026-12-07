@@ -32,27 +32,28 @@
 #include "mb/pg_wchar.h"
 #include "gp_pdp_abi.h"
 #include "gp_pdp_worker.h"
-#include "sdp_authz.h"
 #ifdef GP_PDP_DSM_TEST
-#include "pg_dsm.h"
+#include "sdp_authz.h"
 #include "libpq/libpq-be.h"
+#else
+#include "sdp_authz_settings.h"
 #endif
 
 PG_MODULE_MAGIC;
-PG_FUNCTION_INFO_V1(gp_pdp_pid);
 void _PG_init(void);
+#ifndef GP_PDP_DSM_TEST
+PG_FUNCTION_INFO_V1(gp_pdp_pid);
 void gp_pdp_worker_main(Datum ignored);
+#endif
 
 static ExecutorCheckPerms_hook_type previous_permissions;
 static char *protected_database, *protected_schema, *policy_file;
 static char *roles_file, *tags_file, *userstore_file;
 static int timeout_ms;
+#ifndef GP_PDP_DSM_TEST
 static const SdpAuthzSettings *authz_settings;
 
 static int exchange(const char *json, uint32 *decision, int64 *policy_id, uint32 *pid, char **expression) {
-#ifdef GP_PDP_DSM_TEST
-    return gp_dsm_backend_check(json, authz_settings->service, decision, policy_id, pid, expression);
-#else
     struct sockaddr_un address={.sun_family=AF_UNIX};
     struct ucred peer;
     socklen_t peer_length=sizeof(peer), error_length=sizeof(int);
@@ -89,8 +90,8 @@ static int exchange(const char *json, uint32 *decision, int64 *policy_id, uint32
         }
     } PG_CATCH(); {close(fd);PG_RE_THROW();} PG_END_TRY();
     close(fd);return error;
-#endif
 }
+#endif
 
 static void json_string(StringInfo out,const char *value) {
     char *utf8=pg_server_to_any(value?value:"",strlen(value?value:""),PG_UTF8);
@@ -144,10 +145,12 @@ static bool check_permissions(List *range_table,bool report_error) {
     List *groups;
     StringInfoData out;
     bool first=true;
+#ifndef GP_PDP_DSM_TEST
     uint32 decision=0,pid=0;
     int64 policy_id=-1;
     char *reason=NULL;
     int error;
+#endif
     struct {AclMode bit;const char *name;} rights[]={
         {ACL_SELECT,"select"},{ACL_INSERT,"insert"},{ACL_UPDATE,"update"},{ACL_DELETE,"delete"},{ACL_TRUNCATE,"truncate"},{ACL_REFERENCES,"references"},{ACL_TRIGGER,"trigger"}
     };
@@ -192,7 +195,7 @@ static bool check_permissions(List *range_table,bool report_error) {
     list_free(groups);appendStringInfoChar(&out,']');
     if(first){pfree(out.data);return true;}
 #ifdef GP_PDP_DSM_TEST
-    if (gp_audit_enabled()) {
+    {
         int checks_length = out.len;
         char address[INET6_ADDRSTRLEN];
         if (MyProcPort) {
@@ -219,6 +222,13 @@ static bool check_permissions(List *range_table,bool report_error) {
 #endif
     appendStringInfoChar(&out,'}');
     if(out.len>65536)elog(ERROR,"gp_pdp request exceeds 64 KiB");
+#ifdef GP_PDP_DSM_TEST
+    {
+        bool permitted = sdp_authz_check(out.data, report_error);
+        pfree(out.data);
+        return permitted;
+    }
+#else
     error=exchange(out.data,&decision,&policy_id,&pid,&reason);pfree(out.data);
     if(error==0 && decision==GP_PDP_PERMIT){pfree(reason);return true;}
     if(!report_error)return false;
@@ -228,15 +238,19 @@ static bool check_permissions(List *range_table,bool report_error) {
     if(decision==6)ereport(ERROR,(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),errmsg(GP_PDP_NAME " snapshot changed since SQL planning; replan required")));
     ereport(ERROR,(errcode(ERRCODE_CONNECTION_FAILURE),errmsg(GP_PDP_NAME " evaluation failed; access blocked"),reason && reason[0] ? errdetail("%s",reason) : 0));
     return false;
+#endif
 }
 
 void _PG_init(void) {
+#ifndef GP_PDP_DSM_TEST
     BackgroundWorker worker={0};
+#endif
     if(!process_shared_preload_libraries_in_progress || Gp_role!=GP_ROLE_DISPATCH)return;
+#ifdef GP_PDP_DSM_TEST
     load_file("$libdir/sdp_authz", false);
-    authz_settings = *find_rendezvous_variable(SDP_AUTHZ_SETTINGS_RENDEZVOUS);
-    if (!authz_settings)
-        ereport(ERROR, (errmsg("sdp_authz did not publish its configuration")));
+#else
+    authz_settings = sdp_authz_register_gucs();
+#endif
     DefineCustomStringVariable("gp_pdp.database","Protected database.",NULL,&protected_database,"analytics",PGC_POSTMASTER,0,NULL,NULL,NULL);
     DefineCustomStringVariable("gp_pdp.schema","Protected schema.",NULL,&protected_schema,"public",PGC_POSTMASTER,0,NULL,NULL,NULL);
     DefineCustomStringVariable("gp_pdp.policy_file","Full snapshot file.",NULL,&policy_file,"",PGC_POSTMASTER,0,NULL,NULL,NULL);
@@ -245,35 +259,28 @@ void _PG_init(void) {
     DefineCustomStringVariable("gp_pdp.userstore_file","Full RangerUserStore snapshot file.",NULL,&userstore_file,"",PGC_POSTMASTER,0,NULL,NULL,NULL);
     DefineCustomIntVariable("gp_pdp.timeout_ms","PDP deadline in milliseconds.",NULL,&timeout_ms,2500,100,60000,PGC_POSTMASTER,0,NULL,NULL,NULL);
     previous_permissions=ExecutorCheckPerms_hook;ExecutorCheckPerms_hook=check_permissions;
+#ifndef GP_PDP_DSM_TEST
     worker.bgw_flags=BGWORKER_SHMEM_ACCESS;
     worker.bgw_start_time=BgWorkerStart_RecoveryFinished;
     worker.bgw_restart_time=2;
-#ifdef GP_PDP_DSM_TEST
-    gp_dsm_register();
-#endif
     strlcpy(worker.bgw_name,GP_PDP_WORKER_NAME,BGW_MAXLEN);strlcpy(worker.bgw_library_name,"gp_pdp",BGW_MAXLEN);strlcpy(worker.bgw_function_name,"gp_pdp_worker_main",BGW_MAXLEN);RegisterBackgroundWorker(&worker);
+#endif
 }
 
+#ifndef GP_PDP_DSM_TEST
 void gp_pdp_worker_main(Datum ignored) {
-#ifdef GP_PDP_DSM_TEST
-    gp_dsm_publisher(authz_settings);
-#else
     char *default_policy = psprintf("%s/gp_pdp.policies.json", DataDir);
     GpPdpFiles files = {authz_settings->service, policy_file[0] ? policy_file : default_policy,
                         roles_file, tags_file, userstore_file};
     elog(LOG, "gp_pdp shmem test worker pid=%d bgw_flags=%d BGWORKER_SHMEM_ACCESS=%d",
          MyProcPid, MyBgworkerEntry->bgw_flags, BGWORKER_SHMEM_ACCESS);
     gp_pdp_serve(&files, timeout_ms);
-#endif
 }
 
 Datum gp_pdp_pid(PG_FUNCTION_ARGS) {
-#ifdef GP_PDP_DSM_TEST
-    PG_RETURN_INT32(gp_dsm_publisher_pid());
-#else
     uint32 decision=0,pid=0;int64 policy=-1;
     int error=exchange("{\"version\":1,\"ping\":true}",&decision,&policy,&pid,NULL);
     if(error || decision!=4)ereport(ERROR,(errcode(ERRCODE_CONNECTION_FAILURE),errmsg(GP_PDP_NAME " is not ready")));
     PG_RETURN_INT32(pid);
-#endif
 }
+#endif

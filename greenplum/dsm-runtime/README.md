@@ -4,6 +4,45 @@
 
 Для проверки на уже работающем координаторе запустите SQL-сценарий обычным `psql`. Он проверяет обе операции от лица одной роли и отличает запрет политики Ranger от отсутствия штатных привилегий GP6. [Проверка без Docker](native-test.md)
 
+## Подключение к своему расширению
+
+Из корня репозитория в окружении GP6 на Linux соберите и установите серверный модуль и заголовок. Нужны заголовки сервера той же версии GP6, зависимости C++-движка, libcurl, MIT Kerberos, librdkafka и pkg-config. [Зависимости движка](../../cpp/README.md)
+
+```sh
+. /usr/local/greenplum-db/greenplum_path.sh
+cmake -S greenplum/cpp-runtime -B out/gp6 -DCMAKE_BUILD_TYPE=Release \
+  -DGP_PDP_BUILD_BRIDGE=OFF -DGP_PDP_BUILD_DSM=ON -DPG_CONFIG="$(command -v pg_config)"
+cmake --build out/gp6 --target sdp_authz --parallel 2
+install -m 755 out/gp6/sdp_authz.so "$(pg_config --pkglibdir)/"
+install -m 644 greenplum/native/sdp_authz.h "$(pg_config --includedir-server)/"
+```
+
+Для политик с календарными условиями задайте координатору те же `TZDIR` и `TZ`, с которыми проверяли паритет с Java. [Данные часовых поясов](../../cpp/README.md)
+
+При сборке своего расширения через PGXS добавьте в Makefile строку ниже. При загрузке расширения динамический загрузчик найдёт библиотеку в том же каталоге. В `shared_preload_libraries` координатора укажите сначала `sdp_authz`, затем имя своего расширения и перезапустите GP6.
+
+```make
+SHLIB_LINK += -L$(shell $(PG_CONFIG) --pkglibdir) -l:sdp_authz.so -Wl,-rpath,'$$ORIGIN'
+```
+
+В хуке подключите `sdp_authz.h` и передайте пакет проверок для текущего SQL-запроса.
+
+```c
+return sdp_authz_check(request_json, report_error);
+```
+
+`request_json` — строка UTF-8 с завершающим нулём, до 65 536 байт без учёта этого нуля. Ниже пример проверки чтения. Клиент подставляет фактические `MyProcPid` и `GetCurrentStatementStartTimestamp()` (микросекунды от 2000-01-01), получает пользователя, группы, владельца и компоненты ресурса из контекста GP6 и экранирует строки при сериализации JSON.
+
+```json
+{"version":1,"backendPid":12345,"statementId":850000000000000,
+ "checks":[{"user":"alice","userGroups":["analysts"],"accessType":"select",
+            "resource":{"ownerUser":"gpadmin","elements":{"database":"analytics","schema":"public","table":"orders"}}}]}
+```
+
+Функция возвращает `true`, если разрешены все операции непустого пакета. При отказе политики или заблокированном обновлении она возвращает `false` с `report_error=false`, а с `report_error=true` поднимает `ERROR` с SQLSTATE `42501`, ID политики и доступной причиной. Ошибка формата или сбой вычисления могут поднять `ERROR` в обоих режимах. Снимком и временем присоединения к DSM управляет сама библиотека. [Публичный заголовок](../native/sdp_authz.h) · [Формирование пакета в тестовом клиенте](../native/gp_pdp.c)
+
+Диагностические SQL-функции `gp_pdp_dsm_status()`, `gp_pdp_dsm_hold()`, `gp_pdp_dsm_resize_probe()` и `gp_pdp_pid()` собираются с `-DSDP_AUTHZ_TEST_PROBES=ON` для тестового стенда. Этой же опцией включается сборка отдельной оснастки для тестов через Python ctypes.
+
 ## Как работает обновление
 
 1. Воркер опрашивает `/service/plugins/secure/policies/download/{service}` с `lastKnownVersion` и `supportsPolicyDeltas=false`. Ответ 200 с полным снимком проходит проверку имени сервиса и версии, затем компиляцию. Ответ 304 подтверждает уже установленное и доступное для проверок поколение. [HTTP-клиент](fetch.c) · [Формирование образа](../../cpp/src/policy_engine.cpp)
@@ -113,7 +152,7 @@ sdp_authz.ranger_ca_file = '/etc/ranger/ranger-ca.pem'
 
 На стороне Ranger Admin включите SPNEGO. Имя хоста в `sdp_authz.ranger_url` должно соответствовать серверному principal, например `HTTP/ranger.example.org@EXAMPLE.ORG`. В конфигурации сервиса Greenplum выдайте клиенту право скачивать политики через `policy.download.auth.users`. Для обычного отображения приведённого principal в короткое имя это `gpplugin`. При собственных правилах `auth_to_local` используйте имя, которое видит Ranger. [Проверка права скачивания в Ranger 2.9.0](https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/security-admin/src/main/java/org/apache/ranger/rest/ServiceREST.java#L2933-L3018)
 
-При переходе с прежней сборки обновите имена параметров в конфигурации и установите вместе `gp_pdp.so`, `sdp_authz.so` и `/opt/gp-pdp/libgp_pdp_dsm.so`. При старте координатора `gp_pdp` автоматически загружает модуль параметров `sdp_authz`. После обновления можно менять `sdp_authz.ranger_auth`, `sdp_authz.ranger_principal` и `sdp_authz.ranger_keytab` через `SELECT pg_reload_conf();`. Изменение `sdp_authz.ranger_url` или `sdp_authz.service` требует перезапуска координатора. [Параметры конфигурации](../../README.md#параметры-конфигурации-greenplum-guc)
+При переходе с прежней сборки установите новую `sdp_authz.so`, пересоберите клиентское расширение с её заголовком и перезапустите координатор. После обновления можно менять `sdp_authz.ranger_auth`, `sdp_authz.ranger_principal` и `sdp_authz.ranger_keytab` через `SELECT pg_reload_conf();`. Изменение `sdp_authz.ranger_url` или `sdp_authz.service` требует перезапуска координатора. [Параметры конфигурации](../../README.md#параметры-конфигурации-greenplum-guc)
 
 Воркер получает TGT через MIT Kerberos и хранит билеты в своей памяти. Он получает новый TGT за пять минут до истечения срока или на середине срока для билетов короче десяти минут. Проверка выполняется при каждом опросе Ranger. При замене файла по тому же пути воркер заново входит по keytab на следующем опросе. Отдельный процесс `kinit` и ручное продление билета не требуются.
 

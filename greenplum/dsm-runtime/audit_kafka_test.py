@@ -25,7 +25,7 @@ def bind(lib, name, returns, *args):
     return fn
 
 
-native = c.CDLL("/opt/gp-pdp/libgp_pdp_dsm.so")
+native = c.CDLL("/opt/gp-pdp/dsm-tests/libsdp_authz_test_core.so")
 send_events = bind(native, "gp_dsm_audit_kafka_send", c.c_int, c.POINTER(Config),
                    c.c_char_p, c.c_size_t, c.c_char_p, c.c_size_t)
 close = bind(native, "gp_dsm_audit_kafka_close", None)

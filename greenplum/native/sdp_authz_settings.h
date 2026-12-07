@@ -1,0 +1,24 @@
+#ifndef SDP_AUTHZ_SETTINGS_H
+#define SDP_AUTHZ_SETTINGS_H
+
+/* The module owns these GUC slots for the lifetime of the process. PostgreSQL
+ * replaces their values on reload. The worker reads the current values. */
+
+typedef struct SdpAuthzSettings
+{
+    char *service;
+    char *ranger_url;
+    char *ranger_auth;
+    char *ranger_user;
+    char *ranger_password;
+    char *ranger_principal;
+    char *ranger_keytab;
+    char *ranger_ca_file;
+    int refresh_ms;
+    int ranger_timeout_ms;
+    int ranger_max_bytes;
+} SdpAuthzSettings;
+
+extern const SdpAuthzSettings *sdp_authz_register_gucs(void);
+
+#endif
