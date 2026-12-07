@@ -31,6 +31,66 @@ flowchart TB
 
 При штатном ответе HTTP 304 воркер сохраняет действующее поколение. Ошибка загрузки или публикации политик закрывает доступ до успешной полной загрузки.
 
+## Параметры конфигурации Greenplum (GUC)
+
+Расширение регистрирует на координаторе 30 параметров с префиксом `gp_pdp.`. Их задают в `postgresql.conf`. В таблицах указаны значения по умолчанию из расширения, `''` означает пустую строку. Для параметров `postmaster` нужен перезапуск координатора. Для `sighup` достаточно перечитать конфигурацию командой `SELECT pg_reload_conf();`.
+
+**Область проверки и подключение к Ranger**
+
+| Параметр | По умолчанию | Применение | Назначение |
+|---|---|---|---|
+| `gp_pdp.database` | `analytics` | `postmaster` | Точное имя базы, в которой хук проверяет права. |
+| `gp_pdp.schema` | `public` | `postmaster` | Точное имя схемы в защищаемой базе. Хук проверяет обращения к таблицам этой схемы. |
+| `gp_pdp.service` | `gpdb_dev` | `postmaster` | Имя экземпляра сервиса в Ranger Admin. По нему воркер запрашивает и проверяет снимок политик. |
+| `gp_pdp.ranger_url` | `''` | `postmaster` | Базовый HTTP(S)-адрес Ranger Admin, например `https://ranger.example.org:6182`. Можно включить префикс пути. Путь загрузки политик воркер добавляет сам. |
+| `gp_pdp.ranger_auth` | `none` | `sighup` | Способ аутентификации HTTP-клиента. `none` — без аутентификации, `basic` — по имени и паролю, `negotiate` — Kerberos через SPNEGO. |
+| `gp_pdp.ranger_user` | `''` | `sighup` | Имя пользователя Ranger Admin. Обязательно для `basic`. |
+| `gp_pdp.ranger_password` | `''` | `sighup` | Пароль пользователя Ranger Admin для `basic`. |
+| `gp_pdp.ranger_principal` | `''` | `sighup` | Клиентский Kerberos principal с realm для доступа к Ranger. Для входа по keytab задайте оба параметра — principal и путь к файлу. |
+| `gp_pdp.ranger_keytab` | `''` | `sighup` | Абсолютный путь к клиентскому keytab, доступному воркеру. В режиме `negotiate` при пустых principal и keytab используются учётные данные Kerberos, доступные процессу. |
+| `gp_pdp.ranger_ca_file` | `''` | `sighup` | Файл доверенных сертификатов CA для HTTPS-соединения с Ranger. Пустое значение использует хранилище доверия по умолчанию в libcurl. |
+| `gp_pdp.ranger_timeout_ms` | `5000` | `sighup` | Таймаут HTTP-запроса к Ranger, включая установление соединения, в миллисекундах. Диапазон 100–120 000. |
+| `gp_pdp.refresh_ms` | `1000` | `sighup` | Пауза после завершения опроса Ranger до следующего опроса, в миллисекундах. Диапазон 20–3 600 000. |
+| `gp_pdp.ranger_max_bytes` | `67108864` | `sighup` | Максимальный размер тела HTTP-ответа со снимком, в байтах. По умолчанию 64 МиБ, диапазон на GP6 — 1 024–1 073 741 823. |
+
+**Аудит в Kafka** (прототип, по умолчанию выключен)
+
+| Параметр | По умолчанию | Применение | Назначение |
+|---|---|---|---|
+| `gp_pdp.audit_enabled` | `off` | `sighup` | При `on` SQL-бэкенд отправляет события, подлежащие аудиту, и ждёт подтверждения Kafka. |
+| `gp_pdp.audit_kafka_brokers` | `''` | `sighup` | Начальный список брокеров в формате `host:port` через запятую. Нужен для отправки событий. |
+| `gp_pdp.audit_kafka_topic` | `ranger_audits` | `sighup` | Топик Kafka, в который SQL-бэкенд отправляет события. |
+| `gp_pdp.audit_kafka_timeout_ms` | `2000` | `sighup` | Общий срок ожидания подтверждений для всех событий одной проверки, в миллисекундах. Диапазон 100–120 000. При таймауте SQL-запрос завершается с ошибкой `08006`. |
+| `gp_pdp.audit_kafka_security_protocol` | `PLAINTEXT` | `sighup` | Протокол соединения с брокерами. Поддерживаются `PLAINTEXT`, `SSL`, `SASL_PLAINTEXT`, `SASL_SSL`. |
+| `gp_pdp.audit_kafka_ca_file` | `''` | `sighup` | Файл доверенных сертификатов CA для проверки TLS-сертификата брокера в режимах `SSL` и `SASL_SSL`. |
+| `gp_pdp.audit_kafka_sasl_mechanism` | `GSSAPI` | `sighup` | Механизм для соединений с SASL. Поддерживаются `GSSAPI` (Kerberos), `PLAIN`, `SCRAM-SHA-256`, `SCRAM-SHA-512`. |
+| `gp_pdp.audit_kafka_principal` | `''` | `sighup` | Клиентский principal с realm, от имени которого SQL-бэкенд подключается к Kafka по `GSSAPI`. |
+| `gp_pdp.audit_kafka_keytab` | `''` | `sighup` | Абсолютный путь к keytab для этого Kafka principal. Файл должен быть доступен SQL-бэкенду. |
+| `gp_pdp.audit_kafka_service_name` | `kafka` | `sighup` | Имя службы в Kerberos principal брокера для `GSSAPI`, например `kafka` в `kafka/broker.example.org@EXAMPLE.ORG`. |
+| `gp_pdp.audit_kafka_user` | `''` | `sighup` | Имя пользователя Kafka для `PLAIN` или `SCRAM`. |
+| `gp_pdp.audit_kafka_password` | `''` | `sighup` | Пароль пользователя Kafka для `PLAIN` или `SCRAM`. |
+
+**Параметры сборки с Unix-сокетом**
+
+Эти пять параметров зарегистрированы и в сборке с DSM. Их использует только вариант, в котором SQL-бэкенд запрашивает решение у отдельного воркера через Unix-сокет.
+
+| Параметр | По умолчанию | Применение | Назначение |
+|---|---|---|---|
+| `gp_pdp.policy_file` | `''` | `postmaster` | Путь к файлу полного снимка политик `ServicePolicies`. При пустом значении сокетный воркер читает `gp_pdp.policies.json` из каталога данных координатора. |
+| `gp_pdp.roles_file` | `''` | `postmaster` | Путь к файлу снимка ролей Ranger (`RangerRoles`). |
+| `gp_pdp.tags_file` | `''` | `postmaster` | Путь к файлу снимка тегов ресурсов (`ServiceTags`). |
+| `gp_pdp.userstore_file` | `''` | `postmaster` | Путь к файлу снимка пользователей и групп (`RangerUserStore`). |
+| `gp_pdp.timeout_ms` | `2500` | `postmaster` | Таймаут обмена с воркером по Unix-сокету, в миллисекундах. Диапазон 100–60 000. |
+
+Список параметров, значения по умолчанию и режим применения можно проверить на своём координаторе под суперпользователем:
+
+```sql
+SELECT name, boot_val, context
+FROM pg_settings
+WHERE split_part(name, '.', 1) = 'gp_pdp'
+ORDER BY name;
+```
+
 ## Проверка без Docker
 
 **Движок на Linux.** Для проверки решений по готовым снимкам достаточно компилятора C++17, CMake, Python 3 и библиотек сборки. Из корня репозитория выполните:
