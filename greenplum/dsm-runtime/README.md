@@ -49,7 +49,7 @@ docker compose -f greenplum/dsm-runtime/compose.yaml --profile faults stop gp6-f
 
 | Параметр postgresql.conf | Назначение |
 |---|---|
-| `gp_pdp.ranger_url`, `sdp_authz.service` | Базовый URL Ranger Admin и имя сервиса |
+| `sdp_authz.ranger_url`, `sdp_authz.service` | Базовый URL Ranger Admin и имя сервиса |
 | `sdp_authz.ranger_auth` | `none`, `basic` или `negotiate`. В режиме `negotiate` воркер использует HTTP SPNEGO |
 | `sdp_authz.ranger_principal`, `sdp_authz.ranger_keytab` | В режиме `negotiate` задайте оба параметра для входа по keytab. При двух пустых параметрах используется внешний кеш Kerberos |
 | `sdp_authz.ranger_user`, `sdp_authz.ranger_password`, `sdp_authz.ranger_ca_file` | Логин и пароль для Basic, необязательный файл CA для HTTPS. Клиент проверяет сертификат и имя сервера |
@@ -100,7 +100,7 @@ SHOW gp_pdp.audit_enabled;
 На координаторе Greenplum укажите в `postgresql.conf` полное имя клиентского principal из выданного keytab и абсолютный путь к файлу. В примере `gpplugin/gp-coord.example.org@EXAMPLE.ORG` скачивает политики для Ranger-сервиса `gpdb_dev`. Пользователь SQL, для которого движок вычисляет PERMIT или DENY, передаётся отдельно в каждой проверке.
 
 ```ini
-gp_pdp.ranger_url = 'https://ranger.example.org:6182'
+sdp_authz.ranger_url = 'https://ranger.example.org:6182'
 sdp_authz.service = 'gpdb_dev'
 sdp_authz.ranger_auth = 'negotiate'
 sdp_authz.ranger_principal = 'gpplugin/gp-coord.example.org@EXAMPLE.ORG'
@@ -111,9 +111,9 @@ sdp_authz.ranger_ca_file = '/etc/ranger/ranger-ca.pem'
 
 Файл keytab должен читаться пользователем ОС, под которым работает bgworker (обычно `gpadmin`). Имена записей можно посмотреть локально командой `klist -kt /etc/security/keytabs/gpplugin.keytab`. На координаторе должен быть доступен KDC нужного realm, обычно заданного в `/etc/krb5.conf`. Для Docker смонтируйте этот конфиг и каталог с keytab в контейнер GP6 только для чтения. Монтирование каталога позволяет контейнеру увидеть атомарную замену файла при ротации.
 
-На стороне Ranger Admin включите SPNEGO. Имя в `ranger_url` должно соответствовать серверному principal, например `HTTP/ranger.example.org@EXAMPLE.ORG`. В конфигурации сервиса Greenplum выдайте клиенту право скачивать политики через `policy.download.auth.users`. Для обычного отображения приведённого principal в короткое имя это `gpplugin`. При собственных правилах `auth_to_local` используйте имя, которое видит Ranger. [Проверка права скачивания в Ranger 2.9.0](https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/security-admin/src/main/java/org/apache/ranger/rest/ServiceREST.java#L2933-L3018)
+На стороне Ranger Admin включите SPNEGO. Имя хоста в `sdp_authz.ranger_url` должно соответствовать серверному principal, например `HTTP/ranger.example.org@EXAMPLE.ORG`. В конфигурации сервиса Greenplum выдайте клиенту право скачивать политики через `policy.download.auth.users`. Для обычного отображения приведённого principal в короткое имя это `gpplugin`. При собственных правилах `auth_to_local` используйте имя, которое видит Ranger. [Проверка права скачивания в Ranger 2.9.0](https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/security-admin/src/main/java/org/apache/ranger/rest/ServiceREST.java#L2933-L3018)
 
-При переходе с прежней сборки обновите имена параметров в конфигурации и установите вместе `gp_pdp.so`, `sdp_authz.so` и `/opt/gp-pdp/libgp_pdp_dsm.so`. При старте координатора `gp_pdp` автоматически загружает модуль параметров `sdp_authz`. После обновления можно менять `sdp_authz.ranger_auth`, `sdp_authz.ranger_principal` и `sdp_authz.ranger_keytab` через `SELECT pg_reload_conf();`. Изменение `gp_pdp.ranger_url` или `sdp_authz.service` требует перезапуска координатора. [Миграция конфигурации и проверка через pg_settings](../../README.md#обновление-конфигурации-с-прежней-сборки)
+При переходе с прежней сборки обновите имена параметров в конфигурации и установите вместе `gp_pdp.so`, `sdp_authz.so` и `/opt/gp-pdp/libgp_pdp_dsm.so`. При старте координатора `gp_pdp` автоматически загружает модуль параметров `sdp_authz`. После обновления можно менять `sdp_authz.ranger_auth`, `sdp_authz.ranger_principal` и `sdp_authz.ranger_keytab` через `SELECT pg_reload_conf();`. Изменение `sdp_authz.ranger_url` или `sdp_authz.service` требует перезапуска координатора. [Миграция конфигурации и проверка через pg_settings](../../README.md#обновление-конфигурации-с-прежней-сборки)
 
 Воркер получает TGT через MIT Kerberos и хранит билеты в своей памяти. Он получает новый TGT за пять минут до истечения срока или на середине срока для билетов короче десяти минут. Проверка выполняется при каждом опросе Ranger. При замене файла по тому же пути воркер заново входит по keytab на следующем опросе. Отдельный процесс `kinit` и ручное продление билета не требуются.
 

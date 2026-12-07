@@ -20,6 +20,8 @@ _PG_init(void)
 
     DefineCustomStringVariable("sdp_authz.service", "Ranger service instance.", NULL,
                                &settings.service, "gpdb_dev", PGC_POSTMASTER, 0, NULL, NULL, NULL);
+    DefineCustomStringVariable("sdp_authz.ranger_url", "Base URL of Ranger Admin.", NULL,
+                               &settings.ranger_url, "", PGC_POSTMASTER, 0, NULL, NULL, NULL);
     DefineCustomStringVariable("sdp_authz.ranger_auth", "Ranger HTTP authentication.", NULL,
                                &settings.ranger_auth, "none", PGC_SIGHUP, 0, NULL, NULL, NULL);
     DefineCustomStringVariable("sdp_authz.ranger_user", "Ranger HTTP user.", NULL,

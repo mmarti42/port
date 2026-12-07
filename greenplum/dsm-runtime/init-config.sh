@@ -5,7 +5,7 @@ import os
 import sys
 
 settings = {
-    "gp_pdp.ranger_url": os.environ["GP_DSM_RANGER_URL"],
+    "sdp_authz.ranger_url": os.environ["GP_DSM_RANGER_URL"],
     "sdp_authz.ranger_auth": os.environ.get("GP_DSM_RANGER_AUTH", "basic"),
     "sdp_authz.ranger_user": os.environ.get("GP_DSM_RANGER_USER", ""),
     "sdp_authz.ranger_password": os.environ.get("GP_DSM_RANGER_PASSWORD", ""),

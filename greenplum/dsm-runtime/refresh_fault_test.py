@@ -155,7 +155,7 @@ def run(server, control, reader):
 if __name__ == "__main__":
     with Session() as control, Session() as reader:
         expected = f"http://127.0.0.1:{PORT}"
-        assert control.query("SHOW gp_pdp.ranger_url") == expected, "run in the dedicated gp6-faults service"
+        assert control.query("SHOW sdp_authz.ranger_url") == expected, "run in the dedicated gp6-faults service"
         with Ranger() as server:
             thread = threading.Thread(target=server.serve_forever)
             thread.start()

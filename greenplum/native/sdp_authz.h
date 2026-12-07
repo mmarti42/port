@@ -3,11 +3,12 @@
 
 /* The module owns these GUC slots for the lifetime of the process. PostgreSQL
  * replaces their values on reload. Consumers retain only the struct pointer. */
-#define SDP_AUTHZ_SETTINGS_RENDEZVOUS "sdp_authz.settings.v1"
+#define SDP_AUTHZ_SETTINGS_RENDEZVOUS "sdp_authz.settings.v2"
 
 typedef struct SdpAuthzSettings
 {
     char *service;
+    char *ranger_url;
     char *ranger_auth;
     char *ranger_user;
     char *ranger_password;

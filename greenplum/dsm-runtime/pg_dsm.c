@@ -74,7 +74,6 @@ typedef struct PublisherAPI
 
 static PolicyControl *control;
 static shmem_startup_hook_type previous_startup;
-static char *ranger_url;
 static volatile sig_atomic_t stopping, reloading;
 static dsm_segment *published_mapping;
 static int64 activation_ms;
@@ -131,8 +130,6 @@ gp_dsm_register(void)
     RequestAddinLWLocks(1);
     previous_startup = shmem_startup_hook;
     shmem_startup_hook = start_control;
-    DefineCustomStringVariable("gp_pdp.ranger_url", "Base URL of Ranger Admin.", NULL,
-                               &ranger_url, "", PGC_POSTMASTER, 0, NULL, NULL, NULL);
 }
 
 static PolicyControl
@@ -252,7 +249,7 @@ refresh(const PublisherAPI *api, const SdpAuthzSettings *settings)
 {
     PolicyControl before = read_control();
     GpRangerFetchConfig config = {
-        .base_url = ranger_url, .service = settings->service, .username = settings->ranger_user,
+        .base_url = settings->ranger_url, .service = settings->service, .username = settings->ranger_user,
         .password = settings->ranger_password, .ca_file = settings->ranger_ca_file,
         .auth = settings->ranger_auth, .timeout_ms = settings->ranger_timeout_ms,
         .max_bytes = (size_t) settings->ranger_max_bytes, .keytab = settings->ranger_keytab,

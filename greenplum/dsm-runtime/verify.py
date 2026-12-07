@@ -122,6 +122,7 @@ def blocked_readers(reader):
 def verify_guc_registration(control):
     expected = {
         "service": ("postmaster", "string"),
+        "ranger_url": ("postmaster", "string"),
         "ranger_auth": ("sighup", "string"),
         "ranger_user": ("sighup", "string"),
         "ranger_password": ("sighup", "string"),
@@ -144,16 +145,18 @@ def verify_guc_registration(control):
     assert authz == expected, authz
     legacy = {"gp_pdp." + suffix for suffix in expected} & registered.keys()
     assert not legacy, legacy
-    assert registered["gp_pdp.ranger_url"] == ("postmaster", "string")
+    assert control.query("SHOW sdp_authz.ranger_url") == os.environ["GP_DSM_RANGER_URL"]
     assert registered["gp_pdp.audit_enabled"] == ("sighup", "bool")
-    control.query("SET sdp_authz.service TO DEFAULT", expect_error="55P02")
+    restart = [f"sdp_authz.{name}" for name, (context, _) in expected.items() if context == "postmaster"]
+    for name in restart:
+        control.query(f"SET {name} TO DEFAULT", expect_error="55P02")
     control.query("SET sdp_authz.refresh_ms TO DEFAULT", expect_error="55P02")
     control.query("SET ROLE alice")
     try:
         assert control.query("SELECT count(*) FROM pg_settings WHERE name = 'sdp_authz.ranger_password'") == "0"
     finally:
         control.query("RESET ROLE")
-    report("guc_registration", registered=len(authz), restart=["sdp_authz.service"], reload=len(authz) - 1)
+    report("guc_registration", registered=len(authz), restart=restart, reload=len(authz) - len(restart))
 
 
 def unchanged(control, state, reader, policy):
