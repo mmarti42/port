@@ -24,8 +24,8 @@ inline void checkSnapshot(const Json& snapshot, const char* service) {
         throw std::invalid_argument("snapshot serviceName differs from sdp_authz.service");
     for (const auto& resource : snapshot.at("serviceDef").at("resources")) {
         const auto& name = resource.at("name");
-        if (name != "database" && name != "schema" && name != "table")
-            throw std::invalid_argument("the test worker accepts only database, schema and table resources");
+        if (name != "database" && name != "schema" && name != "table" && name != "view")
+            throw std::invalid_argument("the test worker accepts only database, schema, table and view resources");
     }
     checkPolicies(snapshot);
     if (snapshot.contains("securityZones"))
@@ -50,6 +50,8 @@ protected:
     ~AuditHandler() = default;
 };
 
+inline constexpr char missingViewResource[] = "Ranger service definition does not declare a view resource";
+
 inline void evaluateBatch(const ranger::RangerPolicyEngine& engine, const Json& batch, int32_t peer,
                           gp_pdp_result_v1& out, BeforeAccess beforeAccess = nullptr, AuditHandler* audit = nullptr) {
     if (batch.at("version") != 1)
@@ -60,7 +62,7 @@ inline void evaluateBatch(const ranger::RangerPolicyEngine& engine, const Json& 
     }
     const auto& checks = batch.at("checks");
     const auto statement = batch.at("statementId").get<int64_t>();
-    if (peer <= 0 || batch.at("backendPid") != peer || !statement ||
+    if (peer <= 0 || batch.at("backendPid") != peer ||
         !batch.value("mode", std::string{}).empty() || !checks.is_array() || checks.empty())
         throw std::invalid_argument("invalid ACCESS request from test backend");
     // The wire timestamp is GP6 microseconds since 2000-01-01. Use the same
@@ -71,10 +73,23 @@ inline void evaluateBatch(const ranger::RangerPolicyEngine& engine, const Json& 
             check.at("accessType").get_ref<const std::string&>().empty() ||
             check.contains("userRoles") || check.contains("policyType"))
             throw std::invalid_argument("invalid ACCESS check");
-        // The snapshot's service definition was validated as table-level.
+        // This GP6 path checks the object as a whole.
         check.erase("columns");
         check["accessTime"] = statement / 1000 + postgresEpochMillis;
         if (beforeAccess) beforeAccess(check);
+        if (check.at("resource").at("elements").contains("view")) {
+            const auto& dimensions = engine.serviceDefinition().at("resources");
+            if (std::none_of(dimensions.begin(), dimensions.end(), [](const auto& dimension) {
+                    return dimension.at("name") == "view";
+                })) {
+                out.decision = GP_PDP_DENY;
+                out.policy_id = out.policy_version = -1;
+                out.text_len = copyText(out.text, sizeof(out.text), missingViewResource);
+                if (audit) audit->record({check, {}}, {{"isAccessDetermined", true}, {"isAllowed", false},
+                    {"policyId", -1}, {"reason", missingViewResource}});
+                return;
+            }
+        }
         ranger::RangerAuditContext effective;
         const auto decision = audit ? engine.evaluateOrdered(check, effective) : engine.evaluateOrdered(check);
         if (audit && decision.at("isAudited").get<bool>()) audit->record(effective, decision);

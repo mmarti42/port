@@ -10,6 +10,7 @@
 #include "cdb/cdbvars.h"
 #include "postmaster/bgworker.h"
 #include "pg_dsm.h"
+#include "sdp_authz_request.h"
 
 PG_MODULE_MAGIC;
 void _PG_init(void);
@@ -80,8 +81,29 @@ sdp_authz_worker_main(Datum arg)
 }
 
 bool
-sdp_authz_check(const char *request_json, bool report_error)
+sdp_authz_check(const SdpAuthzRangerRequest *request, bool report_error)
 {
-    return gp_dsm_check(request_json, settings.service, report_error);
+    MemoryContext caller = CurrentMemoryContext;
+    MemoryContext scratch = AllocSetContextCreate(caller, "sdp_authz check",
+                        ALLOCSET_DEFAULT_MINSIZE, ALLOCSET_DEFAULT_INITSIZE, ALLOCSET_DEFAULT_MAXSIZE);
+    bool permitted;
+
+    MemoryContextSwitchTo(scratch);
+    PG_TRY();
+    {
+        const char *subject;
+        const char *batch = sdp_authz_build_batch(request, &subject);
+        permitted = gp_dsm_check(batch, settings.service, subject, report_error);
+    }
+    PG_CATCH();
+    {
+        MemoryContextSwitchTo(caller);
+        MemoryContextDelete(scratch);
+        PG_RE_THROW();
+    }
+    PG_END_TRY();
+    MemoryContextSwitchTo(caller);
+    MemoryContextDelete(scratch);
+    return permitted;
 }
 #endif

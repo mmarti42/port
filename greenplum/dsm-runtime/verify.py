@@ -446,6 +446,52 @@ def transition(ranger, control, reader, executor, old, target_tables, allow):
     return new
 
 
+def register_resource_probe(control):
+    control.query("CREATE FUNCTION pg_temp.probe_resource(integer,integer,text,text,text,bigint DEFAULT NULL) "
+                  "RETURNS boolean AS '/opt/gp-pdp/dsm-tests/api_probe.so','probe_resource' "
+                  "LANGUAGE C EXECUTE ON MASTER")
+
+
+def verify_public_api(control, policy_id):
+    for signature in ("boolean,boolean", "boolean,boolean,text"):
+        control.query(f"CREATE FUNCTION pg_temp.api_probe({signature}) RETURNS boolean "
+                      "AS '/opt/gp-pdp/dsm-tests/api_probe.so','probe_check' LANGUAGE C STRICT EXECUTE ON MASTER")
+    assert control.query("SELECT pg_temp.api_probe(true,false), pg_temp.api_probe(true,true)") == "t|t"
+    assert control.query("SELECT pg_temp.api_probe(false,false)") == "f"
+    denial = control.query("SELECT pg_temp.api_probe(false,true)", expect_error="42501")
+    assert f"Policy ID {policy_id}" in denial, denial
+    assert control.query("SELECT pg_temp.api_probe(true,false,'second_denied')") == "f"
+    denial = control.query("SELECT pg_temp.api_probe(true,true,'second_denied')", expect_error="42501")
+    assert f"Policy ID {policy_id}" in denial, denial
+    assert control.query("SELECT pg_temp.api_probe(true,false,'executor_bob')") == "t"
+    assert control.query("SELECT pg_temp.api_probe(true,false,'executor_alice')") == "f"
+    assert control.query("SELECT pg_temp.api_probe(true,false,'combined')") == "f"
+    register_resource_probe(control)
+    # This Ranger service defines only table. Even a matching table permit
+    # must not authorize SELECT on a view with the same name.
+    view = control.query("SELECT pg_temp.probe_resource(2,1,'public','orders','alice'), "
+                         "pg_temp.probe_resource(2,2,'public','orders','alice')")
+    assert view == "f|f", view
+    denial = control.query("SELECT pg_temp.api_probe(true,true,'view')", expect_error="42501")
+    assert "Policy ID -1. Ranger service definition does not declare a view resource" in denial, denial
+    assert control.query("SELECT pg_temp.api_probe(true,false,'epoch')") == "t"
+    temp_schema = control.query("SELECT quote_ident(nspname) FROM pg_namespace WHERE oid = pg_my_temp_schema()")
+    control.query(f"GRANT USAGE ON SCHEMA {temp_schema} TO alice, bob")
+    for role, expected in (("alice", "t"), ("bob", "f")):
+        control.query(f"SET ROLE {role}")
+        try:
+            assert control.query("SELECT pg_temp.api_probe(true,false,'session_role')") == expected
+        finally:
+            control.query("RESET ROLE")
+    invalid = ["unknown_operation", "unknown_type", "unknown_role", "empty_resources", "no_type", "no_operation"]
+    for scenario in invalid:
+        control.query(f"SELECT pg_temp.api_probe(true,false,'{scenario}')", expect_error="22023")
+    assert control.query("SELECT pg_temp.api_probe(true,false)") == "t"
+    report("public_c_api", permit=True, deny=False, sqlstate="42501", policy=policy_id,
+           second_resource="DENY", executor_is_metadata=True, combined="DENY", session_role_checked=True,
+           epoch_timestamp_checked=True, invalid_input=invalid, invalid_sqlstate="22023")
+
+
 def main():
     ranger = Ranger()
     with Session() as control, Session() as reader, concurrent.futures.ThreadPoolExecutor(1) as executor:
@@ -470,13 +516,13 @@ def main():
         state = installed(control, initial)
         report("baseline", database=control.query("SELECT version()"), snapshot=initial, state=state,
                mapped_bytes=assert_mapping(state), access=reader.check(initial), evaluation_socket=False)
-        control.query("CREATE FUNCTION pg_temp.api_probe(boolean,boolean) RETURNS boolean "
-                      "AS '/opt/gp-pdp/dsm-tests/api_probe.so','probe_check' LANGUAGE C STRICT EXECUTE ON MASTER")
-        assert control.query("SELECT pg_temp.api_probe(true,false), pg_temp.api_probe(true,true)") == "t|t"
-        assert control.query("SELECT pg_temp.api_probe(false,false)") == "f"
-        denial = control.query("SELECT pg_temp.api_probe(false,true)", expect_error="42501")
-        assert f'Policy ID {initial["id"]}' in denial, denial
-        report("public_c_api", permit=True, deny=False, sqlstate="42501", policy=initial["id"])
+        verify_public_api(control, initial["id"])
+        reader.query("SET ROLE alice")
+        try:
+            denial = reader.query("SELECT count(*) FROM public.orders_view", expect_error="42501")
+            assert "Ranger service definition does not declare a view resource" in denial, denial
+        finally:
+            reader.query("RESET ROLE")
         try:
             unchanged(control, state, reader, initial)
             authentication_failure(control, reader, initial)

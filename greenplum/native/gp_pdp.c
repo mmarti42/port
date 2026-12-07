@@ -26,14 +26,15 @@
 #include "utils/guc.h"
 #include "utils/json.h"
 #include "utils/lsyscache.h"
+#include "utils/memutils.h"
 #include "utils/rel.h"
 #include "utils/syscache.h"
 #include "utils/timestamp.h"
 #include "mb/pg_wchar.h"
 #include "gp_pdp_abi.h"
 #include "gp_pdp_worker.h"
-#ifdef GP_PDP_DSM_TEST
 #include "sdp_authz.h"
+#ifdef GP_PDP_DSM_TEST
 #include "libpq/libpq-be.h"
 #else
 #include "sdp_authz_settings.h"
@@ -91,7 +92,6 @@ static int exchange(const char *json, uint32 *decision, int64 *policy_id, uint32
     } PG_CATCH(); {close(fd);PG_RE_THROW();} PG_END_TRY();
     close(fd);return error;
 }
-#endif
 
 static void json_string(StringInfo out,const char *value) {
     char *utf8=pg_server_to_any(value?value:"",strlen(value?value:""),PG_UTF8);
@@ -115,67 +115,152 @@ static List *member_roles(Oid user) {
     return roles;
 }
 
-static void columns_json(StringInfo out,RangeTblEntry *rte,AclMode permission) {
-    Bitmapset *columns=permission==ACL_SELECT?rte->selectedCols:rte->modifiedCols;
+#endif
+
+static const char **column_names(RangeTblEntry *rte, AclMode permission, size_t *count) {
+    Bitmapset *columns = permission == ACL_SELECT ? rte->selectedCols : rte->modifiedCols;
+    const bool whole = bms_is_member(-FirstLowInvalidHeapAttributeNumber, columns);
     Relation relation;
     TupleDesc desc;
-    bool first=true,whole=bms_is_member(-FirstLowInvalidHeapAttributeNumber,columns);
+    const char **names;
     int index;
-    appendStringInfoString(out,"[");
-    relation=relation_open(rte->relid,NoLock);desc=RelationGetDescr(relation);
-    for(index=0;index<desc->natts;index++) {
-        Form_pg_attribute attribute=TupleDescAttr(desc,index);
-        if(attribute->attisdropped || (!whole && !bms_is_member(attribute->attnum-FirstLowInvalidHeapAttributeNumber,columns)))continue;
-        if(!first)appendStringInfoChar(out,',');
-        first=false;json_string(out,NameStr(attribute->attname));
+
+    *count = 0;
+    if (bms_is_empty(columns)) return NULL;
+    relation = relation_open(rte->relid, NoLock);
+    desc = RelationGetDescr(relation);
+    names = palloc(sizeof(*names) * (whole ? desc->natts + bms_num_members(columns) : bms_num_members(columns)));
+    for (index = 0; index < desc->natts; index++) {
+        Form_pg_attribute attribute = TupleDescAttr(desc, index);
+        if (attribute->attisdropped || (!whole && !bms_is_member(attribute->attnum - FirstLowInvalidHeapAttributeNumber, columns)))
+            continue;
+        names[(*count)++] = pstrdup(NameStr(attribute->attname));
     }
-    for(index=FirstLowInvalidHeapAttributeNumber+1;index<0;index++) {
+    for (index = FirstLowInvalidHeapAttributeNumber + 1; index < 0; index++) {
         const FormData_pg_attribute *attribute;
-        if(!bms_is_member(index-FirstLowInvalidHeapAttributeNumber,columns))continue;
-        attribute=SystemAttributeDefinition(index,relation->rd_rel->relhasoids);
-        if(!first)appendStringInfoChar(out,',');
-        first=false;json_string(out,NameStr(attribute->attname));
+        if (!bms_is_member(index - FirstLowInvalidHeapAttributeNumber, columns)) continue;
+        attribute = SystemAttributeDefinition(index, relation->rd_rel->relhasoids);
+        names[(*count)++] = pstrdup(NameStr(attribute->attname));
     }
-    relation_close(relation,NoLock);appendStringInfoChar(out,']');
+    relation_close(relation, NoLock);
+    return names;
 }
 
-static bool check_permissions(List *range_table,bool report_error) {
-    ListCell *cell,*role;
-    Oid schema,user;
-    List *groups;
+#ifdef GP_PDP_DSM_TEST
+static const char *client_ip(char *buffer, size_t size) {
+    const struct sockaddr_storage *addr;
+    if (!MyProcPort) return NULL;
+    addr = &MyProcPort->raddr.addr;
+    if (addr->ss_family == AF_INET)
+        return inet_ntop(AF_INET, &((const struct sockaddr_in *)addr)->sin_addr, buffer, size);
+    if (addr->ss_family == AF_INET6)
+        return inet_ntop(AF_INET6, &((const struct sockaddr_in6 *)addr)->sin6_addr, buffer, size);
+    return NULL;
+}
+#endif
+
+static bool check_relations(List *range_table, Oid schema, bool report_error) {
+    ListCell *cell;
+    Oid user = GetOuterUserId();
+#ifdef GP_PDP_DSM_TEST
+    SdpAuthzRequestContext context = {0};
+    SdpAuthzRangerRequest request = {0};
+    SdpAuthzResource *resources = NULL;
+    size_t capacity = 0;
+    char address[INET6_ADDRSTRLEN];
+#else
     StringInfoData out;
-    bool first=true;
-#ifndef GP_PDP_DSM_TEST
-    uint32 decision=0,pid=0;
-    int64 policy_id=-1;
-    char *reason=NULL;
+    List *groups = member_roles(user);
+    bool first = true;
+    uint32 decision = 0, pid = 0;
+    int64 policy_id = -1;
+    char *reason = NULL;
     int error;
 #endif
-    struct {AclMode bit;const char *name;} rights[]={
-        {ACL_SELECT,"select"},{ACL_INSERT,"insert"},{ACL_UPDATE,"update"},{ACL_DELETE,"delete"},{ACL_TRUNCATE,"truncate"},{ACL_REFERENCES,"references"},{ACL_TRIGGER,"trigger"}
+    static const struct { AclMode bit; SdpAuthzOperation operation; const char *name; } rights[] = {
+        {ACL_SELECT, SDP_AUTHZ_OP_SELECT, "select"},
+        {ACL_INSERT, SDP_AUTHZ_OP_INSERT, "insert"},
+        {ACL_UPDATE, SDP_AUTHZ_OP_UPDATE, "update"},
+        {ACL_DELETE, SDP_AUTHZ_OP_DELETE, "delete"},
+        {ACL_TRUNCATE, SDP_AUTHZ_OP_TRUNCATE, "truncate"},
+#ifndef GP_PDP_DSM_TEST
+        {ACL_REFERENCES, SDP_AUTHZ_OP_NONE, "references"},
+        {ACL_TRIGGER, SDP_AUTHZ_OP_NONE, "trigger"}
+#endif
     };
-    if(previous_permissions && !previous_permissions(range_table,report_error))return false;
-    if(Gp_role!=GP_ROLE_DISPATCH || !OidIsValid(MyDatabaseId) || get_database_oid(protected_database,true)!=MyDatabaseId)return true;
-    schema=get_namespace_oid(protected_schema,true);if(!OidIsValid(schema))return true;
-    user=GetOuterUserId();groups=member_roles(user);
+#ifndef GP_PDP_DSM_TEST
     initStringInfo(&out);
     appendStringInfo(&out,"{\"version\":1,\"backendPid\":%d,\"statementId\":" INT64_FORMAT ",\"checks\":[",MyProcPid,GetCurrentStatementStartTimestamp());
+#endif
     foreach(cell,range_table) {
         RangeTblEntry *rte=lfirst(cell);
         char *table,*owner;
         int operation;
+#ifdef GP_PDP_DSM_TEST
+        SdpAuthzResourceType resource_type;
+#endif
         if(rte->rtekind!=RTE_RELATION || rte->requiredPerms==0 || get_rel_namespace(rte->relid)!=schema)continue;
+#ifdef GP_PDP_DSM_TEST
+        if (rte->requiredPerms & ~(ACL_SELECT | ACL_INSERT | ACL_UPDATE | ACL_DELETE | ACL_TRUNCATE)) {
+            if (!report_error) return false;
+            ereport(ERROR, (errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),
+                            errmsg("gp_pdp cannot represent the requested privilege in the sdp_authz operation set")));
+        }
+#else
+        if(rte->requiredPerms & ~(ACL_SELECT|ACL_INSERT|ACL_UPDATE|ACL_DELETE|ACL_TRUNCATE|ACL_REFERENCES|ACL_TRIGGER))elog(ERROR,"gp_pdp cannot map native relation privilege");
+#endif
         {
             HeapTuple tuple=SearchSysCache1(RELOID,ObjectIdGetDatum(rte->relid));
             if(!HeapTupleIsValid(tuple))elog(ERROR,"gp_pdp relation disappeared");
             owner=GetUserNameFromId(((Form_pg_class)GETSTRUCT(tuple))->relowner);
+#ifdef GP_PDP_DSM_TEST
+            switch (((Form_pg_class) GETSTRUCT(tuple))->relkind) {
+                case RELKIND_RELATION:
+                case RELKIND_FOREIGN_TABLE:
+                    resource_type = SDP_AUTHZ_RESOURCE_TABLE;
+                    break;
+                case RELKIND_VIEW:
+                case RELKIND_MATVIEW:
+                    resource_type = SDP_AUTHZ_RESOURCE_VIEW;
+                    break;
+                default:
+                    ReleaseSysCache(tuple);
+                    if (!report_error) return false;
+                    ereport(ERROR, (errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),
+                                    errmsg("gp_pdp cannot represent the relation kind in the sdp_authz resource set")));
+            }
+#endif
             ReleaseSysCache(tuple);
         }
         table=get_rel_name(rte->relid);
         if(table==NULL)elog(ERROR,"gp_pdp could not resolve relation %u",rte->relid);
         for(operation=0;operation<lengthof(rights);operation++) {
-            bool first_group=true;
+            size_t n_columns;
+            const char **columns;
+#ifdef GP_PDP_DSM_TEST
+            SdpAuthzResource resource = {0};
+#else
+            bool first_group = true;
+            ListCell *role;
+            size_t col;
+#endif
             if(!(rte->requiredPerms & rights[operation].bit))continue;
+            columns = column_names(rte, rights[operation].bit, &n_columns);
+#ifdef GP_PDP_DSM_TEST
+            resource.type = resource_type;
+            resource.operation = rights[operation].operation;
+            resource.schema = protected_schema;
+            resource.name = table;
+            resource.owner = owner;
+            resource.columns = columns;
+            resource.n_columns = n_columns;
+            if (request.n_resources == capacity) {
+                capacity = capacity ? capacity * 2 : 8;
+                if (resources) resources = repalloc(resources, capacity * sizeof(*resources));
+                else resources = palloc(capacity * sizeof(*resources));
+            }
+            resources[request.n_resources++] = resource;
+#else
             if(!first)appendStringInfoChar(&out,',');
             first=false;
             appendStringInfoString(&out,"{\"user\":");json_string(&out,GetUserNameFromId(user));
@@ -187,50 +272,34 @@ static bool check_permissions(List *range_table,bool report_error) {
             appendStringInfoString(&out,",\"elements\":{\"database\":");json_string(&out,protected_database);
             appendStringInfoString(&out,",\"schema\":");json_string(&out,protected_schema);
             appendStringInfoString(&out,",\"table\":");json_string(&out,table);
-            appendStringInfoString(&out,"}},\"columns\":");columns_json(&out,rte,rights[operation].bit);appendStringInfoChar(&out,'}');
-        }
-        pfree(table);pfree(owner);
-        if(rte->requiredPerms & ~(ACL_SELECT|ACL_INSERT|ACL_UPDATE|ACL_DELETE|ACL_TRUNCATE|ACL_REFERENCES|ACL_TRIGGER))elog(ERROR,"gp_pdp cannot map native relation privilege");
-    }
-    list_free(groups);appendStringInfoChar(&out,']');
-    if(first){pfree(out.data);return true;}
-#ifdef GP_PDP_DSM_TEST
-    {
-        int checks_length = out.len;
-        char address[INET6_ADDRSTRLEN];
-        if (MyProcPort) {
-            const struct sockaddr_storage *addr = &MyProcPort->raddr.addr;
-            const void *ip = NULL;
-            if (addr->ss_family == AF_INET) ip = &((const struct sockaddr_in *)addr)->sin_addr;
-            if (addr->ss_family == AF_INET6) ip = &((const struct sockaddr_in6 *)addr)->sin6_addr;
-            if (ip && inet_ntop(addr->ss_family, ip, address, sizeof(address))) {
-                appendStringInfoString(&out,",\"clientIP\":");
-                json_string(&out,address);
+            appendStringInfoString(&out,"}},\"columns\":[");
+            for (col = 0; col < n_columns; col++) {
+                if (col) appendStringInfoChar(&out, ',');
+                json_string(&out, columns[col]);
             }
-        }
-        appendStringInfo(&out,",\"sessionId\":\"%d\"",gp_session_id);
-        if (application_name && *application_name) {
-            appendStringInfoString(&out,",\"clientType\":");
-            json_string(&out,application_name);
-        }
-        /* Optional audit metadata must not change the 64 KiB ACCESS limit. */
-        if (out.len >= GP_PDP_MAX_REQUEST) {
-            out.len = checks_length;
-            out.data[out.len] = '\0';
-        }
-    }
+            appendStringInfoString(&out, "]}");
 #endif
-    appendStringInfoChar(&out,'}');
-    if(out.len>65536)elog(ERROR,"gp_pdp request exceeds 64 KiB");
-#ifdef GP_PDP_DSM_TEST
-    {
-        bool permitted = sdp_authz_check(out.data, report_error);
-        pfree(out.data);
-        return permitted;
+        }
     }
+#ifdef GP_PDP_DSM_TEST
+    if (!request.n_resources) return true;
+    context.database = protected_database;
+    context.current_role = GetUserNameFromId(user);
+    context.client_ip = client_ip(address, sizeof(address));
+    context.application_name = application_name;
+    context.has_session_id = true;
+    context.session_id = gp_session_id;
+    context.has_seg_id = true;
+    context.seg_id = -1; /* Coordinator only. */
+    request.context = &context;
+    request.resources = resources;
+    return sdp_authz_check(&request, report_error);
 #else
-    error=exchange(out.data,&decision,&policy_id,&pid,&reason);pfree(out.data);
-    if(error==0 && decision==GP_PDP_PERMIT){pfree(reason);return true;}
+    if (first) return true;
+    appendStringInfoString(&out, "]}");
+    if(out.len>65536)elog(ERROR,"gp_pdp request exceeds 64 KiB");
+    error=exchange(out.data,&decision,&policy_id,&pid,&reason);
+    if(error==0 && decision==GP_PDP_PERMIT)return true;
     if(!report_error)return false;
     if(error)ereport(ERROR,(errcode(ERRCODE_CONNECTION_FAILURE),errmsg(GP_PDP_NAME " unavailable; access blocked"),errdetail("%s",strerror(error))));
     if(decision==GP_PDP_DENY)ereport(ERROR,(errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),errmsg(GP_PDP_NAME " denied access for role %s",GetUserNameFromId(user)),errdetail("Policy ID " INT64_FORMAT "%s%s",policy_id,reason[0]?". ":"",reason)));
@@ -239,6 +308,35 @@ static bool check_permissions(List *range_table,bool report_error) {
     ereport(ERROR,(errcode(ERRCODE_CONNECTION_FAILURE),errmsg(GP_PDP_NAME " evaluation failed; access blocked"),reason && reason[0] ? errdetail("%s",reason) : 0));
     return false;
 #endif
+}
+
+static bool check_permissions(List *range_table, bool report_error) {
+    Oid schema;
+    bool permitted;
+    MemoryContext scratch, previous;
+    if (previous_permissions && !previous_permissions(range_table, report_error)) return false;
+    if (Gp_role != GP_ROLE_DISPATCH || !OidIsValid(MyDatabaseId) ||
+        get_database_oid(protected_database, true) != MyDatabaseId) return true;
+    schema = get_namespace_oid(protected_schema, true);
+    if (!OidIsValid(schema)) return true;
+
+    scratch = AllocSetContextCreate(CurrentMemoryContext, "gp_pdp permission request",
+                                    ALLOCSET_SMALL_MINSIZE, ALLOCSET_SMALL_INITSIZE, ALLOCSET_SMALL_MAXSIZE);
+    previous = MemoryContextSwitchTo(scratch);
+    PG_TRY();
+    {
+        permitted = check_relations(range_table, schema, report_error);
+    }
+    PG_CATCH();
+    {
+        MemoryContextSwitchTo(previous);
+        MemoryContextDelete(scratch);
+        PG_RE_THROW();
+    }
+    PG_END_TRY();
+    MemoryContextSwitchTo(previous);
+    MemoryContextDelete(scratch);
+    return permitted;
 }
 
 void _PG_init(void) {

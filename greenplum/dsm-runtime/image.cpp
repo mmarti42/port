@@ -239,7 +239,7 @@ extern "C" void gp_dsm_blocked_audit(const char* batch, size_t length, const cha
         Json request = checks.at(0);
         request["accessTime"] = input.at("statementId").get<int64_t>() / 1000 + INT64_C(946684800000);
         static const Json gpDefinition = {{"name","greenplum"}, {"resources", {
-            {{"name", "database"}}, {{"name", "schema"}}, {{"name", "table"}}}}};
+            {{"name", "database"}}, {{"name", "schema"}}, {{"name", "table"}}, {{"name", "view"}}}}};
         gp_dsm::AuditGroup group(*events, input, service ? service : "", gpDefinition,
                                  reason ? reason : "Ranger policy refresh blocked");
         group.record({std::move(request), {}}, {{"isAccessDetermined", true}, {"isAllowed", false}, {"policyId", -1},

@@ -6,6 +6,6 @@
 
 extern void gp_dsm_register(void);
 extern void gp_dsm_publisher(const SdpAuthzSettings *settings);
-extern bool gp_dsm_check(const char *batch, const char *service, bool report_error);
+extern bool gp_dsm_check(const char *batch, const char *service, const char *subject, bool report_error);
 
 #endif

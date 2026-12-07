@@ -3,7 +3,7 @@
         Pg_magic_func;
         _PG_init;
         sdp_authz_worker_main;
-        sdp_authz_check;
+        sdp_authz_check_v2;
         /* SQL diagnostics compiled only for the GP6 test stand. */
         gp_pdp_pid;
         pg_finfo_gp_pdp_pid;

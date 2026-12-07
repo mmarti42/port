@@ -138,6 +138,13 @@ def main():
     denied, = decode(events)
     assert (denied["result"], denied["policy"], denied["policy_version"], denied["reason"]) == (0, -1, None, "refresh failed")
     assert denied["resource"] == "analytics/public/orders" and denied["reqUser"] == "alice"
+    view_request = batch(["select"])
+    elements = view_request["checks"][0]["resource"]["elements"]
+    elements["view"] = elements.pop("table")
+    decision, (event,) = evaluate(active, view_request)
+    assert decision == 2 and event["policy"] == -1 and event["resType"] == "view"
+    assert event["resource"] == "analytics/public/orders"
+    assert event["reason"] == "Ranger service definition does not declare a view resource"
     check_dropped_count(active)
     check_tags(snapshot)
     print("PASS Apache 2.9.0 Kafka audit values, request grouping, unique IDs, suppression, refresh failure, dropped counts and 16 Java tag comparisons")

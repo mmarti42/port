@@ -463,7 +463,7 @@ check_with_audit(dsm_segment *segment, PolicyImage *image, uint64 epoch, const c
 }
 
 bool
-gp_dsm_check(const char *batch, const char *service, bool report_error)
+gp_dsm_check(const char *batch, const char *service, const char *subject, bool report_error)
 {
     PolicyImage image;
     uint64 epoch;
@@ -484,7 +484,8 @@ gp_dsm_check(const char *batch, const char *service, bool report_error)
     {
         case GP_PDP_DENY:
             ereport(ERROR, (errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),
-                            errmsg("sdp_authz denied access for role %s", GetUserNameFromId(GetOuterUserId())),
+                            subject ? errmsg("sdp_authz denied access for role %s", subject) :
+                                      errmsg("sdp_authz denied access to the requested resources"),
                             errdetail("Policy ID " INT64_FORMAT "%s%s", result.policy_id,
                                       result.text_len ? ". " : "", result.text)));
             break;

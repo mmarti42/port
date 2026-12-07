@@ -55,13 +55,19 @@ public:
                 path += it->get_ref<const std::string&>();
                 leaf = name;
             }
+            const bool missingView = value(result, "reason") == gp_access::missingViewResource;
+            if (missingView) {
+                if (!path.empty()) path += '/';
+                path += elements.at("view").get_ref<const std::string&>();
+                leaf = "view";
+            }
             const auto& serviceId = value(definition_, "id");
             const auto& enforcer = value(value(request, "context"), "_ACL_ENFORCER");
             const std::set<std::string> tagNames(context.tagStrings.begin(), context.tagStrings.end());
             // Apache's default handler leaves AuthzAuditEvent.reason unset.
-            // Surface the two local denials that have no Java counterpart.
+            // Preserve reasons supplied by the local GP6 adapter.
             Json reason = refreshFailure_ ? Json(refreshFailure_) : Json(nullptr);
-            if (value(result, "reason") == "JavaScript execution is disabled") reason = result.at("reason");
+            if (missingView || value(result, "reason") == "JavaScript execution is disabled") reason = result.at("reason");
             Json event = {
                 {"repoType", serviceId.is_number_integer() ? serviceId.get<int32_t>() : -1},
                 {"repo", service_}, {"reqUser", request.at("user")}, {"evtTime", eventTime(request.at("accessTime"))},

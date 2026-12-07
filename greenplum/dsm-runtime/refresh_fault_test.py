@@ -8,12 +8,20 @@ import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from verify import Session, report, wait_status
+from verify import Session, register_resource_probe, report, wait_status
 
 
 PORT = 16080
 VERSION = 17
 TABLE_QUERY = "SELECT count(*) FROM public.orders"
+# Each object grants exactly one operation. Numeric values are those of the
+# calling extension's protocol, independent of the names in sdp_authz.h.
+PROTOCOL_CASES = (
+    (1, 1, "table", "select"), (1, 2, "table", "insert"), (1, 4, "table", "update"),
+    (1, 8, "table", "delete"), (2, 16, "view", "rename"), (2, 32, "view", "set_schema"),
+    (1, 64, "table", "truncate"), (3, 128, "schema", "create"), (3, 256, "schema", "drop"),
+    (1, 512, "table", "copy_to"), (1, 1024, "table", "copy_from"), (2, 2048, "view", "ownerto"),
+)
 
 
 class Download(BaseHTTPRequestHandler):
@@ -76,6 +84,50 @@ def encoded(policy):
     return json.dumps(policy, separators=(",", ":")).encode()
 
 
+def add_protocol_policies(snapshot):
+    definition = snapshot["serviceDef"]
+    definition["resources"].append({"name": "view", "parent": "schema", "level": 30})
+    known = {item["name"] for item in definition["accessTypes"]}
+    for _, bit, kind, access in PROTOCOL_CASES:
+        if access not in known:
+            definition["accessTypes"].append({"name": access})
+        object_name = "probe_" + access
+        resources = {"database": {"values": ["analytics"]}, "schema": {"values": ["api_test"]}}
+        resources[kind] = {"values": [object_name]}
+        snapshot["policies"].append({
+            "id": 200 + bit, "name": object_name, "resources": resources,
+            "policyItems": [{"users": ["alice"], "accesses": [{"type": access, "isAllowed": True}]}],
+        })
+    snapshot["policies"].append({
+        "id": 3000, "name": "GP epoch boundary",
+        "resources": {"database": {"values": ["analytics"]}, "schema": {"values": ["api_test"]},
+                      "table": {"values": ["timed_orders"]}},
+        "validitySchedules": [{"startTime": "1999/12/31 23:59:59", "endTime": "2000/01/01 00:00:01",
+                               "timeZone": "UTC"}],
+        "policyItems": [{"users": ["alice"], "accesses": [{"type": "select", "isAllowed": True}]}],
+    })
+
+
+def verify_protocol_cases(control):
+    register_resource_probe(control)
+    for type_id, bit, kind, access in PROTOCOL_CASES:
+        obj = "'probe_" + access + "'"
+        resource = f"{obj},NULL" if kind == "schema" else f"'api_test',{obj}"
+        call = f"pg_temp.probe_resource({type_id},{bit},{resource}"
+        results = control.query(f"SELECT {call},'alice'), {call},'bob')")
+        assert results == "t|f", (kind, access, results)
+    # A view policy cannot grant the same privilege on a same-named table.
+    assert control.query("SELECT pg_temp.probe_resource(1,16,'api_test','probe_rename','alice')") == "f"
+    # With a view dimension present, a denied view must never retry as a table.
+    assert control.query("SELECT pg_temp.probe_resource(2,1,'api_test','probe_select','alice')") == "f"
+    # 946684800 Unix seconds corresponds to 2000-01-01 00:00:00 UTC exactly.
+    timed = "pg_temp.probe_resource(1,1,'api_test','timed_orders','alice',"
+    times = control.query(f"SELECT {timed}946684798), {timed}946684800), {timed}946684802)")
+    assert times == "f|t|f", times
+    report("protocol_unix_seconds", before="DENY", gp_epoch="PERMIT", after="DENY")
+    report("protocol_resource_types_and_operations", tested=len(PROTOCOL_CASES), types=["table", "view", "schema"])
+
+
 def run(server, control, reader):
     # This profile has a separate coordinator. A repeated run needs a genuine
     # cold publisher before its first download, even with an existing data volume.
@@ -97,6 +149,7 @@ def run(server, control, reader):
            reason=cold_state["last_error"], backend=reader.pid)
 
     allow = json.loads(Path("/opt/gp-pdp/fixtures/policies.json").read_text())
+    add_protocol_policies(allow)
     allow["policyVersion"] = VERSION
     deny = copy.deepcopy(allow)
     item = deny["policies"][0]["policyItems"].pop()
@@ -112,6 +165,21 @@ def run(server, control, reader):
         return after
 
     ready = recover("first_full", cold_state, allow, "permit")
+    verify_protocol_cases(control)
+    # Policy 102 grants SELECT on reports only through the GP group reporters.
+    # Both roles already have native SELECT. Only group_reader is a member.
+    control.query("SET ROLE group_reader")
+    try:
+        assert control.query("SELECT count(*) FROM public.reports") == "1"
+    finally:
+        control.query("RESET ROLE")
+    control.query("SET ROLE bob")
+    try:
+        denied = control.query("SELECT count(*) FROM public.reports", expect_error="42501")
+        assert "Policy ID -1" in denied, denied
+    finally:
+        control.query("RESET ROLE")
+    report("catalog_group_membership", member="PERMIT", nonmember="DENY 42501")
     server.respond("healthy_304", 304)
     unchanged = server.await_poll(control, "healthy_304", lambda s: s["not_modified"] > ready["not_modified"])
     known, activation, deltas = server.seen("healthy_304")[0]

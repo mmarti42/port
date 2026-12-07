@@ -12,7 +12,7 @@ RUN bash -ec '. /usr/local/greenplum-db/greenplum_path.sh; \
     cmake -S /src/greenplum/cpp-runtime -B /build -DGP_PDP_BUILD_DSM=ON; \
     cmake --build /build --target sdp_authz --parallel 2; \
     nm -D --defined-only /build/sdp_authz.so | cut -d" " -f3 | LC_ALL=C sort > /tmp/exports; \
-    printf "%s\n" Pg_magic_func _PG_init sdp_authz_check sdp_authz_worker_main | LC_ALL=C sort | diff - /tmp/exports'
+    printf "%s\n" Pg_magic_func _PG_init sdp_authz_check_v2 sdp_authz_worker_main | LC_ALL=C sort | diff - /tmp/exports'
 
 FROM scratch AS sdp-authz-package
 COPY --from=module-build /build/sdp_authz.so /sdp_authz.so
