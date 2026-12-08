@@ -1,21 +1,21 @@
 #include "ranger/engine.hpp"
 #include "ranger/java_json.hpp"
-#ifdef RANGER_VERIFY_COMPILED_IMAGE
 #include "ranger/table_names.hpp"
-#endif
 
 #include <nlohmann/json.hpp>
 
+#include <cstdlib>
 #include <exception>
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <optional>
 #include <string>
 
 int main(int argc, char** argv) {
     const bool acl = argc == 3 && std::string(argv[2]) == "--acl";
     if (argc != 2 && !acl) {
-        std::cerr << "usage: greenplum-pdp SNAPSHOT.json [--acl] < requests.jsonl\n";
+        std::cerr << "usage: " << argv[0] << " SNAPSHOT.json [--acl] < requests.jsonl\n";
         return 2;
     }
 
@@ -27,16 +27,18 @@ int main(int argc, char** argv) {
         }
         const std::string document{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
         auto engine = ranger::RangerPolicyEngine::fromOrderedJson(ranger::parseJavaJson(document));
-#ifdef RANGER_VERIFY_COMPILED_IMAGE
         std::vector<ranger::TableNameSlot> slots;
-        std::vector<std::uint8_t> image;
-        {
-            ranger::TableNameScope writer(slots);
-            image = nlohmann::json::to_cbor(engine.freeze());
+        std::optional<ranger::TableNameScope> reader;
+        const char* compiled = std::getenv("RANGER_TEST_COMPILED");
+        if (compiled && std::string(compiled) == "1") {
+            std::vector<std::uint8_t> image;
+            {
+                ranger::TableNameScope writer(slots);
+                image = nlohmann::json::to_cbor(engine.freeze());
+            }
+            reader.emplace(slots.data(), slots.size());
+            engine = ranger::RangerPolicyEngine::thaw(nlohmann::json::from_cbor(image));
         }
-        ranger::TableNameScope reader(slots.data(), slots.size());
-        engine = ranger::RangerPolicyEngine::thaw(nlohmann::json::from_cbor(image));
-#endif
 
         bool had_error = false;
         std::string line;

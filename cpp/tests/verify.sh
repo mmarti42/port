@@ -2,14 +2,14 @@
 set -eu
 
 if [ "$#" -ne 2 ]; then
-    echo "usage: verify.sh GREENPLUM_PDP GREENPLUM_FIXTURE_DIRECTORY" >&2
+    echo "usage: verify.sh PROBE_DIRECTORY GREENPLUM_FIXTURE_DIRECTORY" >&2
     exit 2
 fi
 
 classes=$(mktemp -d)
 trap 'rm -rf "$classes"' EXIT
 test_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-bin_dir=$(CDPATH= cd -- "$(dirname -- "$1")" && pwd)
+bin_dir=$(CDPATH= cd -- "$1" && pwd)
 fixtures=$(CDPATH= cd -- "$2" && pwd)
 apache="$fixtures/../apache"
 repo=$(CDPATH= cd -- "$test_dir/../.." && pwd)
@@ -90,10 +90,10 @@ if [ "${RANGER_CPP_PARITY_SUITE:-}" = names ]; then
     run_names
     exit
 fi
-for evaluator in "$bin_dir/$(basename -- "$1")" "$bin_dir/greenplum-compiled-pdp"; do
-    echo "Comparing $evaluator with the Java PDP"
-    java -Duser.timezone=UTC -Duser.language=en -Duser.country=US -cp "$classes:$classpath" \
-        org.apache.ranger.plugin.policyengine.GreenplumParity "$evaluator" "$fixtures" "$classes"
+for compiled in 0 1; do
+    echo "Comparing ranger-engine-probe with the Java PDP (RANGER_TEST_COMPILED=$compiled)"
+    RANGER_TEST_COMPILED=$compiled java -Duser.timezone=UTC -Duser.language=en -Duser.country=US -cp "$classes:$classpath" \
+        org.apache.ranger.plugin.policyengine.GreenplumParity "$bin_dir/ranger-engine-probe" "$fixtures" "$classes"
 done
 if [ "${RANGER_CPP_PARITY_SUITE:-}" = utf16 ]; then
     run_utf16

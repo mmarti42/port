@@ -22,46 +22,24 @@ CTest подаёт одни и те же запросы движку, загру
 
 ## Проверка в Docker
 
-Для нового рабочего каталога клонируйте ветку с C++-движком. Первая команда Docker собирает CLI с библиотекой, вторая сверяет решения C++ с движком Apache Ranger 2.9.0 из Java-образа проекта.
+Для сравнения с Apache Ranger 2.9.0 выполните команду из корня репозитория. Тесты сверяют решения и ACL на одинаковых снимках и запросах при загрузке из JSON и после восстановления скомпилированного снимка.
 
 ```sh
-git clone --branch feature/greenplum-cpp-engine git@github.com:mmarti42/port.git
-cd port
-docker compose build cpp-engine
-docker compose --profile verification run --rm --build cpp-parity
+docker compose --profile cpp --profile verification run --rm --build cpp-parity
 ```
 
-Для ручной проверки подайте по одному JSON-запросу на строку. В PowerShell этот пример проверяет право `select`, а затем `insert` у пользователя `alice` на таблицу `analytics.public.orders`.
-
-```powershell
-@(
-  '{"user":"alice","accessType":"select","resource":{"elements":{"database":"analytics","schema":"public","table":"orders"}}}'
-  '{"user":"alice","accessType":"insert","resource":{"elements":{"database":"analytics","schema":"public","table":"orders"}}}'
-) | docker compose run --rm -T cpp-engine /data/testdata/greenplum/greenplum_access.json
-```
-
-Политика № 101 версии 7 разрешает чтение и явно запрещает запись. CLI печатает по одному ответу на строку. На Linux можно запустить оба запроса прямо из репозитория.
-
-```sh
-cat docs/examples/access-select.json docs/examples/access-insert.json | docker compose run --rm -T cpp-engine /data/testdata/greenplum/greenplum_access.json
-```
-
-Для проверки собственной выгрузки на Linux поместите `ServicePolicies.json` в каталог `inputs` рядом с `compose.yaml`. Создайте `requests.jsonl` с именами объектов и прав из вашего определения сервиса. Команда монтирует каталог снимка только для чтения.
-
-```sh
-docker compose run --rm -T -v "$PWD/inputs:/snap:ro" cpp-engine /snap/ServicePolicies.json < requests.jsonl
-```
+Для демонстрации `PERMIT` и `DENY` через SQL используйте стенд с GP6 и Ranger Admin. [Сборка стенда и запуск SQL-проверки](../README.md#проверка-в-docker) · [Сравнение с Java без Docker](tests/README.md)
 
 ## Вызов из C++
 
-В проекте на CMake подключите каталог `cpp/` из полного checkout этой ветки и свяжите вызывающий модуль с целью `ranger_greenplum_engine`. Сборка для Linux использует компилятор C++17, CMake, Python 3, nlohmann/json ≥ 3.11, заголовки Boost.Multiprecision, ICU4C и CCTZ 2.5. Для встраивания в bgworker собирайте библиотеку в окружении с ABI целевого Greenplum. Dockerfile собирает библиотеку и standalone CLI на Alpine и поставляет базу часовых поясов. Для собственной сборки можно указать распакованный исходный код CCTZ через `FETCHCONTENT_SOURCE_DIR_CCTZ`. [Рецепт сборки](Dockerfile) · [Зависимости и цели](CMakeLists.txt)
+В проекте на CMake подключите каталог `cpp/` из полного checkout этой ветки и свяжите вызывающий модуль с целью `ranger_greenplum_engine`. Сборка для Linux использует компилятор C++17, CMake, Python 3, nlohmann/json ≥ 3.11, заголовки Boost.Multiprecision, ICU4C и CCTZ 2.5. Для встраивания в bgworker собирайте библиотеку в окружении с ABI целевого Greenplum. Для собственной сборки можно указать распакованный исходный код CCTZ через `FETCHCONTENT_SOURCE_DIR_CCTZ`. [Зависимости и цели CMake](CMakeLists.txt)
 
 ```cmake
 add_subdirectory(vendor/port/cpp)
 target_link_libraries(my_greenplum_module PRIVATE ranger_greenplum_engine)
 ```
 
-Для воспроизведения календарных решений на другом Linux-хосте распакуйте `internal/tzdb/zoneinfo.zip` в отдельный каталог. Перед запуском процесса задайте `TZDIR` с путём к этому каталогу и `TZ` с часовым поясом эталонного Java PDP, например `UTC`. В Docker-образе закреплённые файлы уже находятся в `/usr/share/zoneinfo`. [Версия данных и контрольная сумма](../internal/tzdb/README.md) · [Чтение TZDIR в CCTZ 2.5](https://github.com/google/cctz/blob/v2.5/src/time_zone_info.cc#L393-L415)
+Для воспроизведения календарных решений на другом Linux-хосте распакуйте `internal/tzdb/zoneinfo.zip` в отдельный каталог. Перед запуском процесса задайте `TZDIR` с путём к этому каталогу и `TZ` с часовым поясом эталонного Java PDP, например `UTC`. В образе `cpp-parity` закреплённые файлы уже находятся в `/usr/share/zoneinfo`. [Версия данных и контрольная сумма](../internal/tzdb/README.md) · [Чтение TZDIR в CCTZ 2.5](https://github.com/google/cctz/blob/v2.5/src/time_zone_info.cc#L393-L415)
 
 ```cpp
 #include "ranger/engine.hpp"
@@ -75,11 +53,13 @@ bool permit = result.at("isAllowed").get<bool>();
 auto acl = engine.getResourceACLsOrdered(request);
 ```
 
+Чтобы проверить пример, загрузите тестовый снимок в `snapshotText` и передайте каждый запрос в `requestText`. Для пользователя `alice` политика № 101 разрешает `select` и запрещает `insert` на таблице `analytics.public.orders`. [Снимок](../testdata/greenplum/greenplum_access.json) · [Запрос SELECT](../docs/examples/access-select.json) · [Запрос INSERT](../docs/examples/access-insert.json)
+
 В примере `snapshotText` и `requestText` — строки с JSON. `parseJavaJson` сохраняет порядок имён при дублирующихся адресах почты, порядок ключей при подстановке токена и экранированные кодовые единицы UTF-16, которые принимает Gson. Для сериализации результата доступна `ranger::dumpJavaJson(result)`. Для уже разобранных документов есть перегрузки с `nlohmann::json` и `nlohmann::ordered_json`. Для установки новой версии приложение конструирует новый экземпляр и передаёт его следующим запросам после успешной загрузки. Читатели прежнего экземпляра продолжают работать со своим снимком.
 
 `resource.elements` содержит компоненты имени объекта согласно `serviceDef`. Значением компонента может быть строка или массив строк. `resourceMatchingScope` задаёт область запроса, `resourceElementMatchingScopes` — область для отдельных компонентов. Для запроса можно передать `userGroups`, `userRoles`, `resource.ownerUser`, `context` и `accessTime`. Ответ содержит `isAllowed`, `isAccessDetermined`, `isAudited`, `policyId`, `policyVersion` и `zoneName`. Отсутствие разрешения означает отказ для вызывающего приложения. При включённом в конфигурации Ranger fallback значение `isAccessDetermined=false` позволяет вызывающему коду обратиться к собственному источнику прав.
 
-Ошибка загрузки снимка или обработки запроса приходит в виде исключения C++. Вызывающая сторона должна обработать его до возврата в C-код и разрешать доступ только после успешного `evaluate`. CLI завершает работу с кодом 2 при ошибке открытия или подготовки снимка. Ошибка отдельного запроса возвращает JSON с полем `error`, последующие строки продолжают обрабатываться, итоговый код равен 1.
+Ошибка загрузки снимка или обработки запроса приходит в виде исключения C++. Вызывающая сторона должна обработать его до возврата в C-код и разрешать доступ только после успешного `evaluate`.
 
 Передавайте фактическое имя пользователя в `user`, имя владельца в `resource.ownerUser`, а явный набор ролей — массивом в `userRoles`. При отсутствующем или равном `null` пользователе именное правило и правило для `{USER}` пропускаются. Групповое разрешение проверяется по группам запроса и настройкам UserStore. При подготовке запроса движок сам заполняет служебный контекст для подстановки имён в ресурсы. [Проверка субъектов](tests/GreenplumParity.java) · [Проверка токенов](tests/TokenParity.java)
 
@@ -165,7 +145,7 @@ C++ выбирает зону детерминированно. Идентифи
 C++ дополнительно проверяет, соответствует ли назначенный тег ресурсу каждой рассматриваемой
 теговой политики данного типа и зоны. Если в области запроса встретился кандидат с несовпадающим тегом,
 `evaluate` и `getResourceACLs` завершаются с `std::invalid_argument` и сообщением
-`tag policy applicability is ambiguous with trie lookup disabled`. CLI записывает ту же ошибку в JSON.
+`tag policy applicability is ambiguous with trie lookup disabled`.
 Вызывающее приложение должно завершить такую проверку отказом. На ресурсах без назначенных тегов и при полном
 соответствии рассматриваемых тегов политикам запрос выполняется обычным порядком.
 
@@ -175,7 +155,7 @@ C++ дополнительно проверяет, соответствует л
 Ёмкость задаёт `ranger.plugin.<serviceName>.policyengine.auditcachesize`, по умолчанию 65 536 записей.
 С включённым trie Java и C++ вычисляют признак аудита при каждом запросе.
 
-Если приложение уже имеет отдельные документы `ServicePolicies`, `RangerRoles`, `ServiceTags` и `RangerUserStore`, передайте их через `RangerPolicyEngine::fromSnapshots(RangerEngineInputs)`. Обязательное поле структуры — `servicePolicies`. CLI использует представление тех же данных в одном JSON-файле.
+Если приложение уже имеет отдельные документы `ServicePolicies`, `RangerRoles`, `ServiceTags` и `RangerUserStore`, передайте их через `RangerPolicyEngine::fromSnapshots(RangerEngineInputs)`. Обязательное поле структуры — `servicePolicies`. Метод `fromOrderedJson` принимает объединённый документ с полями из таблицы.
 
 | Данные | Как передать |
 |---|---|
@@ -190,7 +170,7 @@ C++ дополнительно проверяет, соответствует л
 | `evaluate`, `policyType=0` или поле опущено | Решение ACCESS. Учитываются allow/deny, исключения, приоритеты, владелец, роли, подразумеваемые и составные права, теги, зоны, условия и сроки действия. |
 | `evaluate`, `policyType=1` | Решение DATAMASK. При выборе маски `additionalInfo` содержит `maskType`, `maskCondition`, `maskedValue`. |
 | `evaluate`, `policyType=2` | Решение ROWFILTER. При выборе фильтра `additionalInfo.filterExpr` содержит выражение для вызывающего приложения. |
-| `getResourceACLs` или CLI с аргументом `--acl` после пути к снимку | Записи ACL по пользователям, группам и ролям, включая условные результаты, маски и фильтры. |
+| `getResourceACLs` | Записи ACL по пользователям, группам и ролям, включая условные результаты, маски и фильтры. |
 
 В ответе ACCESS доступны `isAllowed`, `isAccessDetermined`, `isAudited`, `policyId`, `policyVersion` и `zoneName`. При наличии причины в `RangerAccessResult.getReason()` появляется поле `reason`: например, `superuser` при проверке статуса суперпользователя или `matched deny-all-else policy` при срабатывании правила `isDenyAllElse`. Для политики с отключённым JavaScript движок возвращает `reason` со значением `JavaScript execution is disabled`.
 

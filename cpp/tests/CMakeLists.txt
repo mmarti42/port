@@ -12,7 +12,12 @@ add_custom_target(ranger-test-zoneinfo ALL DEPENDS "${zone_dir}/.ready")
 add_test(NAME pdp.embed COMMAND ranger-embed-smoke "${fixtures}/greenplum_access.json")
 set_tests_properties(pdp.embed PROPERTIES ENVIRONMENT "TZ=UTC;TZDIR=${zone_dir}")
 
-foreach(target IN ITEMS greenplum-pdp greenplum-compiled-pdp)
+foreach(mode IN ITEMS json compiled)
+    if(mode STREQUAL "compiled")
+        set(compiled 1)
+    else()
+        set(compiled 0)
+    endif()
     foreach(suite IN ITEMS greenplum_access greenplum_matchers greenplum_conditions greenplum_composite
                            greenplum_evaluator_order greenplum_transforms greenplum_path_tags
                            zones/greenplum_zones greenplum_programs)
@@ -22,9 +27,10 @@ foreach(target IN ITEMS greenplum-pdp greenplum-compiled-pdp)
         if(suite STREQUAL "greenplum_programs")
             set(options --deny-javascript)
         endif()
-        add_test(NAME ${target}.${name}
+        add_test(NAME pdp.${mode}.${name}
             COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/native_decisions.py"
-                    $<TARGET_FILE:${target}> "${fixture}" ${options})
-        set_tests_properties(${target}.${name} PROPERTIES ENVIRONMENT "TZ=UTC;TZDIR=${zone_dir}")
+                    $<TARGET_FILE:ranger-engine-probe> "${fixture}" ${options})
+        set_tests_properties(pdp.${mode}.${name} PROPERTIES
+            ENVIRONMENT "TZ=UTC;TZDIR=${zone_dir};RANGER_TEST_COMPILED=${compiled}")
     endforeach()
 endforeach()

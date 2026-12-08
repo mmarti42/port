@@ -1,4 +1,4 @@
-# Use the same TZif reader in the embeddable library and the reference CLI.
+# Load the TZif reader for the embedded policy engine.
 # Scoped options leave the parent application's build flags intact.
 function(ranger_load_cctz)
     if(TARGET cctz::cctz)

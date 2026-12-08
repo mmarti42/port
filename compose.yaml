@@ -1,11 +1,4 @@
 services:
-  cpp-engine:
-    build:
-      context: .
-      dockerfile: cpp/Dockerfile
-      target: engine
-    volumes:
-      - .:/data:ro
   oracle-image:
     profiles: ["cpp", "verification"]
     build: ./oracle

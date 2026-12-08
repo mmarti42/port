@@ -139,15 +139,11 @@ target_include_directories(ranger_greenplum_engine PRIVATE "${BOOST_MULTIPRECISI
 target_link_libraries(ranger_greenplum_engine PUBLIC nlohmann_json::nlohmann_json Threads::Threads
     PRIVATE cctz::cctz ICU::i18n ICU::uc ICU::data)
 
-add_executable(greenplum-pdp src/main.cpp)
-target_link_libraries(greenplum-pdp PRIVATE ranger_greenplum_engine)
-
 option(RANGER_BUILD_SCHEDULE_PROBE "Build the native probes and the in-process API test" OFF)
 option(RANGER_BUILD_NATIVE_TESTS "Build standalone Greenplum engine tests for CTest" OFF)
 if(RANGER_BUILD_SCHEDULE_PROBE OR RANGER_BUILD_NATIVE_TESTS)
-    add_executable(greenplum-compiled-pdp src/main.cpp)
-    target_compile_definitions(greenplum-compiled-pdp PRIVATE RANGER_VERIFY_COMPILED_IMAGE)
-    target_link_libraries(greenplum-compiled-pdp PRIVATE ranger_greenplum_engine)
+    add_executable(ranger-engine-probe tests/engine_probe.cpp)
+    target_link_libraries(ranger-engine-probe PRIVATE ranger_greenplum_engine)
     add_executable(ranger-embed-smoke tests/embed_smoke.cpp)
     target_link_libraries(ranger-embed-smoke PRIVATE ranger_greenplum_engine)
 endif()
