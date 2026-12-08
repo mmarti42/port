@@ -1,4 +1,4 @@
-name: port-gp6-dsm-keytab
+name: port-gp6-dsm-keytab-only
 services:
   kdc:
     image: woblerr/greenplum:6.27.1-ubuntu22.04@sha256:e59bf5a08893c5e7f3c1d6b98e0034e9893ab411eecdfc41e151b7fb4da8b6b3
@@ -8,7 +8,6 @@ services:
       - ./krb5.conf:/etc/krb5.conf:ro
       - client-keys:/client-keys
       - server-keys:/server-keys
-      - kafka-keys:/kafka-keys
     tmpfs: [/run/kdc]
     healthcheck:
       test: [CMD, bash, -ec, "echo > /dev/tcp/127.0.0.1/88"]
@@ -17,40 +16,6 @@ services:
       retries: 20
   ranger-db:
     extends: {file: ../compose.yaml, service: ranger-db}
-  kafka:
-    image: apache/kafka:3.9.1
-    hostname: kafka.pdp.test
-    depends_on:
-      kdc: {condition: service_healthy}
-    environment:
-      CLUSTER_ID: QXVkaXRHcmVlbmF1ZGl0cw
-      KAFKA_NODE_ID: 1
-      KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: INTERNAL://:9092,SECURE://:9093,CONTROLLER://:9094
-      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,SECURE://kafka.pdp.test:9093
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,SECURE:SASL_PLAINTEXT,CONTROLLER:PLAINTEXT
-      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
-      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9094
-      KAFKA_SASL_ENABLED_MECHANISMS: GSSAPI
-      KAFKA_SASL_KERBEROS_SERVICE_NAME: kafka
-      KAFKA_OPTS: -Djava.security.auth.login.config=/lab/kafka-jaas.conf
-      KAFKA_LOG_DIRS: /var/lib/kafka/data
-      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-      KAFKA_HEAP_OPTS: -Xms128m -Xmx256m
-    volumes:
-      - kafka-data:/var/lib/kafka/data
-      - kafka-keys:/kafka-keys:ro
-      - ./kafka-jaas.conf:/lab/kafka-jaas.conf:ro
-      - ./krb5.conf:/etc/krb5.conf:ro
-    networks:
-      default:
-        aliases: [kafka.pdp.test]
-    healthcheck:
-      test: [CMD, /opt/kafka/bin/kafka-topics.sh, --bootstrap-server, kafka:9092, --list]
-      interval: 15s
-      timeout: 10s
-      retries: 12
   ranger-solr:
     extends: {file: ../compose.yaml, service: ranger-solr}
   ranger-admin:
@@ -71,33 +36,21 @@ services:
   gp6:
     extends: {file: ../compose.yaml, service: gp6}
     hostname: gp-keytab
-    image: port-gp6-dsm-keytab:local
+    image: port-gp6-dsm-keytab-only:local
     environment:
       GP_DSM_RANGER_URL: http://ranger.pdp.test:6080
       GP_DSM_RANGER_AUTH: negotiate
       GP_DSM_RANGER_PRINCIPAL: gp-publisher@PDP.TEST
       GP_DSM_RANGER_KEYTAB: /client-keys/plugin.keytab
-      GP_DSM_AUDIT_KAFKA_BROKERS: kafka.pdp.test:9093
-      GP_DSM_AUDIT_ENABLED: "on"
-      GP_DSM_AUDIT_KAFKA_TOPIC: ranger_audits
-      GP_DSM_AUDIT_KAFKA_SECURITY_PROTOCOL: SASL_PLAINTEXT
-      GP_DSM_AUDIT_KAFKA_SASL_MECHANISM: GSSAPI
-      GP_DSM_AUDIT_KAFKA_PRINCIPAL: gp-audit@PDP.TEST
-      GP_DSM_AUDIT_KAFKA_KEYTAB: /client-keys/audit.keytab
     depends_on:
       kdc: {condition: service_healthy}
-      kafka: {condition: service_healthy}
     volumes:
       - client-keys:/client-keys:ro
       - ./krb5.conf:/etc/krb5.conf:ro
       - ./verify_keytab.py:/opt/gp-pdp/dsm-tests/verify_keytab.py:ro
-      - ./verify_kafka.py:/opt/gp-pdp/dsm-tests/verify_kafka.py:ro
-      - ./verify_ack.py:/opt/gp-pdp/dsm-tests/verify_ack.py:ro
 volumes:
   client-keys:
   server-keys:
-  kafka-keys:
-  kafka-data:
   gp-pdp-data:
   ranger-db:
   ranger-solr:

@@ -159,6 +159,19 @@ def verify_guc_registration(control):
     report("guc_registration", registered=len(authz), restart=restart, reload=len(authz) - len(restart))
 
 
+def verify_kafka_free_build(control):
+    module_dir = subprocess.check_output(["pg_config", "--pkglibdir"], text=True).strip()
+    linkage = subprocess.check_output(["ldd", str(Path(module_dir) / "sdp_authz.so")], text=True)
+    libraries = [Path(row.split()[0]).name for row in linkage.splitlines() if row.strip()]
+    assert "not found" not in linkage and not any(lib.startswith(("librdkafka", "libkafka")) for lib in libraries), linkage
+    assert control.query("SHOW gp_pdp.audit_enabled") == "off"
+    control.query("CREATE FUNCTION pg_temp.probe_audit_config() RETURNS void "
+                  "AS '/opt/gp-pdp/dsm-tests/api_probe.so','probe_audit_config' LANGUAGE C EXECUTE ON MASTER")
+    diagnostic = control.query("SELECT pg_temp.probe_audit_config()", expect_error="0A000")
+    assert "Kafka audit support is not built into sdp_authz" in diagnostic, diagnostic
+    report("kafka_free_build", linked_kafka_libraries=0, audit_enabled=False, enable_sqlstate="0A000")
+
+
 def unchanged(control, state, reader, policy):
     updated = wait_status(control, "healthy HTTP 304", lambda s: not s["refresh_blocked"] and
                           s["last_http_status"] == 304 and s["not_modified"] > state["not_modified"])
@@ -496,6 +509,7 @@ def main():
     ranger = Ranger()
     with Session() as control, Session() as reader, concurrent.futures.ThreadPoolExecutor(1) as executor:
         verify_guc_registration(control)
+        verify_kafka_free_build(control)
         assert control.query("SHOW dynamic_shared_memory_type") == "posix"
         probe = json.loads(control.query("SELECT gp_pdp_dsm_resize_probe(4096,1048576)"))
         assert [probe[key] for key in ("initial_bytes", "expanded_bytes", "final_bytes",

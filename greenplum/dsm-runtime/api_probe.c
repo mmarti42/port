@@ -3,10 +3,21 @@
 #include "sdp_authz.h"
 #include "fmgr.h"
 #include "utils/builtins.h"
+#include "utils/guc.h"
 
 PG_MODULE_MAGIC;
 PG_FUNCTION_INFO_V1(probe_check);
 PG_FUNCTION_INFO_V1(probe_resource);
+PG_FUNCTION_INFO_V1(probe_audit_config);
+
+/* Validate the file setting as a reload would, without modifying the server. */
+Datum
+probe_audit_config(PG_FUNCTION_ARGS)
+{
+    set_config_option("gp_pdp.audit_enabled", "on", PGC_SIGHUP, PGC_S_FILE,
+                      GUC_ACTION_SET, false, ERROR);
+    PG_RETURN_VOID();
+}
 
 Datum
 probe_check(PG_FUNCTION_ARGS)

@@ -70,9 +70,11 @@ static volatile sig_atomic_t stopping, reloading;
 static dsm_segment *published_mapping;
 static int64 activation_ms;
 static uint64 local_evals;
+#ifdef SDP_AUTHZ_WITH_KAFKA
 static const GpAuditTransport audit_transport = {
     gp_dsm_audit_kafka_send, gp_dsm_audit_kafka_close, gp_dsm_audit_kafka_shutdown
 };
+#endif
 
 static void
 start_control(void)
@@ -90,7 +92,9 @@ start_control(void)
         control->refresh_blocked = true;
         strlcpy(control->last_error, "no policy snapshot has been published", sizeof(control->last_error));
     }
+#ifdef SDP_AUTHZ_WITH_KAFKA
     gp_audit_start();
+#endif
     LWLockRelease(AddinShmemInitLock);
 }
 
@@ -415,6 +419,7 @@ evaluate_and_detach(dsm_segment *segment, PolicyImage *image, uint64 epoch, cons
                         result->text_len ? errdetail("%.*s", (int) result->text_len, result->text) : 0));
 }
 
+#ifdef SDP_AUTHZ_WITH_KAFKA
 static void
 audit_refresh_denial(const char *batch, const char *service, const char *reason, GpDsmAuditEvents *events)
 {
@@ -461,6 +466,7 @@ check_with_audit(dsm_segment *segment, PolicyImage *image, uint64 epoch, const c
     gp_dsm_free(events->documents);
     pfree(events);
 }
+#endif
 
 bool
 gp_dsm_check(const char *batch, const char *service, const char *subject, bool report_error)
@@ -472,9 +478,12 @@ gp_dsm_check(const char *batch, const char *service, const char *subject, bool r
     if (!batch || strnlen(batch, GP_PDP_MAX_REQUEST + 1) > GP_PDP_MAX_REQUEST)
         ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("invalid sdp_authz request")));
     segment = attach_current(&image, &epoch, &result);
+#ifdef SDP_AUTHZ_WITH_KAFKA
     if (gp_audit_enabled())
         check_with_audit(segment, &image, epoch, batch, service, &result);
-    else if (segment)
+    else
+#endif
+    if (segment)
         evaluate_and_detach(segment, &image, epoch, batch, &result, service, NULL);
     if (result.decision == GP_PDP_PERMIT)
         return true;

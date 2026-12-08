@@ -26,6 +26,12 @@ def bind(lib, name, returns, *args):
 
 
 native = c.CDLL("/opt/gp-pdp/dsm-tests/libsdp_authz_test_core.so")
+if not hasattr(native, "gp_dsm_audit_kafka_send"):
+    reason = "Kafka transport tests require a build with SDP_AUTHZ_WITH_KAFKA=ON"
+    if __name__ == "__main__":
+        print("SKIP:", reason)
+        raise SystemExit(0)
+    raise unittest.SkipTest(reason)
 send_events = bind(native, "gp_dsm_audit_kafka_send", c.c_int, c.POINTER(Config),
                    c.c_char_p, c.c_size_t, c.c_char_p, c.c_size_t)
 close = bind(native, "gp_dsm_audit_kafka_close", None)
