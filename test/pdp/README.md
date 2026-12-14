@@ -37,7 +37,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 java -version
 ```
 
-Для Java возьмите целиком каталог `ews/webapp/WEB-INF/lib` из дистрибутива Ranger Admin 2.9.0. Достаточно распакованного дистрибутива. Сам Ranger Admin и кластер Greenplum для сверки не требуются. Укажите путь к каталогу и подготовьте четыре тестовые библиотеки из Maven Central.
+Для Java возьмите целиком каталог `ews/webapp/WEB-INF/lib` из дистрибутива Ranger Admin 2.9.0. Достаточно распакованного дистрибутива. Сам Ranger Admin и кластер Greenplum для сверки не требуются. Укажите путь к каталогу и подготовьте JUnit и Hamcrest из Maven Central.
 
 ```sh
 export RANGER_ADMIN_LIB=/opt/ranger/ranger-2.9.0-admin/ews/webapp/WEB-INF/lib
@@ -45,15 +45,13 @@ export RANGER_PARITY_LIB="$PWD/out/ranger-parity-lib"
 mkdir -p "$RANGER_PARITY_LIB"
 for artifact in \
     junit/junit/4.13.2/junit-4.13.2.jar \
-    org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar \
-    org/mozilla/rhino/1.9.1/rhino-1.9.1.jar \
-    org/mozilla/rhino-engine/1.9.1/rhino-engine-1.9.1.jar
+    org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar
 do
     curl -fsSL "https://repo.maven.apache.org/maven2/$artifact" -o "$RANGER_PARITY_LIB/${artifact##*/}" || exit 1
 done
 ```
 
-JAR-файлы можно принести на тестовую машину заранее. Скрипт проверяет SHA-256 этих четырёх JAR, двух исходных классов Apache, оригинальных тестовых данных и архива часовых поясов. Rhino входит в окружение Java-эталона. Для применимого JavaScript в C++ проверяется `DENY` с причиной `JavaScript execution is disabled`.
+JAR-файлы можно принести на тестовую машину заранее. Скрипт проверяет SHA-256 JUnit, Hamcrest, двух исходных классов Apache, оригинальных тестовых данных и архива часовых поясов. Для применимого JavaScript проверяется `DENY` с причиной `JavaScript execution is disabled`. При подготовке смешанных снимков Java-эталон может сообщить, что движок JavaScript недоступен. Контроль проверяют по коду выхода и числу расхождений.
 
 Сначала можно проверить только пользователей и группы. Затем выполните полный прогон.
 
@@ -81,6 +79,6 @@ python3 test/pdp/verify_http.py https://pdp.example.org --curl-config "$HOME/.co
 ## Файлы
 
 - [greenplum](greenplum/) — снимки, роли, теги, запросы и контрольные ответы. [apache](apache/) — исходные данные Apache. Контрольные суммы находятся в [upstream-fixtures.sha256](upstream-fixtures.sha256).
-- [gp6](gp6/) — небольшой снимок для тестов DSM и контрольные события аудита. [examples](examples/) — отдельные запросы.
+- [gp6](gp6/) — снимок для тестов DSM. [examples](examples/) — отдельные запросы.
 - [java](java/) и [reference](reference/) — компараторы и необходимые тестовые классы Java. [upstream](upstream/) содержит дополнительные исходные тесты Apache и архивные данные. Их полный исторический стенд сохранён в [ревизии 7bb4d11](https://github.com/mmarti42/port/tree/7bb4d11ab20e40b543f6031a3f38675d5a2e3e30). Команды из старых отчётов о генерации относятся к прежним ревизиям.
 - [src/test/pdp](../../src/test/pdp/) — тестовые программы C++. [src/ranger](../../src/ranger/) — тот же код обработки политик, который входит в `sdp_authz.so`.

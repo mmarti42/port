@@ -146,7 +146,8 @@ def verify_guc_registration(control):
     legacy = {"gp_pdp." + suffix for suffix in expected} & registered.keys()
     assert not legacy, legacy
     assert control.query("SHOW sdp_authz.ranger_url") == os.environ["GP_DSM_RANGER_URL"]
-    assert registered["gp_pdp.audit_enabled"] == ("sighup", "bool")
+    assert not any(name.startswith("gp_pdp.audit_") for name in registered), registered.keys()
+    assert not any(name.startswith("audit_") for name in control.status())
     restart = [f"sdp_authz.{name}" for name, (context, _) in expected.items() if context == "postmaster"]
     for name in restart:
         control.query(f"SET {name} TO DEFAULT", expect_error="55P02")
@@ -159,17 +160,13 @@ def verify_guc_registration(control):
     report("guc_registration", registered=len(authz), restart=restart, reload=len(authz) - len(restart))
 
 
-def verify_kafka_free_build(control):
+def verify_module_dependencies():
     module_dir = subprocess.check_output(["pg_config", "--pkglibdir"], text=True).strip()
     linkage = subprocess.check_output(["ldd", str(Path(module_dir) / "sdp_authz.so")], text=True)
     libraries = [Path(row.split()[0]).name for row in linkage.splitlines() if row.strip()]
-    assert "not found" not in linkage and not any(lib.startswith(("librdkafka", "libkafka")) for lib in libraries), linkage
-    assert control.query("SHOW gp_pdp.audit_enabled") == "off"
-    control.query("CREATE FUNCTION pg_temp.probe_audit_config() RETURNS void "
-                  "AS '$libdir/sdp_authz','probe_audit_config' LANGUAGE C EXECUTE ON MASTER")
-    diagnostic = control.query("SELECT pg_temp.probe_audit_config()", expect_error="0A000")
-    assert "Kafka audit support is not built into sdp_authz" in diagnostic, diagnostic
-    report("kafka_free_build", linked_kafka_libraries=0, audit_enabled=False, enable_sqlstate="0A000")
+    excluded = ("librdkafka", "libkafka", "libquickjs", "libduktape", "libmozjs", "libjavascriptcore", "libv8", "libjvm")
+    assert "not found" not in linkage and not any(lib.startswith(excluded) for lib in libraries), linkage
+    report("module_dependencies", external_audit=False, javascript_runtime=False)
 
 
 def unchanged(control, state, reader, policy):
@@ -509,7 +506,7 @@ def main():
     ranger = Ranger()
     with Session() as control, Session() as reader, concurrent.futures.ThreadPoolExecutor(1) as executor:
         verify_guc_registration(control)
-        verify_kafka_free_build(control)
+        verify_module_dependencies()
         assert control.query("SHOW dynamic_shared_memory_type") == "posix"
         probe = json.loads(control.query("SELECT gp_pdp_dsm_resize_probe(4096,1048576)"))
         assert [probe[key] for key in ("initial_bytes", "expanded_bytes", "final_bytes",

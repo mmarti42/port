@@ -3,6 +3,7 @@ package org.apache.ranger.plugin.policyengine;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -79,11 +80,18 @@ final class AuditParity {
         JsonObject expected = JSON.toJsonTree(Map.of("isAllowed", false, "isAccessDetermined", true, "isAudited", true,
                 "policyId", -1, "reason", "JavaScript execution is disabled")).getAsJsonObject();
         expected.add("policyVersion", com.google.gson.JsonNull.INSTANCE);
+        runner.compare("service-audit/javascript", unsafe, List.of(
+                new GreenplumParity.Query("applicable audit selector", sample, expected, null)), false);
+
+        // Ranger expands the scripted resource before testing the filter's user.
+        // For Bob the filter must have no effect. Use the script-free decision as the control.
         JsonObject other = sample.deepCopy();
         other.addProperty("user", "bob");
-        runner.compare("service-audit/javascript", unsafe, List.of(
-                new GreenplumParity.Query("applicable audit selector", sample, expected, null),
-                new GreenplumParity.Query("other user", other)), false);
+        runner.compare("service-audit/control", snapshot, List.of(new GreenplumParity.Query("other user", other)), false);
+        JsonObject control = GreenplumParity.javaDecision(runner.currentJavaEngine(), null, other);
+        var actual = runner.runCpp("service-audit/other-user", unsafe, List.of(JSON.toJson(other)), 0, false);
+        if (actual.size() != 1 || !control.equals(JsonParser.parseString(actual.get(0))))
+            throw new AssertionError("Scripted filter for Alice changed Bob's decision: " + actual);
     }
     private static void resultMetadata(GreenplumParity runner, JsonObject source, JsonObject sample) throws Exception {
         var snapshot = source.deepCopy();

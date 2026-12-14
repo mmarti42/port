@@ -16,15 +16,11 @@ services:
       retries: 20
   ranger-db:
     extends: {file: ../compose.yaml, service: ranger-db}
-  ranger-solr:
-    extends: {file: ../compose.yaml, service: ranger-solr}
   ranger-admin:
     extends: {file: ../compose.yaml, service: ranger-admin}
-    entrypoint: [bash, /lab/ranger.sh]
     depends_on:
       kdc: {condition: service_healthy}
     volumes:
-      - ./ranger.sh:/lab/ranger.sh:ro
       - ./core-site.xml:/lab/core-site.xml:ro
       - ./krb5.conf:/etc/krb5.conf:ro
       - server-keys:/server-keys:ro
@@ -51,7 +47,6 @@ volumes:
   server-keys:
   gp-pdp-data:
   ranger-db:
-  ranger-solr:
 networks:
   default:
     internal: true

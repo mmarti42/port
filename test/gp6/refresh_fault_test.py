@@ -86,6 +86,18 @@ def encoded(policy):
 
 def add_protocol_policies(snapshot):
     definition = snapshot["serviceDef"]
+    definition["policyConditions"] = [{
+        "name": "_expression",
+        "evaluator": "org.apache.ranger.plugin.conditionevaluator.RangerScriptConditionEvaluator",
+    }]
+    # A true script would grant access if executed or silently ignored.
+    snapshot["policies"].append({
+        "id": 3001, "version": 1, "name": "scripted select",
+        "resources": {"database": {"values": ["analytics"]}, "schema": {"values": ["public"]},
+                      "table": {"values": ["orders2"]}},
+        "policyItems": [{"users": ["alice"], "accesses": [{"type": "select", "isAllowed": True}],
+                         "conditions": [{"type": "_expression", "values": ["true"]}]}],
+    })
     definition["resources"].append({"name": "view", "parent": "schema", "level": 30})
     known = {item["name"] for item in definition["accessTypes"]}
     for _, bit, kind, access in PROTOCOL_CASES:
@@ -165,6 +177,10 @@ def run(server, control, reader):
         return after
 
     ready = recover("first_full", cold_state, allow, "permit")
+    refusal = reader.query("SELECT count(*) FROM public.orders2", expect_error="42501")
+    assert "Policy ID 3001. JavaScript execution is disabled" in refusal, refusal
+    assert_access(reader, "permit")
+    report("script_disabled", policy=3001, scripted="DENY 42501", declarative="PERMIT")
     verify_protocol_cases(control)
     # Policy 102 grants SELECT on reports only through the GP group reporters.
     # Both roles already have native SELECT. Only group_reader is a member.

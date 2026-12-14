@@ -24,9 +24,8 @@
 #include "utils/timestamp.h"
 
 #include "fetch.h"
-#include "access_result.h"
+#include "image.h"
 #include "pg_dsm.h"
-#include "pg_audit.h"
 
 #ifdef SDP_AUTHZ_TEST_PROBES
 PG_FUNCTION_INFO_V1(gp_pdp_pid);
@@ -69,11 +68,6 @@ static volatile sig_atomic_t stopping, reloading;
 static dsm_segment *published_mapping;
 static int64 activation_ms;
 static uint64 local_evals;
-#ifdef SDP_AUTHZ_WITH_KAFKA
-static const GpAuditTransport audit_transport = {
-    gp_dsm_audit_kafka_send, gp_dsm_audit_kafka_close, gp_dsm_audit_kafka_shutdown
-};
-#endif
 
 static void
 start_control(void)
@@ -91,16 +85,12 @@ start_control(void)
         control->refresh_blocked = true;
         strlcpy(control->last_error, "no policy snapshot has been published", sizeof(control->last_error));
     }
-#ifdef SDP_AUTHZ_WITH_KAFKA
-    gp_audit_start();
-#endif
     LWLockRelease(AddinShmemInitLock);
 }
 
 void
 gp_dsm_register(void)
 {
-    gp_audit_register();
     RequestAddinShmemSpace(MAXALIGN(sizeof(*control)));
     RequestAddinLWLocks(1);
     previous_startup = shmem_startup_hook;
@@ -388,20 +378,12 @@ attach_current(PolicyImage *image, uint64 *epoch, SdpAuthzResult *result)
 
 static void
 evaluate_and_detach(dsm_segment *segment, PolicyImage *image, uint64 epoch, const char *batch,
-                    SdpAuthzResult *result, const char *service, GpDsmAuditEvents *events)
+                    SdpAuthzResult *result)
 {
     int status;
     bool allowed;
     local_evals++;
-    if (events)
-    {
-        status = gp_dsm_evaluate_audited(dsm_segment_address(segment), image->size, batch, strlen(batch),
-                                  MyProcPid, result, service, events);
-    }
-    else
-    {
-        status = gp_dsm_evaluate(dsm_segment_address(segment), image->size, batch, strlen(batch), MyProcPid, result);
-    }
+    status = gp_dsm_evaluate(dsm_segment_address(segment), image->size, batch, strlen(batch), MyProcPid, result);
     dsm_detach(segment);
     LWLockAcquire(control->lock, LW_SHARED);
     allowed = refresh_allows(control, epoch, result);
@@ -418,57 +400,8 @@ evaluate_and_detach(dsm_segment *segment, PolicyImage *image, uint64 epoch, cons
                         result->text_len ? errdetail("%.*s", (int) result->text_len, result->text) : 0));
 }
 
-#ifdef SDP_AUTHZ_WITH_KAFKA
-static void
-audit_refresh_denial(const char *batch, const char *service, const char *reason, GpDsmAuditEvents *events)
-{
-    gp_dsm_free(events->documents);
-    memset(events, 0, sizeof(*events));
-    gp_dsm_blocked_audit(batch, strlen(batch), service, reason, events);
-    gp_audit_wait_for_ack(events, &audit_transport);
-}
-
-static void
-check_with_audit(dsm_segment *segment, PolicyImage *image, uint64 epoch, const char *batch,
-                 const char *service, SdpAuthzResult *result)
-{
-    /* A SQL ERROR releases the DSM via the transaction ResourceOwner. Audit
-     * candidates have DSO-owned storage until the final health gate is known. */
-    GpDsmAuditEvents *events = palloc0(sizeof(*events));
-    PG_TRY();
-    {
-        if (segment)
-            evaluate_and_detach(segment, image, epoch, batch, result, service, events);
-        if (image->version < 0)
-            audit_refresh_denial(batch, service, result->text, events);
-        else
-        {
-            gp_audit_wait_for_ack(events, &audit_transport);
-            if (events->count && result->decision == SDP_AUTHZ_PERMIT)
-            {
-                PolicyControl current = read_control();
-                if (!refresh_allows(&current, epoch, result))
-                    audit_refresh_denial(batch, service, result->text, events);
-                else if (current.current.version != image->version)
-                    ereport(ERROR, (errcode(ERRCODE_T_R_SERIALIZATION_FAILURE),
-                                    errmsg("Ranger policy changed while waiting for Kafka audit acknowledgment"),
-                                    errhint("Retry the statement against the current policy.")));
-            }
-        }
-    }
-    PG_CATCH();
-    {
-        gp_dsm_free(events->documents);
-        PG_RE_THROW();
-    }
-    PG_END_TRY();
-    gp_dsm_free(events->documents);
-    pfree(events);
-}
-#endif
-
 bool
-gp_dsm_check(const char *batch, const char *service, const char *subject, bool report_error)
+gp_dsm_check(const char *batch, const char *subject, bool report_error)
 {
     PolicyImage image;
     uint64 epoch;
@@ -477,13 +410,8 @@ gp_dsm_check(const char *batch, const char *service, const char *subject, bool r
     if (!batch || strnlen(batch, SDP_AUTHZ_MAX_REQUEST + 1) > SDP_AUTHZ_MAX_REQUEST)
         ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("invalid sdp_authz request")));
     segment = attach_current(&image, &epoch, &result);
-#ifdef SDP_AUTHZ_WITH_KAFKA
-    if (gp_audit_enabled())
-        check_with_audit(segment, &image, epoch, batch, service, &result);
-    else
-#endif
     if (segment)
-        evaluate_and_detach(segment, &image, epoch, batch, &result, service, NULL);
+        evaluate_and_detach(segment, &image, epoch, batch, &result);
     if (result.decision == SDP_AUTHZ_PERMIT)
         return true;
     if (!report_error)
@@ -530,7 +458,6 @@ gp_pdp_dsm_status(PG_FUNCTION_ARGS)
                      s.last_http_status, local_evals,
                      local_evals ? MyProcPid : 0, s.active_holds);
     escape_json(&out, s.last_error);
-    gp_audit_status(&out);
     appendStringInfoChar(&out, '}');
     PG_RETURN_TEXT_P(cstring_to_text_with_len(out.data, out.len));
 }
@@ -583,7 +510,7 @@ gp_pdp_dsm_hold(PG_FUNCTION_ARGS)
                      ",\"checks\":[{\"user\":\"alice\",\"userGroups\":[],\"accessType\":\"select\","
                      "\"resource\":{\"elements\":{\"database\":\"analytics\",\"schema\":\"public\","
                      "\"table\":\"orders\"}}}]}", MyProcPid, GetCurrentStatementStartTimestamp());
-        evaluate_and_detach(segment, &image, epoch, batch, &result, NULL, NULL);
+        evaluate_and_detach(segment, &image, epoch, batch, &result);
     }
     if (result.decision != SDP_AUTHZ_PERMIT && result.decision != SDP_AUTHZ_DENY)
         elog(ERROR, "old Ranger DSM generation evaluation failed: %s", result.text);

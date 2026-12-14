@@ -14,11 +14,7 @@ ADD --checksum=sha256:47d2d68e7cb5af3296dc7e69b0f4a765589f1b2f4af4b9c42e772414c4
 RUN mkdir -p /opt/cctz && tar -xzf /tmp/cctz.tar.gz -C /opt/cctz --strip-components=1
 
 FROM toolchain AS module-build
-ARG SDP_AUTHZ_WITH_KAFKA=OFF
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libcurl4-openssl-dev libkrb5-dev libssl-dev pkg-config && rm -rf /var/lib/apt/lists/*
-RUN if [ "$SDP_AUTHZ_WITH_KAFKA" = ON ]; then \
-        apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends librdkafka-dev && rm -rf /var/lib/apt/lists/*; \
-    fi
 WORKDIR /src
 COPY CMakeLists.txt ./
 COPY cmake/ cmake/
@@ -27,14 +23,12 @@ COPY src/ src/
 COPY internal/ internal/
 RUN bash -ec '. /usr/local/greenplum-db/greenplum_path.sh; \
     cmake -S . -B /build -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_CCTZ=/opt/cctz \
-        -DPG_CONFIG="$(command -v pg_config)" -DSDP_AUTHZ_WITH_KAFKA="$SDP_AUTHZ_WITH_KAFKA"; \
+        -DPG_CONFIG="$(command -v pg_config)"; \
     cmake --build /build --parallel 2; \
     cmake --install /build --prefix /package; \
     test "$(find /build -type f \( -name "*.so" -o -name "*.a" \))" = /build/sdp_authz.so; \
-    if [ "$SDP_AUTHZ_WITH_KAFKA" = OFF ]; then \
-        readelf -d /build/sdp_authz.so > /tmp/needed; \
-        if grep -F librdkafka /tmp/needed; then exit 1; fi; \
-    fi; \
+    readelf -d /build/sdp_authz.so > /tmp/needed; \
+    if grep -E "lib(rdkafka|kafka|quickjs|duktape|mozjs|javascriptcore|v8|jvm)" /tmp/needed; then exit 1; fi; \
     nm -D --defined-only /build/sdp_authz.so | cut -d" " -f3 | LC_ALL=C sort > /tmp/exports; \
     printf "%s\n" Pg_magic_func _PG_init sdp_authz_check_v2 sdp_authz_worker_main | LC_ALL=C sort | diff - /tmp/exports'
 
@@ -50,12 +44,8 @@ RUN bash -ec '. /usr/local/greenplum-db/greenplum_path.sh; \
     python3 -m zipfile -e internal/tzdb/zoneinfo.zip /lab/opt/gp-pdp/zoneinfo'
 
 FROM gp6 AS gp6-test
-ARG SDP_AUTHZ_WITH_KAFKA=OFF
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libpython3.10 \
     && rm -rf /var/lib/apt/lists/*
-RUN if [ "$SDP_AUTHZ_WITH_KAFKA" = ON ]; then \
-        apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends librdkafka1 libsasl2-modules-gssapi-mit kafkacat && rm -rf /var/lib/apt/lists/*; \
-    fi
 COPY --from=lab-build /lab/ /
 COPY --from=lab-build /build/test/gp6/test-python /usr/local/bin/
 COPY --from=lab-build /build/test/gp6/measure-pdp-objects /opt/gp-pdp/dsm-tests/
@@ -63,8 +53,6 @@ COPY --from=lab-build /opt/cctz/LICENSE.txt /usr/share/licenses/gp-pdp/cctz.txt
 COPY licenses/ LICENSE.txt NOTICE.txt internal/requestprocessor/UNICODE-LICENSE.md /usr/share/licenses/gp-pdp/
 COPY internal/tzdb/LICENSE internal/tzdb/LICENSE_APACHE /usr/share/licenses/gp-pdp/tzdata/
 COPY test/pdp/gp6/policies.json /opt/gp-pdp/fixtures/
-COPY test/pdp/gp6/audit_oracle/expected.json /opt/gp-pdp/dsm-tests/audit_oracle/
-COPY test/pdp/greenplum/audit/tag-events/ /opt/gp-pdp/dsm-tests/audit_oracle/tag-events/
 COPY test/gp6/init-config.sh /docker-entrypoint-initdb.d/09-dsm-config.sh
 COPY test/gp6/init.sh /docker-entrypoint-initdb.d/10-sdp-authz.sh
 COPY test/gp6/*.py test/gp6/functions.sql /opt/gp-pdp/dsm-tests/

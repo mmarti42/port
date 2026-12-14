@@ -1,6 +1,5 @@
 #include "image.h"
 #include "image.hpp"
-#include "audit_event.hpp"
 #include "cpp_access.hpp"
 #include "ranger/java_json.hpp"
 
@@ -97,22 +96,6 @@ const RangerPolicyEngine& engineFor(const gp_dsm::ImageView& view) {
 
 namespace gp_dsm {
 
-std::string AuditGroup::newAuditId() {
-    std::array<uint8_t, 16> bytes;
-    identify(bytes);
-    bytes[6] = (bytes[6] & 15) | 0x40;
-    bytes[8] = (bytes[8] & 63) | 0x80;
-    constexpr char hex[] = "0123456789abcdef";
-    std::string id;
-    id.reserve(36);
-    for (size_t i = 0; i < bytes.size(); ++i) {
-        if (i == 4 || i == 6 || i == 8 || i == 10) id += '-';
-        id += hex[bytes[i] >> 4];
-        id += hex[bytes[i] & 15];
-    }
-    return id;
-}
-
 std::vector<uint8_t> compileImage(const RangerPolicyEngine& engine) {
     const EncodedImage encoded(engine);
     std::vector<uint8_t> image(encoded.size);
@@ -191,13 +174,6 @@ extern "C" void gp_dsm_free(void* image) noexcept { std::free(image); }
 
 extern "C" int gp_dsm_evaluate(const void* image, size_t size, const char* batch, size_t length,
                                int32_t pid, SdpAuthzResult* out) noexcept {
-    return gp_dsm_evaluate_audited(image, size, batch, length, pid, out, nullptr, nullptr);
-}
-
-extern "C" int gp_dsm_evaluate_audited(const void* image, size_t size, const char* batch, size_t length,
-                                       int32_t pid, SdpAuthzResult* out, const char* service,
-                                       GpDsmAuditEvents* events) noexcept {
-    if (events) *events = {};
     if (!out) return -1;
     *out = {};
     out->policy_id = out->policy_version = -1;
@@ -206,14 +182,8 @@ extern "C" int gp_dsm_evaluate_audited(const void* image, size_t size, const cha
         const gp_dsm::ImageView view(image, size);
         const auto& engine = engineFor(view);
         const auto scope = view.bindTables();
-        auto input = ranger::parseJavaJson(std::string_view(batch, length));
-        if (events) {
-            gp_dsm::AuditGroup group(*events, input, service ? service : "", engine.serviceDefinition());
-            gp_access::evaluateBatch(engine, input, pid, *out, &group);
-            group.finish();
-        } else {
-            gp_access::evaluateBatch(engine, input, pid, *out);
-        }
+        const auto input = ranger::parseJavaJson(std::string_view(batch, length));
+        gp_access::evaluateBatch(engine, input, pid, *out);
         return 0;
     } catch (const std::exception& e) {
         out->text_len = gp_access::copyText(out->text, sizeof(out->text), e.what());
@@ -223,31 +193,4 @@ extern "C" int gp_dsm_evaluate_audited(const void* image, size_t size, const cha
     out->policy_id = out->policy_version = -1;
     out->decision = SDP_AUTHZ_ERROR;
     return -1;
-}
-
-extern "C" void gp_dsm_blocked_audit(const char* batch, size_t length, const char* service, const char* reason,
-                                     GpDsmAuditEvents* events) noexcept {
-    if (!events) return;
-    *events = {};
-    try {
-        if (!batch || !length || length > SDP_AUTHZ_MAX_REQUEST) throw std::invalid_argument("invalid blocked audit batch");
-        const auto input = ranger::parseJavaJson(std::string_view(batch, length));
-        const auto& checks = input.at("checks");
-        if (!checks.is_array() || checks.empty()) throw std::invalid_argument("expected blocked table access");
-        // A refresh failure denies the statement before any trusted policy can
-        // evaluate it. Report the first attempted check and the SQL-side reason.
-        Json request = checks.at(0);
-        request["accessTime"] = input.at("statementId").get<int64_t>() / 1000 + INT64_C(946684800000);
-        static const Json gpDefinition = {{"name","greenplum"}, {"resources", {
-            {{"name", "database"}}, {{"name", "schema"}}, {{"name", "table"}}, {{"name", "view"}}}}};
-        gp_dsm::AuditGroup group(*events, input, service ? service : "", gpDefinition,
-                                 reason ? reason : "Ranger policy refresh blocked");
-        group.record({std::move(request), {}}, {{"isAccessDetermined", true}, {"isAllowed", false}, {"policyId", -1},
-                                                {"policyVersion", nullptr}});
-        group.finish();
-    } catch (const std::exception& e) {
-        gp_access::copyText(events->error, sizeof(events->error), e.what());
-    } catch (...) {
-        gp_access::copyText(events->error, sizeof(events->error), "could not create blocked Ranger audit event");
-    }
 }

@@ -1,5 +1,0 @@
-{"case": "keytab_anonymous_challenge", "http_status": 401, "scheme": "Negotiate"}
-{"backend_pids": [1623, 1626], "case": "kafka_direct_sql_senders", "confirmed_records": 2, "established_kafka_sockets": {"deny_backend": 1, "permit_backend": 1, "publisher": 0}, "publisher_pid": 468, "publisher_stopped_during_ack": true}
-{"cancel_sqlstate": "57014", "cancelled_before_broker_exchange": true, "case": "kafka_direct_cancel", "other_session": "DENY 42501", "replayed": 0, "same_session_after_cancel": "PERMIT"}
-{"backends_exited": 2, "case": "kafka_backend_shutdown", "publisher_unchanged": true}
-{"case": "kafka_paused_broker", "sqlstate": "08006", "rows_without_ack": 0, "timeout_ms": 2000, "elapsed_ms": 2004}

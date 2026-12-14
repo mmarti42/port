@@ -97,7 +97,7 @@ sdp_authz_check(const SdpAuthzRangerRequest *request, bool report_error)
     {
         const char *subject;
         const char *batch = sdp_authz_build_batch(request, &subject);
-        permitted = gp_dsm_check(batch, settings.service, subject, report_error);
+        permitted = gp_dsm_check(batch, subject, report_error);
     }
     PG_CATCH();
     {

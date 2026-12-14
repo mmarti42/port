@@ -17,18 +17,12 @@ services:
       interval: 3s
       timeout: 3s
       retries: 60
-  ranger-solr:
-    image: apache/ranger-solr:2.9.0
-    hostname: ranger-solr.rangernw
-    command: [solr-precreate, ranger_audits, /opt/solr/server/solr/configsets/ranger_audits/]
-    networks:
-      default:
-        aliases: [ranger-solr.rangernw]
-    volumes:
-      - ranger-solr:/var/solr
   ranger-admin:
     image: apache/ranger:2.9.0
     hostname: ranger-admin.rangernw
+    entrypoint: [bash, /lab/ranger.sh]
+    volumes:
+      - ./ranger.sh:/lab/ranger.sh:ro
     environment: *ranger_env
     healthcheck:
       test: [CMD, curl, -fsS, -o, /dev/null, http://127.0.0.1:6080/login.jsp]
@@ -37,7 +31,6 @@ services:
       retries: 80
     depends_on:
       ranger-db: {condition: service_healthy}
-      ranger-solr: {condition: service_started}
   gp6:
     extends:
       file: base.yaml
@@ -66,7 +59,6 @@ volumes:
   gp-pdp-data:
   gp-refresh-fault-data:
   ranger-db:
-  ranger-solr:
 networks:
   default:
     internal: true

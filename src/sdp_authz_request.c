@@ -1,13 +1,13 @@
 #include "postgres.h"
 
 #include "access/heapam.h"
+#include "access/htup_details.h"
 #include "access/xact.h"
 #include "catalog/pg_auth_members.h"
 #include "commands/dbcommands.h"
 #include "lib/stringinfo.h"
 #include "mb/pg_wchar.h"
 #include "miscadmin.h"
-#include "tcop/tcopprot.h"
 #include "utils/acl.h"
 #include "utils/builtins.h"
 #include "utils/catcache.h"
@@ -171,11 +171,6 @@ static void
 write_context(StringInfo out, const SdpAuthzRequestContext *ctx, const char *request_id,
               const char *executor)
 {
-    if (debug_query_string)
-    {
-        appendStringInfoString(out, ",\"requestData\":");
-        json_string(out, debug_query_string);
-    }
     if (ctx->client_ip)
     {
         appendStringInfoString(out, ",\"clientIPAddress\":");

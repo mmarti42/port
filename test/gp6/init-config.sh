@@ -14,13 +14,6 @@ settings = {
     "sdp_authz.refresh_ms": "500",
     "sdp_authz.ranger_max_bytes": "1048576",
 }
-if "GP_DSM_AUDIT_ENABLED" in os.environ:
-    settings["gp_pdp.audit_enabled"] = os.environ["GP_DSM_AUDIT_ENABLED"]
-for option in ("brokers", "topic", "security_protocol", "sasl_mechanism", "principal", "keytab",
-               "service_name", "user", "password", "ca_file", "timeout_ms"):
-    value = os.environ.get("GP_DSM_AUDIT_KAFKA_" + option.upper())
-    if value is not None:
-        settings["gp_pdp.audit_kafka_" + option] = value
 with open(sys.argv[1], "a", encoding="utf-8") as conf:
     for key, value in settings.items():
         if "\n" in value or "\r" in value:

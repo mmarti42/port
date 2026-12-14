@@ -23,12 +23,4 @@ for item in 'gp-publisher plugin client' 'gp-untrusted plugin client' \
     kadmin.local -q "ktadd -k /run/kdc/$keytab.keytab $principal" >/dev/null
     install -o 1001 -g 1001 -m 0400 "/run/kdc/$keytab.keytab" "/$scope-keys/$keytab.keytab"
 done
-if [[ -d /kafka-keys ]]; then
-    kadmin.local -q 'addprinc -randkey gp-audit' >/dev/null
-    kadmin.local -q 'ktadd -k /run/kdc/audit.keytab gp-audit' >/dev/null
-    install -o 1001 -g 1001 -m 0400 /run/kdc/audit.keytab /client-keys/audit.keytab
-    kadmin.local -q 'addprinc -randkey kafka/kafka.pdp.test' >/dev/null
-    kadmin.local -q 'ktadd -k /run/kdc/kafka.keytab kafka/kafka.pdp.test' >/dev/null
-    install -o 1000 -g 1000 -m 0400 /run/kdc/kafka.keytab /kafka-keys/kafka.keytab
-fi
 exec krb5kdc -n

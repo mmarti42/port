@@ -24,9 +24,9 @@ if [ ! -f "${RANGER_ADMIN_LIB:-}/ranger-plugins-common-2.9.0.jar" ]; then
     echo "RANGER_ADMIN_LIB must point to the WEB-INF/lib directory of Apache Ranger Admin 2.9.0" >&2
     exit 2
 fi
-deps=${RANGER_PARITY_LIB:?Set RANGER_PARITY_LIB to the directory containing the four test JARs listed in test/pdp/README.md}
+deps=${RANGER_PARITY_LIB:?Set RANGER_PARITY_LIB to the directory containing JUnit and Hamcrest listed in test/pdp/README.md}
 (cd "$deps" && sha256sum -c "$test_dir/java-test-libs.sha256")
-classpath="$RANGER_ADMIN_LIB/*:$deps/*:$oracle_src"
+classpath="$RANGER_ADMIN_LIB/*:$deps/junit-4.13.2.jar:$deps/hamcrest-core-1.3.jar:$oracle_src"
 (cd "$oracle_src" && printf '%s\n' \
     '837d01a58e88dd126622aa9ab64909fda31b0ff42db945ce8d4e9d4437756b09  TestPolicyEngine.java' \
     '8fffe4760b9f6380126e94b5fa46521e23ebaba8e5c48f0c308bbe3bd58443d0  condition/RangerSimpleMatcher.java' | sha256sum -c -)

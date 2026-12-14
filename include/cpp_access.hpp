@@ -41,17 +41,10 @@ inline size_t copyText(char* target, size_t capacity, const char* message) noexc
     return count;
 }
 
-class AuditHandler {
-public:
-    virtual void record(const ranger::RangerAuditContext& context, const nlohmann::json& decision) noexcept = 0;
-protected:
-    ~AuditHandler() = default;
-};
-
 inline constexpr char missingViewResource[] = "Ranger service definition does not declare a view resource";
 
 inline void evaluateBatch(const ranger::RangerPolicyEngine& engine, const Json& batch, int32_t peer,
-                          SdpAuthzResult& out, AuditHandler* audit = nullptr) {
+                          SdpAuthzResult& out) {
     if (batch.at("version") != 1)
         throw std::invalid_argument("expected ACCESS batch version 1");
     const auto& checks = batch.at("checks");
@@ -78,14 +71,10 @@ inline void evaluateBatch(const ranger::RangerPolicyEngine& engine, const Json& 
                 out.decision = SDP_AUTHZ_DENY;
                 out.policy_id = out.policy_version = -1;
                 out.text_len = copyText(out.text, sizeof(out.text), missingViewResource);
-                if (audit) audit->record({check, {}}, {{"isAccessDetermined", true}, {"isAllowed", false},
-                    {"policyId", -1}, {"reason", missingViewResource}});
                 return;
             }
         }
-        ranger::RangerAuditContext effective;
-        const auto decision = audit ? engine.evaluateOrdered(check, effective) : engine.evaluateOrdered(check);
-        if (audit && decision.at("isAudited").get<bool>()) audit->record(effective, decision);
+        const auto decision = engine.evaluateOrdered(check);
         out.policy_id = decision.at("policyId").get<int64_t>();
         const auto version = decision.find("policyVersion");
         out.policy_version = version == decision.end() || version->is_null() ? -1 : version->get<int64_t>();

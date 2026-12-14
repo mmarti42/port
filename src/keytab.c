@@ -10,19 +10,17 @@
 #include <sys/stat.h>
 #include <time.h>
 
-/* Each cache belongs to its caller after fork. The policy publisher and
- * individual SQL backend Kafka producers use independent MEMORY caches. */
-struct GpKeytabCache {
+typedef struct GpKeytabCache {
     krb5_context ctx;
     krb5_ccache cache;
     char *cache_name, *path, *principal;
     struct stat keytab;
     time_t reacquire_at;
-};
+} GpKeytabCache;
 
 static GpKeytabCache *policy_cache;
 
-void gp_keytab_cache_free(GpKeytabCache *tickets)
+static void gp_keytab_cache_free(GpKeytabCache *tickets)
 {
     if (!tickets) return;
     if (tickets->cache) krb5_cc_destroy(tickets->ctx, tickets->cache);
@@ -55,7 +53,7 @@ static void kerberos_error(const GpKeytabCache *tickets, krb5_error_code code, c
     krb5_free_error_message(tickets ? tickets->ctx : NULL, message);
 }
 
-int gp_keytab_cache_current(const GpKeytabCache *tickets, const char *path, const char *principal)
+static int gp_keytab_cache_current(const GpKeytabCache *tickets, const char *path, const char *principal)
 {
     struct stat file;
     return tickets && path && principal && !strcmp(path, tickets->path) &&
@@ -63,12 +61,7 @@ int gp_keytab_cache_current(const GpKeytabCache *tickets, const char *path, cons
            !keytab_changed(tickets, &file) && time(NULL) < tickets->reacquire_at;
 }
 
-const char *gp_keytab_cache_name(const GpKeytabCache *tickets)
-{
-    return tickets->cache_name;
-}
-
-GpKeytabCache *gp_keytab_cache_open(const char *path, const char *name, char *error, size_t capacity)
+static GpKeytabCache *gp_keytab_cache_open(const char *path, const char *name, char *error, size_t capacity)
 {
     krb5_keytab keytab = NULL;
     krb5_principal principal = NULL;
