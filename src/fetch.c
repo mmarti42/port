@@ -198,11 +198,11 @@ int gp_dsm_fetch_v2(const GpRangerFetchConfig *config, int64_t known_version, in
         failure = "libcurl lacks SPNEGO support"; goto done;
     }
     if (auth == AUTH_KEYTAB) {
-        int replaced = gp_keytab_select(config->keytab, config->principal, auth_error, sizeof(auth_error));
-        if (replaced < 0) { failure = auth_error; goto done; }
+        int source_changed = gp_keytab_select(config->keytab, config->principal, auth_error, sizeof(auth_error));
+        if (source_changed < 0) { failure = auth_error; goto done; }
         keytab_selected = 1;
-        /* A connection can carry an authenticated SPNEGO context. */
-        if (replaced) gp_dsm_http_disconnect();
+        /* A new principal or keytab must not inherit a previous SPNEGO session. */
+        if (source_changed) gp_dsm_http_disconnect();
     }
     if (client.auth != auth) gp_dsm_http_disconnect();
     client.auth = auth;

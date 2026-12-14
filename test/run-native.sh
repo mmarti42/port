@@ -11,7 +11,7 @@ Usage:
   test/run-native.sh --gp6-faults
 
 Default    Build the C++ engine and run the JSON and compiled policy tests.
---runtime  Also test the DSM image ABI and HTTP client using a loopback server.
+--runtime  Also test DSM images, the loopback HTTP client and TGT refresh.
 --java     Also compare with Java using RANGER_ADMIN_LIB and RANGER_PARITY_LIB.
 --module   Check the single release library, its exports and dependencies.
 --gp6      Run only the SQL PERMIT/DENY test on an existing GP6 coordinator.

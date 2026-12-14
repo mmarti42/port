@@ -11,3 +11,11 @@ foreach(suite IN ITEMS image fetch)
     set_tests_properties(runtime.${suite} PROPERTIES TIMEOUT 60
         ENVIRONMENT "TZ=UTC;ICU_TIMEZONE_FILES_DIR=${zone_dir}")
 endforeach()
+
+# Control only the clock and ticket issuance in this executable. The regular
+# HTTP and Kerberos integration tests use unmodified MIT Kerberos.
+add_executable(test-keytab-refresh src/keytab_refresh.c)
+target_link_libraries(test-keytab-refresh PRIVATE sdp_objects)
+target_link_options(test-keytab-refresh PRIVATE
+    -Wl,--wrap=time -Wl,--wrap=krb5_get_init_creds_keytab)
+add_test(NAME runtime.keytab_refresh COMMAND test-keytab-refresh)

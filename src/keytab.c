@@ -53,12 +53,12 @@ static void kerberos_error(const GpKeytabCache *tickets, krb5_error_code code, c
     krb5_free_error_message(tickets ? tickets->ctx : NULL, message);
 }
 
-static int gp_keytab_cache_current(const GpKeytabCache *tickets, const char *path, const char *principal)
+static int same_keytab_source(const GpKeytabCache *tickets, const char *path, const char *principal)
 {
     struct stat file;
     return tickets && path && principal && !strcmp(path, tickets->path) &&
            !strcmp(principal, tickets->principal) && stat(path, &file) == 0 &&
-           !keytab_changed(tickets, &file) && time(NULL) < tickets->reacquire_at;
+           !keytab_changed(tickets, &file);
 }
 
 static GpKeytabCache *gp_keytab_cache_open(const char *path, const char *name, char *error, size_t capacity)
@@ -140,14 +140,19 @@ static int select_cache(const char *name, char *error, size_t capacity)
 
 int gp_keytab_select(const char *path, const char *principal, char *error, size_t capacity)
 {
-    int replaced = !gp_keytab_cache_current(policy_cache, path, principal);
-    if (replaced) {
+    int source_changed = !same_keytab_source(policy_cache, path, principal);
+    if (source_changed || time(NULL) >= policy_cache->reacquire_at) {
+        /* Reacquiring a TGT replaces the cache even when the identity is unchanged. */
+        GpKeytabCache *fresh = gp_keytab_cache_open(path, principal, error, capacity);
+        /* The file may have rotated since the first stat() above. */
+        if (!source_changed && fresh)
+            source_changed = keytab_changed(policy_cache, &fresh->keytab);
         gp_keytab_clear();
-        policy_cache = gp_keytab_cache_open(path, principal, error, capacity);
-        if (!policy_cache) return -1;
+        if (!fresh) return -1;
+        policy_cache = fresh;
     }
     if (select_cache(policy_cache->cache_name, error, capacity) != 0) return -1;
-    return replaced;
+    return source_changed;
 }
 
 int gp_keytab_unselect(char *error, size_t capacity)
