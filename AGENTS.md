@@ -1,13 +1,13 @@
-# Разработка C++ PDP для Greenplum
+# Разработка sdp_authz для Greenplum 6
 
-Движок принимает готовый снимок политик. Его публичный интерфейс находится в [cpp/include/ranger/engine.hpp](cpp/include/ranger/engine.hpp). Интеграция для GP6 с DSM и Kafka находится в [greenplum/dsm-runtime](greenplum/dsm-runtime/). [Навигация для агентов](docs/agents/README.md)
+Сборка из корня создаёт `sdp_authz.so`. Публичный C-интерфейс находится в [include/sdp_authz.h](include/sdp_authz.h). [Реализация GP6](src/) · [Движок](src/ranger/) · [Тесты политик](test/pdp/README.md) · [Навигация для агентов](docs/agents/README.md)
 
 ## Изменение поведения
 
 - Эталон — Apache Ranger 2.9.0, commit `0aad6958efb0bd40b1fcac28a7cab2837e80e20e`. Исходные классы и тесты перечислены в [реестре Apache](docs/RANGER-2.9.0-INVENTORY.tsv).
 - Для сравнения подавайте в C++ и Java один снимок, запрос, контекст и время. Проверяйте решение, аудит, ID и версию политики, а для применимых проверок — маски и фильтры строк.
 - Для применимой политики с JavaScript ожидается `DENY` с причиной `JavaScript execution is disabled`. Сохраняйте ID и версию политики.
-- Сохраняйте оригинальные Apache fixtures и тесты. Образ Java проверяет хеши исходников и входных данных.
+- Сохраняйте оригинальные Apache fixtures и тесты. Скрипт `test/pdp/verify.sh` проверяет хеши исходников и входных данных.
 - В `internal/` находятся данные Unicode, геолокации и часовых поясов с лицензиями. Сборка движка и GP6 использует эти файлы.
 
 ## Проверка

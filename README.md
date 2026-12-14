@@ -9,31 +9,31 @@ flowchart TB
         dsm[("Разделяемая память (DSM)<br/>правила и имена таблиц")]
         subgraph backend["SQL-бэкенд"]
             hook["Расширение sdpgp-author<br/>хук"]
-            pdp["sdp_authz · движок C++"]
-            hook -->|sdp_authz_check| pdp
-            pdp -->|PERMIT или DENY| hook
+            engine["sdp_authz · движок C++"]
+            hook -->|sdp_authz_check| engine
+            engine -->|PERMIT или DENY| hook
         end
     end
 
     ranger -->|снимок в ответ на опрос| worker
     worker -->|публикует скомпилированные правила| dsm
-    dsm -->|правила для проверки| pdp
+    dsm -->|правила для проверки| engine
     client -->|SQL-запрос| hook
 ```
 
-Расширение `sdpgp-author` собирает сведения о пользователе, операции и объекте из контекста SQL-запроса. Из хука оно вызывает одну функцию библиотеки `sdp_authz.so` — `sdp_authz_check(&request, report_error)`. Библиотека регистрирует GUC, запускает bgworker и управляет DSM. Воркер получает и компилирует политики, а функция проверяет права прямо в вызывающем SQL-бэкенде. На стенде роль клиентского расширения выполняет `gp_pdp`. [Заголовок для интеграции](greenplum/native/sdp_authz.h) · [Сборка, подключение и формат запроса](greenplum/dsm-runtime/README.md#подключение-к-своему-расширению)
+Расширение `sdpgp-author` собирает сведения о пользователе, операции и объекте из контекста SQL-запроса. Из хука оно вызывает одну функцию библиотеки `sdp_authz.so` — `sdp_authz_check(&request, report_error)`. Библиотека регистрирует GUC, запускает bgworker и управляет DSM. Воркер получает и компилирует политики, а функция проверяет права прямо в вызывающем SQL-бэкенде. В диагностической сборке запросы формирует встроенный тестовый хук. [Заголовок для интеграции](include/sdp_authz.h) · [Сборка, подключение и формат запроса](test/gp6/README.md#подключение-к-своему-расширению)
 
 При `PERMIT` хук разрешает продолжить выполнение запроса. При `DENY` бэкенд возвращает ошибку «недостаточно прав» (`SQLSTATE 42501`).
 
-Поставочная `sdp_authz.so` собирается без Kafka. Прототип доставки аудита включается отдельно при сборке демонстрационного стенда. [Описание прототипа](greenplum/dsm-runtime/README.md#доставка-аудита-в-kafka)
+Поставочная `sdp_authz.so` собирается без Kafka. Прототип доставки аудита включается отдельно при сборке демонстрационного стенда. [Описание прототипа](test/gp6/README.md#доставка-аудита-в-kafka)
 
-Встраиваемая библиотека C++17 вычисляет решения ACCESS, DATAMASK и ROWFILTER и возвращает ACL ресурса по готовому снимку `ServicePolicies`. Эталон поведения — Java PDP Apache Ranger 2.9.0. [Интерфейс C++ и тесты](cpp/README.md) · [Соответствия классов Java и C++](cpp/CLASS-MAP.md)
+Движок C++17 внутри `sdp_authz.so` вычисляет решения ACCESS, DATAMASK и ROWFILTER и возвращает ACL ресурса по готовому снимку `ServicePolicies`. Для проверки решений используется Apache Ranger 2.9.0. [Интерфейс C++ и тесты](docs/engine.md) · [Соответствия классов Java и C++](docs/CLASS-MAP.md)
 
 При штатном ответе HTTP 304 воркер сохраняет действующее поколение. Ошибка загрузки или публикации политик закрывает доступ до успешной полной загрузки.
 
 ## Параметры конфигурации Greenplum (GUC)
 
-Модуль `sdp_authz` регистрирует на координаторе 11 параметров для опроса Ranger Admin. Их задают в `postgresql.conf`. Для своего расширения укажите `sdp_authz` и модуль с хуком в `shared_preload_libraries` и перезапустите координатор. На тестовом стенде достаточно `gp_pdp`: клиент сам загружает `sdp_authz` при старте. Команда `CREATE EXTENSION gp_pdp` устанавливает диагностические SQL-функции стенда.
+Модуль `sdp_authz` регистрирует на координаторе 11 параметров для опроса Ranger Admin. Их задают в `postgresql.conf`. Для своего расширения укажите `sdp_authz` и модуль с хуком в `shared_preload_libraries` и перезапустите координатор.
 
 В таблице `''` означает пустую строку. Изменения параметров с контекстом `postmaster` вступают в силу после перезапуска координатора. Для `sighup` достаточно выполнить `SELECT pg_reload_conf();`.
 
@@ -51,54 +51,50 @@ flowchart TB
 | `sdp_authz.refresh_ms` | `1000` | `sighup` | Пауза после завершения опроса Ranger до следующего опроса, в миллисекундах. Диапазон 20–3 600 000. |
 | `sdp_authz.ranger_max_bytes` | `67108864` | `sighup` | Максимальный размер тела HTTP-ответа со снимком, в байтах. По умолчанию 64 МиБ, диапазон на GP6 — 1 024–1 073 741 823. |
 
+## Сборка sdp_authz.so
+
+Из корня репозитория в Linux с заголовками целевого GP6 выполните команды ниже. Нужны компилятор C++17, CMake ≥ 3.16, Make или Ninja, Python 3, nlohmann/json ≥ 3.11, заголовки Boost.Multiprecision, ICU, libcurl, MIT Kerberos и pkg-config. CMake скачает CCTZ 2.5. Для автономной сборки добавьте `-DFETCHCONTENT_SOURCE_DIR_CCTZ=/путь/к/cctz-2.5` с распакованными исходниками.
+
+```sh
+. /usr/local/greenplum-db/greenplum_path.sh
+cmake -S . -B out/gp6 -DCMAKE_BUILD_TYPE=Release -DPG_CONFIG="$(command -v pg_config)"
+cmake --build out/gp6 --parallel 2
+install -m 755 out/gp6/sdp_authz.so "$(pg_config --pkglibdir)/"
+install -m 644 include/sdp_authz.h "$(pg_config --includedir-server)/"
+```
+
+Сборка создаёт один модуль `sdp_authz.so`. В нём находятся GUC, bgworker, загрузчик Ranger Admin, работа с DSM и проверка политик. Для сборки клиентского расширения используйте `include/sdp_authz.h` и функцию `sdp_authz_check()`. [Подключение через PGXS и пример вызова](test/gp6/README.md#подключение-к-своему-расширению)
+
+Для получения комплекта под GP6 6.27.1 на Ubuntu 22.04 с ICU 70 можно собрать его в Docker. Результат в `out/package` состоит из `sdp_authz.so` и `sdp_authz.h`.
+
+```sh
+docker build --target sdp-authz-package --output type=local,dest=out/package .
+```
+
 ## Проверка без Docker
 
-**Движок на Linux.** Для проверки решений по готовым снимкам достаточно компилятора C++17, CMake, Python 3 и библиотек сборки. Из корня репозитория выполните:
-
-```sh
-cmake -S cpp -B out/native -DCMAKE_BUILD_TYPE=Release -DRANGER_BUILD_NATIVE_TESTS=ON
-cmake --build out/native --parallel 2
-(cd out/native && ctest --output-on-failure)
-```
-
-CTest проверяет одни и те же решения при чтении политики из JSON и из скомпилированного снимка, а также работу встраиваемого API. Ranger Admin, Greenplum и JDK для этого запуска не требуются. [Зависимости и автономная сборка](cpp/README.md#тесты-движка-на-linux-без-docker)
-
-**Сравнение с Java PDP.** На Linux с JDK 17 и библиотеками Ranger 2.9.0 можно прогнать существующие группы паритета и полное сравнение с эталоном. [Подготовка Java и команды запуска](cpp/tests/README.md)
-
-**Проверка на своём GP6.** Подключитесь обычным `psql` к координатору со стендовой сборкой `sdp_authz`, тестовым клиентом `gp_pdp` и тестовой политикой. Команда ниже ожидает, что `alice` может читать `analytics.public.orders`, а политика 41 запрещает вставку. Подставьте имя координатора, роли, таблицы и ID своей политики.
-
-```sh
-PGHOST=gp-coordinator.example.org PGPORT=5432 PGDATABASE=analytics PGUSER=gpadmin \
-  psql -X -v test_role=alice -v test_schema=public -v test_table=orders \
-    -v deny_policy_id=41 -f greenplum/dsm-runtime/verify-access.sql
-```
-
-Тест проверяет разрешённый `SELECT`, отказ `INSERT` с кодом `42501` и ID ожидаемой политики, а также счётчик обращений к движку в текущем SQL-бэкенде. [Подготовка роли и таблицы, пример вывода](greenplum/dsm-runtime/native-test.md)
+- [Снимки и тесты в test/pdp](test/pdp/README.md) — 19 проверок CTest, сверка с внешними библиотеками Java и повтор HTTP-запросов к доступному Ranger PDP. Два прогона движка используют один снимок в памяти. Первый читает JSON, второй проверяет восстановление правил из скомпилированного представления, которое читает SQL-бэкенд.
+- [SQL-проверка на GP6](test/gp6/native-test.md) — тестовый хук в диагностической сборке, `SELECT` с разрешением и отказ `INSERT` с SQLSTATE `42501`.
 
 ## Проверка в Docker
 
-Из корня репозитория выполните сравнение на одинаковых снимках и запросах в C++ и Java:
+Для испытаний используйте отдельный стенд GP6 с Ranger Admin. Тестовая сборка добавляет хук и диагностические функции в тот же модуль. Драйвер изменяет политику, проверяет решения и смену поколения DSM в открытой сессии. [Подробности проверки](test/gp6/README.md#как-повторить)
 
 ```sh
-docker compose --profile cpp --profile verification run --rm --build cpp-parity
-```
-
-Для проверки прав поднимите GP6 с Ranger Admin. Драйвер создаёт тестовую политику, проверяет разрешённый `SELECT` и запрещённый `INSERT` от имени `alice` для таблицы `analytics.public.orders`, затем проверяет обновление политик в открытой SQL-сессии.
-
-```sh
-docker compose -f greenplum/dsm-runtime/compose.yaml --profile sql --profile build up -d --wait --build ranger-admin gp6
-docker compose -f greenplum/dsm-runtime/compose.yaml --profile sql exec -T --user gpadmin gp6 bash -ec '. /usr/local/greenplum-db/greenplum_path.sh && exec python3 /opt/gp-pdp/dsm-tests/verify.py'
+docker compose -f test/gp6/compose.yaml --profile sql up -d --wait --build ranger-admin gp6
+docker compose -f test/gp6/compose.yaml --profile sql exec -T --user gpadmin gp6 bash -ec '. /usr/local/greenplum-db/greenplum_path.sh && exec python3 /opt/gp-pdp/dsm-tests/verify.py'
 ```
 
 ## Навигация по исходникам
 
-| Каталог | Содержимое |
+| Путь | Назначение |
 |---|---|
-| [cpp/include/ranger](cpp/include/ranger/) и [cpp/src](cpp/src/) | Публичные классы и реализация движка |
-| [greenplum/native](greenplum/native/) и [greenplum/dsm-runtime](greenplum/dsm-runtime/) | Хук, bgworker, обмен через DSM, обновление политик и аудит Kafka |
-| [greenplum/native/sdp_authz.c](greenplum/native/sdp_authz.c) | Публичная проверка прав, регистрация GUC и bgworker |
-| [cpp/tests](cpp/tests/) и [oracle](oracle/) | Сравнения с Java и закреплённые классы и тесты Apache Ranger |
-| [testdata/apache](testdata/apache/) и [testdata/greenplum](testdata/greenplum/) | Данные исходных тестов и сценарии Greenplum |
-| [internal/requestprocessor](internal/requestprocessor/), [internal/geolocation](internal/geolocation/) и [internal/tzdb](internal/tzdb/) | Таблицы Unicode, геоданные и часовые пояса, используемые C++ |
+| [include/sdp_authz.h](include/sdp_authz.h) | Публичный C-интерфейс и структуры запроса |
+| [src/sdp_authz.c](src/sdp_authz.c) и [src/sdp_authz_request.c](src/sdp_authz_request.c) | GUC, регистрация воркера, проверка и преобразование запроса |
+| [src/fetch.c](src/fetch.c) и [src/keytab.c](src/keytab.c) | Опрос Ranger Admin и Kerberos |
+| [src/pg_dsm.c](src/pg_dsm.c) и [src/image.cpp](src/image.cpp) | Публикация снимков, работа с DSM и локальными объектами бэкенда |
+| [src/ranger](src/ranger/) и [include/ranger](include/ranger/) | Реализация движка и его заголовки. [Карта Java ↔ C++](docs/CLASS-MAP.md) |
+| [src/tools](src/tools/) и [internal](internal/) | Генераторы и данные Unicode, геолокации и часовых поясов |
+| [src/test](src/test/), [test/pdp](test/pdp/) и [test/gp6](test/gp6/) | Тестовый код C/C++, политики, ожидаемые результаты и инструкции |
 
-[Руководство по тестированию](docs/agents/verification.md) · [Результаты проверок](docs/status.md) · [Реестр исходников Apache](docs/RANGER-2.9.0-INVENTORY.tsv) · [История прежнего Go-порта](https://github.com/mmarti42/port/tree/2af2d8db4eb88c68a6dc1bdaca3d241325d551a2)
+[Критерии приёмки](docs/acceptance.md) · [Результаты проверок](docs/status.md) · [Реестр исходников Apache](docs/RANGER-2.9.0-INVENTORY.tsv)
