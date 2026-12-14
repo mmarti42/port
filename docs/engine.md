@@ -20,7 +20,15 @@ git diff --stat -- src/data/tables
 ./test/run-native.sh
 ```
 
-Сохраните изменённые таблицы и их исходные данные в одном коммите. Для проверки воспроизводимости без изменения рабочих файлов можно выполнить `python3 src/data/generate_tables.py out/headers` и `diff -ru src/data/tables out/headers`.
+Сохраните изменённые таблицы и их исходные данные в одном коммите. Чтобы проверить воспроизводимость без изменения рабочих файлов, сгенерируйте таблицы в отдельном каталоге и сравните только файлы `.inc`.
+
+```sh
+python3 src/data/generate_tables.py out/headers && (
+    for file in src/data/tables/*.inc; do
+        cmp "$file" "out/headers/${file##*/}" || exit 1
+    done
+)
+```
 
 Два входных файла `jdk17-lowercase.inc.gz` и `jdk17-namecase.inc.gz` уже есть в репозитории. В них сохранены правила преобразования регистра, включая границы слов и комбинируемые символы. Для их пересоздания на Linux используйте [GenerateJavaTables.java](../src/data/GenerateJavaTables.java) с той же версией JDK, что у эталона Ranger (Temurin 17.0.21+9). Команда сохраняет оба файла в отдельный каталог для сравнения.
 
