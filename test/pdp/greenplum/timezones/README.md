@@ -12,4 +12,4 @@ docker compose --profile verification run --rm --build parity
 printf '%s\n' '{"user":"reader","accessType":"select","resource":{"elements":{"database":"localclock"}},"accessTime":"2027-01-05T17:30:00Z"}' | docker compose --profile tools run --rm --build -T -e TZ=America/Vancouver check-access -service gpdb_dev -policies /data/testdata/greenplum/timezones/policies.json
 ```
 
-[Timezone source and rebuild](../../../../internal/tzdb/README.md)
+[Timezone source and rebuild](../../../tzdb/README.md)

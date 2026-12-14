@@ -81,4 +81,4 @@ python3 test/pdp/verify_http.py https://pdp.example.org --curl-config "$HOME/.co
 - [greenplum](greenplum/) — снимки, роли, теги, запросы и контрольные ответы. [apache](apache/) — исходные данные Apache. Контрольные суммы находятся в [upstream-fixtures.sha256](upstream-fixtures.sha256).
 - [gp6](gp6/) — снимок для тестов DSM. [examples](examples/) — отдельные запросы.
 - [java](java/) и [reference](reference/) — компараторы и необходимые тестовые классы Java. [upstream](upstream/) содержит дополнительные исходные тесты Apache и архивные данные. Их полный исторический стенд сохранён в [ревизии 7bb4d11](https://github.com/mmarti42/port/tree/7bb4d11ab20e40b543f6031a3f38675d5a2e3e30). Команды из старых отчётов о генерации относятся к прежним ревизиям.
-- [src/test/pdp](../../src/test/pdp/) — тестовые программы C++. [src/ranger](../../src/ranger/) — тот же код обработки политик, который входит в `sdp_authz.so`.
+- [test/pdp/src](src/) — тестовые программы C++. [src/ranger](../../src/ranger/) — тот же код обработки политик, который входит в `sdp_authz.so`.

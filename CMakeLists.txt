@@ -29,7 +29,7 @@ target_link_options(sdp_authz PRIVATE "-Wl,--version-script=${exports}")
 
 if(SDP_AUTHZ_TEST_PROBES)
     target_compile_definitions(sdp_authz PRIVATE SDP_AUTHZ_TEST_PROBES)
-    target_sources(sdp_authz PRIVATE src/test/gp6/hook.c src/test/gp6/api_probe.c)
+    target_sources(sdp_authz PRIVATE test/gp6/src/hook.c test/gp6/src/api_probe.c)
     add_subdirectory(test/gp6 EXCLUDE_FROM_ALL)
 endif()
 

@@ -20,7 +20,6 @@ COPY CMakeLists.txt ./
 COPY cmake/ cmake/
 COPY include/ include/
 COPY src/ src/
-COPY internal/ internal/
 RUN bash -ec '. /usr/local/greenplum-db/greenplum_path.sh; \
     cmake -S . -B /build -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_CCTZ=/opt/cctz \
         -DPG_CONFIG="$(command -v pg_config)"; \
@@ -36,12 +35,14 @@ FROM module-build AS lab-build
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3-dev \
     && rm -rf /var/lib/apt/lists/*
 COPY test/gp6/CMakeLists.txt test/gp6/
+COPY test/gp6/src/ test/gp6/src/
+COPY test/tzdb/zoneinfo.zip test/tzdb/
 RUN bash -ec '. /usr/local/greenplum-db/greenplum_path.sh; \
     cmake -S . -B /build -DSDP_AUTHZ_TEST_PROBES=ON; \
     cmake --build /build --target sdp_authz test-python measure-pdp-objects --parallel 2; \
     install -Dm755 /build/sdp_authz.so "/lab$(pg_config --pkglibdir)/sdp_authz.so"; \
     install -Dm644 include/sdp_authz.h "/lab$(pg_config --includedir-server)/sdp_authz.h"; \
-    python3 -m zipfile -e internal/tzdb/zoneinfo.zip /lab/opt/gp-pdp/zoneinfo'
+    python3 -m zipfile -e test/tzdb/zoneinfo.zip /lab/opt/gp-pdp/zoneinfo'
 
 FROM gp6 AS gp6-test
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libpython3.10 \
@@ -50,8 +51,8 @@ COPY --from=lab-build /lab/ /
 COPY --from=lab-build /build/test/gp6/test-python /usr/local/bin/
 COPY --from=lab-build /build/test/gp6/measure-pdp-objects /opt/gp-pdp/dsm-tests/
 COPY --from=lab-build /opt/cctz/LICENSE.txt /usr/share/licenses/gp-pdp/cctz.txt
-COPY licenses/ LICENSE.txt NOTICE.txt internal/requestprocessor/UNICODE-LICENSE.md /usr/share/licenses/gp-pdp/
-COPY internal/tzdb/LICENSE internal/tzdb/LICENSE_APACHE /usr/share/licenses/gp-pdp/tzdata/
+COPY licenses/ LICENSE.txt NOTICE.txt /usr/share/licenses/gp-pdp/
+COPY test/tzdb/LICENSE test/tzdb/LICENSE_APACHE /usr/share/licenses/gp-pdp/tzdata/
 COPY test/pdp/gp6/policies.json /opt/gp-pdp/fixtures/
 COPY test/gp6/init-config.sh /docker-entrypoint-initdb.d/09-dsm-config.sh
 COPY test/gp6/init.sh /docker-entrypoint-initdb.d/10-sdp-authz.sh

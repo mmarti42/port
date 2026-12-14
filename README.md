@@ -94,7 +94,7 @@ docker compose -f test/gp6/compose.yaml --profile sql exec -T --user gpadmin gp6
 | [src/fetch.c](src/fetch.c) и [src/keytab.c](src/keytab.c) | Опрос Ranger Admin и Kerberos |
 | [src/pg_dsm.c](src/pg_dsm.c) и [src/image.cpp](src/image.cpp) | Публикация снимков, работа с DSM и локальными объектами бэкенда |
 | [src/ranger](src/ranger/) и [include/ranger](include/ranger/) | Реализация движка и его заголовки. [Карта Java ↔ C++](docs/CLASS-MAP.md) |
-| [src/tools](src/tools/) и [internal](internal/) | Генераторы и данные Unicode, геолокации и часовых поясов |
-| [src/test](src/test/), [test/pdp](test/pdp/) и [test/gp6](test/gp6/) | Тестовый код C/C++, политики, ожидаемые результаты и инструкции |
+| [src/data](src/data/) и [src/tools](src/tools/) | Данные Unicode, геолокации и часовых поясов, встраиваемые в модуль, и генераторы таблиц |
+| [test/pdp](test/pdp/), [test/gp6](test/gp6/) и [test/tzdb](test/tzdb/) | Тестовые программы, политики, ожидаемые результаты, эталонные часовые пояса и инструкции |
 
 [Критерии приёмки](docs/acceptance.md) · [Результаты проверок](docs/status.md) · [Реестр исходников Apache](docs/RANGER-2.9.0-INVENTORY.tsv)

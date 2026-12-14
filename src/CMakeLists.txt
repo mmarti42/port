@@ -7,7 +7,7 @@ if(NOT BOOST_MULTIPRECISION_INCLUDE_DIR)
 endif()
 find_package(ICU REQUIRED COMPONENTS i18n uc data)
 
-set(case_data "${CMAKE_CURRENT_SOURCE_DIR}/../internal/requestprocessor/unicode17.json.gz")
+set(case_data "${CMAKE_CURRENT_SOURCE_DIR}/data/unicode/unicode17.json.gz")
 set(case_header "${CMAKE_CURRENT_BINARY_DIR}/ranger_casefold.inc")
 add_custom_command(
     OUTPUT "${case_header}"
@@ -18,8 +18,8 @@ add_custom_command(
 
 set(lowercase_header "${CMAKE_CURRENT_BINARY_DIR}/ranger_lowercase.inc")
 set(regex_header "${CMAKE_CURRENT_BINARY_DIR}/ranger_regex_properties.inc")
-set(grapheme_data "${CMAKE_CURRENT_SOURCE_DIR}/../internal/requestprocessor/grapheme17.json.gz")
-set(canonical_data "${CMAKE_CURRENT_SOURCE_DIR}/../internal/requestprocessor/canonical17.json.gz")
+set(grapheme_data "${CMAKE_CURRENT_SOURCE_DIR}/data/unicode/grapheme17.json.gz")
+set(canonical_data "${CMAKE_CURRENT_SOURCE_DIR}/data/unicode/canonical17.json.gz")
 set(canonical_header "${CMAKE_CURRENT_BINARY_DIR}/ranger_regex_canonical.inc")
 add_custom_command(
     OUTPUT "${canonical_header}"
@@ -28,7 +28,7 @@ add_custom_command(
     DEPENDS tools/generate_regex_canonical.py "${canonical_data}" "${grapheme_data}"
     VERBATIM)
 set(regex_names "${CMAKE_CURRENT_BINARY_DIR}/ranger_regex_names.inc")
-set(name_data "${CMAKE_CURRENT_SOURCE_DIR}/../internal/requestprocessor/unicode17_names.json.gz")
+set(name_data "${CMAKE_CURRENT_SOURCE_DIR}/data/unicode/unicode17_names.json.gz")
 add_custom_command(
     OUTPUT "${regex_names}"
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_regex_names.py"
@@ -44,20 +44,20 @@ add_custom_command(
 add_custom_command(
     OUTPUT "${lowercase_header}"
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/unpack_text.py"
-            "${CMAKE_CURRENT_SOURCE_DIR}/tools/jdk17-lowercase.inc.gz" "${lowercase_header}"
-    DEPENDS tools/unpack_text.py tools/jdk17-lowercase.inc.gz
+            "${CMAKE_CURRENT_SOURCE_DIR}/data/unicode/jdk17-lowercase.inc.gz" "${lowercase_header}"
+    DEPENDS tools/unpack_text.py data/unicode/jdk17-lowercase.inc.gz
     VERBATIM)
 
 set(namecase_header "${CMAKE_CURRENT_BINARY_DIR}/ranger_namecase.inc")
 add_custom_command(
     OUTPUT "${namecase_header}"
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/unpack_text.py"
-            "${CMAKE_CURRENT_SOURCE_DIR}/tools/jdk17-namecase.inc.gz" "${namecase_header}"
-    DEPENDS tools/unpack_text.py tools/jdk17-namecase.inc.gz
+            "${CMAKE_CURRENT_SOURCE_DIR}/data/unicode/jdk17-namecase.inc.gz" "${namecase_header}"
+    DEPENDS tools/unpack_text.py data/unicode/jdk17-namecase.inc.gz
     VERBATIM)
 
 set(geo_header "${CMAKE_CURRENT_BINARY_DIR}/ranger_geolocation.inc")
-set(raw_offsets "${CMAKE_CURRENT_SOURCE_DIR}/../internal/tzdb/jdk17-raw-offsets.txt")
+set(raw_offsets "${CMAKE_CURRENT_SOURCE_DIR}/data/tzdb/jdk17-raw-offsets.txt")
 set(zone_header "${CMAKE_CURRENT_BINARY_DIR}/ranger_zone_offsets.inc")
 add_custom_command(
     OUTPUT "${zone_header}"
@@ -65,7 +65,7 @@ add_custom_command(
             "${raw_offsets}" "${zone_header}"
     DEPENDS tools/generate_zone_offsets.py "${raw_offsets}"
     VERBATIM)
-set(geo_data "${CMAKE_CURRENT_SOURCE_DIR}/../internal/geolocation/data")
+set(geo_data "${CMAKE_CURRENT_SOURCE_DIR}/data/geolocation")
 add_custom_command(
     OUTPUT "${geo_header}"
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_geolocation.py"

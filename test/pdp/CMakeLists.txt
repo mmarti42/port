@@ -5,7 +5,7 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_subdirectory(../../src engine)
 enable_testing()
 function(add_probe target source)
-    add_executable(${target} "../../src/test/pdp/${source}.cpp")
+    add_executable(${target} "src/${source}.cpp")
     target_link_libraries(${target} PRIVATE sdp_objects)
 endfunction()
 
@@ -15,7 +15,7 @@ add_probe(ranger-calendar-probe schedule_probe)
 add_probe(ranger-name-mapper-probe name_mapper_probe)
 
 set(fixtures "${CMAKE_CURRENT_SOURCE_DIR}/greenplum")
-set(zone_archive "${CMAKE_CURRENT_SOURCE_DIR}/../../internal/tzdb/zoneinfo.zip")
+set(zone_archive "${CMAKE_CURRENT_SOURCE_DIR}/../tzdb/zoneinfo.zip")
 set(zone_dir "${CMAKE_CURRENT_BINARY_DIR}/zoneinfo")
 add_custom_command(
     OUTPUT "${zone_dir}/.ready"

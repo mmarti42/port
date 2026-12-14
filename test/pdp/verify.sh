@@ -12,12 +12,12 @@ test_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 bin_dir=$(CDPATH= cd -- "$1" && pwd)
 fixtures="$test_dir/greenplum"
 apache="$test_dir/apache"
-repo=$(CDPATH= cd -- "$test_dir/../.." && pwd)
+tzdb="$test_dir/../tzdb"
 oracle_src="$test_dir/reference"
 (cd "$apache" && sha256sum -c "$test_dir/upstream-fixtures.sha256" >/dev/null)
-(cd "$repo/internal/tzdb" && printf '%s\n' '39092b86ce0712bea1515594df2e94a67eb17b22bc9e1fdbc19a9e02a45dd17e  zoneinfo.zip' | sha256sum -c -)
+(cd "$tzdb" && printf '%s\n' '39092b86ce0712bea1515594df2e94a67eb17b22bc9e1fdbc19a9e02a45dd17e  zoneinfo.zip' | sha256sum -c -)
 TZDIR="$classes/zoneinfo"
-python3 -m zipfile -e "$repo/internal/tzdb/zoneinfo.zip" "$TZDIR"
+python3 -m zipfile -e "$tzdb/zoneinfo.zip" "$TZDIR"
 export TZDIR
 
 if [ ! -f "${RANGER_ADMIN_LIB:-}/ranger-plugins-common-2.9.0.jar" ]; then
