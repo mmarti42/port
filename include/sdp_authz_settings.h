@@ -2,7 +2,7 @@
 #define SDP_AUTHZ_SETTINGS_H
 
 /* The module owns these GUC slots for the lifetime of the process. PostgreSQL
- * replaces their values on reload. The worker reads the current values. */
+ * updates the SIGHUP slots on reload. Postmaster slots stay fixed until restart. */
 
 typedef struct SdpAuthzSettings
 {

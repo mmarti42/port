@@ -35,7 +35,7 @@ sdp_authz_register_gucs(void)
     DefineCustomStringVariable("sdp_authz.ranger_password", "Ranger HTTP password.", NULL,
                                &settings.ranger_password, "", PGC_SIGHUP, GUC_SUPERUSER_ONLY, NULL, NULL, NULL);
     DefineCustomStringVariable("sdp_authz.ranger_principal", "Kerberos client principal for the Ranger keytab.", NULL,
-                               &settings.ranger_principal, "", PGC_SIGHUP, 0, NULL, NULL, NULL);
+                               &settings.ranger_principal, "", PGC_POSTMASTER, 0, NULL, NULL, NULL);
     DefineCustomStringVariable("sdp_authz.ranger_keytab", "Absolute path to the Ranger client keytab.", NULL,
                                &settings.ranger_keytab, "", PGC_SIGHUP, 0, NULL, NULL, NULL);
     DefineCustomStringVariable("sdp_authz.ranger_ca_file", "Ranger HTTPS CA file.", NULL,

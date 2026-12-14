@@ -34,7 +34,7 @@ def build(snapshot):
         lib.gp_dsm_free(image)
 
 
-def check(image, size, user, access, table="orders", groups=(), peer=None, context=None):
+def check(image, size, user, access, table="orders", groups=(), peer=None, context=None, reason=None):
     pid = os.getpid()
     request = json.dumps({"version": 1, "backendPid": pid, "statementId": 1000000, "checks": [{
         "user": user, "userGroups": groups, "accessType": access,
@@ -45,6 +45,8 @@ def check(image, size, user, access, table="orders", groups=(), peer=None, conte
     status = lib.gp_dsm_evaluate(image, size, request, len(request), peer if peer is not None else pid, c.byref(result))
     if status != 0:
         assert result.decision == 0 and result.length
+    if reason is not None:
+        assert status == 0 and result.text.decode() == reason, (status, result.text)
     return result.decision, result.policy_id, result.policy_version
 
 
@@ -102,17 +104,34 @@ def table_rules(original):
 
 
 def numeric_token(original):
-    # The engine accepts arbitrary request tokens. The GP6 hook supplies a fixed set.
+    # Only the standalone request API can supply a custom token like tenant.
     snapshot = copy.deepcopy(original)
     snapshot["policies"] = snapshot["policies"][:1]
     snapshot["policies"][0]["resources"]["table"]["values"] = ["orders_{tenant}"]
     field = next(x for x in snapshot["serviceDef"]["resources"] if x["name"] == "table")
     field["matcherOptions"] = {"replaceTokens": "true"}
     image = build(snapshot)
-    for tenant, match, miss in [(123, "orders_123.0", "orders_123"), ("123", "orders_123", "orders_123.0")]:
-        ctx = {"token:tenant": tenant}
+    for tenant, match, miss in [("123.0", "orders_123.0", "orders_123"), ("123", "orders_123", "orders_123.0")]:
+        ctx = {"token:tenant": tenant, "sdp.seg_id": 1, "token:unused": {"nested": [1.5]}}
         assert check(image, len(image), "alice", "select", match, context=ctx)[:2] == (1, 101)
         assert check(image, len(image), "alice", "select", miss, context=ctx)[0] == 2
+    reason = "Numeric resource tokens are not supported"
+    for tenant in (123, 123.0, -0.0, 0.1, 1e23, [1.5], {"nested": ["value", 7]}):
+        assert check(image, len(image), "alice", "select", "orders_123.0",
+                     context={"token:tenant": tenant}, reason=reason) == (2, -1, -1)
+
+    # Skipping an unsupported deny rule would leave a separate grant in effect.
+    grant = copy.deepcopy(snapshot["policies"][0])
+    grant["id"] = 102
+    grant["resources"]["table"]["values"] = ["orders_123.0"]
+    block = snapshot["policies"][0]
+    block["denyPolicyItems"] = block.pop("policyItems")
+    snapshot["policies"].append(grant)
+    image = build(snapshot)
+    assert check(image, len(image), "alice", "select", "orders_123.0",
+                 context={"token:tenant": "other"})[:2] == (1, 102)
+    assert check(image, len(image), "alice", "select", "orders_123.0",
+                 context={"token:tenant": 123}, reason=reason) == (2, -1, -1)
 
 
 def table_list_resize(original):

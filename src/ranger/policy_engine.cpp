@@ -3,6 +3,7 @@
 #include "ranger/java_value.hpp"
 #include "ranger/audit_policy.hpp"
 #include "ranger/policy_repository.hpp"
+#include "ranger/resource_acls.hpp"
 #include "ranger/security_zone.hpp"
 #include "ranger/roles.hpp"
 #include "ranger/request_processor.hpp"
@@ -294,16 +295,18 @@ json RangerPolicyEngine::getResourceACLsOrdered(const nlohmann::ordered_json& re
     return getResourceACLs(json(request), orderedTokenStrings(request));
 }
 
-json RangerPolicyEngine::getResourceACLs(const json& source, const json& tokenText) const {
+json RangerPolicyEngine::getResourceACLs(const json& source, const json& tokenText) const try {
     const auto& s = *state_;
     const auto prepared = s.prepare(source, tokenText);
     const auto& zones = prepared.zones.matched;
     const auto& repository = s.repositories.at(zones.size() == 1 ? zones.front() : "");
     return repository.getResourceACLs(prepared.request, s.resolveACLRoles ? &*s.roles : nullptr,
         prepared.scriptSelector || s.audit->scriptRestriction(prepared.request, true));
+} catch (const NumericResourceToken& error) {
+    return RangerResourceACLs::deniedService(serviceDefinition(), error.what());
 }
 
-json RangerPolicyEngine::evaluate(const json& sourceRequest, const json& tokenText) const {
+json RangerPolicyEngine::evaluate(const json& sourceRequest, const json& tokenText) const try {
     const auto& state = *state_;
     const auto prepared = state.prepare(sourceRequest, tokenText);
     const auto& request = prepared.request;
@@ -346,6 +349,11 @@ json RangerPolicyEngine::evaluate(const json& sourceRequest, const json& tokenTe
         if (candidate.at("isAllowed").get<bool>()) return resultFor(std::move(candidate), name);
     }
     return result;
+} catch (const NumericResourceToken& error) {
+    json denied{{"isAllowed", false}, {"isAccessDetermined", true}, {"isAudited", true},
+                {"policyId", -1}, {"policyVersion", nullptr}, {"zoneName", nullptr}, {"reason", error.what()}};
+    if (sourceRequest.value("policyType", 0) != 0) denied["additionalInfo"] = nullptr;
+    return denied;
 }
 
 } // namespace ranger

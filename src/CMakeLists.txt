@@ -1,9 +1,5 @@
 find_package(nlohmann_json 3.11 REQUIRED)
 find_package(Threads REQUIRED)
-find_path(BOOST_MULTIPRECISION_INCLUDE_DIR boost/multiprecision/cpp_int.hpp)
-if(NOT BOOST_MULTIPRECISION_INCLUDE_DIR)
-    message(FATAL_ERROR "The C++ engine needs the Boost.Multiprecision headers.")
-endif()
 find_package(ICU 60.3 REQUIRED COMPONENTS i18n uc data)
 
 add_library(sdp_objects OBJECT
@@ -36,7 +32,7 @@ add_library(sdp_objects OBJECT
 set_target_properties(sdp_objects PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_features(sdp_objects PUBLIC cxx_std_17)
 target_include_directories(sdp_objects PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/../include"
-    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/data/tables" "${BOOST_MULTIPRECISION_INCLUDE_DIR}")
+    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/data/tables")
 target_link_libraries(sdp_objects PUBLIC nlohmann_json::nlohmann_json Threads::Threads
     ICU::i18n ICU::uc ICU::data)
 

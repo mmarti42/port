@@ -10,6 +10,29 @@
 #include <vector>
 
 namespace {
+void checkResourceTokens(nlohmann::ordered_json snapshot, nlohmann::ordered_json request) {
+    snapshot["policies"].erase(snapshot["policies"].begin() + 1, snapshot["policies"].end());
+    snapshot["policies"][0]["resources"]["table"]["values"] = {"orders_{tenant}"};
+    snapshot["serviceDef"]["resources"][2]["matcherOptions"] = {{"replaceTokens", "true"}};
+    const auto engine = ranger::RangerPolicyEngine::fromOrderedJson(snapshot);
+    request["resource"]["elements"]["table"] = "orders_123.0";
+    request["context"]["token:tenant"] = 123;
+    const auto reason = "Numeric resource tokens are not supported";
+    for (const auto& decision : {engine.evaluateOrdered(request), engine.evaluate(nlohmann::json(request))}) {
+        if (decision.at("isAllowed") != false || decision.at("isAccessDetermined") != true ||
+            decision.at("reason") != reason || decision.at("policyId") != -1)
+            throw std::runtime_error("numeric resource token was not rejected");
+    }
+    for (const auto& acl : {engine.getResourceACLsOrdered(request), engine.getResourceACLs(nlohmann::json(request))}) {
+        const auto& right = acl.at("groups").at("public").at("select");
+        if (right.at("result") != -1 || right.at("reason") != reason || right.at("isFinal") != true)
+            throw std::runtime_error("numeric resource token did not block the ACL");
+    }
+    request["context"]["token:tenant"] = "123.0";
+    if (engine.evaluateOrdered(request).at("isAllowed") != true)
+        throw std::runtime_error("a numeric-looking string must remain a literal");
+}
+
 void checkJavaJson() {
     const auto text = R"({"z":["\uD800","\udfff","\ue000\ud800","\udc00","\\ud800","\ud83d\ude00"],"\ud800":2,"a":3})";
     const auto original = ranger::parseJavaJson(text);
@@ -43,6 +66,7 @@ int main(int argc, char** argv) {
         auto allow = source.at("tests").at(0).at("request");
         auto deny = source.at("tests").at(1).at("request");
         source.erase("tests");
+        checkResourceTokens(source, allow);
         auto& allowItem = source["policies"][0]["policyItems"][0];
         allowItem.erase("users");
         allowItem["roles"] = {"reader"};

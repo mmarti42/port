@@ -262,9 +262,15 @@ void RangerResourceACLs::finalize() {
             for (auto& right : principal) right["isFinal"] = true;
 }
 
-json RangerResourceACLs::deniedService(const json& def) {
+json RangerResourceACLs::deniedService(const json& def, const char* reason) {
     RangerResourceACLs acl;
-    acl.merge(summarize({{"isDenyAllElse",true}},def,true,nullptr),false,-1,nullptr);
+    auto summary = blank();
+    denyElse(summary, def);
+    for (auto& entry : summary["groups"]["public"]) {
+        entry["reason"] = reason ? reason : disabled;
+        entry["isFinal"] = true;
+    }
+    acl.merge(summary, false, -1, nullptr);
     return acl.result();
 }
 } // namespace ranger

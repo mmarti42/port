@@ -13,7 +13,7 @@ public:
     using Json = nlohmann::json;
     RangerResourceACLs();
     static Json summarize(const Json& policy, const Json& serviceDef, bool blocked, const RangerRolesUtil* roles);
-    static Json deniedService(const Json& serviceDef);
+    static Json deniedService(const Json& serviceDef, const char* reason = nullptr);
     using Hierarchies = std::array<std::vector<std::set<std::string>>, 3>;
     static Hierarchies compileHierarchies(const Json& serviceDef);
     static bool validHierarchy(const Hierarchies& hierarchies, int kind, const Json& elements);

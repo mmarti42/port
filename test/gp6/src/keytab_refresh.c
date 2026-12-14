@@ -45,9 +45,11 @@ static int check(const char *path, const char *principal, int reset, int expecte
 int main(void)
 {
     char path[] = "/tmp/sdp-authz-keytab-XXXXXX";
+    char second[] = "/tmp/sdp-authz-keytab-XXXXXX";
     const char *user = "worker@EXAMPLE.TEST";
     const char *other = "other@EXAMPLE.TEST";
     int fd = mkstemp(path);
+    int other_fd = -1;
     int result = EXIT_FAILURE;
     if (fd < 0) return EXIT_FAILURE;
     if (!check(path, user, 1, 1)) goto done;
@@ -57,10 +59,21 @@ int main(void)
     if (!check(path, user, 0, 2)) goto done;  /* new TGT, same connection */
     if (!check(path, other, 1, 3)) goto done;
     if (write(fd, "x", 1) != 1 || !check(path, other, 1, 4)) goto done;
+    other_fd = mkstemp(second);
+    if (other_fd < 0 || write(other_fd, "y", 1) != 1) goto done;
+    if (!check(second, other, 1, 5) || !check(second, other, 0, 5)) goto done;
+    /* Atomic rotation at the configured path, with an unchanged size. */
+    if (rename(path, second) != 0) goto done;
+    path[0] = '\0';
+    if (!check(second, other, 1, 6)) goto done;
     result = EXIT_SUCCESS;
 done:
     gp_keytab_clear();
+    if (other_fd >= 0) {
+        close(other_fd);
+        unlink(second);
+    }
     close(fd);
-    unlink(path);
+    if (path[0]) unlink(path);
     return result;
 }

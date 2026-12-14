@@ -56,8 +56,8 @@ flowchart TB
 | `sdp_authz.ranger_auth` | `none` | `sighup` | Способ аутентификации HTTP-клиента. `none` — без аутентификации, `basic` — по имени и паролю, `negotiate` — Kerberos через SPNEGO. |
 | `sdp_authz.ranger_user` | `''` | `sighup` | Имя пользователя Ranger Admin. Обязательно для `basic`. |
 | `sdp_authz.ranger_password` | `''` | `sighup` | Пароль пользователя Ranger Admin для `basic`. |
-| `sdp_authz.ranger_principal` | `''` | `sighup` | Клиентский Kerberos principal с realm для доступа к Ranger. Для входа по keytab задайте оба параметра — principal и путь к файлу. |
-| `sdp_authz.ranger_keytab` | `''` | `sighup` | Абсолютный путь к клиентскому keytab, доступному воркеру. В режиме `negotiate` при пустых principal и keytab используются учётные данные Kerberos, доступные процессу. |
+| `sdp_authz.ranger_principal` | `''` | `postmaster` | Клиентский Kerberos principal с realm для доступа к Ranger. Для входа по keytab задайте и principal, и путь к файлу. |
+| `sdp_authz.ranger_keytab` | `''` | `sighup` | Абсолютный путь к клиентскому keytab. Смена пути применяется после `pg_reload_conf()`. Замену файла по тому же пути воркер обнаружит при следующем опросе. При пустых principal и keytab в режиме `negotiate` используются учётные данные процесса. |
 | `sdp_authz.ranger_ca_file` | `''` | `sighup` | Файл доверенных сертификатов CA для HTTPS-соединения с Ranger. Пустое значение использует хранилище доверия по умолчанию в libcurl. |
 | `sdp_authz.ranger_timeout_ms` | `5000` | `sighup` | Таймаут HTTP-запроса к Ranger, включая установление соединения, в миллисекундах. Диапазон 100–120 000. |
 | `sdp_authz.refresh_ms` | `1000` | `sighup` | Пауза между опросами Ranger в миллисекундах. Диапазон 20–3 600 000. Воркер [переиспользует соединение](test/gp6/README.md#соединение-с-ranger) и при обрыве передачи делает одну попытку без паузы. |
@@ -69,7 +69,7 @@ flowchart TB
 
 | Цель | Зависимости для сборки |
 |---|---|
-| `sdp_authz` | Компилятор C++17 с поддержкой [`std::to_chars` для `double`](https://gcc.gnu.org/gcc-11/changes.html), nlohmann/json ≥ 3.11, заголовки Boost.Multiprecision и ICU4C ≥ 60.3 с библиотеками `i18n`, `uc` и `data`. Заголовки GP6 не нужны. |
+| `sdp_authz` | Компилятор C++17, nlohmann/json ≥ 3.11 и ICU4C ≥ 60.3 с библиотеками `i18n`, `uc` и `data`. Заголовки GP6 не нужны. |
 | `sdpgp-author1` | Компилятор C, заголовки и `pg_config` целевого Greenplum 6, libcurl, MIT Kerberos, pkg-config и собранная `sdp_authz.so`. |
 
 ### Сборка обеих библиотек
@@ -83,14 +83,14 @@ cmake --build out/gp6 --parallel 2
 ./test/run-native.sh --module out/gp6
 ```
 
-### Раздельная сборка с разными компиляторами
+### Раздельная сборка
 
-На Rocky Linux 8 C-часть можно собрать штатным GCC 8.5. Для C++ нужна libstdc++ с поддержкой форматирования `double`, которая появилась в GCC 11.1. Например, для движка можно использовать GCC Toolset 12.
+Обе библиотеки можно собрать на Rocky Linux 8 штатными GCC и G++ 8.5.0. Если движок уже собран на другой машине, скопируйте `sdp_authz.so` и укажите путь к нему во втором шаге.
 
 ```sh
 cmake -S . -B out/engine -DCMAKE_BUILD_TYPE=Release \
   -DSDP_AUTHZ_BUILD_GP6=OFF \
-  -DCMAKE_CXX_COMPILER=/opt/rh/gcc-toolset-12/root/usr/bin/g++
+  -DCMAKE_CXX_COMPILER=/usr/bin/g++
 cmake --build out/engine --parallel 2
 
 . /usr/local/greenplum-db/greenplum_path.sh
@@ -101,7 +101,7 @@ cmake --build out/gp6 --parallel 2
 ./test/run-native.sh --module out/gp6
 ```
 
-Во втором шаге CMake копирует готовую `sdp_authz.so` в `out/gp6` и собирает только C-код. Компилятор C++ и заголовки ICU, Boost и nlohmann/json на этом шаге не требуются. При смене режима сборки используйте чистый каталог. Если движок собран на другой машине, проверьте совместимость архитектуры, glibc, libstdc++ и ICU с координатором.
+Во втором шаге CMake копирует готовую `sdp_authz.so` в `out/gp6` и собирает только C-код. Компилятор C++ и заголовки ICU и nlohmann/json на этом шаге не требуются. При смене режима сборки используйте чистый каталог. Если движок собран на другой машине, проверьте совместимость архитектуры, glibc, libstdc++ и ICU с координатором.
 
 ### Установка на координатор
 
@@ -124,7 +124,7 @@ cmake --install out/gp6 --prefix "$PWD/out/package"
 
 ## Нативное тестирование
 
-На Linux запустите [test/run-native.sh](test/run-native.sh) из корня проекта. Для базовой проверки нужны CMake ≥ 3.16, Make или Ninja, компилятор C++17, Python 3, nlohmann/json ≥ 3.11, заголовки Boost.Multiprecision и ICU4C ≥ 60.3. Скрипт собирает тестовые программы в `out/pdp` и запускает CTest. Сетевые сервисы и заголовки GP6 для этого не требуются.
+На Linux запустите [test/run-native.sh](test/run-native.sh) из корня проекта. Для базовой проверки нужны CMake ≥ 3.16, Make или Ninja, компилятор C++17, Python 3, nlohmann/json ≥ 3.11 и ICU4C ≥ 60.3. Скрипт собирает тестовые программы в `out/pdp` и запускает CTest. Сетевые сервисы и заголовки GP6 для этого не требуются.
 
 ```sh
 ./test/run-native.sh
@@ -280,40 +280,6 @@ Except as contained in this notice, the name of a copyright holder
 shall not be used in advertising or otherwise to promote the sale,
 use or other dealings in these Data Files or Software without prior
 written authorization of the copyright holder.
-```
-
-</details>
-
-<details>
-<summary>Boost</summary>
-
-```text
-Boost
-=====
-
-Boost Software License - Version 1.0 - August 17th, 2003
-
-Permission is hereby granted, free of charge, to any person or organization
-obtaining a copy of the software and accompanying documentation covered by
-this license (the "Software") to use, reproduce, display, distribute,
-execute, and transmit the Software, and to prepare derivative works of the
-Software, and to permit third-parties to whom the Software is furnished to
-do so, all subject to the following:
-
-The copyright notices in the Software and this entire statement, including
-the above license grant, this restriction and the following disclaimer,
-must be included in all copies of the Software, in whole or in part, and
-all derivative works of the Software, unless such copies or derivative
-works are solely in the form of machine-executable object code generated by
-a source language processor.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. IN NO EVENT
-SHALL THE COPYRIGHT HOLDERS OR ANYONE DISTRIBUTING THE SOFTWARE BE LIABLE
-FOR ANY DAMAGES OR OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE,
-ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
 ```
 
 </details>

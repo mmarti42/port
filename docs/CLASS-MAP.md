@@ -30,7 +30,7 @@
 | `policyengine.RangerPolicyEngineImpl`, `util.RangerAccessRequestUtil`, `policyevaluator.RangerDefaultPolicyEvaluator` | [RequestedAccess](../src/ranger/requested_access.cpp), [комбинирование результатов](../src/ranger/engine.cpp) | Запросы к нескольким правам, группы альтернатив и игнорирование отсутствующего разрешения |
 | `policyevaluator.RangerAuditPolicyEvaluator`, `policyengine.RangerPolicyEngineImpl.ServiceConfig` | [RangerAuditPolicyEvaluator и конфигурация службы](../src/ranger/audit_policy.cpp) | Вычисление `isAudited`, фильтры аудита, исключения пользователей, групп и ролей, суперпользователи |
 | `policyengine.RangerResourceACLs`, `policyevaluator.RangerDefaultPolicyEvaluator.PolicyACLSummary` | [RangerResourceACLs](../src/ranger/resource_acls.cpp), [RangerPolicyRepository::getResourceACLs](../src/ranger/engine.cpp) | Разрешения по субъектам и правам, условные результаты, роль политики и её приоритет |
-| `util.StringTokenReplacer`, `java.util.HashMap`, `java.lang.Double` | [Подстановка](../src/ranger/resource_matcher.cpp), [порядок коллекций](../src/ranger/java_hash_order.cpp), [представление значений](../src/ranger/java_value.cpp) | Подстановки в именах ресурсов, Java-порядок при коллизиях, строки чисел, списков и объектов |
+| `util.StringTokenReplacer`, `java.util.HashMap` | [Подстановка](../src/ranger/resource_matcher.cpp), [порядок коллекций](../src/ranger/java_hash_order.cpp), [представление значений](../src/ranger/java_value.cpp) | Подстановки в именах ресурсов, Java-порядок при коллизиях, строки, логические значения и коллекции. [Числовые токены исключены](OMISSIONS.md) |
 
 ## Классы условий
 

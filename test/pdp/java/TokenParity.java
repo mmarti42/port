@@ -34,6 +34,8 @@ final class TokenParity {
                 new JsonPrimitive(true), new JsonPrimitive("имя"), new JsonPrimitive(123)));
         inputs.add(JsonParser.parseString("-0"));
         inputs.add(JsonParser.parseString("[0,-0,-0.0,-0E0]"));
+        inputs.add(JsonParser.parseString("{\"z\":[\"1.0\",\"table\"],\"a\":null}"));
+        inputs.add(JSON.toJsonTree(List.of("123", true, "001")));
         for (String value : List.of("\ud800", "\udfff", "a\ud800b", "\udfff\ud800", "\ud83d\ude00",
                 "\ue000", "\ue000\ud800", "\udfff\ue000\ue000", "\\ud800", "x\u0000y")) {
             inputs.add(new JsonPrimitive(value));
@@ -67,6 +69,7 @@ final class TokenParity {
         for (long bits = 1; bits <= 256; ++bits) boundaries.add(Double.longBitsToDouble(bits));
         boundaries.forEach(value -> inputs.add(new JsonPrimitive(value)));
         List<GreenplumParity.Query> cases = new ArrayList<>();
+        List<String> numeric = new ArrayList<>();
         for (var raw : inputs) {
             JsonObject request = source.deepCopy();
             JsonObject context = new JsonObject();
@@ -74,7 +77,13 @@ final class TokenParity {
             request.add("context", context);
             String table = String.valueOf(JSON.fromJson(raw, Object.class));
             request.getAsJsonObject("resource").getAsJsonObject("elements").addProperty("table", table);
-            cases.add(new GreenplumParity.Query("token " + raw, request, null, true));
+            if (containsNumber(raw)) {
+                // Use Java's spelling as the resource name, but require a refusal
+                // instead of treating this unsupported input as a parity success.
+                numeric.add(JSON.toJson(request));
+            } else {
+                cases.add(new GreenplumParity.Query("token " + raw, request, null, true));
+            }
         }
         for (int count : List.of(8, 9, 10, 11, 12, 16, 24, 48, 96)) {
             JsonObject request = source.deepCopy();
@@ -114,6 +123,27 @@ final class TokenParity {
             }
         }
         runner.compare("resource-tokens/native-types", snapshot, cases, false);
+        var replies = runner.runCpp("resource-tokens/numeric", snapshot.deepCopy(), numeric, 0, false);
+        if (numeric.isEmpty() || replies.size() != numeric.size()) throw new AssertionError("Missing numeric token results");
+        for (int i = 0; i < replies.size(); i++) {
+            var decision = JsonParser.parseString(replies.get(i)).getAsJsonObject();
+            if (decision.get("isAllowed").getAsBoolean() || !decision.get("isAccessDetermined").getAsBoolean()
+                    || decision.get("policyId").getAsLong() != -1
+                    || !"Numeric resource tokens are not supported".equals(decision.get("reason").getAsString())) {
+                throw new AssertionError(numeric.get(i) + " -> " + decision);
+            }
+        }
+        System.out.printf("resource-tokens/numeric: %d explicit refusals%n", numeric.size());
+    }
+
+    private static boolean containsNumber(JsonElement value) {
+        if (value.isJsonPrimitive()) return value.getAsJsonPrimitive().isNumber();
+        if (value.isJsonArray()) {
+            for (var entry : value.getAsJsonArray()) if (containsNumber(entry)) return true;
+        } else if (value.isJsonObject()) {
+            for (var entry : value.getAsJsonObject().entrySet()) if (containsNumber(entry.getValue())) return true;
+        }
+        return false;
     }
 
     private static void reservedTokens(GreenplumParity runner) throws Exception {

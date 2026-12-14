@@ -69,7 +69,7 @@ def verify_guc_registration(control):
         "ranger_auth": ("sighup", "string"),
         "ranger_user": ("sighup", "string"),
         "ranger_password": ("sighup", "string"),
-        "ranger_principal": ("sighup", "string"),
+        "ranger_principal": ("postmaster", "string"),
         "ranger_keytab": ("sighup", "string"),
         "ranger_ca_file": ("sighup", "string"),
         "refresh_ms": ("sighup", "integer"),
