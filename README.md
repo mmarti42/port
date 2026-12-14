@@ -5,23 +5,35 @@ flowchart TB
     ranger["Ranger Admin"]
     client["SQL-клиент"]
     subgraph gp["Greenplum 6 · координатор"]
-        worker["bgworker библиотеки sdp_authz"]
+        subgraph bg["Фоновый процесс"]
+            worker["sdpgp-author1.so · bgworker на C"]
+            compiler["sdp_authz.so · компиляция политик на C++"]
+            worker -->|gp_dsm_compile| compiler
+            compiler -->|бинарный образ| worker
+        end
         dsm[("Разделяемая память (DSM)<br/>правила и имена таблиц")]
         subgraph backend["SQL-бэкенд"]
-            hook["Расширение sdpgp-author<br/>хук"]
-            engine["sdp_authz · движок C++"]
-            hook -->|sdp_authz_check| engine
-            engine -->|PERMIT или DENY| hook
+            hook["sdpgp-author · хук"]
+            adapter["sdpgp-author1.so · модуль GP6 на C"]
+            engine["sdp_authz.so · движок C++"]
+            hook -->|sdp_authz_check| adapter
+            adapter -->|gp_dsm_evaluate| engine
+            engine -->|решение| adapter
+            adapter -->|PERMIT или DENY| hook
         end
     end
-
     ranger -->|снимок в ответ на опрос| worker
-    worker -->|публикует скомпилированные правила| dsm
-    dsm -->|правила для проверки| engine
+    worker -->|публикация| dsm
+    dsm -->|образ для проверки| adapter
     client -->|SQL-запрос| hook
 ```
 
-Расширение `sdpgp-author` собирает сведения о пользователе, операции и объекте из контекста SQL-запроса. Из хука оно вызывает одну функцию библиотеки `sdp_authz.so` — `sdp_authz_check(&request, report_error)`. Библиотека регистрирует GUC, запускает bgworker и управляет DSM. Воркер получает и компилирует политики, а функция проверяет права прямо в вызывающем SQL-бэкенде. В диагностической сборке запросы формирует встроенный тестовый хук. [Заголовок для интеграции](include/sdp_authz.h) · [Сборка, подключение и формат запроса](test/gp6/README.md#подключение-к-своему-расширению)
+Внешнее расширение `sdpgp-author` собирает сведения о пользователе, операции и объекте из контекста SQL-запроса. Из хука оно вызывает одну функцию модуля `sdpgp-author1.so` — `sdp_authz_check(&request, report_error)`. В диагностической сборке запросы формирует встроенный тестовый хук. [Заголовок для интеграции](include/sdp_authz.h) · [Подключение и формат запроса](test/gp6/README.md#подключение-к-своему-расширению)
+
+| Файл | Назначение |
+|---|---|
+| `sdpgp-author1.so` | Модуль Greenplum на C. Регистрирует GUC, запускает bgworker, получает политики из Ranger, управляет DSM и обрабатывает запросы из хука. |
+| `sdp_authz.so` | Библиотека C++. Компилирует снимок в процессе воркера и проверяет права в процессе SQL-бэкенда. [C-интерфейс](include/image.h) включает `gp_dsm_compile`, `gp_dsm_free` и `gp_dsm_evaluate`. |
 
 При `PERMIT` хук разрешает продолжить выполнение запроса. При `DENY` бэкенд возвращает ошибку «недостаточно прав» (`SQLSTATE 42501`).
 
@@ -33,7 +45,7 @@ flowchart TB
 
 ## Параметры конфигурации Greenplum (GUC)
 
-Модуль `sdp_authz` регистрирует на координаторе 11 параметров для опроса Ranger Admin. Их задают в `postgresql.conf`. Для своего расширения укажите `sdp_authz` и модуль с хуком в `shared_preload_libraries` и перезапустите координатор.
+Модуль `sdpgp-author1.so` регистрирует на координаторе 11 параметров для опроса Ranger Admin. Префикс `sdp_authz.` в `postgresql.conf` сохранён. Укажите `sdpgp-author1` перед расширением с хуком в `shared_preload_libraries` и перезапустите координатор.
 
 В таблице `''` означает пустую строку. Изменения параметров с контекстом `postmaster` вступают в силу после перезапуска координатора. Для `sighup` достаточно выполнить `SELECT pg_reload_conf();`.
 
@@ -51,27 +63,60 @@ flowchart TB
 | `sdp_authz.refresh_ms` | `1000` | `sighup` | Пауза между опросами Ranger в миллисекундах. Диапазон 20–3 600 000. Воркер [переиспользует соединение](test/gp6/README.md#соединение-с-ranger) и при обрыве передачи делает одну попытку без паузы. |
 | `sdp_authz.ranger_max_bytes` | `67108864` | `sighup` | Максимальный размер тела HTTP-ответа со снимком, в байтах. По умолчанию 64 МиБ, диапазон на GP6 — 1 024–1 073 741 823. |
 
-## Сборка sdp_authz.so
+## Сборка и установка
 
-Из корня репозитория в Linux с заголовками целевого GP6 выполните команды ниже. Нужны компиляторы C и C++17, CMake ≥ 3.16, Make или Ninja, nlohmann/json ≥ 3.11, заголовки Boost.Multiprecision, ICU4C ≥ 60.3 с библиотеками `i18n`, `uc` и `data`, libcurl, MIT Kerberos и pkg-config.
+На Linux нужны CMake ≥ 3.16 и Make или Ninja. Обе библиотеки собираются без Python, JDK и доступа к сети при установленных зависимостях.
 
-Стандартная библиотека C++ должна поддерживать [`std::to_chars` для `double`](https://gcc.gnu.org/gcc-11/changes.html#libstdcxx). В GCC эта поддержка появилась в libstdc++ 11.1. На Rocky Linux 8 можно использовать GCC Toolset 12 вместе с системной ICU 60.3.
+| Цель | Зависимости для сборки |
+|---|---|
+| `sdp_authz` | Компилятор C++17 с поддержкой [`std::to_chars` для `double`](https://gcc.gnu.org/gcc-11/changes.html), nlohmann/json ≥ 3.11, заголовки Boost.Multiprecision и ICU4C ≥ 60.3 с библиотеками `i18n`, `uc` и `data`. Заголовки GP6 не нужны. |
+| `sdpgp-author1` | Компилятор C, заголовки и `pg_config` целевого Greenplum 6, libcurl, MIT Kerberos, pkg-config и собранная `sdp_authz.so`. |
 
-Сборка `sdp_authz.so` использует [готовые таблицы](src/data/tables/) из репозитория. При установленных зависимостях она выполняется без Python, JDK и доступа к сети.
+### Сборка обеих библиотек
+
+Из корня проекта выполните
 
 ```sh
 . /usr/local/greenplum-db/greenplum_path.sh
 cmake -S . -B out/gp6 -DCMAKE_BUILD_TYPE=Release -DPG_CONFIG="$(command -v pg_config)"
 cmake --build out/gp6 --parallel 2
-install -m 755 out/gp6/sdp_authz.so "$(pg_config --pkglibdir)/"
+./test/run-native.sh --module out/gp6
+```
+
+### Раздельная сборка с разными компиляторами
+
+На Rocky Linux 8 C-часть можно собрать штатным GCC 8.5. Для C++ нужна libstdc++ с поддержкой форматирования `double`, которая появилась в GCC 11.1. Например, для движка можно использовать GCC Toolset 12.
+
+```sh
+cmake -S . -B out/engine -DCMAKE_BUILD_TYPE=Release \
+  -DSDP_AUTHZ_BUILD_GP6=OFF \
+  -DCMAKE_CXX_COMPILER=/opt/rh/gcc-toolset-12/root/usr/bin/g++
+cmake --build out/engine --parallel 2
+
+. /usr/local/greenplum-db/greenplum_path.sh
+cmake -S . -B out/gp6 -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_C_COMPILER=/usr/bin/gcc -DPG_CONFIG="$(command -v pg_config)" \
+  -DSDP_AUTHZ_ENGINE_LIBRARY="$PWD/out/engine/sdp_authz.so"
+cmake --build out/gp6 --parallel 2
+./test/run-native.sh --module out/gp6
+```
+
+Во втором шаге CMake копирует готовую `sdp_authz.so` в `out/gp6` и собирает только C-код. Компилятор C++ и заголовки ICU, Boost и nlohmann/json на этом шаге не требуются. При смене режима сборки используйте чистый каталог. Если движок собран на другой машине, проверьте совместимость архитектуры, glibc, libstdc++ и ICU с координатором.
+
+### Установка на координатор
+
+**При обновлении с прежней сборки** остановите тестовый кластер перед заменой загруженных библиотек. Прежняя `sdp_authz.so` содержала модуль GP6. Теперь это имя принадлежит движку. Замените `sdp_authz` на `sdpgp-author1` в `shared_preload_libraries`, пересоберите внешнее расширение с новой зависимостью и обновите диагностические SQL-функции, если используете их.
+
+```sh
+install -m 755 out/gp6/sdp_authz.so out/gp6/sdpgp-author1.so "$(pg_config --pkglibdir)/"
 install -m 644 include/sdp_authz.h "$(pg_config --includedir-server)/"
 ```
 
-Сборка создаёт один модуль `sdp_authz.so`. В нём находятся GUC, bgworker, загрузчик Ranger Admin, работа с DSM и проверка политик. Для сборки клиентского расширения используйте `include/sdp_authz.h` и функцию `sdp_authz_check()`. [Подключение через PGXS и пример вызова](test/gp6/README.md#подключение-к-своему-расширению)
+Установите обе библиотеки рядом. `sdpgp-author1.so` находит `sdp_authz.so` через `$ORIGIN`. В `shared_preload_libraries` из этой пары укажите только `sdpgp-author1`. [Подключение через PGXS и пример вызова](test/gp6/README.md#подключение-к-своему-расширению)
 
 Для политик с расписаниями согласуйте `TZ` и версию данных часовых поясов ICU с JVM Ranger. На стенде в `ICU_TIMEZONE_FILES_DIR` задан каталог с правилами IANA 2026e. [Настройка и проверка часовых поясов](test/tzdb/README.md)
 
-Чтобы подготовить комплект для переноса на другую машину, после `cmake --build` выполните команду ниже. В `out/package` появятся `lib/sdp_authz.so`, `include/sdp_authz.h` и `share/doc/sdp_authz/README.md` с [уведомлениями о сторонних компонентах](#уведомления-о-сторонних-компонентах).
+Чтобы подготовить комплект для переноса на другую машину, после `cmake --build` выполните команду ниже. В `out/package` появятся `lib/sdp_authz.so`, `lib/sdpgp-author1.so`, `include/sdp_authz.h` и `share/doc/sdp_authz/README.md` с [уведомлениями о сторонних компонентах](#уведомления-о-сторонних-компонентах).
 
 ```sh
 cmake --install out/gp6 --prefix "$PWD/out/package"
@@ -90,7 +135,7 @@ cmake --install out/gp6 --prefix "$PWD/out/package"
 | Без аргументов | 19 тестов движка. Одни и те же решения проверяются на JSON и скомпилированных политиках. |
 | `--runtime` | Ещё три теста. Проверяются образ DSM, загрузка политик через HTTP и решение о переподключении при обновлении TGT. |
 | `--java` | Сверка с Java Ranger 2.9.0 при наличии JDK 17 и JAR. Можно сочетать с `--runtime`. |
-| `--module out/gp6` | Проверка уже собранного релизного модуля с помощью `readelf` и `nm`. В каталоге должна быть одна библиотека `sdp_authz.so` без тестовых функций. |
+| `--module out/gp6` | Проверка состава релизной пары, экспортируемых функций, зависимостей и пути загрузки с помощью `readelf` и `nm`. |
 | `--gp6 alice public orders 41` | Только SQL на подготовленном GP6. Ожидаются разрешение `SELECT` и запрет `INSERT` по политике 41. Подставьте свою роль, схему, таблицу и ID политики. |
 | `--gp6-faults` | Только на выделенном локальном GP6 с имитатором Ranger. Проверяются обновление DSM, ошибки загрузки и восстановление доступа. |
 
@@ -100,7 +145,8 @@ cmake --install out/gp6 --prefix "$PWD/out/package"
 
 | Путь | Назначение |
 |---|---|
-| [include/sdp_authz.h](include/sdp_authz.h) | Публичный C-интерфейс и структуры запроса |
+| [include/sdp_authz.h](include/sdp_authz.h) | Функция `sdp_authz_check()` для хука и структуры запроса |
+| [include/image.h](include/image.h) и [include/access_result.h](include/access_result.h) | Граница между C-модулем GP6 и движком C++ |
 | [src/sdp_authz.c](src/sdp_authz.c) и [src/sdp_authz_request.c](src/sdp_authz_request.c) | GUC, регистрация воркера, проверка и преобразование запроса |
 | [src/fetch.c](src/fetch.c) и [src/keytab.c](src/keytab.c) | Опрос Ranger Admin и Kerberos |
 | [src/pg_dsm.c](src/pg_dsm.c) и [src/image.cpp](src/image.cpp) | Публикация снимков, работа с DSM и локальными объектами бэкенда |

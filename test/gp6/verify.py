@@ -108,14 +108,14 @@ def report(event, **details):
 
 def register_resource_probe(control):
     control.query("CREATE OR REPLACE FUNCTION pg_temp.probe_resource(integer,integer,text,text,text,bigint DEFAULT NULL) "
-                  "RETURNS boolean AS '$libdir/sdp_authz','probe_resource' "
+                  "RETURNS boolean AS '$libdir/sdpgp-author1','probe_resource' "
                   "LANGUAGE C EXECUTE ON MASTER")
 
 
 def verify_public_api(control, policy_id):
     for signature in ("boolean,boolean", "boolean,boolean,text"):
         control.query(f"CREATE FUNCTION pg_temp.api_probe({signature}) RETURNS boolean "
-                      "AS '$libdir/sdp_authz','probe_check' LANGUAGE C STRICT EXECUTE ON MASTER")
+                      "AS '$libdir/sdpgp-author1','probe_check' LANGUAGE C STRICT EXECUTE ON MASTER")
     assert control.query("SELECT pg_temp.api_probe(true,false), pg_temp.api_probe(true,true)") == "t|t"
     assert control.query("SELECT pg_temp.api_probe(false,false)") == "f"
     denial = control.query("SELECT pg_temp.api_probe(false,true)", expect_error="42501")

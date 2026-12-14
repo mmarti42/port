@@ -40,11 +40,10 @@ target_include_directories(sdp_objects PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/../in
 target_link_libraries(sdp_objects PUBLIC nlohmann_json::nlohmann_json Threads::Threads
     ICU::i18n ICU::uc ICU::data)
 
-# The module and the standalone ABI tests use the same publisher code.
-if(SDP_AUTHZ_WITH_RUNTIME)
-    find_package(CURL REQUIRED)
-    find_package(PkgConfig REQUIRED)
-    pkg_check_modules(MIT_KRB5 REQUIRED IMPORTED_TARGET krb5 krb5-gssapi)
-    target_sources(sdp_objects PRIVATE image.cpp fetch.c keytab.c)
-    target_link_libraries(sdp_objects PUBLIC CURL::libcurl PkgConfig::MIT_KRB5)
-endif()
+# The engine has a narrow C ABI and no PostgreSQL or HTTP dependencies.
+add_library(sdp_authz SHARED image.cpp)
+target_link_libraries(sdp_authz PRIVATE sdp_objects)
+set(engine_exports "${CMAKE_CURRENT_SOURCE_DIR}/sdp_authz.exports")
+set_target_properties(sdp_authz PROPERTIES PREFIX "" LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
+    LINK_DEPENDS "${engine_exports}")
+target_link_options(sdp_authz PRIVATE "-Wl,--version-script=${engine_exports}" "-Wl,-z,defs")

@@ -72,7 +72,7 @@ _PG_init(void)
     worker.bgw_start_time = BgWorkerStart_RecoveryFinished;
     worker.bgw_restart_time = 2;
     strlcpy(worker.bgw_name, "sdp_authz", BGW_MAXLEN);
-    strlcpy(worker.bgw_library_name, "sdp_authz", BGW_MAXLEN);
+    strlcpy(worker.bgw_library_name, "sdpgp-author1", BGW_MAXLEN);
     strlcpy(worker.bgw_function_name, "sdp_authz_worker_main", BGW_MAXLEN);
     RegisterBackgroundWorker(&worker);
     registered = true;

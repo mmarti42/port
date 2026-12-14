@@ -34,10 +34,11 @@ def build(snapshot):
         lib.gp_dsm_free(image)
 
 
-def check(image, size, user, access, table="orders", groups=(), peer=None):
+def check(image, size, user, access, table="orders", groups=(), peer=None, context=None):
     pid = os.getpid()
     request = json.dumps({"version": 1, "backendPid": pid, "statementId": 1000000, "checks": [{
         "user": user, "userGroups": groups, "accessType": access,
+        **({"context": context} if context is not None else {}),
         "resource": {"elements": {"database": "analytics", "schema": "public", "table": table}}
     }]}).encode()
     result = Result()
@@ -98,6 +99,20 @@ def table_rules(original):
     assert not slots
     legacy = PREFIX.pack(0x52445047, 1, len(ir), os.urandom(16)) + ir
     assert check(legacy, len(legacy), "alice", "select", ascii64) == (1, 101, 1)
+
+
+def numeric_token(original):
+    # The engine accepts arbitrary request tokens. The GP6 hook supplies a fixed set.
+    snapshot = copy.deepcopy(original)
+    snapshot["policies"] = snapshot["policies"][:1]
+    snapshot["policies"][0]["resources"]["table"]["values"] = ["orders_{tenant}"]
+    field = next(x for x in snapshot["serviceDef"]["resources"] if x["name"] == "table")
+    field["matcherOptions"] = {"replaceTokens": "true"}
+    image = build(snapshot)
+    for tenant, match, miss in [(123, "orders_123.0", "orders_123"), ("123", "orders_123", "orders_123.0")]:
+        ctx = {"token:tenant": tenant}
+        assert check(image, len(image), "alice", "select", match, context=ctx)[:2] == (1, 101)
+        assert check(image, len(image), "alice", "select", miss, context=ctx)[0] == 2
 
 
 def table_list_resize(original):
@@ -190,6 +205,7 @@ def main():
     snapshot["policies"][0]["description"] = "description_present_only_in_the_raw_service_policies"
     first = build(snapshot)
     table_rules(snapshot)
+    numeric_token(snapshot)
     table_list_resize(snapshot)
     audit_and_zone_storage(snapshot)
     damaged_images(first)

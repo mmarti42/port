@@ -13,7 +13,7 @@ Usage:
 Default    Build the C++ engine and run the JSON and compiled policy tests.
 --runtime  Also test DSM images, the loopback HTTP client and TGT refresh.
 --java     Also compare with Java using RANGER_ADMIN_LIB and RANGER_PARITY_LIB.
---module   Check the single release library, its exports and dependencies.
+--module   Check both release libraries, their C interfaces and loader paths.
 --gp6      Run only the SQL PERMIT/DENY test on an existing GP6 coordinator.
 --gp6-faults  Run only the refresh failure tests on a dedicated local GP6
               configured for the stub. See test/gp6/native-test.md first.
@@ -40,17 +40,34 @@ case ${1:-} in
         need readelf
         need nm
         CDPATH= cd -- "$2"
-        libraries=$(find . -type f \( -name '*.so' -o -name '*.a' \))
-        [ "$libraries" = ./sdp_authz.so ] || fail "expected only sdp_authz.so in $PWD, found: $libraries"
-        dynamic=$(readelf -d ./sdp_authz.so)
-        if printf '%s\n' "$dynamic" | grep -E 'lib(rdkafka|kafka|quickjs|duktape|mozjs|javascriptcore|v8|jvm)'; then
+        libraries=$(find . -type f \( -name '*.so' -o -name '*.a' \) | LC_ALL=C sort)
+        expected=$(printf '%s\n' ./sdp_authz.so ./sdpgp-author1.so)
+        [ "$libraries" = "$expected" ] || fail "expected sdp_authz.so and sdpgp-author1.so in $PWD, found: $libraries"
+        engine=$(readelf -d ./sdp_authz.so)
+        module=$(readelf -d ./sdpgp-author1.so)
+        if printf '%s\n' "$engine" "$module" | grep -E 'lib(rdkafka|kafka|quickjs|duktape|mozjs|javascriptcore|v8|jvm)'; then
             fail "unexpected runtime dependency"
         fi
-        symbols=$(nm -D --defined-only --format=posix ./sdp_authz.so)
-        actual=$(printf '%s\n' "$symbols" | awk '{print $1}' | LC_ALL=C sort)
-        expected=$(printf '%s\n' Pg_magic_func _PG_init sdp_authz_check_v2 sdp_authz_worker_main)
-        [ "$actual" = "$expected" ] || fail "unexpected release exports: $actual"
-        echo "PASS sdp_authz.so release exports and dependencies"
+        printf '%s\n' "$engine" | grep -Eq 'SONAME.*\[sdp_authz\.so\]' || fail "unexpected engine SONAME"
+        printf '%s\n' "$module" | grep -Eq 'NEEDED.*\[sdp_authz\.so\]' || fail "missing dependency on sdp_authz.so"
+        printf '%s\n' "$module" | grep -Eq '(RUNPATH|RPATH).*\[\$ORIGIN\]' || fail "expected an origin-relative module path"
+        if printf '%s\n' "$engine" | grep -E 'NEEDED.*lib(curl|krb5|gssapi|pq)'; then
+            fail "unexpected HTTP, Kerberos or database dependency in the engine"
+        fi
+        if printf '%s\n' "$module" | grep -E 'NEEDED.*lib(stdc\+\+|icu)'; then
+            fail "the GP6 module must not link C++ or ICU directly"
+        fi
+        check_exports() {
+            file=$1
+            shift
+            symbols=$(nm -D --defined-only --format=posix "$file")
+            actual=$(printf '%s\n' "$symbols" | awk '{print $1}' | LC_ALL=C sort)
+            expected=$(printf '%s\n' "$@" | LC_ALL=C sort)
+            [ "$actual" = "$expected" ] || fail "unexpected exports from $file: $actual"
+        }
+        check_exports ./sdp_authz.so gp_dsm_compile gp_dsm_evaluate gp_dsm_free
+        check_exports ./sdpgp-author1.so Pg_magic_func _PG_init sdp_authz_check_v2 sdp_authz_worker_main
+        echo "PASS sdpgp-author1.so and sdp_authz.so release exports and dependencies"
         exit 0
         ;;
     --gp6)
