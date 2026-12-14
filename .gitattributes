@@ -1,4 +1,5 @@
 * text=auto eol=lf
+src/data/tables/*.inc linguist-generated=true
 test/tzdb/icu/*.res binary
 test/pdp/apache/*.json -text -whitespace
 test/pdp/apache/validityscheduler/*.json -text -whitespace

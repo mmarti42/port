@@ -8,9 +8,19 @@
 
 [Инструкция в test/pdp](../test/pdp/README.md) описывает CTest, полную сверку с Java и проверку внешнего HTTP-сервиса.
 
-## Генерация таблиц при сборке
+## Обновление таблиц
 
-CMake запускает [generate_tables.py](../src/data/generate_tables.py) один раз для всех семи файлов `.inc`. Он читает данные из `src/data/unicode` и `src/data/tzdb`. Чтобы получить только заголовки без компилятора, выполните `python3 src/data/generate_tables.py out/headers`.
+Компилятор читает семь готовых файлов `.inc` из [src/data/tables](../src/data/tables/). Даже при чистой сборке `sdp_authz.so` CMake не запускает генераторы.
+
+После изменения данных в `src/data/unicode`, `src/data/tzdb` или самого [генератора](../src/data/generate_tables.py) выполните из корня проекта
+
+```sh
+python3 src/data/generate_tables.py src/data/tables
+git diff --stat -- src/data/tables
+./test/run-native.sh
+```
+
+Сохраните изменённые таблицы и их исходные данные в одном коммите. Для проверки воспроизводимости без изменения рабочих файлов можно выполнить `python3 src/data/generate_tables.py out/headers` и `diff -ru src/data/tables out/headers`.
 
 Два входных файла `jdk17-lowercase.inc.gz` и `jdk17-namecase.inc.gz` уже есть в репозитории. В них сохранены правила преобразования регистра, включая границы слов и комбинируемые символы. Для их пересоздания на Linux используйте [GenerateJavaTables.java](../src/data/GenerateJavaTables.java) с той же версией JDK, что у эталона Ranger (Temurin 17.0.21+9). Команда сохраняет оба файла в отдельный каталог для сравнения.
 

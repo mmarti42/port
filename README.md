@@ -53,7 +53,9 @@ flowchart TB
 
 ## Сборка sdp_authz.so
 
-Из корня репозитория в Linux с заголовками целевого GP6 выполните команды ниже. Нужны компилятор C++17, CMake ≥ 3.16, Make или Ninja, Python 3, nlohmann/json ≥ 3.11, заголовки Boost.Multiprecision, ICU4C с библиотеками `i18n`, `uc` и `data`, libcurl, MIT Kerberos и pkg-config. При установленных зависимостях CMake собирает модуль без доступа к сети.
+Из корня репозитория в Linux с заголовками целевого GP6 выполните команды ниже. Нужны компиляторы C и C++17, CMake ≥ 3.16, Make или Ninja, nlohmann/json ≥ 3.11, заголовки Boost.Multiprecision, ICU4C с библиотеками `i18n`, `uc` и `data`, libcurl, MIT Kerberos и pkg-config.
+
+Сборка `sdp_authz.so` использует [готовые таблицы](src/data/tables/) из репозитория. При установленных зависимостях она выполняется без Python, JDK и доступа к сети.
 
 ```sh
 . /usr/local/greenplum-db/greenplum_path.sh
@@ -101,7 +103,7 @@ docker build --target sdp-authz-package --output type=local,dest=out/package .
 | [src/fetch.c](src/fetch.c) и [src/keytab.c](src/keytab.c) | Опрос Ranger Admin и Kerberos |
 | [src/pg_dsm.c](src/pg_dsm.c) и [src/image.cpp](src/image.cpp) | Публикация снимков, работа с DSM и локальными объектами бэкенда |
 | [src/ranger](src/ranger/) и [include/ranger](include/ranger/) | Реализация движка и его заголовки. [Карта Java ↔ C++](docs/CLASS-MAP.md) |
-| [src/data](src/data/) | Данные Unicode и часовых поясов JDK. При сборке [generate_tables.py](src/data/generate_tables.py) формирует семь заголовков C++. [GenerateJavaTables.java](src/data/GenerateJavaTables.java) нужен только для обновления двух таблиц регистра из JDK 17. |
+| [src/data](src/data/) | [Готовые таблицы](src/data/tables/) Unicode и часовых поясов JDK, исходные данные и [инструкция по их обновлению](docs/engine.md#обновление-таблиц) |
 | [test/pdp](test/pdp/), [test/gp6](test/gp6/) и [test/tzdb](test/tzdb/) | Тестовые программы, политики, ожидаемые результаты, эталонные часовые пояса и инструкции |
 
 [Критерии приёмки](docs/acceptance.md) · [Результаты проверок](docs/status.md) · [Реестр исходников Apache](docs/RANGER-2.9.0-INVENTORY.tsv)

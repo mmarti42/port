@@ -8,7 +8,7 @@ RUN apk add --no-cache nlohmann-json && mkdir -p /headers/include /headers/share
 FROM woblerr/greenplum:6.27.1-ubuntu22.04@sha256:e59bf5a08893c5e7f3c1d6b98e0034e9893ab411eecdfc41e151b7fb4da8b6b3 AS gp6
 FROM gp6 AS toolchain
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        cmake make g++ python3 libboost-dev libicu-dev && rm -rf /var/lib/apt/lists/*
+        cmake make g++ libboost-dev libicu-dev && rm -rf /var/lib/apt/lists/*
 COPY --from=headers /headers/ /usr/local/
 
 FROM toolchain AS module-build

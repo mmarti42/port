@@ -1,3 +1,7 @@
 .git
 out
 test/
+src/data/*.py
+src/data/*.java
+src/data/unicode/
+src/data/tzdb/
