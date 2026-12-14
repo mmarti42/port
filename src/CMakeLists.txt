@@ -4,7 +4,7 @@ find_path(BOOST_MULTIPRECISION_INCLUDE_DIR boost/multiprecision/cpp_int.hpp)
 if(NOT BOOST_MULTIPRECISION_INCLUDE_DIR)
     message(FATAL_ERROR "The C++ engine needs the Boost.Multiprecision headers.")
 endif()
-find_package(ICU REQUIRED COMPONENTS i18n uc data)
+find_package(ICU 60.3 REQUIRED COMPONENTS i18n uc data)
 
 add_library(sdp_objects OBJECT
     ranger/java_value.cpp

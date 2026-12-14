@@ -11,7 +11,7 @@
 
 ## Локальные тесты движка
 
-Нужны CMake ≥ 3.16, Make или Ninja, Python 3, компилятор C++17, nlohmann/json ≥ 3.11, заголовки Boost.Multiprecision и ICU4C для разработки. CTest и `verify.sh` используют [данные часовых поясов ICU 2026e](../tzdb/README.md) из репозитория.
+Нужны CMake ≥ 3.16, Make или Ninja, Python 3, компилятор C++17 с поддержкой `std::to_chars` для `double`, nlohmann/json ≥ 3.11, заголовки Boost.Multiprecision и ICU4C ≥ 60.3 для разработки. CTest и `verify.sh` используют [данные часовых поясов ICU 2026e](../tzdb/README.md) из репозитория.
 
 ```sh
 ./test/run-native.sh

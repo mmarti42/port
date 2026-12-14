@@ -53,7 +53,9 @@ flowchart TB
 
 ## Сборка sdp_authz.so
 
-Из корня репозитория в Linux с заголовками целевого GP6 выполните команды ниже. Нужны компиляторы C и C++17, CMake ≥ 3.16, Make или Ninja, nlohmann/json ≥ 3.11, заголовки Boost.Multiprecision, ICU4C с библиотеками `i18n`, `uc` и `data`, libcurl, MIT Kerberos и pkg-config.
+Из корня репозитория в Linux с заголовками целевого GP6 выполните команды ниже. Нужны компиляторы C и C++17, CMake ≥ 3.16, Make или Ninja, nlohmann/json ≥ 3.11, заголовки Boost.Multiprecision, ICU4C ≥ 60.3 с библиотеками `i18n`, `uc` и `data`, libcurl, MIT Kerberos и pkg-config.
+
+Стандартная библиотека C++ должна поддерживать [`std::to_chars` для `double`](https://gcc.gnu.org/gcc-11/changes.html#libstdcxx). В GCC эта поддержка появилась в libstdc++ 11.1. На Rocky Linux 8 можно использовать GCC Toolset 12 вместе с системной ICU 60.3.
 
 Сборка `sdp_authz.so` использует [готовые таблицы](src/data/tables/) из репозитория. При установленных зависимостях она выполняется без Python, JDK и доступа к сети.
 
@@ -77,7 +79,7 @@ cmake --install out/gp6 --prefix "$PWD/out/package"
 
 ## Нативное тестирование
 
-На Linux запустите [test/run-native.sh](test/run-native.sh) из корня проекта. Для базовой проверки нужны CMake ≥ 3.16, Make или Ninja, компилятор C++17, Python 3, nlohmann/json ≥ 3.11, заголовки Boost.Multiprecision и ICU4C. Скрипт собирает тестовые программы в `out/pdp` и запускает CTest. Сетевые сервисы и заголовки GP6 для этого не требуются.
+На Linux запустите [test/run-native.sh](test/run-native.sh) из корня проекта. Для базовой проверки нужны CMake ≥ 3.16, Make или Ninja, компилятор C++17, Python 3, nlohmann/json ≥ 3.11, заголовки Boost.Multiprecision и ICU4C ≥ 60.3. Скрипт собирает тестовые программы в `out/pdp` и запускает CTest. Сетевые сервисы и заголовки GP6 для этого не требуются.
 
 ```sh
 ./test/run-native.sh
@@ -110,7 +112,9 @@ cmake --install out/gp6 --prefix "$PWD/out/package"
 
 ## Использование ICU
 
-`sdp_authz.so` динамически связывается с системной библиотекой ICU4C (International Components for Unicode). Движок использует её для обработки Unicode, регулярных выражений, календарных расписаний и условий по времени суток. В сборке для Greenplum 6 на Ubuntu 22.04 используется ICU 70.1. [Условия ICU 70.1](https://raw.githubusercontent.com/unicode-org/icu/release-70-1/icu4c/LICENSE)
+`sdp_authz.so` динамически связывается с ICU4C (International Components for Unicode). Движок использует её для обработки Unicode, регулярных выражений, календарных расписаний и условий по времени суток. Минимальная версия ICU4C для сборки — 60.3. Если установлено несколько версий, задайте [`ICU_ROOT`](https://cmake.org/cmake/help/latest/module/FindICU.html) и используйте новый каталог сборки.
+
+На координаторе GP6 должны быть доступны библиотеки той же основной версии ICU, с которой собран модуль. Например, для сборки с ICU 60.3 нужны библиотеки `.so.60`. При переходе на другую основную версию пересоберите модуль. [Условия ICU 60.3](https://raw.githubusercontent.com/unicode-org/icu/release-60-3/icu4c/LICENSE) · [Условия ICU 70.1](https://raw.githubusercontent.com/unicode-org/icu/release-70-1/icu4c/LICENSE)
 
 <details>
 <summary>Уведомление Unicode, Inc. для ICU и тестовых данных ICU под лицензией Unicode License v3</summary>
