@@ -69,10 +69,10 @@ install -m 644 include/sdp_authz.h "$(pg_config --includedir-server)/"
 
 Для политик с расписаниями согласуйте `TZ` и версию данных часовых поясов ICU с JVM Ranger. На стенде в `ICU_TIMEZONE_FILES_DIR` задан каталог с правилами IANA 2026e. [Настройка и проверка часовых поясов](test/tzdb/README.md)
 
-Для получения комплекта под GP6 6.27.1 на Ubuntu 22.04 с ICU 70 можно собрать его в Docker. В `out/package` появятся `sdp_authz.so`, `sdp_authz.h` и `README.md` с [уведомлениями о сторонних компонентах](#уведомления-о-сторонних-компонентах).
+Чтобы подготовить комплект для переноса на другую машину, после `cmake --build` выполните команду ниже. В `out/package` появятся `lib/sdp_authz.so`, `include/sdp_authz.h` и `share/doc/sdp_authz/README.md` с [уведомлениями о сторонних компонентах](#уведомления-о-сторонних-компонентах).
 
 ```sh
-docker build --target sdp-authz-package --output type=local,dest=out/package .
+cmake --install out/gp6 --prefix "$PWD/out/package"
 ```
 
 ## Нативное тестирование
