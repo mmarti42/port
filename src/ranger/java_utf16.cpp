@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <stdexcept>
+#include <unicode/utf8.h>
 
 namespace ranger {
 namespace {
@@ -46,6 +47,17 @@ void decodeUtf8(std::string_view text, bool allowSurrogates, Emit emit) {
         emit(static_cast<char16_t>(cp));
     }
 }
+}
+
+int java_text::nextUtf8(std::string_view text, std::size_t& pos) {
+    if (pos >= text.size()) return U_SENTINEL;
+    // Older ICU releases pass the index by address and require an int32_t.
+    const auto length = static_cast<int32_t>(std::min<std::size_t>(text.size() - pos, U8_MAX_LENGTH));
+    int32_t consumed = 0;
+    UChar32 cp;
+    U8_NEXT(text.data() + pos, consumed, length, cp);
+    pos += consumed;
+    return cp;
 }
 
 std::u16string javaString(std::string_view text) {

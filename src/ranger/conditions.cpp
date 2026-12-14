@@ -2,13 +2,13 @@
 #include "ranger/java_text.hpp"
 #include "ranger/resource_matcher.hpp"
 #include "ranger/validity_schedule.hpp"
+#include "ranger/time_zone.hpp"
 
 #include <algorithm>
 #include <regex>
 #include <set>
 #include <stdexcept>
 #include <utility>
-#include <cctz/time_zone.h>
 
 namespace ranger {
 namespace {
@@ -93,7 +93,7 @@ json timeOfDay(const Strings &values) {
         };
         ranges.emplace_back(minutes(1), minutes(4));
     }
-    const auto local = cctz::local_time_zone();
+    const auto local = calendar::Zone::local();
     return {{"op", "time"}, {"zone", local.name()}, {"ranges", ranges}};
 }
 
@@ -204,15 +204,13 @@ Test bindPredicate(const json &code) {
         };
     }
     if (op == "time") {
-        cctz::time_zone local;
-        if (!cctz::load_time_zone(code.at("zone").get<std::string>(), &local))
-            throw std::invalid_argument("compiled time-of-day time zone unavailable");
+        const calendar::Zone local(code.at("zone").get<std::string>());
         auto ranges = code.at("ranges").get<std::vector<std::pair<int, int>>>();
         return [local, ranges = std::move(ranges)](const json &, std::int64_t at) {
             if (ranges.empty())
                 return true;
-            auto t = local.lookup(cctz::time_point<cctz::seconds>(cctz::seconds(at / 1000 - (at % 1000 < 0)))).cs;
-            int now = 60 * t.hour() + t.minute();
+            const auto t = local.at(calendar::instant(at));
+            const int now = 60 * t.hour + t.minute;
             return std::any_of(ranges.begin(), ranges.end(), [&](auto span) {
                 auto [lo, hi] = span;
                 return lo < hi ? now >= lo && now <= hi : now >= lo || now <= hi;

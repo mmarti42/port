@@ -1,4 +1,5 @@
 """Verify refresh failures with real SQL and the publisher in the dedicated gp6-faults service."""
+import calendar
 import copy
 import json
 import os
@@ -118,6 +119,14 @@ def add_protocol_policies(snapshot):
                                "timeZone": "UTC"}],
         "policyItems": [{"users": ["alice"], "accesses": [{"type": "select", "isAllowed": True}]}],
     })
+    snapshot["policies"].append({
+        "id": 3002, "name": "Vancouver winter offset",
+        "resources": {"database": {"values": ["analytics"]}, "schema": {"values": ["api_test"]},
+                      "table": {"values": ["vancouver_orders"]}},
+        "validitySchedules": [{"timeZone": "America/Vancouver",
+                               "startTime": "2027/01/05 10:00:00", "endTime": "2027/01/05 11:00:00"}],
+        "policyItems": [{"users": ["alice"], "accesses": [{"type": "select", "isAllowed": True}]}],
+    })
 
 
 def verify_protocol_cases(control):
@@ -137,6 +146,13 @@ def verify_protocol_cases(control):
     times = control.query(f"SELECT {timed}946684798), {timed}946684800), {timed}946684802)")
     assert times == "f|t|f", times
     report("protocol_unix_seconds", before="DENY", gp_epoch="PERMIT", after="DENY")
+    # 2026e maps 10:30 in Vancouver to 17:30 UTC, one hour earlier than old tzdata.
+    start = calendar.timegm((2027, 1, 5, 17, 0, 0))
+    call = "pg_temp.probe_resource(1,1,'api_test','vancouver_orders','alice',"
+    probes = [f"{call}{start + offset})" for offset in (-1, 0, 1800, 3600, 3601, 5400)]
+    decisions = control.query("SELECT " + ", ".join(probes))
+    assert decisions == "f|t|t|t|f|f", decisions
+    report("named_zone_dsm", zone="America/Vancouver", decisions=decisions)
     report("protocol_resource_types_and_operations", tested=len(PROTOCOL_CASES), types=["table", "view", "schema"])
 
 

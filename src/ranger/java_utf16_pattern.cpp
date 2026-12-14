@@ -1,9 +1,9 @@
 #include "ranger/java_utf16_pattern.hpp"
 #include "ranger/java_canonical.hpp"
 #include "ranger/java_grapheme.hpp"
+#include "ranger/java_text.hpp"
 
 #include <unicode/utf16.h>
-#include <unicode/utf8.h>
 #include <algorithm>
 #include <charconv>
 #include <cstdint>
@@ -121,7 +121,7 @@ private:
     Member member(Flags flags, bool inClass) {
         int cp = -1;
         if (!take('\\')) {
-            U8_NEXT(source.data(),pos,source.size(),cp);
+            cp = java_text::nextUtf8(source, pos);
             if (cp < 0) throw Unsupported{};
             if (cp > 0xffff) { plan.skipPairs = true; hasSensitiveLeaf = true; }
             return {cp,false};

@@ -53,7 +53,7 @@ flowchart TB
 
 ## Сборка sdp_authz.so
 
-Из корня репозитория в Linux с заголовками целевого GP6 выполните команды ниже. Нужны компилятор C++17, CMake ≥ 3.16, Make или Ninja, Python 3, nlohmann/json ≥ 3.11, заголовки Boost.Multiprecision, ICU, libcurl, MIT Kerberos и pkg-config. CMake скачает CCTZ 2.5. Для автономной сборки добавьте `-DFETCHCONTENT_SOURCE_DIR_CCTZ=/путь/к/cctz-2.5` с распакованными исходниками.
+Из корня репозитория в Linux с заголовками целевого GP6 выполните команды ниже. Нужны компилятор C++17, CMake ≥ 3.16, Make или Ninja, Python 3, nlohmann/json ≥ 3.11, заголовки Boost.Multiprecision, ICU4C с библиотеками `i18n`, `uc` и `data`, libcurl, MIT Kerberos и pkg-config. При установленных зависимостях CMake собирает модуль без доступа к сети.
 
 ```sh
 . /usr/local/greenplum-db/greenplum_path.sh
@@ -64,6 +64,8 @@ install -m 644 include/sdp_authz.h "$(pg_config --includedir-server)/"
 ```
 
 Сборка создаёт один модуль `sdp_authz.so`. В нём находятся GUC, bgworker, загрузчик Ranger Admin, работа с DSM и проверка политик. Для сборки клиентского расширения используйте `include/sdp_authz.h` и функцию `sdp_authz_check()`. [Подключение через PGXS и пример вызова](test/gp6/README.md#подключение-к-своему-расширению)
+
+Для политик с расписаниями согласуйте `TZ` и версию данных часовых поясов ICU с JVM Ranger. На стенде в `ICU_TIMEZONE_FILES_DIR` задан каталог с правилами IANA 2026e. [Настройка и проверка часовых поясов](test/tzdb/README.md)
 
 Для получения комплекта под GP6 6.27.1 на Ubuntu 22.04 с ICU 70 можно собрать его в Docker. В `out/package` появятся `sdp_authz.so`, `sdp_authz.h` и `README.md` с [уведомлениями о сторонних компонентах](#уведомления-о-сторонних-компонентах).
 
@@ -94,17 +96,17 @@ docker compose -f test/gp6/compose.yaml --profile sql exec -T --user gpadmin gp6
 | [src/fetch.c](src/fetch.c) и [src/keytab.c](src/keytab.c) | Опрос Ranger Admin и Kerberos |
 | [src/pg_dsm.c](src/pg_dsm.c) и [src/image.cpp](src/image.cpp) | Публикация снимков, работа с DSM и локальными объектами бэкенда |
 | [src/ranger](src/ranger/) и [include/ranger](include/ranger/) | Реализация движка и его заголовки. [Карта Java ↔ C++](docs/CLASS-MAP.md) |
-| [src/data](src/data/) и [src/tools](src/tools/) | Данные Unicode, геолокации и часовых поясов, встраиваемые в модуль, и генераторы таблиц |
+| [src/data](src/data/) и [src/tools](src/tools/) | Данные Unicode и смещения часовых поясов JDK, встраиваемые в модуль, и генераторы таблиц |
 | [test/pdp](test/pdp/), [test/gp6](test/gp6/) и [test/tzdb](test/tzdb/) | Тестовые программы, политики, ожидаемые результаты, эталонные часовые пояса и инструкции |
 
 [Критерии приёмки](docs/acceptance.md) · [Результаты проверок](docs/status.md) · [Реестр исходников Apache](docs/RANGER-2.9.0-INVENTORY.tsv)
 
 ## Использование ICU
 
-`sdp_authz.so` динамически связывается с системной библиотекой ICU4C (International Components for Unicode). Движок использует её для обработки Unicode и регулярных выражений в правилах преобразования имён пользователей и групп. В сборке для Greenplum 6 на Ubuntu 22.04 используется ICU 70.1. [Условия ICU 70.1](https://raw.githubusercontent.com/unicode-org/icu/release-70-1/icu4c/LICENSE)
+`sdp_authz.so` динамически связывается с системной библиотекой ICU4C (International Components for Unicode). Движок использует её для обработки Unicode, регулярных выражений, календарных расписаний и условий по времени суток. В сборке для Greenplum 6 на Ubuntu 22.04 используется ICU 70.1. [Условия ICU 70.1](https://raw.githubusercontent.com/unicode-org/icu/release-70-1/icu4c/LICENSE)
 
 <details>
-<summary>Уведомление Unicode, Inc. для версий ICU под лицензией Unicode License v3</summary>
+<summary>Уведомление Unicode, Inc. для ICU и тестовых данных ICU под лицензией Unicode License v3</summary>
 
 ```text
 UNICODE LICENSE V3
@@ -164,45 +166,6 @@ Copyright 2014-2025 The Apache Software Foundation
 This product includes software developed at The Apache Software Foundation (http://www.apache.org/).
 This product includes software developed by Spring Security Project (http://www.springframework.org/security)
 This product includes Azure/azure-sdk-for-java (https://github.com/Azure/azure-sdk-for-java/blob/master/LICENSE.txt ), Copyright (c) 2015 Microsoft.
-```
-
-</details>
-
-<details>
-<summary>Google CCTZ 2.5</summary>
-
-```text
-Google CCTZ 2.5
-===============
-
-CCTZ is distributed under the Apache License, Version 2.0, reproduced below.
-```
-
-</details>
-
-<details>
-<summary>tzdata для тестов</summary>
-
-```text
-tzdata (test fixtures)
-======================
-
-Apache Software License 2.0
-
-Copyright (c) 2020, Paul Ganssle (Google)
-Copyright (c) 2026, Stan Ulbrych
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
 ```
 
 </details>

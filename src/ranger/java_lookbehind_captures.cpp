@@ -3,8 +3,8 @@
 #include "ranger/java_canonical.hpp"
 #include "ranger/java_grapheme.hpp"
 #include "ranger/java_predicate.hpp"
+#include "ranger/java_text.hpp"
 
-#include <unicode/utf8.h>
 #include <algorithm>
 #include <charconv>
 #include <functional>
@@ -260,8 +260,7 @@ class Parser {
             supplementary = true;
             return cp;
         }
-        UChar32 cp;
-        U8_NEXT(source_.data(), pos_, source_.size(), cp);
+        const auto cp = nextUtf8(source_, pos_);
         if (cp < 0)
             throw Unhandled{};
         supplementary |= cp > 0xffff;
@@ -355,8 +354,7 @@ class Parser {
             if (View(" \t\r\n\v\f").find(peek()) != View::npos) { ++pos_; continue; }
             if (peek() != '#') break;
             do {
-                UChar32 cp;
-                U8_NEXT(source_.data(),pos_,source_.size(),cp);
+                const auto cp = nextUtf8(source_, pos_);
                 if (cp == '\n' || (!(flags & unixLines) && (cp == '\r' || cp == 0x85 || cp == 0x2028 || cp == 0x2029)))
                     break;
             } while (pos_ < source_.size());

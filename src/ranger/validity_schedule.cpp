@@ -1,5 +1,6 @@
 #include "ranger/validity_schedule.hpp"
 #include "ranger/java_json.hpp"
+#include "ranger/time_zone.hpp"
 
 #include <algorithm>
 #include <array>
@@ -13,33 +14,31 @@
 #include <stdexcept>
 #include <string_view>
 #include <utility>
-#include <cctz/civil_time.h>
-#include <cctz/time_zone.h>
 #include <nlohmann/json.hpp>
 
 namespace ranger {
 namespace {
 
 using nlohmann::json;
-using Zone = cctz::time_zone;
-using Civil = cctz::civil_second;
-using Instant = cctz::time_point<cctz::seconds>;
+using calendar::Civil;
+using calendar::Instant;
+using calendar::Seconds;
+using calendar::Zone;
+using calendar::instant;
 using Millis = std::int64_t;
 using Errors = std::vector<std::string>;
-
-Instant instant(Millis ms) {
-    // duration_cast truncates negative sub-second timestamps towards zero.
-    return Instant(cctz::seconds(ms / 1000 - (ms % 1000 < 0)));
-}
 
 Millis millis(Instant t) {
     return static_cast<Millis>(static_cast<std::uint64_t>(t.time_since_epoch().count()) * 1000);
 }
 
-Instant calendarWallTime(const Zone &zone, Civil civil) {
-    const auto lookup = zone.lookup(civil);
-    // GregorianCalendar picks the later instant for both a spring gap and a fall overlap.
-    return std::max(lookup.pre, lookup.post);
+Civil normalize(const Civil& date) {
+    return Zone::utc().at(Zone::utc().resolve(date));
+}
+
+std::int64_t dayNumber(const Civil& date) {
+    const auto midnight = Zone::utc().resolve({date.year, date.month, date.day});
+    return midnight.time_since_epoch().count() / 86400;
 }
 
 bool javaWhitespace(char16_t ch) {
@@ -80,41 +79,25 @@ bool fixedJavaZone(std::string_view name) {
     return name == "HST" || name == "EST" || name == "MST";
 }
 
-int calendarOffset(const Zone& zone, Instant at) {
-    const auto local = zone.lookup(at);
-    // At java.util.Date's upper limit the end of the last northern summer
-    // is outside the signed millisecond range. SimpleTimeZone computes that
-    // transition as a wrapped long and reports standard time for this summer.
-    if (local.is_dst && local.cs.year() == 292278994) {
-        static const Instant limit(cctz::seconds(INT64_MAX / 1000));
-        if (zone.lookup(limit).is_dst) {
-            if (const auto offset = rawOffset(zone.name())) return *offset;
-        }
-    }
-    return local.offset;
-}
-
 Zone targetZone(const std::string &name) {
     const auto chars = utf16(name);
     if (std::all_of(chars.begin(), chars.end(), javaWhitespace))
-        return cctz::utc_time_zone();
+        return Zone::utc();
     // RangerValidityScheduleValidator uses the JDK's region IDs, excluding its short aliases.
     const auto offset = rawOffset(name);
-    Zone zone;
     if (!offset) throw std::invalid_argument("invalid schedule timeZone " + name);
-    if (fixedJavaZone(name)) return cctz::fixed_time_zone(cctz::seconds(*offset));
-    if (!cctz::load_time_zone(name, &zone)) throw std::invalid_argument("missing TZif data for " + name);
-    return zone;
+    if (fixedJavaZone(name)) return Zone::fixed(*offset);
+    return Zone(name);
 }
 
 // GregorianCalendar interprets dates up to 1582-10-04 as Julian. Map their
-// civil labels to the proleptic Gregorian labels used by the TZif reader.
+// civil labels to the proleptic Gregorian calendar used for ICU conversions.
 std::optional<Civil> javaCivil(int y, int m, int d, int h, int min, int sec) {
     if (y < 1 || m < 1 || m > 12 || d < 1 || h < 0 || h > 23 || min < 0 || min > 59 || sec < 0 || sec > 59)
         return {};
     if (y == 1582 && m == 10 && d >= 5 && d <= 14) return {};
     const bool julian = y < 1582 || (y == 1582 && (m < 10 || (m == 10 && d <= 4)));
-    int last = cctz::civil_day(y, m + 1, 0).day();
+    int last = normalize({y, m + 1, 0}).day;
     if (julian && m == 2 && y % 4 == 0) last = 29;
     if (d > last) return {};
     int shift = 0;
@@ -122,7 +105,8 @@ std::optional<Civil> javaCivil(int y, int m, int d, int h, int min, int sec) {
         const int leapYear = y - (m <= 2);
         shift = leapYear / 100 - leapYear / 400 - 2;
     }
-    return Civil(y, m, d + shift, h, min, sec);
+    Civil date{y, m, d + shift, h, min, sec};
+    return julian ? normalize(date) : date;
 }
 
 // SimpleDateFormat parses BMP decimal digits one UTF-16 code unit at a time.
@@ -140,7 +124,7 @@ std::optional<Instant> parseBound(const std::string &input, const Zone &local, b
     if (input.empty())
         return {};
     const auto text = utf16(input);
-    constexpr int limits[] = {292278994, 12, 31, 23, 59, 59};
+    constexpr int limits[] = {INT32_MAX, 12, 31, 23, 59, 59};
     constexpr char16_t separators[] = u"// ::";
     int values[6]{};
     std::size_t pos = 0;
@@ -169,29 +153,35 @@ std::optional<Instant> parseBound(const std::string &input, const Zone &local, b
     }
     auto civil = javaCivil(values[0], values[1], values[2], values[3], values[4], values[5]);
     if (!strict && !civil) {
-        const cctz::civil_month month(values[0], values[1]);
-        const Civil normalized(month.year(), month.month(), values[2], values[3], values[4], values[5]);
-        if (normalized < Civil(1582,10,15)) {
-            const auto leapYear = month.year() - (month.month() <= 2);
-            civil = normalized + (leapYear/100 - leapYear/400 - 2) * 86400;
-        } else civil = normalized;
+        // SimpleDateFormat in lenient mode accepts out-of-range fields.
+        // Normalize large values in integer seconds before passing them to ICU.
+        const std::int64_t monthIndex = std::int64_t(values[1]) - 1;
+        const int month = static_cast<int>((monthIndex % 12 + 12) % 12);
+        const auto year = values[0] + (monthIndex - month) / 12;
+        auto at = Zone::utc().resolve({year, month + 1, 1});
+        at += Seconds((std::int64_t(values[2]) - 1) * 86400 + std::int64_t(values[3]) * 3600 +
+                      std::int64_t(values[4]) * 60 + values[5]);
+        if (Zone::utc().at(at) < Civil{1582, 10, 15}) {
+            const auto leapYear = year - (month < 2);
+            at += Seconds((leapYear / 100 - leapYear / 400 - 2) * 86400);
+        }
+        civil = Zone::utc().at(at);
     }
     if (!civil) fail();
     // OpenJDK starts its transition table at 1900-01-01 UTC. Before this
     // point a named zone uses its raw offset, including across Julian dates.
-    if (civil->year() <= 1900) {
-        static const auto cutoff = cctz::convert(Civil(1900, 1, 1), cctz::utc_time_zone());
+    if (civil->year <= 1900) {
+        static const auto cutoff = Zone::utc().resolve({1900, 1, 1});
         const auto offset = rawOffset(local.name());
-        const auto first = local.lookup(cutoff);
-        if (offset && *civil < first.cs) {
-            const auto prior = cctz::convert(*civil, cctz::utc_time_zone()) - cctz::seconds(*offset);
+        const auto first = local.at(cutoff);
+        if (offset && *civil < first) {
+            const auto prior = Zone::utc().resolve(*civil) - Seconds(*offset);
             if (strict && prior >= cutoff) fail();
             return prior;
         }
     }
-    auto at = calendarWallTime(local, *civil);
-    if (strict && cctz::convert(at, local) != *civil) fail();
-    at += cctz::seconds(local.lookup(at).offset - calendarOffset(local, at));
+    auto at = local.resolve(*civil);
+    if (strict && local.at(at) != *civil) fail();
     if (at.time_since_epoch().count() > INT64_MAX / 1000) fail();
     return at;
 }
@@ -314,19 +304,18 @@ std::string expression(const json &v) {
 Instant addDays(Instant at, int days, const Zone &zone) {
     if (!days)
         return at;
-    const auto local = zone.lookup(at);
-    const auto advanced = at + cctz::seconds(static_cast<std::int64_t>(days) * 86400);
-    const int diff = local.offset - zone.lookup(advanced).offset;
+    const int offset = zone.offset(at);
+    const auto advanced = at + Seconds(static_cast<std::int64_t>(days) * 86400);
+    const int diff = offset - zone.offset(advanced);
     if (!diff)
         return advanced;
-    const auto adjusted = advanced + cctz::seconds(diff);
-    return cctz::civil_day(cctz::convert(adjusted, zone)) == cctz::civil_day(local.cs) + days ? adjusted
-                                                                                              : advanced;
+    const auto adjusted = advanced + Seconds(diff);
+    return dayNumber(zone.at(adjusted)) == dayNumber(zone.at(at)) + days ? adjusted : advanced;
 }
 
 int weekday(Civil civil) {
     // January 4, 1970 was a Sunday. Java Calendar numbers Sunday as one.
-    auto days = cctz::civil_day(civil) - cctz::civil_day(1970, 1, 4);
+    const auto days = dayNumber(civil) - 3;
     return 1 + static_cast<int>((days % 7 + 7) % 7);
 }
 
@@ -357,40 +346,38 @@ struct Recurrence {
     }
 
     std::optional<Instant> fill(Instant t, const Zone &zone) const {
-        Civil c = cctz::convert(t, zone);
-        auto m = previous(Month, c.month(), false, 12);
+        Civil c = zone.at(t);
+        auto m = previous(Month, c.month, false, 12);
         if (!m)
             return {};
-        auto y = previous(Year, static_cast<int>(c.year()), m->borrowed, bounds[Year].hi);
+        auto y = previous(Year, static_cast<int>(c.year), m->borrowed, bounds[Year].hi);
         if (!y)
             return {};
-        return calendarWallTime(zone, Civil(y->value, m->value, c.day(), c.hour(), c.minute()));
+        return zone.resolve({y->value, m->value, c.day, c.hour, c.minute});
     }
 
     std::optional<Instant> closest(Instant t, const Zone &z) const {
-        Civil current = cctz::convert(t, z);
-        auto m = previous(Minute, current.minute(), false, 59);
+        Civil current = z.at(t);
+        auto m = previous(Minute, current.minute, false, 59);
         if (!m)
             return {};
-        auto h = previous(Hour, current.hour(), m->borrowed, 23);
+        auto h = previous(Hour, current.hour, m->borrowed, 23);
         if (!h)
             return {};
         std::optional<Instant> dom, dow;
         if (!fields[DayOfMonth].empty()) {
-            auto base = h->borrowed && current.day() == 1 ? cctz::convert(addDays(t, -1, z), z) : current;
+            auto base = h->borrowed && current.day == 1 ? z.at(addDays(t, -1, z)) : current;
             for (int attempt = 0; attempt < 13; ++attempt) {
-                const int prevLast = cctz::civil_day(base.year(), base.month(), 0).day();
-                auto day = previous(DayOfMonth, base.day(), false, prevLast);
+                const int prevLast = normalize({base.year, base.month, 0}).day;
+                auto day = previous(DayOfMonth, base.day, false, prevLast);
                 if (day) {
-                    dom = fill(calendarWallTime(z, Civil(base.year(), base.month() - day->borrowed,
-                                                         day->value, h->value, m->value)),
-                               z);
+                    const auto candidate = z.resolve({base.year, base.month - day->borrowed,
+                                                      day->value, h->value, m->value});
+                    dom = fill(candidate, z);
                     break;
                 }
-                base = cctz::convert(
-                    calendarWallTime(z, Civil(base.year(), base.month() - 1, std::min(base.day(), prevLast),
-                                              h->value, m->value)),
-                    z);
+                base = z.at(z.resolve({base.year, base.month - 1, std::min(base.day, prevLast),
+                                       h->value, m->value}));
             }
         }
         if (!fields[DayOfWeek].empty()) {
@@ -400,8 +387,7 @@ struct Recurrence {
                 int back = w - day->value;
                 if (day->borrowed && back != static_cast<int>(h->borrowed))
                     back += 7;
-                const auto today = calendarWallTime(
-                    z, Civil(current.year(), current.month(), current.day(), h->value, m->value));
+                const auto today = z.resolve({current.year, current.month, current.day, h->value, m->value});
                 dow = fill(addDays(today, -back, z), z);
             }
         }
@@ -416,7 +402,7 @@ struct Recurrence {
         const auto start = closest(instant(ms), local);
         if (!start)
             return false;
-        const auto end = addDays(*start + cctz::seconds(std::int64_t(hours) * 3600 + std::int64_t(minutes) * 60),
+        const auto end = addDays(*start + Seconds(std::int64_t(hours) * 3600 + std::int64_t(minutes) * 60),
                                  days, local);
         // Use seconds plus the remainder to avoid overflows for multi-million-year intervals.
         const auto now = instant(ms);
@@ -426,7 +412,7 @@ struct Recurrence {
 
 struct Calendar {
     Zone local = [] {
-        const auto zone = cctz::local_time_zone();
+        const auto zone = Zone::local();
         return fixedJavaZone(zone.name()) ? targetZone(zone.name()) : zone;
     }();
     std::optional<Millis> start, end;
@@ -438,7 +424,7 @@ std::optional<Millis> adjust(std::optional<Instant> t, const Zone &local, const 
         return {};
     if (millis(*t) < 0)
         return millis(*t);
-    return millis(*t + cctz::seconds(calendarOffset(local, *t) - calendarOffset(target, *t)));
+    return millis(*t + Seconds(local.offset(*t) - target.offset(*t)));
 }
 
 Calendar compile(const json &raw, std::optional<Millis> reference, Errors &errors) {
@@ -465,14 +451,14 @@ Calendar compile(const json &raw, std::optional<Millis> reference, Errors &error
             start ? start : (reference ? std::optional<Instant>(instant(*reference)) : std::nullopt);
         if (end && min && *end <= *min)
             errors.emplace_back("endTime must be later than startTime");
-        Zone target;
+        Zone target = Zone::utc();
         try {
             target = targetZone(textField(raw, "timeZone"));
         } catch (const std::invalid_argument &ex) {
             errors.emplace_back(ex.what());
         }
-        const auto fromYear = min ? cctz::convert(*min, out.local).year() : 1;
-        const auto toYear = end ? cctz::convert(*end, out.local).year() : 292278994;
+        const auto fromYear = min ? out.local.at(*min).year : 1;
+        const auto toYear = end ? out.local.at(*end).year : INT32_MAX;
         for (const auto &row : rows) {
             const auto &schedule = field(row, "schedule");
             const auto &interval = field(row, "interval");
@@ -608,7 +594,7 @@ Zone conditionZone(const std::string &id) {
                                                                {"VST", "Asia/Ho_Chi_Minh"}};
     if (auto it = aliases.find(id); it != aliases.end())
         return targetZone(it->second);
-    return cctz::utc_time_zone();
+    return Zone::utc();
 }
 
 // TimeZone.parseCustomTimeZone counts digits on either side of the colon.
@@ -664,18 +650,16 @@ std::optional<int> systemVOffset(const std::string &id, Instant at) {
     const int standard = found->second * 3600;
     if (id.back() != 'T')
         return standard;
-    const auto fixed = cctz::fixed_time_zone(cctz::seconds(standard));
-    const auto year = cctz::convert(at, fixed).year();
-    if (year == 292278994)
-        return standard;
+    const auto fixed = Zone::fixed(standard);
+    const auto year = fixed.at(at).year;
     auto sunday = [&](int month, int start) {
-        const Civil first(year, month, start, 2);
-        return Civil(year, month, start + (8 - weekday(first)) % 7, 2);
+        const Civil first{year, month, start, 2};
+        return Civil{year, month, start + (8 - weekday(first)) % 7, 2};
     };
-    auto begin = year == 1974 ? Civil(year, 1, 6, 2) : year == 1975 ? Civil(year, 2, 23, 2) : sunday(4, 24);
-    auto end = year == 1974 ? Civil(year, 11, 24, 2) : sunday(10, 25);
-    return at >= cctz::convert(begin, fixed) && at < cctz::convert(end, fixed) - cctz::seconds(3600) ? standard + 3600
-                                                                                                     : standard;
+    auto begin = year == 1974 ? Civil{year, 1, 6, 2} : year == 1975 ? Civil{year, 2, 23, 2} : sunday(4, 24);
+    auto end = year == 1974 ? Civil{year, 11, 24, 2} : sunday(10, 25);
+    const bool dst = at >= fixed.resolve(begin) && at < fixed.resolve(end) - Seconds(3600);
+    return dst ? standard + 3600 : standard;
 }
 
 Calendar compileCondition(const json &raw) {
@@ -689,12 +673,12 @@ Calendar compileCondition(const json &raw) {
             auto t = parseBound(text, out.local, false);
             if (t && millis(*t) > 0 && custom) {
                 const auto shifted = static_cast<std::uint64_t>(millis(*t)) +
-                                     static_cast<std::uint64_t>(calendarOffset(out.local, *t) * 1000LL - *custom);
+                                     static_cast<std::uint64_t>(out.local.offset(*t) * 1000LL - *custom);
                 return static_cast<Millis>(shifted);
             }
             if (t && millis(*t) > 0 && id.compare(0, 8, "SystemV/") == 0)
                 if (auto offset = systemVOffset(id, *t))
-                    return millis(*t + cctz::seconds(calendarOffset(out.local, *t) - *offset));
+                    return millis(*t + Seconds(out.local.offset(*t) - *offset));
             return adjust(t, out.local, target);
         } catch (const std::invalid_argument &) {
             return {}; // SimpleDateFormat parse failure leaves just this bound unset.
@@ -760,15 +744,15 @@ std::int64_t requestTimeMillis(const json &request) {
     std::array<int, 6> v{};
     for (std::size_t i = 0; i < v.size(); ++i)
         v[i] = std::stoi(m[i + 1]);
-    Civil c(v[0], v[1], v[2], v[3], v[4], v[5]);
+    Civil c{v[0], v[1], v[2], v[3], v[4], v[5]};
     if (javaFormat) {
         const auto legacy = javaCivil(v[0], v[1], v[2], v[3], v[4], v[5]);
         if (!legacy) throw std::invalid_argument("invalid Ranger calendar date: " + input);
         c = *legacy;
-    } else if (c.year() != v[0] || c.month() != v[1] || c.day() != v[2] || c.hour() != v[3] ||
-               c.minute() != v[4] || c.second() != v[5])
+    } else if (normalize(c) != c) {
         throw std::invalid_argument("invalid calendar date: " + input);
-    Millis out = millis(cctz::convert(c, cctz::utc_time_zone()));
+    }
+    Millis out = millis(Zone::utc().resolve(c));
     if (m[7].matched)
         out += std::stoi((m[7].str() + "00").substr(0, 3));
     if (m[8].matched) {
@@ -817,9 +801,7 @@ json RangerValidityScheduleEvaluator::freeze() const {
 }
 
 RangerValidityScheduleEvaluator RangerValidityScheduleEvaluator::thaw(const json &image) {
-    Calendar cal;
-    if (!cctz::load_time_zone(image.at("zone").get<std::string>(), &cal.local))
-        throw std::invalid_argument("compiled calendar time zone unavailable");
+    Calendar cal{Zone(image.at("zone").get<std::string>())};
     if (!image.at("start").is_null()) cal.start = image.at("start").get<Millis>();
     if (!image.at("end").is_null()) cal.end = image.at("end").get<Millis>();
     for (const auto &row : image.at("rows")) {

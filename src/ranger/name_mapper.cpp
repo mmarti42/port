@@ -10,7 +10,6 @@
 
 #include <unicode/regex.h>
 #include <unicode/utf16.h>
-#include <unicode/utf8.h>
 
 #include <algorithm>
 #include <charconv>
@@ -152,9 +151,7 @@ int readScalar(const std::string& input, size_t& pos) {
         pos += 3;
         return surrogate;
     }
-    UChar32 cp;
-    U8_NEXT(input.data(), pos, input.size(), cp);
-    return cp;
+    return java_text::nextUtf8(input, pos);
 }
 
 bool quantified(const std::string& input, size_t at) {

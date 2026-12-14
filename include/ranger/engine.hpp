@@ -10,7 +10,7 @@ namespace ranger {
 struct RangerEngineInputs {
     nlohmann::ordered_json servicePolicies;
     nlohmann::ordered_json roles, serviceTags, userStore;
-    nlohmann::ordered_json pluginConfig, geoData;
+    nlohmann::ordered_json pluginConfig;
 };
 
 // In-process policy evaluation from fully materialized Greenplum snapshots.

@@ -56,7 +56,6 @@ add_custom_command(
     DEPENDS tools/unpack_text.py data/unicode/jdk17-namecase.inc.gz
     VERBATIM)
 
-set(geo_header "${CMAKE_CURRENT_BINARY_DIR}/ranger_geolocation.inc")
 set(raw_offsets "${CMAKE_CURRENT_SOURCE_DIR}/data/tzdb/jdk17-raw-offsets.txt")
 set(zone_header "${CMAKE_CURRENT_BINARY_DIR}/ranger_zone_offsets.inc")
 add_custom_command(
@@ -65,20 +64,11 @@ add_custom_command(
             "${raw_offsets}" "${zone_header}"
     DEPENDS tools/generate_zone_offsets.py "${raw_offsets}"
     VERBATIM)
-set(geo_data "${CMAKE_CURRENT_SOURCE_DIR}/data/geolocation")
-add_custom_command(
-    OUTPUT "${geo_header}"
-    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_geolocation.py"
-            "${geo_header}" "${geo_data}/geo.txt" "${geo_data}/geo_long.txt"
-    DEPENDS tools/generate_geolocation.py "${geo_data}/geo.txt" "${geo_data}/geo_long.txt"
-    VERBATIM)
 
 add_library(sdp_objects OBJECT
     "${zone_header}"
     ranger/java_value.cpp
     ranger/java_hash_order.cpp
-    ranger/geolocation.cpp
-    "${geo_header}"
     ranger/java_text.cpp
     ranger/java_lookbehind.cpp
     ranger/java_lookbehind_captures.cpp
@@ -106,6 +96,7 @@ add_library(sdp_objects OBJECT
     ranger/tag_enricher.cpp
     ranger/transforms.cpp
     ranger/tag_policy.cpp
+    ranger/time_zone.cpp
     ranger/validity_schedule.cpp
     "${case_header}")
 set_target_properties(sdp_objects PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -114,4 +105,3 @@ target_include_directories(sdp_objects PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/../in
     PRIVATE "${CMAKE_CURRENT_BINARY_DIR}" "${BOOST_MULTIPRECISION_INCLUDE_DIR}")
 target_link_libraries(sdp_objects PUBLIC nlohmann_json::nlohmann_json Threads::Threads
     ICU::i18n ICU::uc ICU::data)
-include(../cmake/cctz.cmake)

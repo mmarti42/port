@@ -2,7 +2,6 @@
 #include "ranger/frozen.hpp"
 #include "ranger/java_value.hpp"
 #include "ranger/audit_policy.hpp"
-#include "ranger/geolocation.hpp"
 #include "ranger/policy_repository.hpp"
 #include "ranger/security_zone.hpp"
 #include "ranger/roles.hpp"
@@ -54,7 +53,6 @@ bool flag(const json& values, const char* key, bool fallback) {
 
 struct EnricherPlan {
     bool tags = false, explicitTagDeclaration = false, users = false;
-    json locations = json::array();
 };
 
 void consumeEnrichers(json& definition, bool disabled, EnricherPlan& plan) {
@@ -74,8 +72,6 @@ void consumeEnrichers(json& definition, bool disabled, EnricherPlan& plan) {
         }
         if (tags) plan.tags = true;
         else if (name == "org.apache.ranger.plugin.contextenricher.RangerUserStoreEnricher") plan.users = true;
-        else if (name == "org.apache.ranger.plugin.contextenricher.RangerFileBasedGeolocationProvider")
-            plan.locations.push_back(entry);
         else throw std::invalid_argument("unsupported context enricher: " + name);
     }
     definition.erase("contextEnrichers");
@@ -104,7 +100,6 @@ struct RangerPolicyEngine::State {
     explicit State(const json& image)
         : audit(frozen::readOptional<RangerAuditPolicyEvaluator>(image.at("audit"))),
           processor(RangerDefaultRequestProcessor::thaw(image.at("processor"))),
-          geolocation(frozen::readOptional<RangerFileBasedGeolocationProvider>(image.at("geo"))),
           zoneMatcher(frozen::readOptional<RangerSecurityZoneMatcher>(image.at("zones"))),
           tagEnricher(frozen::readOptional<RangerTagEnricher>(image.at("tags"))),
           roles(frozen::readOptional<RangerRolesUtil>(image.at("roles"))),
@@ -124,7 +119,7 @@ struct RangerPolicyEngine::State {
         for (const auto& [name, repository] : repositories)
             encoded[name] = repository.freeze(aclRoles, name.empty() ? nullptr : &base);
         return {{"format", 1}, {"audit", frozen::optional(audit)}, {"processor", processor.freeze()},
-                {"geo", frozen::optional(geolocation)}, {"zones", frozen::optional(zoneMatcher)},
+                {"zones", frozen::optional(zoneMatcher)},
                 {"tags", frozen::optional(tagEnricher)}, {"roles", frozen::optional(roles)},
                 {"resolveACLRoles", resolveACLRoles}, {"attachUserStore", attachUserStore},
                 {"hasTagPolicies", hasTagPolicies}, {"repositories", std::move(encoded)}};
@@ -154,11 +149,6 @@ struct RangerPolicyEngine::State {
         if ((enrichers.tags || implicitTags) && tags != snapshot.end() && !tags->is_null())
             tagEnricher.emplace(base.at("serviceDef"), *tags);
         attachUserStore = enrichers.users && snapshot.contains("userStore") && snapshot.at("userStore").is_object();
-        if (!enrichers.locations.empty()) {
-            json inputs{{"serviceDef", {{"contextEnrichers", std::move(enrichers.locations)}}}};
-            if (snapshot.contains("geoData")) inputs["geoData"] = snapshot.at("geoData");
-            geolocation.emplace(inputs);
-        }
         base.erase("securityZones");
         base.erase("serviceTags");
         base.erase("tests");
@@ -222,7 +212,6 @@ struct RangerPolicyEngine::State {
         // A RangerUserStore is an opaque Java object to nonscript conditions.
         // Its nullness and object type matter; copying every member per check does not.
         context["USERSTORE"] = attachUserStore ? json::object() : json(nullptr);
-        if (geolocation) geolocation->enrich(request);
         TagSelection selected;
         if (tagEnricher) selected = tagEnricher->enrich(request);
         request["tags"] = std::move(selected.tags);
@@ -248,7 +237,6 @@ struct RangerPolicyEngine::State {
 
     std::optional<RangerAuditPolicyEvaluator> audit;
     RangerDefaultRequestProcessor processor;
-    std::optional<RangerFileBasedGeolocationProvider> geolocation;
     std::optional<RangerSecurityZoneMatcher> zoneMatcher;
     std::optional<RangerTagEnricher> tagEnricher;
     std::optional<RangerRolesUtil> roles;
@@ -278,7 +266,6 @@ RangerPolicyEngine RangerPolicyEngine::fromSnapshots(RangerEngineInputs inputs) 
     install("serviceTags", inputs.serviceTags);
     install("userStore", inputs.userStore);
     install("pluginConfig", inputs.pluginConfig);
-    install("geoData", inputs.geoData);
     return fromOrderedJson(snapshot);
 }
 
@@ -286,6 +273,9 @@ json RangerPolicyEngine::freeze() const { return state_->freeze(); }
 
 RangerPolicyEngine RangerPolicyEngine::thaw(const json& image) {
     if (image.at("format") != 1) throw std::invalid_argument("unsupported compiled Ranger engine image");
+    // Older images stored null when no location provider was configured.
+    if (image.contains("geo") && !image.at("geo").is_null())
+        throw std::invalid_argument("compiled image requires an unsupported geolocation provider");
     RangerPolicyEngine result;
     result.state_ = std::make_shared<State>(image);
     return result;

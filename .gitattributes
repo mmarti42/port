@@ -1,5 +1,5 @@
 * text=auto eol=lf
-test/tzdb/zoneinfo.zip binary
+test/tzdb/icu/*.res binary
 test/pdp/apache/*.json -text -whitespace
 test/pdp/apache/validityscheduler/*.json -text -whitespace
 test/pdp/apache/admin/service-defs/*.json -text -whitespace
@@ -11,6 +11,5 @@ test/pdp/apache/stock-model/test_servicedef-normalize.json -text -whitespace
 test/pdp/apache/deltas/*.json -text -whitespace
 test/pdp/apache/test_hive/*.properties -text -whitespace
 test/pdp/apache/policyengine/*.json -text -whitespace
-src/data/geolocation/*.txt -text -whitespace
 test/pdp/reference/** -text -whitespace
 test/pdp/upstream/** -text -whitespace

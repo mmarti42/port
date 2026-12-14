@@ -67,7 +67,6 @@ public final class GreenplumParity {
                 case "utf16" -> Utf16PatternParity.decisions(this);
                 case "subjects" -> subjectNames();
                 case "conditions" -> ConditionsParity.run(this);
-                case "geo" -> GeoParity.run(this);
                 case "enrichers" -> EnricherOptionsParity.run(this);
                 case "scope" -> ResourceScopeParity.run(this);
                 case "matchers" -> apacheResourceMatchers();
@@ -107,7 +106,6 @@ public final class GreenplumParity {
         metadataPolicy.getAsJsonObject("resources").getAsJsonObject("table").addProperty("displayName", "Orders");
         compare("native-resource-policy-metadata", metadata, basics, false);
         ConditionsParity.run(this);
-        GeoParity.run(this);
         EnricherOptionsParity.run(this);
         ResourceScopeParity.run(this);
         IdentityParity.run(this);
