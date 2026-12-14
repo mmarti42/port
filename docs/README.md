@@ -9,4 +9,5 @@
 | Проверить разрешение и отказ через SQL | [Стенд Greenplum 6](../test/gp6/README.md) |
 | Найти реализацию Java-класса | [Карта Java ↔ C++](CLASS-MAP.md) |
 | Повторить сравнение с Ranger | [Проверки](../test/pdp/README.md) |
+| Найти исходные тесты Ranger для переноса в C++ | [Список методов](ranger-gp6-test-scope.md) · [Ход адаптации](../TODO.md#адаптация-тестов-apache-ranger-для-greenplum-6) |
 | Сверить проверенный объём | [Критерии приёмки](acceptance.md) · [Результаты](status.md) |
