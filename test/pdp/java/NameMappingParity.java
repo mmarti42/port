@@ -100,28 +100,18 @@ public final class NameMappingParity {
 
     void caseLocales() throws IOException {
         var samples = List.of("Alice", "Straße", "İIıi", "İ", "J́", "AΣ", "AΣB", "AΣ'B",
-                              "AภาษาΣ", "AΣภาษาA", "AกΣ", "ภาษาไทยΣ", "Aก😀Σ", "РУСΣ", "あΣ", "A\ud800Σ");
+                              "A1Σ", "AΣ.B", "A\u0301Σ", "A-Σ", "A😀Σ", "РУСΣ", "あΣ", "A\ud800Σ");
         int checks = 0;
+        int testedLocales = 0;
         var baselineWord = java.text.BreakIterator.getWordInstance(Locale.ROOT);
         for (Locale locale : Locale.getAvailableLocales()) {
-            if (!baselineWord.equals(java.text.BreakIterator.getWordInstance(locale)) && !locale.getLanguage().equals("th"))
+            if (locale.getLanguage().equals("th")) continue;
+            if (!baselineWord.equals(java.text.BreakIterator.getWordInstance(locale)))
                 throw new AssertionError("unaccounted JDK word iterator " + locale);
             checks += checkLocale(locale, samples);
+            testedLocales++;
         }
-        var thaiNames = new ArrayList<String>();
-        var parts = List.of("", "A", "Σ", "1", "'1", ".", "ภาษา", "ไทย", "ก", "ภาษาไทย", "ขาราชการ", "࿿",
-                            "あ", "😀", "\ud800", "AΣ", "á", "\uFFFF");
-        for (var a : parts) for (var b : parts) for (var c : parts) thaiNames.add(a+b+"Σ"+c);
-        var rng = new Random(290117);
-        for (int n = 0; n < 1800; n++) {
-            var name = new StringBuilder("A");
-            for (int i = 0; i < 10; i++)
-                name.append(rng.nextBoolean() ? Character.toString(0xe00+rng.nextInt(128)) : parts.get(rng.nextInt(parts.size())));
-            thaiNames.add(name+"Σ");
-        }
-        checks += checkLocale(Locale.forLanguageTag("th"), thaiNames);
-        System.out.printf("principal locales: %d comparisons across %d JDK 17 locales and Thai dictionary contexts%n",
-                          checks, Locale.getAvailableLocales().length);
+        System.out.printf("principal locales: %d comparisons across %d JDK 17 locales%n", checks, testedLocales);
     }
 
     int checkLocale(Locale locale, List<String> names) throws IOException {

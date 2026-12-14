@@ -49,17 +49,6 @@ add_custom_command(
     VERBATIM)
 
 set(namecase_header "${CMAKE_CURRENT_BINARY_DIR}/ranger_namecase.inc")
-set(thai_headers)
-foreach(table IN ITEMS word dictionary)
-    set(header "${CMAKE_CURRENT_BINARY_DIR}/ranger_thai_${table}.inc")
-    add_custom_command(
-        OUTPUT "${header}"
-        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/unpack_text.py"
-                "${CMAKE_CURRENT_SOURCE_DIR}/tools/jdk17-thai-${table}.inc.gz" "${header}"
-        DEPENDS tools/unpack_text.py "tools/jdk17-thai-${table}.inc.gz"
-        VERBATIM)
-    list(APPEND thai_headers "${header}")
-endforeach()
 add_custom_command(
     OUTPUT "${namecase_header}"
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/unpack_text.py"
@@ -91,8 +80,6 @@ add_library(sdp_objects OBJECT
     ranger/geolocation.cpp
     "${geo_header}"
     ranger/java_text.cpp
-    ranger/java_thai_words.cpp
-    "${thai_headers}"
     ranger/java_lookbehind.cpp
     ranger/java_lookbehind_captures.cpp
     ranger/java_utf16.cpp
