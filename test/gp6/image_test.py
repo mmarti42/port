@@ -1,4 +1,4 @@
-"""C ABI checks for compiled DSM images. Run inside the GP6 DSM image."""
+"""C ABI checks for compiled DSM images using the native test interpreter."""
 import ctypes as c
 import copy
 import json
@@ -100,6 +100,26 @@ def table_rules(original):
     assert check(legacy, len(legacy), "alice", "select", ascii64) == (1, 101, 1)
 
 
+def table_list_resize(original):
+    snapshot = copy.deepcopy(original)
+    policy = snapshot["policies"][0]
+    snapshot["policies"] = [policy]
+    sizes = []
+    for extra in (0, 5000, 0):
+        names = ["orders"] + [f"native_dsm_{i:05d}" for i in range(extra)]
+        policy["resources"]["table"]["values"] = names
+        snapshot["policyVersion"] += 1
+        image = build(snapshot)
+        sizes.append(len(image))
+        _, slots = sections(image)
+        assert len(slots) == len(names)
+        assert {slot.rstrip(b"\0").decode() for slot in slots} == set(names)
+        assert check(image, len(image), "alice", "select", "orders")[0] == 1
+        assert check(image, len(image), "alice", "select", "native_dsm_04999")[0] == (1 if extra else 2)
+    assert sizes[1] > max(sizes[0], sizes[2]), sizes
+    print("PASS 1 -> 5001 -> 1 table names, image sizes:", sizes)
+
+
 def audit_and_zone_storage(original):
     snapshot = copy.deepcopy(original)
     audit_table, zone_table = "audit_filter_table_literal", "zone_boundary_table_literal"
@@ -165,10 +185,12 @@ def damaged_images(good):
 
 
 def main():
-    snapshot = json.loads(Path("/opt/gp-pdp/fixtures/policies.json").read_text())
+    fixture = Path(__file__).resolve().parents[1] / "pdp" / "gp6" / "policies.json"
+    snapshot = json.loads(fixture.read_text(encoding="utf-8"))
     snapshot["policies"][0]["description"] = "description_present_only_in_the_raw_service_policies"
     first = build(snapshot)
     table_rules(snapshot)
+    table_list_resize(snapshot)
     audit_and_zone_storage(snapshot)
     damaged_images(first)
     assert snapshot["policies"][0]["description"].encode() not in first

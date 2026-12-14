@@ -11,11 +11,13 @@ import tempfile
 import uuid
 
 
-PROBE = Path(__file__).with_name("measure-pdp-objects")
+PROBE = Path(os.environ.get("SDP_MEASURE_PROBE", Path(__file__).with_name("measure-pdp-objects")))
 
 
 def distinct_policies(full, count):
-    source = next(p for p in full["policies"] if p["name"] == "dsm-orders-access")
+    source = next((p for p in full["policies"] if "table" in p.get("resources", {})), None)
+    if source is None:
+        raise ValueError("the snapshot must contain a table policy for synthetic measurements")
     sample = dict(full, policies=[])
     for i in range(count):
         entry = copy.deepcopy(source)

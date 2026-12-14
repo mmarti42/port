@@ -73,19 +73,24 @@ install -m 644 include/sdp_authz.h "$(pg_config --includedir-server)/"
 docker build --target sdp-authz-package --output type=local,dest=out/package .
 ```
 
-## Проверка без Docker
+## Нативное тестирование
 
-- [Снимки и тесты в test/pdp](test/pdp/README.md) — 19 проверок CTest, сверка с внешними библиотеками Java и повтор HTTP-запросов к доступному Ranger PDP. Два прогона движка используют один снимок в памяти. Первый читает JSON, второй проверяет восстановление правил из скомпилированного представления, которое читает SQL-бэкенд.
-- [SQL-проверка на GP6](test/gp6/native-test.md) — тестовый хук в диагностической сборке, `SELECT` с разрешением и отказ `INSERT` с SQLSTATE `42501`.
-
-## Проверка в Docker
-
-Для испытаний используйте отдельный стенд GP6 с Ranger Admin. Тестовая сборка добавляет хук и диагностические функции в тот же модуль. Драйвер изменяет политику, проверяет решения и смену поколения DSM в открытой сессии. [Подробности проверки](test/gp6/README.md#как-повторить)
+На Linux запустите [test/run-native.sh](test/run-native.sh) из корня проекта. Для базовой проверки нужны CMake ≥ 3.16, Make или Ninja, компилятор C++17, Python 3, nlohmann/json ≥ 3.11, заголовки Boost.Multiprecision и ICU4C. Скрипт собирает тестовые программы в `out/pdp` и запускает CTest. Сетевые сервисы и заголовки GP6 для этого не требуются.
 
 ```sh
-docker compose -f test/gp6/compose.yaml --profile sql up -d --wait --build ranger-admin gp6
-docker compose -f test/gp6/compose.yaml --profile sql exec -T --user gpadmin gp6 bash -ec '. /usr/local/greenplum-db/greenplum_path.sh && exec python3 /opt/gp-pdp/dsm-tests/verify.py'
+./test/run-native.sh
 ```
+
+| Режим | Что проверяет |
+|---|---|
+| Без аргументов | 19 тестов движка. Одни и те же решения проверяются на JSON и скомпилированных политиках. |
+| `--runtime` | Ещё два теста C API. Проверяются образ DSM и загрузка политик через HTTP с локального сервера. |
+| `--java` | Сверка с Java Ranger 2.9.0 при наличии JDK 17 и JAR. Можно сочетать с `--runtime`. |
+| `--module out/gp6` | Проверка уже собранного релизного модуля с помощью `readelf` и `nm`. В каталоге должна быть одна библиотека `sdp_authz.so` без тестовых функций. |
+| `--gp6 alice public orders 41` | Только SQL на подготовленном GP6. Ожидаются разрешение `SELECT` и запрет `INSERT` по политике 41. Подставьте свою роль, схему, таблицу и ID политики. |
+| `--gp6-faults` | Только на выделенном локальном GP6 с имитатором Ranger. Проверяются обновление DSM, ошибки загрузки и восстановление доступа. |
+
+[Зависимости и сверка с Java](test/pdp/README.md) · [Подготовка GP6 и запуск через psql](test/gp6/native-test.md). При ошибке сборки или проверки скрипт завершается с ненулевым кодом.
 
 ## Навигация по исходникам
 
@@ -96,7 +101,7 @@ docker compose -f test/gp6/compose.yaml --profile sql exec -T --user gpadmin gp6
 | [src/fetch.c](src/fetch.c) и [src/keytab.c](src/keytab.c) | Опрос Ranger Admin и Kerberos |
 | [src/pg_dsm.c](src/pg_dsm.c) и [src/image.cpp](src/image.cpp) | Публикация снимков, работа с DSM и локальными объектами бэкенда |
 | [src/ranger](src/ranger/) и [include/ranger](include/ranger/) | Реализация движка и его заголовки. [Карта Java ↔ C++](docs/CLASS-MAP.md) |
-| [src/data](src/data/) и [src/tools](src/tools/) | Данные Unicode и смещения часовых поясов JDK, встраиваемые в модуль, и генераторы таблиц |
+| [src/data](src/data/) | Данные Unicode и часовых поясов JDK. При сборке [generate_tables.py](src/data/generate_tables.py) формирует семь заголовков C++. [GenerateJavaTables.java](src/data/GenerateJavaTables.java) нужен только для обновления двух таблиц регистра из JDK 17. |
 | [test/pdp](test/pdp/), [test/gp6](test/gp6/) и [test/tzdb](test/tzdb/) | Тестовые программы, политики, ожидаемые результаты, эталонные часовые пояса и инструкции |
 
 [Критерии приёмки](docs/acceptance.md) · [Результаты проверок](docs/status.md) · [Реестр исходников Apache](docs/RANGER-2.9.0-INVENTORY.tsv)

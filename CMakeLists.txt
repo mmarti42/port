@@ -10,13 +10,8 @@ if(NOT pg_status EQUAL 0 OR NOT EXISTS "${gp_include}/cdb/cdbvars.h")
     message(FATAL_ERROR "Set PG_CONFIG to the Greenplum 6 pg_config executable")
 endif()
 
-find_package(CURL REQUIRED)
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(MIT_KRB5 REQUIRED IMPORTED_TARGET krb5 krb5-gssapi)
-
+set(SDP_AUTHZ_WITH_RUNTIME ON)
 add_subdirectory(src)
-target_sources(sdp_objects PRIVATE src/image.cpp src/fetch.c src/keytab.c)
-target_link_libraries(sdp_objects PUBLIC CURL::libcurl PkgConfig::MIT_KRB5)
 
 add_library(sdp_authz MODULE src/sdp_authz.c src/sdp_authz_request.c src/pg_dsm.c)
 target_include_directories(sdp_authz SYSTEM PRIVATE "${gp_include}")
@@ -30,7 +25,6 @@ target_link_options(sdp_authz PRIVATE "-Wl,--version-script=${exports}")
 if(SDP_AUTHZ_TEST_PROBES)
     target_compile_definitions(sdp_authz PRIVATE SDP_AUTHZ_TEST_PROBES)
     target_sources(sdp_authz PRIVATE test/gp6/src/hook.c test/gp6/src/api_probe.c)
-    add_subdirectory(test/gp6 EXCLUDE_FROM_ALL)
 endif()
 
 install(TARGETS sdp_authz LIBRARY DESTINATION lib)

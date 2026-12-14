@@ -1,4 +1,4 @@
-"""Exercise the GP6 publisher's real HTTP client. Run in the DSM image with --network none."""
+"""Exercise the publisher's HTTP client against a loopback server."""
 import ctypes as c
 import gzip
 import os
@@ -76,7 +76,7 @@ class NegotiateHeaderTest(unittest.TestCase):
 
 class FetchTest(unittest.TestCase):
     def setUp(self):
-        # libcurl inherits proxy settings even in a network-isolated test image.
+        # Keep test requests local even when the host uses a proxy.
         proxy = patch.dict(os.environ, {"NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"})
         proxy.start()
         self.addCleanup(proxy.stop)
@@ -146,12 +146,23 @@ class FetchTest(unittest.TestCase):
 
     def test_invalid_keytab_credentials_fail_before_http(self):
         self.server.response = 200, {}, b'{"ok":true}'
-        for keytab, principal in [(None, b"reader@TEST"), (b"/missing.keytab", None),
-                                  (b"relative.keytab", b"reader@TEST"), (b"/missing.keytab", b"reader@TEST")]:
+        select = lib.gp_keytab_select
+        select.argtypes = [c.c_char_p, c.c_char_p, c.c_char_p, c.c_size_t]
+        select.restype = c.c_int
+        missing = b"/dev/null/missing.keytab"
+        for keytab, principal in [(None, b"reader@TEST"), (missing, None),
+                                  (b"relative.keytab", b"reader@TEST"), (missing, b"reader@TEST")]:
             with self.subTest(keytab=keytab, principal=principal):
+                # Exercise keytab validation even if libcurl rejects Negotiate first.
+                error = c.create_string_buffer(512)
+                self.assertEqual(select(keytab, principal, error, len(error)), -1)
+                self.assertIn(b"keytab", error.value.lower())
                 result, http, _, reason = self.fetch(auth=b"negotiate", keytab=keytab, principal=principal)
                 self.assertEqual((result, http), (-1, 0))
-                self.assertIn("keytab", reason.lower())
+                if lib.test_has_spnego():
+                    self.assertIn("keytab", reason.lower())
+                else:
+                    self.assertEqual(reason, "libcurl lacks SPNEGO support (HTTP 0)")
                 self.assertFalse(hasattr(self.server, "request_seen"))
 
     def test_basic_uses_only_basic_credentials(self):

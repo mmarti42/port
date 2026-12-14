@@ -2,7 +2,7 @@
 
 На координаторе работает один `bgworker` с именем `sdp_authz` и флагом `BGWORKER_SHMEM_ACCESS`. Он получает полный `ServicePolicies` у Ranger Admin, компилирует его и публикует неизменяемый бинарный образ в dynamic shared memory (DSM). Проверку права выполняет SQL-бэкенд, который исполняет запрос. На тестовой сборке Greenplum 6.27.1 подтверждены разрешённый SELECT, отказ INSERT по политике и смена результата SELECT после обновления в Ranger. [Код публикации и чтения](../../src/pg_dsm.c) · [Интерфейс C++](../../src/image.cpp) · [SQL-хук](src/hook.c)
 
-Для проверки на уже работающем координаторе запустите SQL-сценарий обычным `psql`. Он проверяет обе операции от лица одной роли и отличает запрет политики Ranger от отсутствия штатных привилегий GP6. [Проверка без Docker](native-test.md)
+Для проверки на уже работающем координаторе запустите SQL-сценарий обычным `psql`. Он проверяет обе операции от лица одной роли и отличает запрет политики Ranger от отсутствия штатных привилегий GP6. [Нативная проверка](native-test.md)
 
 ## Подключение к своему расширению
 
@@ -69,13 +69,13 @@ check_orders(const char *role, bool report_error)
 | 16 | `rename` | 1024 | `copy_from` |
 | 32 | `set_schema` | 2048 | `ownerto` |
 
-Встроенный тестовый хук формирует `select`, `insert`, `update`, `delete` и `truncate`. Для штатных ACL `REFERENCES` и `TRIGGER` в предоставленном `Operation` нет кодов, поэтому тестовый хук отклоняет такие проверки. DDL и COPY принимает библиотека при явной передаче соответствующей операции из клиентского расширения. Тест `gp6-faults` вызывает этот API напрямую для всех 12 операций.
+Встроенный тестовый хук формирует `select`, `insert`, `update`, `delete` и `truncate`. Для штатных ACL `REFERENCES` и `TRIGGER` в предоставленном `Operation` нет кодов, поэтому тестовый хук отклоняет такие проверки. DDL и COPY принимает библиотека при явной передаче соответствующей операции из клиентского расширения. Тест `--gp6-faults` вызывает этот API напрямую для всех 12 операций.
 
 При отказе `sdp_authz_check` возвращает `false` с `report_error=false` или поднимает `ERROR 42501` с `report_error=true`. Ошибки входных данных и выполнения могут поднять `ERROR` в обоих режимах. Ограничение внутреннего пакета — 65 536 байт после преобразования, включая проверки для каждого бита.
 
 **Обновление с JSON-интерфейса.** Пересоберите расширение с новым заголовком и обновите библиотеку вместе с ним. Имя в исходном коде осталось `sdp_authz_check`, имя экспортируемого символа для этого ABI — `sdp_authz_check_v2`. Это исключает вызов нового API старым клиентом с указателем на JSON. [Публичный заголовок](../../include/sdp_authz.h) · [Преобразование полей](../../src/sdp_authz_request.c) · [Тестовый хук](src/hook.c)
 
-Диагностические SQL-функции `gp_pdp_dsm_status()`, `gp_pdp_dsm_hold()`, `gp_pdp_dsm_resize_probe()` и `gp_pdp_pid()` собираются с `-DSDP_AUTHZ_TEST_PROBES=ON` для тестового стенда. В этой сборке хук и SQL-диагностика находятся в `sdp_authz.so`. Подключите [functions.sql](functions.sql) в тестовой базе. В Docker это делает сценарий инициализации.
+Диагностические SQL-функции `gp_pdp_dsm_status()`, `gp_pdp_dsm_hold()`, `gp_pdp_dsm_resize_probe()` и `gp_pdp_pid()` собираются с `-DSDP_AUTHZ_TEST_PROBES=ON` для тестового стенда. В этой сборке хук и SQL-диагностика находятся в `sdp_authz.so`. Подключите [functions.sql](functions.sql) в тестовой базе.
 
 ## Как работает обновление
 
@@ -104,31 +104,9 @@ check_orders(const char *role, bool report_error)
 
 ## Как повторить
 
-Из корня репозитория запустите отдельный проект Docker. У Ranger 2.9.0 и GP6 собственные тестовые тома. Драйвер изменяет политику `dsm-orders-access` сервиса `gpdb_dev` в этом экземпляре Ranger. В конце восстанавливается разрешение `alice` читать `analytics.public.orders` и явный запрет на запись.
+На Linux запустите `./test/run-native.sh --runtime` для проверки C++-движка, бинарного образа и загрузки по HTTP. [Зависимости и состав проверок](../pdp/README.md#образ-dsm-и-http-клиент)
 
-```sh
-docker compose -f test/gp6/compose.yaml --profile sql up -d --wait --build ranger-admin gp6
-docker compose -f test/gp6/compose.yaml --profile sql exec -T --user gpadmin gp6 bash -c '. /usr/local/greenplum-db/greenplum_path.sh && exec python3 /opt/gp-pdp/dsm-tests/verify.py'
-```
-
-Тест с настоящим Ranger Admin временно указывает несуществующий логин в конфигурации тестового координатора, проверяет DENY и восстанавливает исходное значение. Дополнительный профиль `faults` использует собранный образ, отдельный том GP6 и локальный тестовый HTTP-сервер. Через него можно воспроизвести 304 при холодном запуске, неподходящую версию и ошибки HTTP с точным контролем ответа.
-
-```sh
-docker compose -f test/gp6/compose.yaml --profile faults up -d --no-build --wait gp6-faults
-docker compose -f test/gp6/compose.yaml --profile faults exec -T --user gpadmin gp6-faults bash -c '. /usr/local/greenplum-db/greenplum_path.sh && exec python3 /opt/gp-pdp/dsm-tests/refresh_fault_test.py'
-docker compose -f test/gp6/compose.yaml --profile faults exec -T gp6-faults test-python /opt/gp-pdp/dsm-tests/fetch_test.py
-docker compose -f test/gp6/compose.yaml --profile faults stop gp6-faults
-```
-
-Для автономных проверок C API в контейнере есть `test-python`. Тестовый интерпретатор собран с теми же объектными файлами, что и модуль, и предоставляет их символы через `ctypes.CDLL(None)`.
-
-```sh
-docker compose -f test/gp6/compose.yaml --profile sql exec -T gp6 test-python /opt/gp-pdp/dsm-tests/image_test.py
-```
-
-Профиль `faults` проверяет через DSM расписание `America/Vancouver` на 5 января 2027 года. Интервал 10:00–11:00 местного времени должен разрешать запросы с 17:00 до 18:00 UTC включительно. Перед интервалом и после него ожидается отказ.
-
-В профиле `faults` пользователь `alice` запрашивает `public.orders2`. Условие `true` в политике 3001 распознаётся как JavaScript. Проверка ожидает `42501` и причину `JavaScript execution is disabled`, затем проверяет разрешённое чтение `public.orders` в той же сессии.
+На подготовленном координаторе выполните `./test/run-native.sh --gp6 alice public orders 41` с параметрами своей политики. Отдельный сценарий `--gp6-faults` рассчитан на выделенный тестовый кластер, где источником политик служит локальный HTTP-сервер. [Подготовка и результаты](native-test.md)
 
 Для наблюдения выполните в сессии `gpadmin` запрос `SELECT gp_pdp_dsm_status()::json;`. Поля `version`, `generation`, `handle`, `bytes` описывают общее опубликованное поколение. `worker_pid` — PID публикатора. `eval_pid` и `eval_count` относятся только к текущей SQL-сессии. `last_http_status`, `last_error`, `refresh_errors` и `not_modified` показывают, как проходит обновление. При штатном завершении публикатора его handle снимается с публикации, а новый воркер запрашивает полный снимок. Постоянное хранилище политик для этого стенда — Ranger.
 
@@ -139,7 +117,7 @@ docker compose -f test/gp6/compose.yaml --profile sql exec -T gp6 test-python /o
 | `sdp_authz.ranger_principal`, `sdp_authz.ranger_keytab` | В режиме `negotiate` задайте оба параметра для входа по keytab. При двух пустых параметрах используется внешний кеш Kerberos |
 | `sdp_authz.ranger_user`, `sdp_authz.ranger_password`, `sdp_authz.ranger_ca_file` | Логин и пароль для Basic, необязательный файл CA для HTTPS. Клиент проверяет сертификат и имя сервера |
 | `sdp_authz.refresh_ms`, `sdp_authz.ranger_timeout_ms` | Интервал опроса и предельная длительность HTTP-запроса, в миллисекундах |
-| `sdp_authz.ranger_max_bytes` | Ограничение на распакованный ответ Admin. По умолчанию 64 МиБ, в отдельном тесте 1 МиБ |
+| `sdp_authz.ranger_max_bytes` | Ограничение на распакованный ответ Admin. По умолчанию 64 МиБ |
 
 ## Kerberos по keytab
 
@@ -155,7 +133,7 @@ sdp_authz.ranger_keytab = '/etc/security/keytabs/gpplugin.keytab'
 sdp_authz.ranger_ca_file = '/etc/ranger/ranger-ca.pem'
 ```
 
-Файл keytab должен читаться пользователем ОС, под которым работает bgworker (обычно `gpadmin`). Имена записей можно посмотреть локально командой `klist -kt /etc/security/keytabs/gpplugin.keytab`. На координаторе должен быть доступен KDC нужного realm, обычно заданного в `/etc/krb5.conf`. Для Docker смонтируйте этот конфиг и каталог с keytab в контейнер GP6 только для чтения. Монтирование каталога позволяет контейнеру увидеть атомарную замену файла при ротации.
+Файл keytab должен читаться пользователем ОС, под которым работает bgworker (обычно `gpadmin`). Имена записей можно посмотреть локально командой `klist -kt /etc/security/keytabs/gpplugin.keytab`. На координаторе должен быть доступен KDC нужного realm, обычно заданного в `/etc/krb5.conf`.
 
 На стороне Ranger Admin включите SPNEGO. Имя хоста в `sdp_authz.ranger_url` должно соответствовать серверному principal, например `HTTP/ranger.example.org@EXAMPLE.ORG`. В конфигурации сервиса Greenplum выдайте клиенту право скачивать политики через `policy.download.auth.users`. Для обычного отображения приведённого principal в короткое имя это `gpplugin`. При собственных правилах `auth_to_local` используйте имя, которое видит Ranger. [Проверка права скачивания в Ranger 2.9.0](https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/security-admin/src/main/java/org/apache/ranger/rest/ServiceREST.java#L2933-L3018)
 
@@ -165,19 +143,23 @@ sdp_authz.ranger_ca_file = '/etc/ranger/ranger-ca.pem'
 
 Проверяйте `SELECT gp_pdp_dsm_status()::json;`. При успешной первой загрузке появляется версия снимка и `refresh_blocked=false`. После ошибки получения билета или отказа Ranger воркер выставляет `refresh_blocked=true` и записывает причину в `last_error`. Защищённые SQL-проверки возвращают `DENY` с SQLSTATE `42501` до следующей полной загрузки и публикации политик.
 
-### Проверка с Ranger Admin в Docker
+### Проверка ротации keytab
 
-Выполните из корня репозитория. Проект Compose запускает отдельные GP6, Apache Ranger Admin 2.9.0 и MIT KDC. Внутри изолированной сети стенд использует HTTP с SPNEGO. В примере для своего кластера выше содержимое снимка шифрует HTTPS. Первый тест настраивает сервис и тестовую политику в этом экземпляре Ranger. Команда `kinit` во втором тесте нужна для проверки совместимости с внешним кешем.
+Для [этой проверки](kerberos_cache_test.py) нужен отдельный Ranger с SPNEGO, `kinit` и тестовый keytab с двумя principal. Первому выдайте право скачивания политик, второй должен получить HTTP 403. В тестовом KDC не должно быть principal `HTTP/127.0.0.1`. Скрипт проверяет ротацию на временной копии keytab и использует отдельный кеш билетов. На Linux с поддержкой SPNEGO в libcurl после `./test/run-native.sh --runtime` выполните из корня проекта
 
 ```sh
-docker compose -f test/gp6/kerberos/compose.yaml --profile sql up -d --wait --build ranger-admin gp6
-docker compose -f test/gp6/kerberos/compose.yaml --profile sql exec -T --user gpadmin gp6 bash -c '. /usr/local/greenplum-db/greenplum_path.sh && exec python3 /opt/gp-pdp/dsm-tests/verify_keytab.py'
-docker compose -f test/gp6/kerberos/compose.yaml --profile sql exec -T --user gpadmin gp6 test-python /opt/gp-pdp/dsm-tests/kerberos_cache_test.py
+export GP_DSM_RANGER_URL=https://ranger.example.org:6182 GP_DSM_SERVICE=gpdb_dev
+export GP_DSM_RANGER_KEYTAB=/path/to/test.keytab
+export GP_DSM_RANGER_PRINCIPAL=gpplugin@EXAMPLE.ORG
+export GP_DSM_DENIED_PRINCIPAL=denied@EXAMPLE.ORG
+out/pdp/gp6/test-python -E -B test/gp6/kerberos_cache_test.py
 ```
 
 ## Проверки размера
 
-На GP6.27.1 при `dynamic_shared_memory_type=posix` драйвер изменил набор таблиц одной политики с 1 до 5 001 и обратно. В этом прогоне размер файла POSIX DSM составил **11 590 → 331 527 → 11 590 байт**. Большой образ содержал 40 байт заголовка, 11 423 байта правил CBOR и 320 064 байта имён. Драйвер прочёл все 5 001 ячейку опубликованного сегмента и сверил их с политикой Ranger. При штатной публикации запрос, который удерживал старое поколение, получил прежний PERMIT. Следующая проверка в ранее открытой сессии получила новый DENY. Во время уменьшения проверена обратная смена решения. [Интеграционный тест](verify.py)
+Ниже приведены результаты прежнего стенда. Нативный скрипт не останавливает процессы и не заполняет `/dev/shm`.
+
+На GP6.27.1 при `dynamic_shared_memory_type=posix` драйвер изменил набор таблиц одной политики с 1 до 5 001 и обратно. В этом прогоне размер файла POSIX DSM составил **11 590 → 331 527 → 11 590 байт**. Большой образ содержал 40 байт заголовка, 11 423 байта правил CBOR и 320 064 байта имён. Драйвер прочёл все 5 001 ячейку опубликованного сегмента и сверил их с политикой Ranger. При штатной публикации запрос, который удерживал старое поколение, получил прежний PERMIT. Следующая проверка в ранее открытой сессии получила новый DENY. Во время уменьшения проверена обратная смена решения.
 
 * **Остановка опроса.** При `SIGSTOP` у публикатора опубликованное поколение политик остаётся в DSM. На базовом стенде новый SQL-бэкенд выполнил разрешённый SELECT и получил `42501` на INSERT по этому поколению.
 * **Нехватка места.** Тест оставляет 64 КиБ свободными в изолированном `/dev/shm` размером 32 МиБ. При `ENOSPC` запрос, которому старое поколение разрешало SELECT, получает DENY с причиной ошибки обновления. После освобождения места тот же воркер устанавливает ожидающую версию и снова принимает решения по политике.
@@ -215,29 +197,10 @@ docker compose -f test/gp6/kerberos/compose.yaml --profile sql exec -T --user gp
 
 Для каждого набора и каждого способа хранения тест запускает пять свежих однопоточных процессов с отключённым кешем glibc tcache. Контроль без `thaw()` показывает фоновые выделения. При измерении формата DSM образ подключается только для чтения. Его страницы учитываются отдельно от частных выделений движка. [Сырые данные для обоих способов хранения](object-memory.jsonl)
 
-Следующая команда для POSIX-оболочки воспроизводит все четыре измерения в запущенном тестовом кластере. Она выгружает два снимка из тестового Ranger, запускает программу измерения и возвращает политике исходный доступ к одной таблице.
+Для собственных замеров нужна glibc с `mallinfo2`. В Linux после `./test/run-native.sh --runtime` соберите программу измерения и запустите её на сохранённом снимке. Ключ `--large` принимает второй, более крупный снимок, если он есть. Для синтетических наборов используется первая политика с ресурсом `table`.
 
 ```sh
-docker compose -f test/gp6/compose.yaml --profile sql exec -T --user gpadmin -w /opt/gp-pdp/dsm-tests gp6 python3 - <<'PY'
-import json
-import subprocess
-import tempfile
-from pathlib import Path
-from ranger_lab import Ranger, SERVICE
-
-ranger = Ranger()
-ranger.prepare()
-path = f"/service/plugins/secure/policies/download/{SERVICE}?lastKnownVersion=-1&supportsPolicyDeltas=false"
-with tempfile.TemporaryDirectory() as work:
-    small, large = (Path(work) / name for name in ("small.json", "large.json"))
-    try:
-        for output, extra_tables, allow in [(small, 0, True), (large, 5000, False)]:
-            policy = ranger.policy(extra_tables, allow)
-            snapshot, _ = ranger.request(path)
-            assert snapshot["policyVersion"] == policy["version"]
-            output.write_text(json.dumps(snapshot))
-    finally:
-        ranger.policy(0, True)
-    subprocess.run(["python3", "measure_objects.py", "--small", small, "--large", large], check=True)
-PY
+cmake --build out/pdp --target measure-pdp-objects
+SDP_MEASURE_PROBE="$PWD/out/pdp/gp6/measure-pdp-objects" \
+  python3 test/gp6/measure_objects.py --small test/pdp/gp6/policies.json
 ```

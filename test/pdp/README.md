@@ -5,6 +5,7 @@
 | Что есть на машине | Что запускать |
 |---|---|
 | Компилятор C++17 и зависимости движка | [CTest на сохранённых политиках](#локальные-тесты-движка) |
+| Дополнительно компилятор C, libcurl, MIT Kerberos и заголовки Python | [C API образа DSM и HTTP-клиент](#образ-dsm-и-http-клиент) |
 | Дополнительно JDK 17 и JAR Ranger 2.9.0 | [Сравнение с Java](#сравнение-с-java) |
 | Доступный HTTP-сервис Ranger PDP с тестовыми данными | [Проверку REST API](#проверка-rest-api) |
 
@@ -13,10 +14,10 @@
 Нужны CMake ≥ 3.16, Make или Ninja, Python 3, компилятор C++17, nlohmann/json ≥ 3.11, заголовки Boost.Multiprecision и ICU4C для разработки. CTest и `verify.sh` используют [данные часовых поясов ICU 2026e](../tzdb/README.md) из репозитория.
 
 ```sh
-cmake -S test/pdp -B out/pdp -DCMAKE_BUILD_TYPE=Release
-cmake --build out/pdp --parallel 2
-(cd out/pdp && ctest --output-on-failure)
+./test/run-native.sh
 ```
+
+Скрипт находит исходники относительно собственного пути. Он вызывает CMake для `test/pdp` в режиме `Release` и запускает `ctest --output-on-failure`. Каталог сборки задаёт `BUILD_DIR` (по умолчанию `out/pdp` в корне проекта), число параллельных заданий сборки — `CMAKE_BUILD_PARALLEL_LEVEL` (по умолчанию 2). Например, `BUILD_DIR=/tmp/sdp-check CMAKE_BUILD_PARALLEL_LEVEL=4 ./test/run-native.sh`. Пакеты скрипт не устанавливает.
 
 Ожидаются 19 успешных тестов. `pdp.embed` проверяет вызов C++ API. Девять наборов проверяются двумя способами.
 
@@ -25,9 +26,19 @@ cmake --build out/pdp --parallel 2
 
 Для одного набора выполните `(cd out/pdp && ctest -R greenplum_access --output-on-failure)`. В [greenplum_access.json](greenplum/greenplum_access.json) политика 101 версии 7 разрешает пользователю `alice` чтение `analytics.public.orders` и запрещает вставку.
 
+## Образ DSM и HTTP-клиент
+
+Дополнительно нужны компилятор C, pkg-config, libcurl, MIT Kerberos с GSSAPI и Python ≥ 3.8 с заголовками и библиотеками для разработки. На Debian 12 это пакеты `gcc pkg-config libcurl4-openssl-dev libkrb5-dev python3-dev` поверх зависимостей движка.
+
+```sh
+./test/run-native.sh --runtime
+```
+
+К базовым тестам добавятся ещё два. [runtime.image](../gp6/image_test.py) проверяет сборку, чтение и повреждения образа DSM на [тестовом снимке](gp6/policies.json). [runtime.fetch](../gp6/fetch_test.py) проверяет HTTP 200 и 304, ошибки передачи, ограничения размера, таймауты и параметры аутентификации. Сервер слушает случайный порт `127.0.0.1` до конца теста. Проверки используют исполняемый файл `gp6/test-python` из каталога сборки. Он содержит те же объектные файлы клиента и движка, что и `sdp_authz.so`. Запускать GP6 и Ranger не требуется.
+
 ## Сравнение с Java
 
-Соберите тестовые программы по инструкции выше. Скрипт использует локальные JAR Apache Ranger и запускается без сервера PDP. Он сравнивает одни и те же политики, запросы и время с Java в обоих режимах загрузки. Нужны `java`, `javac`, `sha256sum` и Python 3. Для воспроизведения календарных и Unicode-проверок используйте OpenJDK 17.0.21+9 с tzdata 2026e.
+Запуск с `--java` включает сборку и базовые тесты. Скрипт использует локальные JAR Apache Ranger и запускается без сервера PDP. Он сравнивает одни и те же политики, запросы и время с Java в обоих режимах загрузки. Нужны `java`, `javac`, `sha256sum` и Python 3. Для воспроизведения календарных и Unicode-проверок используйте OpenJDK 17.0.21+9 с tzdata 2026e.
 
 Если установлено несколько JDK, выберите эталонный перед запуском. Подставьте его локальный путь и проверьте версию.
 
@@ -56,8 +67,8 @@ JAR-файлы можно принести на тестовую машину з
 Сначала можно проверить только пользователей и группы. Затем выполните полный прогон.
 
 ```sh
-RANGER_CPP_PARITY_SUITE=subjects sh test/pdp/verify.sh out/pdp
-sh test/pdp/verify.sh out/pdp
+RANGER_CPP_PARITY_SUITE=subjects ./test/run-native.sh --java
+./test/run-native.sh --java
 ```
 
 При полном прогоне в каждом режиме совпадают 39 011 решений и 290 ACL. Ожидается `Mismatches: 0` и код выхода 0. Отдельно проверяются 260 отказов на JavaScript и 9 ACL со скриптами, а также календари, преобразования имён и работа API из нескольких потоков. Из сравнения регистра исключены локали с языком `th`. [Отличия от Apache Ranger](../../docs/OMISSIONS.md)

@@ -8,6 +8,19 @@
 
 [Инструкция в test/pdp](../test/pdp/README.md) описывает CTest, полную сверку с Java и проверку внешнего HTTP-сервиса.
 
+## Генерация таблиц при сборке
+
+CMake запускает [generate_tables.py](../src/data/generate_tables.py) один раз для всех семи файлов `.inc`. Он читает данные из `src/data/unicode` и `src/data/tzdb`. Чтобы получить только заголовки без компилятора, выполните `python3 src/data/generate_tables.py out/headers`.
+
+Два входных файла `jdk17-lowercase.inc.gz` и `jdk17-namecase.inc.gz` уже есть в репозитории. В них сохранены правила преобразования регистра, включая границы слов и комбинируемые символы. Для их пересоздания на Linux используйте [GenerateJavaTables.java](../src/data/GenerateJavaTables.java) с той же версией JDK, что у эталона Ranger (Temurin 17.0.21+9). Команда сохраняет оба файла в отдельный каталог для сравнения.
+
+```sh
+java --add-exports java.base/jdk.internal.icu.lang=ALL-UNNAMED \
+     --add-opens java.base/sun.text=ALL-UNNAMED \
+     --add-opens java.base/java.lang=ALL-UNNAMED \
+     src/data/GenerateJavaTables.java out/tables
+```
+
 ## Вызов из C++
 
 Пример ниже показывает работу внутренних классов. SQL-расширение использует [публичную функцию C](../include/sdp_authz.h). Код C++ компилируется в объектные файлы и входит в `sdp_authz.so`.

@@ -2,18 +2,16 @@
 import calendar
 import copy
 import json
-import os
 from pathlib import Path
-import signal
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from verify import Session, register_resource_probe, report, wait_status
+from verify import (Session, register_resource_probe, report, verify_guc_registration,
+                    verify_public_api, verify_resize, wait_status)
 
 
 PORT = 16080
-VERSION = 17
 TABLE_QUERY = "SELECT count(*) FROM public.orders"
 # Each object grants exactly one operation. Numeric values are those of the
 # calling extension's protocol, independent of the names in sdp_authz.h.
@@ -157,28 +155,31 @@ def verify_protocol_cases(control):
 
 
 def run(server, control, reader):
-    # This profile has a separate coordinator. A repeated run needs a genuine
-    # cold publisher before its first download, even with an existing data volume.
+    verify_guc_registration(control)
+    verify_resize(control)
+    reader.query("SET ROLE alice")
     initial = control.status()
     if initial["handle"]:
-        os.kill(initial["worker_pid"], signal.SIGTERM)
-        wait_status(control, "cold publisher restart", lambda s: s["worker_pid"] > 0 and
-                    s["worker_pid"] != initial["worker_pid"] and s["version"] == -1)
-        server.respond("cold_after_restart", 304)
-        cold = "cold_after_restart"
+        # On a repeat run the old generation may be mapped. Never signal the worker.
+        server.respond("warm_failure", 500)
+        server.await_poll(control, "warm_failure", lambda s: s["refresh_blocked"] and s["last_http_status"] == 500)
+        server.respond("warm_304", 304)
+        cold = "warm_304"
     else:
         cold = "cold_304"
-    reader.query("SET ROLE alice")
-    cold_state = server.await_poll(control, cold, lambda s: s["version"] == -1 and s["handle"] == 0 and
-                                  s["refresh_blocked"] and s["last_http_status"] == 304 and s["last_error"])
+    cold_state = server.await_poll(control, cold, lambda s: s["refresh_blocked"] and
+                                  s["last_http_status"] == 304 and s["last_error"])
     server.assert_full(cold)
     assert_access(reader, "blocked")
-    report("fault_cold_304", status=304, known_version=-1, decision="DENY", sqlstate="42501",
+    report("fault_" + cold, status=304, known_version=-1, decision="DENY", sqlstate="42501",
            reason=cold_state["last_error"], backend=reader.pid)
 
-    allow = json.loads(Path("/opt/gp-pdp/fixtures/policies.json").read_text())
+    fixture = Path(__file__).resolve().parents[1] / "pdp" / "gp6" / "policies.json"
+    base = json.loads(fixture.read_text(encoding="utf-8"))
+    version = max(17, initial["version"])
+    base["policyVersion"] = version
+    allow = copy.deepcopy(base)
     add_protocol_policies(allow)
-    allow["policyVersion"] = VERSION
     deny = copy.deepcopy(allow)
     item = deny["policies"][0]["policyItems"].pop()
     deny["policies"][0]["denyPolicyItems"].append(item)
@@ -186,13 +187,17 @@ def run(server, control, reader):
     def recover(label, before, policy, expected):
         server.respond(label, 200, encoded(policy))
         after = server.await_poll(control, label, lambda s: not s["refresh_blocked"] and not s["last_error"] and
-                                  s["version"] == VERSION and s["generation"] > before["generation"])
+                                  s["version"] == version and s["generation"] > before["generation"])
         server.assert_full(label)
         assert after["handle"] and after["handle"] != before["handle"], (before, after)
         assert_access(reader, expected)
         return after
 
-    ready = recover("first_full", cold_state, allow, "permit")
+    recover("first_full", cold_state, base, "permit")
+    verify_public_api(control, 101)
+    server.respond("before_view", 500)
+    blocked = server.await_poll(control, "before_view", lambda s: s["refresh_blocked"])
+    ready = recover("with_view", blocked, allow, "permit")
     refusal = reader.query("SELECT count(*) FROM public.orders2", expect_error="42501")
     assert "Policy ID 3001. JavaScript execution is disabled" in refusal, refusal
     assert_access(reader, "permit")
@@ -215,7 +220,7 @@ def run(server, control, reader):
     server.respond("healthy_304", 304)
     unchanged = server.await_poll(control, "healthy_304", lambda s: s["not_modified"] > ready["not_modified"])
     known, activation, deltas = server.seen("healthy_304")[0]
-    assert (known, deltas) == (VERSION, ["false"]) and activation > 0
+    assert (known, deltas) == (version, ["false"]) and activation > 0
     assert (unchanged["handle"], unchanged["generation"], unchanged["refresh_blocked"]) == (
         ready["handle"], ready["generation"], False)
     assert_access(reader, "permit")
@@ -225,7 +230,7 @@ def run(server, control, reader):
         ("http_500", 500, b"admin failed", "HTTP 500"),
         ("http_204", 204, b"", "HTTP 204"),
         ("invalid_json", 200, b"this is not a JSON object", ""),
-        ("regressing_version", 200, encoded(dict(allow, policyVersion=VERSION - 1)), "regressing"),
+        ("regressing_version", 200, encoded(dict(allow, policyVersion=version - 1)), "regressing"),
         ("overflow_version", 200, encoded(dict(allow, policyVersion=2 ** 63)), "policyVersion"),
     ]:
         server.respond(label, code, body)
@@ -233,7 +238,7 @@ def run(server, control, reader):
                                    and s["refresh_errors"] > ready["refresh_errors"] and s["last_error"])
         assert expected_reason in blocked["last_error"], blocked
         assert (blocked["handle"], blocked["generation"], blocked["version"]) == (
-            ready["handle"], ready["generation"], VERSION), blocked
+            ready["handle"], ready["generation"], version), blocked
         assert_access(reader, "blocked")
         # A new empty response cannot re-enable an engine that already saw an error.
         retry = label + "_304"
@@ -246,16 +251,40 @@ def run(server, control, reader):
         # Changed bytes under the same version prove the new graph is used.
         changed = label == "http_500"
         ready = recover(label + "_full", retained, deny if changed else allow, "policy-deny" if changed else "permit")
-        report("fault_" + label, status=code, reason=blocked["last_error"], version=VERSION,
+        report("fault_" + label, status=code, reason=blocked["last_error"], version=version,
                blocked_decision="DENY 42501", retry_304_decision="DENY 42501", recovery_known_version=-1,
                replaced_handle=blocked["handle"], recovered_handle=ready["handle"], backend=reader.pid,
                recovered_decision="DENY 42501 policy 101" if changed else "PERMIT")
+
+    # Replace the active generation twice without interrupting the reader.
+    def publish(label, snapshot, previous, decision):
+        server.respond(label, 200, encoded(snapshot))
+        state = server.await_poll(control, label, lambda s: not s["refresh_blocked"] and
+                                  s["version"] == snapshot["policyVersion"])
+        assert state["generation"] > previous["generation"] and state["handle"] != previous["handle"]
+        assert_access(reader, decision)
+        return state
+
+    large = copy.deepcopy(deny)
+    large["policyVersion"] = version + 1
+    names = large["policies"][0]["resources"]["table"]["values"]
+    names.extend(f"native_dsm_{index:05d}" for index in range(5000))
+    grown = publish("grow", large, ready, "policy-deny")
+    small = publish("shrink", dict(allow, policyVersion=version + 2), grown, "permit")
+    assert grown["bytes"] > max(ready["bytes"], small["bytes"]), (ready, grown, small)
+    report("dsm_replace", sizes=[ready["bytes"], grown["bytes"], small["bytes"]],
+           decisions=["PERMIT", "DENY", "PERMIT"], backend=reader.pid)
 
 
 if __name__ == "__main__":
     with Session() as control, Session() as reader:
         expected = f"http://127.0.0.1:{PORT}"
-        assert control.query("SHOW sdp_authz.ranger_url") == expected, "run in the dedicated gp6-faults service"
+        if (control.query("SELECT current_database(),host(inet_server_addr()),host(inet_client_addr())")
+                != "analytics|127.0.0.1|127.0.0.1" or
+                control.query("SHOW sdp_authz.ranger_url") != expected or
+                control.query("SHOW sdp_authz.service") != "gpdb_dev" or
+                control.query("SHOW sdp_authz.ranger_auth") != "none"):
+            raise SystemExit("Expected the dedicated local GP6 stub configuration in test/gp6/native-test.md")
         with Ranger() as server:
             thread = threading.Thread(target=server.serve_forever)
             thread.start()

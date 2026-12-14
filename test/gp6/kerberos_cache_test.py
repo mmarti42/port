@@ -1,4 +1,4 @@
-"""Verify keytab rotation and isolation from an existing ccache against the Kerberos Docker lab."""
+"""Test rotation on a keytab copy against a dedicated Kerberos-enabled Ranger."""
 import ctypes as c
 import os
 from pathlib import Path
@@ -7,12 +7,14 @@ import subprocess
 import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from unittest.mock import patch
 
 from fetch_test import Config, free_body, lib
 
 
 def fetch(path=None, principal=None, base=None, version=-1):
-    config = Config((base or os.environ["GP_DSM_RANGER_URL"]).encode(), b"gpdb_dev", None, None, None,
+    config = Config((base or os.environ["GP_DSM_RANGER_URL"]).encode(), os.environ["GP_DSM_SERVICE"].encode(),
+                    None, None, None,
                     b"negotiate", 5000, 1048576, os.fsencode(path) if path else None, principal)
     ptr, length, http = c.c_void_p(), c.c_size_t(), c.c_long()
     error = c.create_string_buffer(512)
@@ -23,8 +25,9 @@ def fetch(path=None, principal=None, base=None, version=-1):
     return result, http.value, error.value.decode()
 
 
+@patch.dict(os.environ, {"NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"})
 def no_service_principal(keytab, principal):
-    # The lab KDC has no HTTP/127.0.0.1 principal. Even when an endpoint
+    # The test KDC has no HTTP/127.0.0.1 principal. Even when an endpoint
     # volunteers a policy, an unauthenticated response cannot publish it.
     class OpenEndpoint(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -59,7 +62,7 @@ def verify(directory):
     subprocess.run(["kinit", "-kt", source, allowed.decode()], check=True)
     ambient = fetch()
     assert ambient[:2] == (1, 200), ambient
-    forbidden = fetch(source, b"gp-untrusted@PDP.TEST")
+    forbidden = fetch(source, os.environ["GP_DSM_DENIED_PRINCIPAL"].encode())
     assert forbidden[:2] == (-1, 403), forbidden
 
     shutil.copyfile(source, isolated)

@@ -1,10 +1,13 @@
-# Optional executables for the GP6 lab. Both use the same object files as sdp_authz.
-add_executable(measure-pdp-objects src/measure_objects.cpp)
+# Manual glibc-only measurements are not part of the portable test run.
+add_executable(measure-pdp-objects EXCLUDE_FROM_ALL src/measure_objects.cpp)
 target_link_libraries(measure-pdp-objects PRIVATE sdp_objects)
 
-find_package(Python3 3.8 QUIET COMPONENTS Development)
-if(Python3_Development_FOUND)
-    add_executable(test-python src/test_python.c)
-    set_target_properties(test-python PROPERTIES ENABLE_EXPORTS ON LINKER_LANGUAGE CXX)
-    target_link_libraries(test-python PRIVATE sdp_objects Python3::Python)
-endif()
+find_package(Python3 3.8 REQUIRED COMPONENTS Interpreter Development)
+add_executable(test-python src/test_python.c)
+set_target_properties(test-python PROPERTIES ENABLE_EXPORTS ON LINKER_LANGUAGE CXX)
+target_link_libraries(test-python PRIVATE sdp_objects Python3::Python)
+foreach(suite IN ITEMS image fetch)
+    add_test(NAME runtime.${suite} COMMAND test-python -E -B "${CMAKE_CURRENT_SOURCE_DIR}/${suite}_test.py")
+    set_tests_properties(runtime.${suite} PROPERTIES TIMEOUT 60
+        ENVIRONMENT "TZ=UTC;ICU_TIMEZONE_FILES_DIR=${zone_dir}")
+endforeach()

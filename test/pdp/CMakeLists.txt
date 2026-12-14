@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.16)
 project(sdp_authz_policy_tests LANGUAGES CXX)
 
+option(SDP_AUTHZ_WITH_RUNTIME "Also test DSM images and the Ranger HTTP client" OFF)
+if(SDP_AUTHZ_WITH_RUNTIME)
+    enable_language(C)
+endif()
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_subdirectory(../../src engine)
 enable_testing()
@@ -42,3 +46,7 @@ foreach(mode IN ITEMS json compiled)
             ENVIRONMENT "TZ=UTC;ICU_TIMEZONE_FILES_DIR=${zone_dir};RANGER_TEST_COMPILED=${compiled}")
     endforeach()
 endforeach()
+
+if(SDP_AUTHZ_WITH_RUNTIME)
+    add_subdirectory(../gp6 gp6)
+endif()
