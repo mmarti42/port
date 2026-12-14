@@ -50,9 +50,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
 COPY --from=lab-build /lab/ /
 COPY --from=lab-build /build/test/gp6/test-python /usr/local/bin/
 COPY --from=lab-build /build/test/gp6/measure-pdp-objects /opt/gp-pdp/dsm-tests/
-COPY --from=lab-build /opt/cctz/LICENSE.txt /usr/share/licenses/gp-pdp/cctz.txt
-COPY licenses/ LICENSE.txt NOTICE.txt /usr/share/licenses/gp-pdp/
-COPY test/tzdb/LICENSE test/tzdb/LICENSE_APACHE /usr/share/licenses/gp-pdp/tzdata/
+COPY README.md NOTICE.txt /usr/share/licenses/gp-pdp/
 COPY test/pdp/gp6/policies.json /opt/gp-pdp/fixtures/
 COPY test/gp6/init-config.sh /docker-entrypoint-initdb.d/09-dsm-config.sh
 COPY test/gp6/init.sh /docker-entrypoint-initdb.d/10-sdp-authz.sh
