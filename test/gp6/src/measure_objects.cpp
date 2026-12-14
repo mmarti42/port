@@ -1,8 +1,8 @@
 // Test-only, single-process heap measurements for the GP6 glibc image.
 #include "image.hpp"
-#include "ranger/engine.hpp"
-#include "ranger/java_json.hpp"
-#include "ranger/table_names.hpp"
+#include "engine/engine.hpp"
+#include "engine/java_json.hpp"
+#include "engine/table_names.hpp"
 
 #include <cstdint>
 #include <fcntl.h>

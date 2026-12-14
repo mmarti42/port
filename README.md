@@ -1,5 +1,7 @@
 # sdp_authz для Greenplum 6
 
+[Сценарий демо с установленной sdpgp-author](DEMO.md) · [Сборка и установка](#сборка-и-установка) · [Нативные тесты](#нативное-тестирование)
+
 ```mermaid
 flowchart TB
     ranger["Ranger Admin"]
@@ -139,6 +141,8 @@ cmake --install out/gp6 --prefix "$PWD/out/package"
 | `--gp6 alice public orders 41` | Только SQL на подготовленном GP6. Ожидаются разрешение `SELECT` и запрет `INSERT` по политике 41. Подставьте свою роль, схему, таблицу и ID политики. |
 | `--gp6-faults` | Только на выделенном локальном GP6 с имитатором Ranger. Проверяются обновление DSM, ошибки загрузки и восстановление доступа. |
 
+Для запуска [106 оригинальных JUnit-тестов Apache Ranger 2.9.0](test/pdp/README.md#оригинальные-тесты-apache-ranger) выполните `python3 test/pdp/run_junit.py --download`. При повторном запуске опустите `--download`. Эта проверка выполняет только Java-код.
+
 [Зависимости и сверка с Java](test/pdp/README.md) · [Подготовка GP6 и запуск через psql](test/gp6/native-test.md). При ошибке сборки или проверки скрипт завершается с ненулевым кодом.
 
 ## Навигация по исходникам
@@ -150,7 +154,7 @@ cmake --install out/gp6 --prefix "$PWD/out/package"
 | [src/sdp_authz.c](src/sdp_authz.c) и [src/sdp_authz_request.c](src/sdp_authz_request.c) | GUC, регистрация воркера, проверка и преобразование запроса |
 | [src/fetch.c](src/fetch.c) и [src/keytab.c](src/keytab.c) | Опрос Ranger Admin и Kerberos |
 | [src/pg_dsm.c](src/pg_dsm.c) и [src/image.cpp](src/image.cpp) | Публикация снимков, работа с DSM и локальными объектами бэкенда |
-| [src/ranger](src/ranger/) и [include/ranger](include/ranger/) | Реализация движка и его заголовки. [Карта Java ↔ C++](docs/CLASS-MAP.md) |
+| [src/engine](src/engine/) и [include/engine](include/engine/) | Реализация движка и его заголовки. [Карта Java ↔ C++](docs/CLASS-MAP.md) |
 | [src/data](src/data/) | [Готовые таблицы](src/data/tables/) Unicode и часовых поясов JDK, исходные данные и [инструкция по их обновлению](docs/engine.md#обновление-таблиц) |
 | [test/pdp](test/pdp/), [test/gp6](test/gp6/) и [test/tzdb](test/tzdb/) | Тестовые программы, политики, ожидаемые результаты, эталонные часовые пояса и инструкции |
 

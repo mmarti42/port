@@ -6,23 +6,23 @@
 
 | Файл | Для чего нужен | Исходные данные |
 |---|---|---|
-| [ranger_casefold.inc](ranger_casefold.inc) | [Сопоставление ресурсов](../../ranger/resource_matcher.cpp) без учёта регистра. При `ignoreCase=true` имена `Отчёты` и `отчёты` совпадают. Та же таблица используется при [сравнении обратных ссылок в регулярных выражениях](../../ranger/java_ci_reference.cpp) в режиме Unicode. | [unicode17.json.gz](../unicode/unicode17.json.gz) |
-| [ranger_lowercase.inc](ranger_lowercase.inc) | [Перевод строки в нижний регистр](../../ranger/java_text.cpp). Содержит соответствия букв и правила определения границ слов. Например, греческая `Σ` в конце слова превращается в `ς` (`ΟΣ → ος`), а в середине — в `σ` (`ΟΣΑ → οσα`). | JDK 17, [GenerateJavaTables.java](../GenerateJavaTables.java) |
-| [ranger_namecase.inc](ranger_namecase.inc) | [Преобразование имён пользователей и групп](../../ranger/java_text.cpp). Содержит соответствия для верхнего регистра, включая замену одной буквы несколькими (`ß → SS`), и классы комбинируемых знаков для языковых правил регистра. | JDK 17, [GenerateJavaTables.java](../GenerateJavaTables.java) |
+| [ranger_casefold.inc](ranger_casefold.inc) | [Сопоставление ресурсов](../../engine/resource_matcher.cpp) без учёта регистра. При `ignoreCase=true` имена `Отчёты` и `отчёты` совпадают. Та же таблица используется при [сравнении обратных ссылок в регулярных выражениях](../../engine/java_ci_reference.cpp) в режиме Unicode. | [unicode17.json.gz](../unicode/unicode17.json.gz) |
+| [ranger_lowercase.inc](ranger_lowercase.inc) | [Перевод строки в нижний регистр](../../engine/java_text.cpp). Содержит соответствия букв и правила определения границ слов. Например, греческая `Σ` в конце слова превращается в `ς` (`ΟΣ → ος`), а в середине — в `σ` (`ΟΣΑ → οσα`). | JDK 17, [GenerateJavaTables.java](../GenerateJavaTables.java) |
+| [ranger_namecase.inc](ranger_namecase.inc) | [Преобразование имён пользователей и групп](../../engine/java_text.cpp). Содержит соответствия для верхнего регистра, включая замену одной буквы несколькими (`ß → SS`), и классы комбинируемых знаков для языковых правил регистра. | JDK 17, [GenerateJavaTables.java](../GenerateJavaTables.java) |
 
 ## Регулярные выражения
 
-[RangerNameMapper](../../ranger/name_mapper.cpp) применяет регулярные выражения при преобразовании имён пользователей и групп перед проверкой прав.
+[RangerNameMapper](../../engine/name_mapper.cpp) применяет регулярные выражения при преобразовании имён пользователей и групп перед проверкой прав.
 
 | Файл | Для чего нужен | Исходные данные |
 |---|---|---|
 | [ranger_regex_properties.inc](ranger_regex_properties.inc) | Определяет классы символов, границы слов и графем. Например, `\p{Lu}` находит прописную букву, а `\X` может сопоставить букву и следующий за ней знак ударения как один символ. | [unicode17.json.gz](../unicode/unicode17.json.gz), [grapheme17.json.gz](../unicode/grapheme17.json.gz) |
-| [ranger_regex_names.inc](ranger_regex_names.inc) | Позволяет [найти символ по его имени в Unicode](../../ranger/name_mapper.cpp). Например, `\N{COMMERCIAL AT}` в шаблоне обозначает `@`. | [unicode17_names.json.gz](../unicode/unicode17_names.json.gz) |
-| [ranger_regex_canonical.inc](ranger_regex_canonical.inc) | При включённой [канонической эквивалентности](../../ranger/java_canonical.cpp) позволяет распознать разные записи одного символа. Например, `é` можно записать одним кодом `U+00E9` или последовательностью `e` и ударения (`U+0065 U+0301`). | [canonical17.json.gz](../unicode/canonical17.json.gz), [grapheme17.json.gz](../unicode/grapheme17.json.gz) |
+| [ranger_regex_names.inc](ranger_regex_names.inc) | Позволяет [найти символ по его имени в Unicode](../../engine/name_mapper.cpp). Например, `\N{COMMERCIAL AT}` в шаблоне обозначает `@`. | [unicode17_names.json.gz](../unicode/unicode17_names.json.gz) |
+| [ranger_regex_canonical.inc](ranger_regex_canonical.inc) | При включённой [канонической эквивалентности](../../engine/java_canonical.cpp) позволяет распознать разные записи одного символа. Например, `é` можно записать одним кодом `U+00E9` или последовательностью `e` и ударения (`U+0065 U+0301`). | [canonical17.json.gz](../unicode/canonical17.json.gz), [grapheme17.json.gz](../unicode/grapheme17.json.gz) |
 
 ## Расписания политик
 
-[ranger_zone_offsets.inc](ranger_zone_offsets.inc) содержит идентификаторы часовых поясов JDK и базовые смещения от UTC в секундах. Например, для `Europe/Moscow` записано `10800` (UTC+3). [Проверка расписания](../../ranger/validity_schedule.cpp) использует справочник для проверки поля `timeZone`, обработки зон с фиксированным смещением и расчётов для дат до 1900 года. Переходы на летнее и зимнее время рассчитывает [ICU4C](../../ranger/time_zone.cpp).
+[ranger_zone_offsets.inc](ranger_zone_offsets.inc) содержит идентификаторы часовых поясов JDK и базовые смещения от UTC в секундах. Например, для `Europe/Moscow` записано `10800` (UTC+3). [Проверка расписания](../../engine/validity_schedule.cpp) использует справочник для проверки поля `timeZone`, обработки зон с фиксированным смещением и расчётов для дат до 1900 года. Переходы на летнее и зимнее время рассчитывает [ICU4C](../../engine/time_zone.cpp).
 
 Исходные данные хранятся в [jdk17-raw-offsets.txt](../jdk17-raw-offsets.txt).
 

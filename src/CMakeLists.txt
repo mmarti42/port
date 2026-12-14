@@ -3,32 +3,32 @@ find_package(Threads REQUIRED)
 find_package(ICU 60.3 REQUIRED COMPONENTS i18n uc data)
 
 add_library(sdp_objects OBJECT
-    ranger/java_value.cpp
-    ranger/java_hash_order.cpp
-    ranger/java_text.cpp
-    ranger/java_lookbehind.cpp
-    ranger/java_lookbehind_captures.cpp
-    ranger/java_utf16.cpp
-    ranger/java_json.cpp
-    ranger/conditions.cpp
-    ranger/audit_policy.cpp
-    ranger/engine.cpp
-    ranger/name_mapper.cpp
-    ranger/java_ci_reference.cpp
-    ranger/java_utf16_pattern.cpp
-    ranger/java_canonical.cpp
-    ranger/policy_engine.cpp
-    ranger/requested_access.cpp
-    ranger/request_processor.cpp
-    ranger/resource_acls.cpp
-    ranger/resource_matcher.cpp
-    ranger/roles.cpp
-    ranger/security_zone.cpp
-    ranger/tag_enricher.cpp
-    ranger/transforms.cpp
-    ranger/tag_policy.cpp
-    ranger/time_zone.cpp
-    ranger/validity_schedule.cpp)
+    engine/java_value.cpp
+    engine/java_hash_order.cpp
+    engine/java_text.cpp
+    engine/java_lookbehind.cpp
+    engine/java_lookbehind_captures.cpp
+    engine/java_utf16.cpp
+    engine/java_json.cpp
+    engine/conditions.cpp
+    engine/audit_policy.cpp
+    engine/engine.cpp
+    engine/name_mapper.cpp
+    engine/java_ci_reference.cpp
+    engine/java_utf16_pattern.cpp
+    engine/java_canonical.cpp
+    engine/policy_engine.cpp
+    engine/requested_access.cpp
+    engine/request_processor.cpp
+    engine/resource_acls.cpp
+    engine/resource_matcher.cpp
+    engine/roles.cpp
+    engine/security_zone.cpp
+    engine/tag_enricher.cpp
+    engine/transforms.cpp
+    engine/tag_policy.cpp
+    engine/time_zone.cpp
+    engine/validity_schedule.cpp)
 set_target_properties(sdp_objects PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_features(sdp_objects PUBLIC cxx_std_17)
 target_include_directories(sdp_objects PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/../include"

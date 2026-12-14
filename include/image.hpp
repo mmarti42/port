@@ -1,7 +1,7 @@
 #pragma once
 
-#include "ranger/engine.hpp"
-#include "ranger/table_names.hpp"
+#include "engine/engine.hpp"
+#include "engine/table_names.hpp"
 
 #include <array>
 #include <cstddef>

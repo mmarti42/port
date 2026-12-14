@@ -7,6 +7,7 @@
 | Компилятор C++17 и зависимости движка | [CTest на сохранённых политиках](#локальные-тесты-движка) |
 | Дополнительно компилятор C, libcurl, MIT Kerberos и заголовки Python | [C API образа DSM и HTTP-клиент](#образ-dsm-и-http-клиент) |
 | Дополнительно JDK 17 и JAR Ranger 2.9.0 | [Сравнение с Java](#сравнение-с-java) |
+| Python 3 и JDK 17, без сборки C++ | [Оригинальные тесты Apache Ranger](#оригинальные-тесты-apache-ranger) |
 | Доступный HTTP-сервис Ranger PDP с тестовыми данными | [Проверку REST API](#проверка-rest-api) |
 
 ## Локальные тесты движка
@@ -77,6 +78,35 @@ RANGER_CPP_PARITY_SUITE=subjects ./test/run-native.sh --java
 
 При полном прогоне в каждом режиме ожидаются 28 539 совпавших решений, 290 совпавших ACL, 10 474 отказа для числовых токенов, `Mismatches: 0` и код выхода 0. Отдельно проверяются 260 отказов на JavaScript и 9 ACL со скриптами, а также календари, преобразования имён и работа API из нескольких потоков. Из сравнения регистра исключены локали с языком `th`. [Отличия от Apache Ranger](../../docs/OMISSIONS.md)
 
+## Оригинальные тесты Apache Ranger
+
+[run_junit.py](run_junit.py) запускает 106 выбранных тестов исходной Java-реализации Apache Ranger 2.9.0. Для проверки решений порта используйте отдельно [сравнение с Java](#сравнение-с-java). Эти два прогона независимы. Оба обходятся без работающего сервера PDP, GP6 и Ranger Admin.
+
+На Linux нужны Python 3.8+ и JDK 17 с `java` в `PATH`. Для первого прогона разрешите скрипту скачать недостающие зависимости и данные.
+
+```sh
+python3 test/pdp/run_junit.py --download
+```
+
+Скрипт загружает 56 тестовых JAR из Maven Central и 11 недостающих ресурсов из фиксированной ревизии Apache Ranger. Кеш `out/ranger-junit/` занимает около 120 МиБ. Его можно целиком перенести в одноимённый каталог на другой машине. Для повторного запуска без скачивания достаточно одной команды.
+
+```sh
+python3 test/pdp/run_junit.py
+```
+
+Каждый запуск проверяет SHA-256 по [списку зависимостей](junit-libs.sha256) и [реестру исходников и данных](../../docs/RANGER-2.9.0-INVENTORY.tsv), компилирует исходные тесты во временном каталоге и проверяет количество тестов и отсутствие пропусков в отчётах JUnit. При успехе код выхода равен нулю, в журнале присутствуют четыре строки `PASS`.
+
+| Набор | Тестов | Что проверяют |
+|---|---:|---|
+| [`authz-api`](upstream/pdp/src/TestAuthorizerFactory.java) | 16 | Выбор реализации авторизации, ошибки API и разбор имён ресурсов |
+| [`authz-embedded`](upstream/embedded/TestEmbeddedAuthorizer.java) | 12 | [Конфигурация](upstream/pdp/src/TestRangerAuthzConfig.java) и встроенный авторизатор на данных Hive и S3 |
+| [`pdp`](upstream/pdp/src/) | 26 | REST, фильтры, аутентификация, конфигурация, статус и статистика PDP |
+| [`TestPolicyEngine`](reference/TestPolicyEngine.java) | 52 | Проверки движка политик из `agents-common` на оригинальных данных Ranger |
+
+Тесты запускаются в отдельных JVM. `TestAuthorizerFactory` проверяет в том числе отсутствие встроенного провайдера, поэтому `authz-api` выполняется без `authz-embedded` и `ranger-pdp` в classpath. GraalJS нужен только оригинальному `TestPolicyEngine`. В библиотеках GP6 исполнения JavaScript нет.
+
+В тестах Hive можно увидеть `ERROR ... /test_hive/dev_hive_roles.json: resource not found`. Такого файла нет в [исходных данных Ranger 2.9.0](https://github.com/apache/ranger/tree/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/authz-embedded/src/test/resources/test_hive). Скрипт оставляет исходные данные без изменений. Сверяйте результат с отчётом JUnit и кодом выхода.
+
 ## Проверка REST API
 
 Когда будет доступен отдельный Ranger PDP, можно повторить 180 HTTP-запросов к нему. Потребуются Python 3 и `curl`. Используйте изолированный тестовый экземпляр с сервисом `gpdb_dev` типа `greenplum`.
@@ -96,4 +126,4 @@ python3 test/pdp/verify_http.py https://pdp.example.org --curl-config "$HOME/.co
 - [greenplum](greenplum/) — снимки, роли, теги, запросы и контрольные ответы. [apache](apache/) — исходные данные Apache. Контрольные суммы находятся в [upstream-fixtures.sha256](upstream-fixtures.sha256).
 - [gp6](gp6/) — снимок для тестов DSM. [examples](examples/) — отдельные запросы.
 - [java](java/) и [reference](reference/) — компараторы и необходимые тестовые классы Java. [upstream](upstream/) содержит дополнительные исходные тесты Apache и архивные данные. Их полный исторический стенд сохранён в [ревизии 7bb4d11](https://github.com/mmarti42/port/tree/7bb4d11ab20e40b543f6031a3f38675d5a2e3e30). Команды из старых отчётов о генерации относятся к прежним ревизиям.
-- [test/pdp/src](src/) — тестовые программы C++. [src/ranger](../../src/ranger/) — тот же код обработки политик, который входит в `sdp_authz.so`.
+- [test/pdp/src](src/) — тестовые программы C++. [src/engine](../../src/engine/) — тот же код обработки политик, который входит в `sdp_authz.so`.
