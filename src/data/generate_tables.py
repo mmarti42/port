@@ -1,10 +1,9 @@
-"""Build the native headers from the pinned JDK 17 data next to this script."""
+"""Generate five native tables from the pinned JDK 17 Unicode and time zone data."""
 
 import argparse
 import gzip
 import json
 from pathlib import Path
-import shutil
 
 
 DATA = Path(__file__).resolve().parent
@@ -141,10 +140,6 @@ def main():
         write_names(output, load_unicode("unicode17_names.json.gz"))
     with header("zone_offsets") as output:
         write_zone_offsets(output)
-    for name in ("lowercase", "namecase"):
-        with gzip.open(UNICODE / f"jdk17-{name}.inc.gz", "rb") as source:
-            with (directory / f"ranger_{name}.inc").open("wb") as output:
-                shutil.copyfileobj(source, output)
 
 
 if __name__ == "__main__":

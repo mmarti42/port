@@ -12,32 +12,38 @@
 
 Компилятор читает семь готовых файлов `.inc` из [src/data/tables](../src/data/tables/). Даже при чистой сборке `sdp_authz.so` CMake не запускает генераторы.
 
-После изменения данных в `src/data/unicode`, `src/data/tzdb` или самого [генератора](../src/data/generate_tables.py) выполните из корня проекта
+Оба генератора работают независимо друг от друга. Выполняйте команды из корня проекта. Для проверки используйте каталог `out/headers`, чтобы сохранить файлы в рабочей копии без изменений.
 
-```sh
-python3 src/data/generate_tables.py src/data/tables
-git diff --stat -- src/data/tables
-./test/run-native.sh
-```
+### Таблицы Unicode и часовых поясов
 
-Сохраните изменённые таблицы и их исходные данные в одном коммите. Чтобы проверить воспроизводимость без изменения рабочих файлов, сгенерируйте таблицы в отдельном каталоге и сравните только файлы `.inc`.
+[generate_tables.py](../src/data/generate_tables.py) создаёт пять файлов из данных в `src/data/unicode` и `src/data/tzdb`. Для проверки достаточно Python 3 и `cmp`.
 
 ```sh
 python3 src/data/generate_tables.py out/headers && (
-    for file in src/data/tables/*.inc; do
-        cmp "$file" "out/headers/${file##*/}" || exit 1
+    for file in ranger_casefold.inc ranger_regex_properties.inc ranger_regex_names.inc \
+                ranger_regex_canonical.inc ranger_zone_offsets.inc; do
+        cmp "src/data/tables/$file" "out/headers/$file" || exit 1
     done
 )
 ```
 
-Два входных файла `jdk17-lowercase.inc.gz` и `jdk17-namecase.inc.gz` уже есть в репозитории. В них сохранены правила преобразования регистра, включая границы слов и комбинируемые символы. Для их пересоздания на Linux используйте [GenerateJavaTables.java](../src/data/GenerateJavaTables.java) с той же версией JDK, что у эталона Ranger (Temurin 17.0.21+9). Команда сохраняет оба файла в отдельный каталог для сравнения.
+### Таблицы регистра
 
-```sh
+[GenerateJavaTables.java](../src/data/GenerateJavaTables.java) создаёт `ranger_lowercase.inc` и `ranger_namecase.inc` напрямую из JDK 17. Эталонная версия — Temurin 17.0.21+9. Первая строка содержит комментарий с именем генератора и версией JDK. В примере для Bash сравниваются данные начиная со второй строки.
+
+```bash
 java --add-exports java.base/jdk.internal.icu.lang=ALL-UNNAMED \
      --add-opens java.base/sun.text=ALL-UNNAMED \
      --add-opens java.base/java.lang=ALL-UNNAMED \
-     src/data/GenerateJavaTables.java out/tables
+     src/data/GenerateJavaTables.java out/headers && (
+    for file in ranger_lowercase.inc ranger_namecase.inc; do
+        test -s "src/data/tables/$file" && test -s "out/headers/$file" || exit 1
+        cmp <(tail -n +2 "src/data/tables/$file") <(tail -n +2 "out/headers/$file") || exit 1
+    done
+)
 ```
+
+Чтобы обновить таблицы, укажите `src/data/tables` вместо `out/headers` в команде нужного генератора. Проверьте изменения через `git diff --stat -- src/data/tables`, запустите `./test/run-native.sh` и сохраните обновлённые таблицы вместе с изменениями исходных данных.
 
 ## Вызов из C++
 
