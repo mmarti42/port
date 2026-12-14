@@ -24,7 +24,7 @@
 
 [ranger_zone_offsets.inc](ranger_zone_offsets.inc) содержит идентификаторы часовых поясов JDK и базовые смещения от UTC в секундах. Например, для `Europe/Moscow` записано `10800` (UTC+3). [Проверка расписания](../../ranger/validity_schedule.cpp) использует справочник для проверки поля `timeZone`, обработки зон с фиксированным смещением и расчётов для дат до 1900 года. Переходы на летнее и зимнее время рассчитывает [ICU4C](../../ranger/time_zone.cpp).
 
-Исходные данные хранятся в [jdk17-raw-offsets.txt](../tzdb/jdk17-raw-offsets.txt).
+Исходные данные хранятся в [jdk17-raw-offsets.txt](../jdk17-raw-offsets.txt).
 
 ## Обновление
 

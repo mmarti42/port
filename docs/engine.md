@@ -16,7 +16,7 @@
 
 ### Таблицы Unicode и часовых поясов
 
-[generate_tables.py](../src/data/generate_tables.py) создаёт пять файлов из данных в `src/data/unicode` и `src/data/tzdb`. Для проверки достаточно Python 3 и `cmp`.
+[generate_tables.py](../src/data/generate_tables.py) создаёт пять таблиц из [данных Unicode](../src/data/unicode/) и [списка смещений часовых поясов](../src/data/jdk17-raw-offsets.txt). Для проверки достаточно Python 3 и `cmp`.
 
 ```sh
 python3 src/data/generate_tables.py out/headers && (

@@ -4,4 +4,4 @@ test/
 src/data/*.py
 src/data/*.java
 src/data/unicode/
-src/data/tzdb/
+src/data/jdk17-raw-offsets.txt

@@ -111,7 +111,7 @@ def write_properties(output, data, graphemes):
 
 def write_zone_offsets(output):
     zones = {}
-    for line in (DATA / "tzdb/jdk17-raw-offsets.txt").read_text(encoding="ascii").splitlines():
+    for line in (DATA / "jdk17-raw-offsets.txt").read_text(encoding="ascii").splitlines():
         seconds, *names = line.split()
         for name in names:
             zones[name] = int(seconds)
