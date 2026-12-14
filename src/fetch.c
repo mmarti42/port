@@ -8,6 +8,35 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Private to the publisher process. Never initialized in the postmaster. */
+enum auth_mode { AUTH_NONE, AUTH_BASIC, AUTH_NEGOTIATE, AUTH_KEYTAB };
+static struct {
+    int initialized;
+    CURL *easy;
+    enum auth_mode auth;
+} client;
+
+void gp_dsm_http_disconnect(void)
+{
+    if (client.easy) curl_easy_cleanup(client.easy);
+    client.easy = NULL;
+}
+
+void gp_dsm_fetch_shutdown(void)
+{
+    gp_dsm_http_disconnect();
+    gp_keytab_clear();
+    if (client.initialized) curl_global_cleanup();
+    client.initialized = 0;
+}
+
+static int transfer_interrupted(CURLcode status)
+{
+    return status == CURLE_SEND_ERROR || status == CURLE_RECV_ERROR ||
+           status == CURLE_GOT_NOTHING || status == CURLE_PARTIAL_FILE ||
+           status == CURLE_HTTP2 || status == CURLE_HTTP2_STREAM;
+}
+
 struct download {
     char *data;
     size_t length, capacity, maximum;
@@ -127,7 +156,6 @@ done:
 int gp_dsm_fetch_v2(const GpRangerFetchConfig *config, int64_t known_version, int64_t activation_ms,
                  char **body, size_t *body_size, long *http_status, char *error, size_t error_cap)
 {
-    static int initialized;
     const char *failure = NULL;
     int result = -1;
     CURL *easy = NULL;
@@ -135,7 +163,8 @@ int gp_dsm_fetch_v2(const GpRangerFetchConfig *config, int64_t known_version, in
     struct curl_slist *headers = NULL;
     struct download output = {0};
     CURLcode status = CURLE_OK;
-    int use_keytab = 0;
+    enum auth_mode auth = AUTH_NONE;
+    int keytab_selected = 0;
     struct negotiate_headers auth_headers = {0};
     char auth_error[256];
     if (body) *body = NULL;
@@ -149,15 +178,36 @@ int gp_dsm_fetch_v2(const GpRangerFetchConfig *config, int64_t known_version, in
         failure = "invalid Ranger download parameters";
         goto done;
     }
-    use_keytab = config->auth && !strcmp(config->auth, "negotiate") &&
-                 ((config->keytab && *config->keytab) || (config->principal && *config->principal));
-    if (!use_keytab) gp_keytab_clear();
-    if (!initialized) {
+    if (config->auth && !strcmp(config->auth, "basic")) {
+        if (!config->username || !*config->username) { failure = "Ranger Basic auth needs a user"; goto done; }
+        auth = AUTH_BASIC;
+    } else if (config->auth && !strcmp(config->auth, "negotiate")) {
+        auth = ((config->keytab && *config->keytab) || (config->principal && *config->principal))
+               ? AUTH_KEYTAB : AUTH_NEGOTIATE;
+    } else if (config->auth && *config->auth && strcmp(config->auth, "none")) {
+        failure = "ranger_auth must be none, basic or negotiate"; goto done;
+    }
+    if (auth != AUTH_KEYTAB) gp_keytab_clear();
+    if (!client.initialized) {
         status = curl_global_init(CURL_GLOBAL_DEFAULT);
         if (status != CURLE_OK) goto done;
-        initialized = 1;
+        client.initialized = 1;
     }
-    easy = curl_easy_init();
+    if ((auth == AUTH_KEYTAB || auth == AUTH_NEGOTIATE) &&
+        !(curl_version_info(CURLVERSION_NOW)->features & CURL_VERSION_SPNEGO)) {
+        failure = "libcurl lacks SPNEGO support"; goto done;
+    }
+    if (auth == AUTH_KEYTAB) {
+        int replaced = gp_keytab_select(config->keytab, config->principal, auth_error, sizeof(auth_error));
+        if (replaced < 0) { failure = auth_error; goto done; }
+        keytab_selected = 1;
+        /* A connection can carry an authenticated SPNEGO context. */
+        if (replaced) gp_dsm_http_disconnect();
+    }
+    if (client.auth != auth) gp_dsm_http_disconnect();
+    client.auth = auth;
+    if (!client.easy) client.easy = curl_easy_init();
+    easy = client.easy;
     if (!easy) { failure = "cannot create Ranger HTTP client"; goto done; }
     url = download_url(easy, config, known_version, activation_ms);
     if (!url) { failure = "invalid Ranger Admin base URL or service name"; goto done; }
@@ -169,6 +219,7 @@ int gp_dsm_fetch_v2(const GpRangerFetchConfig *config, int64_t known_version, in
     SET_OPTION(CURLOPT_URL, url);
     SET_OPTION(CURLOPT_HTTPHEADER, headers);
     SET_OPTION(CURLOPT_NOSIGNAL, 1L);
+    SET_OPTION(CURLOPT_MAXCONNECTS, 1L);
     SET_OPTION(CURLOPT_CONNECTTIMEOUT_MS, config->timeout_ms);
     SET_OPTION(CURLOPT_TIMEOUT_MS, config->timeout_ms);
     SET_OPTION(CURLOPT_WRITEFUNCTION, append_body);
@@ -178,61 +229,59 @@ int gp_dsm_fetch_v2(const GpRangerFetchConfig *config, int64_t known_version, in
     SET_OPTION(CURLOPT_SSL_VERIFYPEER, 1L);
     SET_OPTION(CURLOPT_SSL_VERIFYHOST, 2L);
     if (config->ca_file && *config->ca_file) SET_OPTION(CURLOPT_CAINFO, config->ca_file);
-    if (config->auth && !strcmp(config->auth, "basic")) {
-        if (!config->username || !*config->username) { failure = "Ranger Basic auth needs a user"; goto done; }
+    if (auth == AUTH_BASIC) {
         SET_OPTION(CURLOPT_HTTPAUTH, (long)CURLAUTH_BASIC);
         SET_OPTION(CURLOPT_USERNAME, config->username);
         SET_OPTION(CURLOPT_PASSWORD, config->password ? config->password : "");
-    } else if (config->auth && !strcmp(config->auth, "negotiate")) {
-        if (!(curl_version_info(CURLVERSION_NOW)->features & CURL_VERSION_SPNEGO)) {
-            failure = "libcurl lacks SPNEGO support"; goto done;
-        }
+    } else if (auth == AUTH_NEGOTIATE || auth == AUTH_KEYTAB) {
         SET_OPTION(CURLOPT_HTTPAUTH, (long)CURLAUTH_NEGOTIATE);
         SET_OPTION(CURLOPT_USERPWD, ":");
-        if (use_keytab) {
+        if (auth == AUTH_KEYTAB) {
             SET_OPTION(CURLOPT_DEBUGFUNCTION, observe_negotiate);
             SET_OPTION(CURLOPT_DEBUGDATA, &auth_headers);
             SET_OPTION(CURLOPT_VERBOSE, 1L);
-            if (gp_keytab_select(config->keytab, config->principal, auth_error, sizeof(auth_error)) != 0) {
-                failure = auth_error;
-                goto done;
-            }
         }
-    } else if (config->auth && *config->auth && strcmp(config->auth, "none")) {
-        failure = "ranger_auth must be none, basic or negotiate"; goto done;
     }
 #undef SET_OPTION
     status = curl_easy_perform(easy);
     curl_easy_getinfo(easy, CURLINFO_RESPONSE_CODE, http_status);
-    if (use_keytab && gp_keytab_unselect(auth_error, sizeof(auth_error)) != 0) {
-        failure = auth_error;
-        goto done;
-    }
     if (status != CURLE_OK) {
         failure = output.failure;
         if (status == CURLE_FILESIZE_EXCEEDED) failure = "Ranger response exceeds ranger_max_bytes";
+        if (!failure && transfer_interrupted(status) &&
+            (!*http_status || *http_status == 200 || *http_status == 304))
+            result = GP_RANGER_DISCONNECTED;
         goto done;
     }
-    if (use_keytab && !auth_headers.sent && (*http_status == 200 || *http_status == 304)) {
+    if (auth == AUTH_KEYTAB && !auth_headers.sent && (*http_status == 200 || *http_status == 304)) {
         failure = "Ranger keytab authentication failed to send a Negotiate token";
     } else if (*http_status == 304) {
         if (known_version < 0) failure = "Ranger returned 304 for a required full policy download";
         else result = 0;
     } else if (*http_status == 200 && output.length) {
-        *body = output.data;
-        *body_size = output.length;
-        output.data = NULL;
         result = 1;
     } else {
         failure = *http_status == 200 ? "empty Ranger policy response" : "Ranger policy download rejected";
     }
 done:
+    if (keytab_selected && gp_keytab_unselect(auth_error, sizeof(auth_error)) != 0) {
+        failure = auth_error;
+        result = -1;
+    }
+    /* Detach all per-request pointers before releasing the headers and body.
+     * Reset preserves libcurl's connection cache, including TLS sessions. */
+    if (result < 0) gp_dsm_http_disconnect();
+    else curl_easy_reset(easy);
     if (result < 0 && error && error_cap)
         snprintf(error, error_cap, "%s (HTTP %ld)", failure ? failure : curl_easy_strerror(status),
                  http_status ? *http_status : 0L);
-    free(output.data);
+    if (result == 1) {
+        *body = output.data;
+        *body_size = output.length;
+    } else {
+        free(output.data);
+    }
     curl_slist_free_all(headers);
     free(url);
-    if (easy) curl_easy_cleanup(easy);
     return result;
 }

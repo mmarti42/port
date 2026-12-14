@@ -140,12 +140,14 @@ static int select_cache(const char *name, char *error, size_t capacity)
 
 int gp_keytab_select(const char *path, const char *principal, char *error, size_t capacity)
 {
-    if (!gp_keytab_cache_current(policy_cache, path, principal)) {
+    int replaced = !gp_keytab_cache_current(policy_cache, path, principal);
+    if (replaced) {
         gp_keytab_clear();
         policy_cache = gp_keytab_cache_open(path, principal, error, capacity);
         if (!policy_cache) return -1;
     }
-    return select_cache(policy_cache->cache_name, error, capacity);
+    if (select_cache(policy_cache->cache_name, error, capacity) != 0) return -1;
+    return replaced;
 }
 
 int gp_keytab_unselect(char *error, size_t capacity)

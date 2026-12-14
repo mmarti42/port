@@ -8,7 +8,8 @@ extern "C" {
 #endif
 
 /* Single publisher thread only. Select the private cache around exactly one
- * curl transfer. No environment changes or disk credential caches. */
+ * curl transfer. No environment changes or disk credential caches.
+ * Select returns 1 for a new cache, 0 for reuse, -1 on failure. */
 int gp_keytab_select(const char *path, const char *principal, char *error, size_t capacity);
 int gp_keytab_unselect(char *error, size_t capacity);
 void gp_keytab_clear(void);

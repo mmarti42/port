@@ -20,6 +20,11 @@ lib = c.CDLL(None)
 lib.gp_dsm_fetch_v2.argtypes = [c.POINTER(Config), c.c_int64, c.c_int64, c.POINTER(c.c_void_p),
                              c.POINTER(c.c_size_t), c.POINTER(c.c_long), c.c_char_p, c.c_size_t]
 lib.gp_dsm_fetch_v2.restype = c.c_int
+lib.gp_dsm_http_disconnect.argtypes = []
+lib.gp_dsm_http_disconnect.restype = None
+lib.gp_dsm_fetch_shutdown.argtypes = []
+lib.gp_dsm_fetch_shutdown.restype = None
+DISCONNECTED = -2
 lib.gp_dsm_compile.argtypes = [c.c_char_p, c.c_size_t, c.c_char_p, c.POINTER(c.c_void_p),
                                c.POINTER(c.c_size_t), c.POINTER(c.c_int64), c.c_char_p, c.c_size_t]
 lib.gp_dsm_compile.restype = c.c_int
@@ -28,18 +33,38 @@ free_body.argtypes = [c.c_void_p]
 free_body.restype = None
 
 
+class RangerServer(ThreadingHTTPServer):
+    connections = 0
+    requests = 0
+
+    def get_request(self):
+        client = super().get_request()
+        self.connections += 1
+        return client
+
+
 class RangerStub(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
     def do_GET(self):
+        self.server.requests += 1
+        self.server.peer = self.connection
         self.server.request_seen = (urlsplit(self.path), self.headers)
         if self.server.before_headers == "timeout":
+            self.close_connection = True
             self.server.release.wait(5)
             return
         if self.server.before_headers == "close":
+            self.close_connection = True
             return
         status, headers, body = self.server.response
         self.send_response(status)
         for key, value in headers.items():
             self.send_header(key, str(value))
+        if "Content-Length" not in headers and "Transfer-Encoding" not in headers and status not in (204, 304):
+            self.send_header("Content-Length", str(len(body)))
+        if int(headers.get("Content-Length", 0)) > len(body):
+            self.close_connection = True
         self.end_headers()
         if body:
             self.wfile.write(body)
@@ -80,7 +105,7 @@ class FetchTest(unittest.TestCase):
         proxy = patch.dict(os.environ, {"NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"})
         proxy.start()
         self.addCleanup(proxy.stop)
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), RangerStub)
+        self.server = RangerServer(("127.0.0.1", 0), RangerStub)
         self.server.before_headers = None
         self.server.release = threading.Event()
         thread = threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.02})
@@ -89,6 +114,7 @@ class FetchTest(unittest.TestCase):
         self.addCleanup(thread.join)
         self.addCleanup(self.server.shutdown)
         self.addCleanup(self.server.release.set)
+        self.addCleanup(lib.gp_dsm_fetch_shutdown)
 
     def fetch(self, version=7, maximum=4096, timeout=1200, base=None, auth=b"none", keytab=None,
               principal=None, username=None, password=None):
@@ -111,15 +137,69 @@ class FetchTest(unittest.TestCase):
         self.assertEqual(bool(error.value), ret < 0)
         return ret, http.value, document, error.value.decode()
 
+    def test_one_connection_for_changed_and_unchanged_policies(self):
+        self.server.response = 200, {}, b'{"policyVersion":7}'
+        self.assertEqual(self.fetch(-1)[:3], (1, 200, b'{"policyVersion":7}'))
+        self.server.response = 304, {}, b""
+        for _ in range(10):
+            self.assertEqual(self.fetch(7)[:3], (0, 304, None))
+        self.server.response = 200, {}, b'{"policyVersion":8}'
+        self.assertEqual(self.fetch(7)[:3], (1, 200, b'{"policyVersion":8}'))
+        self.assertEqual((self.server.requests, self.server.connections), (12, 1))
+
+    def test_reconnect_after_idle_disconnect_and_connection_close(self):
+        self.server.response = 304, {}, b""
+        self.assertEqual(self.fetch()[:2], (0, 304))
+        # An idle timeout closes the server socket without a Connection header.
+        self.server.peer.shutdown(socket.SHUT_RDWR)
+        self.server.response = 200, {"Connection": "close"}, b"first"
+        self.assertEqual(self.fetch()[:3], (1, 200, b"first"))
+        self.assertEqual(self.server.connections, 2)
+        self.server.response = 200, {}, b"second"
+        self.assertEqual(self.fetch()[:3], (1, 200, b"second"))
+        self.assertEqual(self.fetch()[:3], (1, 200, b"second"))
+        self.assertEqual((self.server.requests, self.server.connections), (4, 3))
+
+    def test_broken_transfer_discards_body_and_socket(self):
+        self.server.response = 304, {}, b""
+        self.assertEqual(self.fetch()[:2], (0, 304))
+        self.server.response = 200, {"Content-Length": 200}, b"incomplete"
+        self.assertEqual(self.fetch()[:3], (DISCONNECTED, 200, None))
+        self.assertEqual(self.server.connections, 1)
+        self.server.response = 200, {}, b"complete"
+        self.assertEqual(self.fetch(-1)[:3], (1, 200, b"complete"))
+        self.assertEqual(self.server.connections, 2)
+        self.assertEqual(self.fetch()[:3], (1, 200, b"complete"))
+        self.assertEqual(self.server.connections, 2)
+
+    def test_reload_and_auth_mode_discard_connection(self):
+        self.server.response = 200, {}, b"ok"
+        config = dict(auth=b"basic", username=b"test", password=b"test")
+        for _ in range(2):
+            self.assertEqual(self.fetch(**config)[:2], (1, 200))
+            self.assertEqual(self.server.request_seen[1]["Authorization"], "Basic dGVzdDp0ZXN0")
+        self.assertEqual(self.server.connections, 1)
+        lib.gp_dsm_http_disconnect()
+        config["password"] = b"new"
+        self.assertEqual(self.fetch(**config)[:2], (1, 200))
+        self.assertEqual(self.server.request_seen[1]["Authorization"], "Basic dGVzdDpuZXc=")
+        self.assertEqual(self.server.connections, 2)
+        self.assertEqual(self.fetch()[:2], (1, 200))
+        self.assertIsNone(self.server.request_seen[1].get("Authorization"))
+        self.assertEqual(self.server.connections, 3)
+
     def test_statuses(self):
         for status, version, response, expected in [
             (304, 0, b"", 0), (304, 7, b"", 0), (304, -1, b"", -1),
             (204, 7, b"", -1), (204, -1, b"", -1), (500, 7, b"admin failed", -1),
+            (401, 7, b"", -1), (403, 7, b"", -1),
             (302, 7, b"", -1), (200, 7, b"", -1), (200, -1, b'{"ok":true}', 1),
         ]:
             with self.subTest(status=status, version=version, length=len(response)):
                 self.server.response = status, {"Content-Length": len(response)}, response
+                before = self.server.requests
                 ret, actual, document, error = self.fetch(version)
+                self.assertEqual(self.server.requests, before + 1)
                 self.assertEqual((ret, actual, document), (expected, status, response if expected == 1 else None), error)
                 url, headers = self.server.request_seen
                 self.assertEqual(url.path, "/ranger/service/plugins/secure/policies/download/gp%20db%2Fdev")
@@ -184,14 +264,14 @@ class FetchTest(unittest.TestCase):
             with self.subTest(name=name):
                 self.server.response = 200, headers, sent
                 ret, status, _, error = self.fetch(maximum=limit)
-                self.assertEqual((ret, status), (-1, 200), error)
+                self.assertEqual((ret, status), (DISCONNECTED if name == "truncated" else -1, 200), error)
                 if name != "truncated":
                     self.assertIn("ranger_max_bytes", error)
         for mode in ["close", "timeout"]:
             with self.subTest(mode=mode):
                 self.server.before_headers = mode
                 ret, status, _, error = self.fetch(timeout=200)
-                self.assertEqual((ret, status), (-1, 0), error)
+                self.assertEqual((ret, status), (DISCONNECTED if mode == "close" else -1, 0), error)
         # Reserving but not listening on the port prevents a race with another listener.
         with socket.socket() as unused:
             unused.bind(("127.0.0.1", 0))

@@ -138,6 +138,7 @@ unpublish(int code, Datum argument)
         strlcpy(control->last_error, "policy publisher stopped", sizeof(control->last_error));
     }
     LWLockRelease(control->lock);
+    gp_dsm_fetch_shutdown();
 }
 
 /* dsm_create can raise ERROR (e.g. /dev/shm exhausted). Give an incomplete
@@ -209,7 +210,9 @@ record_response(long http_status, const char *error, bool unchanged, const Polic
         elog(LOG, "Ranger policy refresh failed: %s", error);
 }
 
-static void
+/* True requests one immediate reconnect. The failure must already be visible
+ * to SQL backends before the next request can block on network I/O. */
+static bool
 refresh(const SdpAuthzSettings *settings)
 {
     PolicyControl before = read_control();
@@ -264,6 +267,7 @@ refresh(const SdpAuthzSettings *settings)
     }
     else
         record_response(http_status, error, result == 0, NULL);
+    return result == GP_RANGER_DISCONNECTED;
 }
 
 static int64
@@ -281,6 +285,7 @@ gp_dsm_publisher(const SdpAuthzSettings *settings)
     MemoryContext refresh_context;
     pqsignal(SIGTERM, publisher_signal);
     pqsignal(SIGHUP, publisher_signal);
+    pqsignal(SIGPIPE, SIG_IGN);
     before_shmem_exit(unpublish, (Datum) 0);
     BackgroundWorkerUnblockSignals();
     refresh_context = AllocSetContextCreate(TopMemoryContext, "Ranger policy refresh",
@@ -298,12 +303,15 @@ gp_dsm_publisher(const SdpAuthzSettings *settings)
         {
             reloading = false;
             ProcessConfigFile(PGC_SIGHUP);
+            /* Do not reuse a session negotiated with older credentials or CA. */
+            gp_dsm_http_disconnect();
             next_refresh = 0;
         }
         previous = MemoryContextSwitchTo(refresh_context);
         if (monotonic_ms() >= next_refresh)
         {
-            refresh(settings);
+            if (refresh(settings) && !stopping && !reloading)
+                refresh(settings); /* blocked: full download on a fresh socket */
             next_refresh = monotonic_ms() + settings->refresh_ms;
         }
         MemoryContextSwitchTo(previous);

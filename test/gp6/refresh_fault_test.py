@@ -1,10 +1,10 @@
-"""Verify refresh failures with real SQL and the publisher in the dedicated gp6-faults service."""
+"""Verify refresh failures and reconnects on a dedicated local GP6 coordinator."""
 import calendar
 import copy
 import json
 from pathlib import Path
 import threading
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 from verify import (Session, register_resource_probe, report, verify_guc_registration,
@@ -24,6 +24,8 @@ PROTOCOL_CASES = (
 
 
 class Download(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
     def do_GET(self):
         url = urlsplit(self.path)
         if url.path != "/service/plugins/secure/policies/download/gpdb_dev":
@@ -32,11 +34,17 @@ class Download(BaseHTTPRequestHandler):
         query = parse_qs(url.query)
         with self.server.lock:
             label, status, body = self.server.response
+            self.server.peers.setdefault(label, self.client_address)
             self.server.requests.setdefault(label, []).append((
                 int(query["lastKnownVersion"][0]), int(query["lastActivationTime"][0]),
                 query.get("supportsPolicyDeltas")))
+            if label == "broken_transfer":
+                self.close_connection = True
+                self.server.response = ("after_break", 304, b"")
         self.send_response(status)
-        self.send_header("Content-Length", str(len(body)))
+        if status not in (204, 304):
+            length = len(body) + (1 if label == "broken_transfer" else 0)
+            self.send_header("Content-Length", str(length))
         self.end_headers()
         if body:
             self.wfile.write(body)
@@ -45,11 +53,12 @@ class Download(BaseHTTPRequestHandler):
         pass
 
 
-class Ranger(HTTPServer):
+class Ranger(ThreadingHTTPServer):
     def __init__(self):
         super().__init__(("127.0.0.1", PORT), Download)
         self.lock = threading.Lock()
         self.requests = {}
+        self.peers = {}
         self.response = ("cold_304", 304, b"")
 
     def respond(self, label, code, body=b""):
@@ -59,6 +68,10 @@ class Ranger(HTTPServer):
     def seen(self, label):
         with self.lock:
             return list(self.requests.get(label, []))
+
+    def peer(self, label):
+        with self.lock:
+            return self.peers[label]
 
     def await_poll(self, control, label, condition):
         return wait_status(control, label, lambda s: self.seen(label) and condition(s))
@@ -225,6 +238,19 @@ def run(server, control, reader):
         ready["handle"], ready["generation"], False)
     assert_access(reader, "permit")
     report("fault_healthy_304", known_version=known, handle=unchanged["handle"], decision="PERMIT")
+
+    # Even a complete JSON document is unusable if the HTTP body was truncated.
+    assert server.peer("with_view") == server.peer("healthy_304")
+    server.respond("broken_transfer", 200, encoded(deny))
+    interrupted = server.await_poll(control, "after_break", lambda s: s["refresh_blocked"] and
+                                    s["last_http_status"] == 304 and
+                                    s["refresh_errors"] >= unchanged["refresh_errors"] + 2)
+    assert server.peer("broken_transfer") != server.peer("after_break")
+    server.assert_full("after_break")
+    assert interrupted["generation"] == ready["generation"]
+    assert_access(reader, "blocked")
+    ready = recover("reconnected", interrupted, allow, "permit")
+    report("http_reconnect", reused=True, retry_known_version=-1, retry_304="DENY", full_200="PERMIT")
 
     for label, code, body, expected_reason in [
         ("http_500", 500, b"admin failed", "HTTP 500"),

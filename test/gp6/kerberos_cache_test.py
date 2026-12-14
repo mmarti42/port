@@ -68,6 +68,14 @@ def verify(directory):
     shutil.copyfile(source, isolated)
     first = fetch(isolated, allowed)
     assert first[:2] == (1, 200), first
+    repeated = fetch(isolated, allowed)
+    assert repeated[:2] == (1, 200), repeated
+    # A previous successful Negotiate session must not grant a different
+    # principal access to the same URL on a subsequent poll.
+    switched = fetch(isolated, os.environ["GP_DSM_DENIED_PRINCIPAL"].encode())
+    assert switched[:2] == (-1, 403), switched
+    allowed_again = fetch(isolated, allowed)
+    assert allowed_again[:2] == (1, 200), allowed_again
     no_service_principal(isolated, allowed)
     other = directory / "replacement"
     other.write_bytes(b"invalid test keytab")
