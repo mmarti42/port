@@ -5,7 +5,6 @@ test/pdp/apache/validityscheduler/*.json -text -whitespace
 test/pdp/apache/admin/service-defs/*.json -text -whitespace
 test/pdp/apache/resourcematcher/*.json -text -whitespace
 test/pdp/apache/plugin/*.json -text -whitespace
-NOTICE.txt -text -whitespace
 test/pdp/apache/contextenricher/*.json -text -whitespace
 test/pdp/apache/test_hive/*.json -text -whitespace
 test/pdp/apache/stock-model/test_servicedef-normalize.json -text -whitespace

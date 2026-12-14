@@ -35,3 +35,4 @@ endif()
 
 install(TARGETS sdp_authz LIBRARY DESTINATION lib)
 install(FILES include/sdp_authz.h DESTINATION include)
+install(FILES README.md DESTINATION share/doc/sdp_authz)

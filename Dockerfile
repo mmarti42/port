@@ -16,7 +16,7 @@ RUN mkdir -p /opt/cctz && tar -xzf /tmp/cctz.tar.gz -C /opt/cctz --strip-compone
 FROM toolchain AS module-build
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libcurl4-openssl-dev libkrb5-dev libssl-dev pkg-config && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
-COPY CMakeLists.txt ./
+COPY CMakeLists.txt README.md ./
 COPY cmake/ cmake/
 COPY include/ include/
 COPY src/ src/
@@ -50,7 +50,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
 COPY --from=lab-build /lab/ /
 COPY --from=lab-build /build/test/gp6/test-python /usr/local/bin/
 COPY --from=lab-build /build/test/gp6/measure-pdp-objects /opt/gp-pdp/dsm-tests/
-COPY README.md NOTICE.txt /usr/share/licenses/gp-pdp/
+COPY --from=module-build /package/share/doc/sdp_authz/README.md /usr/share/licenses/gp-pdp/
 COPY test/pdp/gp6/policies.json /opt/gp-pdp/fixtures/
 COPY test/gp6/init-config.sh /docker-entrypoint-initdb.d/09-dsm-config.sh
 COPY test/gp6/init.sh /docker-entrypoint-initdb.d/10-sdp-authz.sh
@@ -64,3 +64,4 @@ RUN chmod +x /docker-entrypoint-initdb.d/09-dsm-config.sh /docker-entrypoint-ini
 FROM scratch AS sdp-authz-package
 COPY --from=module-build /package/lib/sdp_authz.so /
 COPY --from=module-build /package/include/sdp_authz.h /
+COPY --from=module-build /package/share/doc/sdp_authz/README.md /
