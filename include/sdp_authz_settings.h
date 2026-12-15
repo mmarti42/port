@@ -7,6 +7,7 @@
 typedef struct SdpAuthzSettings
 {
     char *service;
+    char *service_def;
     char *ranger_url;
     char *ranger_auth;
     char *ranger_user;

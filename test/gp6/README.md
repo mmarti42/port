@@ -81,6 +81,8 @@ check_orders(const char *role, bool report_error)
 
 При настройках по умолчанию воркер последовательно вызывает четыре эндпоинта через один HTTP-клиент. Подставьте имя сервиса из `sdp_authz.service`. Для Kerberos указывайте в настройках сервиса короткое имя, в которое Ranger отображает principal воркера. Ссылки в таблице ведут на обработчики Apache Ranger 2.9.0.
 
+Например, для снимка с `"serviceName":"gpdb_dev"` и `"serviceDef":{"name":"sdp_gp6", ...}` укажите `sdp_authz.service = 'gpdb_dev'` и `sdp_authz.service_def = 'sdp_gp6'`. Все четыре URL заканчиваются на `/gpdb_dev`. Воркер сравнивает имя типа с `serviceDef.name` с учётом регистра. Определение ресурсов и прав по-прежнему приходит внутри `ServicePolicies`. Для такого типа движок читает настройки `ranger.plugin.sdp_gp6.*` и теговые права с префиксом `sdp_gp6:`. При несовпадении типа проверки возвращают `DENY` до успешной публикации полного комплекта.
+
 | Документ | GET относительно `sdp_authz.ranger_url` | Версия в запросе → поле ответа | Право скачивания в Ranger |
 |---|---|---|---|
 | [ServicePolicies](https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/security-admin/src/main/java/org/apache/ranger/rest/ServiceREST.java#L2933-L3018) | `/service/plugins/secure/policies/download/{service}` | `lastKnownVersion` → `policyVersion` | `policy.download.auth.users` |
@@ -148,6 +150,7 @@ sdp_authz.group_source = 'ranger'
 | Параметр postgresql.conf | Назначение |
 |---|---|
 | `sdp_authz.ranger_url`, `sdp_authz.service` | Базовый URL Ranger Admin и имя сервиса |
+| `sdp_authz.service_def` | Тип сервиса из `serviceDef.name`. По умолчанию `greenplum`. |
 | `sdp_authz.ranger_auth` | `none`, `basic` или `negotiate`. В режиме `negotiate` воркер использует HTTP SPNEGO |
 | `sdp_authz.ranger_roles`, `sdp_authz.ranger_tags`, `sdp_authz.ranger_userstore`, `sdp_authz.group_source` | [Включённые источники и выбор групп](#источники-ranger) |
 | `sdp_authz.ranger_principal`, `sdp_authz.ranger_keytab` | В режиме `negotiate` задайте оба параметра для входа по keytab. При двух пустых параметрах используется внешний кеш Kerberos |
@@ -162,6 +165,7 @@ sdp_authz.group_source = 'ranger'
 ```ini
 sdp_authz.ranger_url = 'https://ranger.example.org:6182'
 sdp_authz.service = 'gpdb_dev'
+sdp_authz.service_def = 'greenplum'
 sdp_authz.ranger_auth = 'negotiate'
 sdp_authz.ranger_principal = 'gpplugin/gp-coord.example.org@EXAMPLE.ORG'
 sdp_authz.ranger_keytab = '/etc/security/keytabs/gpplugin.keytab'
@@ -173,7 +177,7 @@ sdp_authz.ranger_ca_file = '/etc/ranger/ranger-ca.pem'
 
 На стороне Ranger Admin включите SPNEGO. Имя хоста в `sdp_authz.ranger_url` должно соответствовать серверному principal, например `HTTP/ranger.example.org@EXAMPLE.ORG`. В конфигурации сервиса Greenplum выдайте клиенту [права на скачивание всех включённых источников](#источники-ranger). Для обычного отображения приведённого principal в короткое имя это `gpplugin`. При собственных правилах `auth_to_local` используйте имя, которое видит Ranger. [Проверка права скачивания в Ranger 2.9.0](https://github.com/apache/ranger/blob/0aad6958efb0bd40b1fcac28a7cab2837e80e20e/security-admin/src/main/java/org/apache/ranger/rest/ServiceREST.java#L2933-L3018)
 
-При переходе с прежней сборки [обновите обе библиотеки и зависимость клиентского расширения](../../README.md#установка-на-координатор) и перезапустите координатор. Изменения `sdp_authz.ranger_principal`, `sdp_authz.ranger_url` и `sdp_authz.service` требуют перезапуска координатора. Для изменения `sdp_authz.ranger_auth` или пути `sdp_authz.ranger_keytab` достаточно выполнить `SELECT pg_reload_conf();`. [Параметры конфигурации](../../README.md#параметры-конфигурации-greenplum-guc)
+При переходе с прежней сборки [обновите обе библиотеки и зависимость клиентского расширения](../../README.md#установка-на-координатор) и перезапустите координатор. Изменения `sdp_authz.ranger_principal`, `sdp_authz.ranger_url`, `sdp_authz.service_def` и `sdp_authz.service` требуют перезапуска координатора. Для изменения `sdp_authz.ranger_auth` или пути `sdp_authz.ranger_keytab` достаточно выполнить `SELECT pg_reload_conf();`. [Параметры конфигурации](../../README.md#параметры-конфигурации-greenplum-guc)
 
 При ротации keytab по прежнему пути перезагрузка конфигурации не требуется. На каждом опросе [воркер](../../src/keytab.c) сопоставляет путь, principal и метаданные файла из `stat()` с данными, сохранёнными при входе. Сравниваются устройство, inode, размер, `mtime` и `ctime` с точностью до наносекунд. Хеш содержимого не вычисляется. Замену файла через `rename()` обнаруживает изменение inode, даже если размер не изменился. В новом файле должен оставаться ключ для настроенного principal.
 

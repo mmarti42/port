@@ -10,7 +10,7 @@ flowchart TB
         subgraph bg["Фоновый процесс"]
             worker["sdpgp-author1.so · bgworker на C"]
             compiler["sdp_authz.so · компиляция политик на C++"]
-            worker -->|gp_dsm_compile_snapshots| compiler
+            worker -->|gp_dsm_compile_snapshots_v2| compiler
             compiler -->|бинарный образ| worker
         end
         dsm[("Разделяемая память (DSM)<br/>правила и имена таблиц")]
@@ -35,7 +35,7 @@ flowchart TB
 | Файл | Назначение |
 |---|---|
 | `sdpgp-author1.so` | Модуль Greenplum на C. Регистрирует GUC, запускает bgworker, получает политики из Ranger, управляет DSM и обрабатывает запросы из хука. |
-| `sdp_authz.so` | Библиотека C++. Компилирует комплект снимков в процессе воркера и проверяет права в SQL-бэкенде. [C-интерфейс](include/image.h) включает `gp_dsm_compile_snapshots`, `gp_dsm_compile`, `gp_dsm_free` и `gp_dsm_evaluate`. |
+| `sdp_authz.so` | Библиотека C++. В процессе воркера компилирует комплект снимков через `gp_dsm_compile_snapshots_v2`, в SQL-бэкенде проверяет права через `gp_dsm_evaluate`. [Внутренний C-интерфейс](include/image.h). |
 
 При `PERMIT` хук разрешает продолжить выполнение запроса. При `DENY` бэкенд возвращает ошибку «недостаточно прав» (`SQLSTATE 42501`).
 
@@ -49,7 +49,7 @@ flowchart TB
 
 ## Параметры конфигурации Greenplum (GUC)
 
-Модуль `sdpgp-author1.so` регистрирует на координаторе 15 параметров для опроса Ranger Admin. Префикс `sdp_authz.` в `postgresql.conf` сохранён. Укажите `sdpgp-author1` перед расширением с хуком в `shared_preload_libraries` и перезапустите координатор.
+Модуль `sdpgp-author1.so` регистрирует на координаторе 16 параметров для опроса Ranger Admin. Префикс `sdp_authz.` в `postgresql.conf` сохранён. Укажите `sdpgp-author1` перед расширением с хуком в `shared_preload_libraries` и перезапустите координатор.
 
 В таблице `''` означает пустую строку. Изменения параметров с контекстом `postmaster` вступают в силу после перезапуска координатора. Для `sighup` достаточно выполнить `SELECT pg_reload_conf();`.
 
@@ -57,6 +57,7 @@ flowchart TB
 |---|---|---|---|
 | `sdp_authz.ranger_url` | `''` | `postmaster` | Базовый HTTP(S)-адрес Ranger Admin, например `https://ranger.example.org:6182`. Можно включить префикс пути. Путь загрузки политик воркер добавляет сам. |
 | `sdp_authz.service` | `gpdb_dev` | `postmaster` | Имя экземпляра сервиса в Ranger Admin. По нему воркер запрашивает и проверяет снимок политик. |
+| `sdp_authz.service_def` | `greenplum` | `postmaster` | Ожидаемое имя типа сервиса. Должно совпадать с `serviceDef.name` в `ServicePolicies` с учётом регистра. При несовпадении воркер отклоняет снимок и блокирует доступ. Имя экземпляра в URL по-прежнему задаёт `sdp_authz.service`. |
 | `sdp_authz.ranger_auth` | `none` | `sighup` | Способ аутентификации HTTP-клиента. `none` — без аутентификации, `basic` — по имени и паролю, `negotiate` — Kerberos через SPNEGO. |
 | `sdp_authz.ranger_user` | `''` | `sighup` | Имя пользователя Ranger Admin. Обязательно для `basic`. |
 | `sdp_authz.ranger_password` | `''` | `sighup` | Пароль пользователя Ranger Admin для `basic`. |
@@ -109,7 +110,7 @@ cmake --build out/gp6 --parallel 2
 ./test/run-native.sh --module out/gp6
 ```
 
-Во втором шаге CMake копирует готовую `sdp_authz.so` в `out/gp6` и собирает только C-код. Компилятор C++ и заголовки ICU и nlohmann/json на этом шаге не требуются. При смене режима сборки используйте чистый каталог. Если движок собран на другой машине, проверьте совместимость архитектуры, glibc, libstdc++ и ICU с координатором.
+Во втором шаге CMake копирует готовую `sdp_authz.so` в `out/gp6` и собирает только C-код. Компилятор C++ и заголовки ICU и nlohmann/json на этом шаге не требуются. Готовый движок должен экспортировать `gp_dsm_compile_snapshots_v2`. При смене режима сборки используйте чистый каталог. Если движок собран на другой машине, проверьте совместимость архитектуры, glibc, libstdc++ и ICU с координатором.
 
 ### Установка на координатор
 

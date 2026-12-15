@@ -45,7 +45,7 @@ std::vector<std::string> zoneNames(const Document& snapshot) {
     return result;
 }
 
-bool flag(const json& values, const char* key, bool fallback) {
+bool flag(const json& values, const std::string& key, bool fallback) {
     const auto it = values.find(key);
     if (it == values.end() || it->is_null()) return fallback;
     if (it->is_boolean()) return it->get<bool>();
@@ -132,9 +132,10 @@ struct RangerPolicyEngine::State {
         const auto roleDoc = snapshot.find("roles");
         if (roleDoc != snapshot.end() && !roleDoc->is_null()) roles.emplace(*roleDoc);
         const auto options = snapshot.value("pluginConfig", json::object());
-        resolveACLRoles = !flag(options, "ranger.plugin.greenplum.policyengine.option.disable.role.resolution", true);
-        const bool skipEnrichers = flag(options, "ranger.plugin.greenplum.policyengine.option.disable.context.enrichers", false);
-        const bool skipTagPolicies = flag(options, "ranger.plugin.greenplum.policyengine.option.disable.tagpolicy.evaluation", false);
+        const auto disable = pluginPrefix(snapshot) + "policyengine.option.disable.";
+        resolveACLRoles = !flag(options, disable + "role.resolution", true);
+        const bool skipEnrichers = flag(options, disable + "context.enrichers", false);
+        const bool skipTagPolicies = flag(options, disable + "tagpolicy.evaluation", false);
         if (resolveACLRoles && !roles) roles.emplace(json::object());
         json base = snapshot;
         auto tagPolicies = base.find("tagPolicies");
@@ -248,17 +249,23 @@ struct RangerPolicyEngine::State {
 };
 
 RangerPolicyEngine::RangerPolicyEngine(const json& snapshot)
-    : RangerPolicyEngine(snapshot, userNames(snapshot), zoneNames(snapshot)) {}
+    : RangerPolicyEngine(snapshot, userNames(snapshot), zoneNames(snapshot), defaultServiceDef) {}
 
 RangerPolicyEngine::RangerPolicyEngine(const json& snapshot, const std::vector<std::string>& userOrder,
-                                     const std::vector<std::string>& zoneOrder)
-    : state_(std::make_shared<State>(snapshot, userOrder, zoneOrder)) {}
-
-RangerPolicyEngine RangerPolicyEngine::fromOrderedJson(const nlohmann::ordered_json& snapshot) {
-    return RangerPolicyEngine(json(snapshot), userNames(snapshot), zoneNames(snapshot));
+                                     const std::vector<std::string>& zoneOrder, const std::string& expectedServiceDef) {
+    const auto def = snapshot.find("serviceDef");
+    if (expectedServiceDef.empty() || def == snapshot.end() || !def->contains("name") ||
+        def->at("name") != expectedServiceDef)
+        throw std::invalid_argument("expected serviceDef.name " + expectedServiceDef);
+    state_ = std::make_shared<State>(snapshot, userOrder, zoneOrder);
 }
 
-RangerPolicyEngine RangerPolicyEngine::fromSnapshots(RangerEngineInputs inputs) {
+RangerPolicyEngine RangerPolicyEngine::fromOrderedJson(const nlohmann::ordered_json& snapshot,
+                                                      const std::string& expectedServiceDef) {
+    return RangerPolicyEngine(json(snapshot), userNames(snapshot), zoneNames(snapshot), expectedServiceDef);
+}
+
+RangerPolicyEngine RangerPolicyEngine::fromSnapshots(RangerEngineInputs inputs, const std::string& expectedServiceDef) {
     auto& snapshot = inputs.servicePolicies;
     const auto install = [&](const char* key, nlohmann::ordered_json& value) {
         if (!value.is_null()) snapshot[key] = std::move(value);
@@ -267,7 +274,7 @@ RangerPolicyEngine RangerPolicyEngine::fromSnapshots(RangerEngineInputs inputs) 
     install("serviceTags", inputs.serviceTags);
     install("userStore", inputs.userStore);
     install("pluginConfig", inputs.pluginConfig);
-    return fromOrderedJson(snapshot);
+    return fromOrderedJson(snapshot, expectedServiceDef);
 }
 
 json RangerPolicyEngine::freeze() const { return state_->freeze(); }

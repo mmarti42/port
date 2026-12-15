@@ -65,6 +65,7 @@ def wait_status(control, description, predicate, timeout=70):
 def verify_guc_registration(control):
     expected = {
         "service": ("postmaster", "string"),
+        "service_def": ("postmaster", "string"),
         "ranger_url": ("postmaster", "string"),
         "ranger_auth": ("sighup", "string"),
         "ranger_user": ("sighup", "string"),

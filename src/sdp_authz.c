@@ -27,11 +27,21 @@ static const struct config_enum_entry group_sources[] = {
     {NULL, 0, false}
 };
 
+static bool
+check_service_def(char **value, void **extra, GucSource source)
+{
+    (void) extra;
+    (void) source;
+    return *value && (*value)[strspn(*value, " \t\r\n\v\f")] != '\0';
+}
+
 const SdpAuthzSettings *
 sdp_authz_register_gucs(void)
 {
     DefineCustomStringVariable("sdp_authz.service", "Ranger service instance.", NULL,
                                &settings.service, "gpdb_dev", PGC_POSTMASTER, 0, NULL, NULL, NULL);
+    DefineCustomStringVariable("sdp_authz.service_def", "Expected Ranger serviceDef.name for Greenplum.", NULL,
+                               &settings.service_def, "greenplum", PGC_POSTMASTER, 0, check_service_def, NULL, NULL);
     DefineCustomStringVariable("sdp_authz.ranger_url", "Base URL of Ranger Admin.", NULL,
                                &settings.ranger_url, "", PGC_POSTMASTER, 0, NULL, NULL, NULL);
     DefineCustomStringVariable("sdp_authz.ranger_auth", "Ranger HTTP authentication.", NULL,

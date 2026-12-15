@@ -9,7 +9,7 @@ static const char *const names[GP_SNAPSHOT_COUNT] = {
     "ServicePolicies", "RangerRoles", "ServiceTags", "RangerUserStore"
 };
 
-int gp_ranger_prepare(const GpRangerCache *cache, const GpRangerFetchConfig *config,
+int gp_ranger_prepare(const GpRangerCache *cache, const GpRangerFetchConfig *config, const char *service_def,
                       const int *enabled, int group_source, const GpVersions *previous,
                       int blocked, GpRangerUpdate *update, char *error, size_t capacity)
 {
@@ -40,8 +40,8 @@ int gp_ranger_prepare(const GpRangerCache *cache, const GpRangerFetchConfig *con
 
     if (!changed && !downloaded) return 0;
     if (downloaded) update->http_status = 200;
-    if (gp_dsm_compile_snapshots(inputs, config->service, update->group_source, &update->image,
-                                 &update->size, &update->versions, error, capacity) != 0) {
+    if (gp_dsm_compile_snapshots_v2(inputs, config->service, service_def, update->group_source,
+                                    &update->image, &update->size, &update->versions, error, capacity) != 0) {
         if (!error[0]) snprintf(error, capacity, "Ranger snapshot compilation failed");
         return -1;
     }

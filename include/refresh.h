@@ -22,7 +22,7 @@ typedef struct {
 
 /* 1: candidate, 0: unchanged, negative: block access. Always finish the
  * attempt, passing a positive activation time only after DSM publication. */
-int gp_ranger_prepare(const GpRangerCache *cache, const GpRangerFetchConfig *config,
+int gp_ranger_prepare(const GpRangerCache *cache, const GpRangerFetchConfig *config, const char *service_def,
                       const int *enabled, int group_source, const GpVersions *previous,
                       int blocked, GpRangerUpdate *update, char *error, size_t capacity);
 void gp_ranger_finish(GpRangerCache *cache, GpRangerUpdate *update, int64_t activated);

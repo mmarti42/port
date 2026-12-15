@@ -1,4 +1,5 @@
 #include "engine/name_mapper.hpp"
+#include "engine/service_def.hpp"
 #include "engine/java_hash_order.hpp"
 #include "engine/java_lookbehind.hpp"
 #include "engine/java_text.hpp"
@@ -1033,8 +1034,8 @@ struct PrincipalMapper {
     }
 };
 
-bool enabled(const json& config) {
-    auto flag = config.find("ranger.plugin.greenplum.supports.name.transformation");
+bool enabled(const json& config, const std::string& prefix) {
+    auto flag = config.find(prefix + "supports.name.transformation");
     return flag != config.end() && (flag->is_boolean() ? flag->get<bool>() :
            flag->is_string() && java_text::lower(flag->get<std::string>()) == "true");
 }
@@ -1100,8 +1101,8 @@ int javaGraphemeAt(const icu::UnicodeString& value, int start) {
 
 class RangerNameMapper::State {
 public:
-    State(const json& config, const json& plugin)
-        : active(enabled(plugin)), locale(java_text::lower(setting(plugin, "ranger.cpp.name.case.locale").value_or("root"))),
+    State(const json& config, const json& plugin, const std::string& prefix)
+        : active(enabled(plugin, prefix)), locale(java_text::lower(setting(plugin, "ranger.cpp.name.case.locale").value_or("root"))),
           user(config, "username", active), group(config, "groupname", active) {
         // ICU regex handles belong to this address space. Preserve only mapper
         // configuration needed to bind those handles in a reader process.
@@ -1119,7 +1120,7 @@ public:
 };
 
 RangerNameMapper::RangerNameMapper(const json& snapshot, const json& plugin)
-    : state_(std::make_shared<State>(snapshot.value("serviceConfig", json::object()), plugin)) {}
+    : state_(std::make_shared<State>(snapshot.value("serviceConfig", json::object()), plugin, pluginPrefix(snapshot))) {}
 
 json RangerNameMapper::freeze() const {
     return {{"settings", state_->settings}, {"active", state_->active}, {"locale", state_->locale}};
@@ -1127,7 +1128,7 @@ json RangerNameMapper::freeze() const {
 
 RangerNameMapper RangerNameMapper::thaw(const json& raw) {
     return RangerNameMapper({{"serviceConfig", raw.at("settings")}},
-                            {{"ranger.plugin.greenplum.supports.name.transformation", raw.at("active")},
+                            {{pluginPrefixForType(defaultServiceDef) + "supports.name.transformation", raw.at("active")},
                              {"ranger.cpp.name.case.locale", raw.at("locale")}});
 }
 

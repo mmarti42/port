@@ -33,7 +33,7 @@ class Update(c.Structure):
                 ("http_status", c.c_long), ("image", c.c_void_p), ("size", c.c_size_t)]
 
 
-lib.gp_ranger_prepare.argtypes = [c.POINTER(Cache), c.POINTER(Config), c.POINTER(Enabled), c.c_int,
+lib.gp_ranger_prepare.argtypes = [c.POINTER(Cache), c.POINTER(Config), c.c_char_p, c.POINTER(Enabled), c.c_int,
                                  c.POINTER(Versions), c.c_int, c.POINTER(Update), c.c_char_p, c.c_size_t]
 lib.gp_ranger_prepare.restype = c.c_int
 lib.gp_ranger_finish.argtypes = [c.POINTER(Cache), c.POINTER(Update), c.c_int64]
@@ -83,6 +83,7 @@ class Refresh(unittest.TestCase):
         self.addCleanup(lib.gp_dsm_fetch_shutdown)
         base = f"http://127.0.0.1:{self.server.server_port}/ranger/"
         self.config = Config(base.encode(), SERVICE.encode(), None, None, None, b"none", 1500, 1 << 20)
+        self.service_def = "greenplum"
         self.cache = Cache()
         self.addCleanup(lib.gp_ranger_clear, c.byref(self.cache))
         self.versions = Versions(*FULL)
@@ -94,8 +95,9 @@ class Refresh(unittest.TestCase):
         update = Update()
         error = c.create_string_buffer(256)
         self.clock += 1
-        status = lib.gp_ranger_prepare(c.byref(self.cache), c.byref(self.config), Enabled(*enabled),
-                                       source, self.versions, self.blocked, c.byref(update), error, len(error))
+        status = lib.gp_ranger_prepare(c.byref(self.cache), c.byref(self.config), self.service_def.encode(),
+                                       Enabled(*enabled), source, self.versions, self.blocked,
+                                       c.byref(update), error, len(error))
         activation = 0
         try:
             self.assertEqual(status, expected, (error.value, self.server.seen))
@@ -125,6 +127,34 @@ class Refresh(unittest.TestCase):
             if i in (0, 2):
                 expected["supportsPolicyDeltas" if i == 0 else "supportsTagDeltas"] = ["false"]
             self.assertEqual(query, expected)
+
+    def test_custom_service_def(self):
+        self.service_def = "sdp_gp6"
+        self.assertIn("serviceDef.name", self.poll(-1))
+        self.server.docs = documents(SERVICE, service_def=self.service_def)
+        policy = self.server.docs[0]
+        policy["pluginConfig"] = {"ranger.plugin.greenplum.super.users": "wrong",
+                                  "ranger.plugin.sdp_gp6.super.users": "right"}
+        self.poll(1)
+        self.requests(FULL, [0] * 4)
+        self.assertEqual(self.decision("wrong"), (2, -1))
+        self.assertEqual(self.decision("right")[0], 1)
+        self.assertEqual(self.decision(), (1, 101))
+        self.server.docs[2] = hold_tag(SERVICE, 5)
+        self.poll(1)
+        self.assertEqual(self.decision(), (2, 203))
+        policy.update(policyVersion=2, tagPolicies=documents(SERVICE)[0]["tagPolicies"])
+        self.poll(1)
+        self.assertEqual(self.decision(), (1, 101))
+        policy["serviceDef"]["name"] = "SDP_GP6"
+        policy["policyVersion"] += 1
+        self.assertIn("serviceDef.name", self.poll(-1))
+        policy["serviceDef"]["name"] = self.service_def
+        policy["serviceName"] = "another-instance"
+        self.assertIn("serviceName", self.poll(-1))
+        policy["serviceName"] = SERVICE
+        self.poll(1)
+        self.requests(FULL, [0] * 4)
 
     def test_independent_refreshes(self):
         self.poll(1)

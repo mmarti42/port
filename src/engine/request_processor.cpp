@@ -1,6 +1,7 @@
 #include "engine/request_processor.hpp"
 #include "engine/java_text.hpp"
 #include "engine/resource_matcher.hpp"
+#include "engine/service_def.hpp"
 
 #include <algorithm>
 #include <sstream>
@@ -9,17 +10,15 @@ namespace ranger {
 namespace {
 
 using nlohmann::json;
-const std::string prefix = "ranger.plugin.greenplum.";
-
-std::string setting(const json& config, const char* suffix) {
-    const auto it = config.find(prefix + suffix);
+std::string setting(const json& config, const std::string& key) {
+    const auto it = config.find(key);
     if (it == config.end() || it->is_null()) return {};
     if (it->is_boolean()) return it->get<bool>() ? "true" : "false";
     return it->get<std::string>();
 }
 
-bool enabled(const json& config, const char* suffix) {
-    return RangerPolicyResourceMatcher::sameAccess(setting(config, suffix), "true");
+bool enabled(const json& config, const std::string& key) {
+    return RangerPolicyResourceMatcher::sameAccess(setting(config, key), "true");
 }
 
 std::vector<std::string> addresses(const std::string& csv) {
@@ -43,13 +42,14 @@ RangerDefaultRequestProcessor::RangerDefaultRequestProcessor(const json& snapsho
     : names_(snapshot, snapshot.value("pluginConfig", json::object())) {
     const auto config = snapshot.value("pluginConfig", json::object());
     if (!config.is_object()) throw std::invalid_argument("pluginConfig must be an object");
-    useForwarded_ = enabled(config, "use.x-forwarded-for.ipaddress");
-    proxies_ = addresses(setting(config, "trusted.proxy.ipaddresses"));
-    clusterName_ = setting(config, "access.cluster.name");
-    clusterType_ = setting(config, "access.cluster.type");
-    convertEmail_ = enabled(config, "convert.emailToUser");
-    useGroups_ = enabled(config, "use.rangerGroups");
-    onlyGroups_ = enabled(config, "use.only.rangerGroups");
+    const auto prefix = pluginPrefix(snapshot);
+    useForwarded_ = enabled(config, prefix + "use.x-forwarded-for.ipaddress");
+    proxies_ = addresses(setting(config, prefix + "trusted.proxy.ipaddresses"));
+    clusterName_ = setting(config, prefix + "access.cluster.name");
+    clusterType_ = setting(config, prefix + "access.cluster.type");
+    convertEmail_ = enabled(config, prefix + "convert.emailToUser");
+    useGroups_ = enabled(config, prefix + "use.rangerGroups");
+    onlyGroups_ = enabled(config, prefix + "use.only.rangerGroups");
     const auto store = snapshot.find("userStore");
     if (store == snapshot.end() || store->is_null()) return;
     if (!store->is_object()) throw std::invalid_argument("userStore must be a RangerUserStore document");

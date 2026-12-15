@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/service_def.hpp"
 #include <memory>
 #include <string>
 #include <vector>
@@ -17,8 +18,10 @@ struct RangerEngineInputs {
 class RangerPolicyEngine {
 public:
     explicit RangerPolicyEngine(const nlohmann::json& snapshot);
-    static RangerPolicyEngine fromOrderedJson(const nlohmann::ordered_json& snapshot);
-    static RangerPolicyEngine fromSnapshots(RangerEngineInputs inputs);
+    static RangerPolicyEngine fromOrderedJson(const nlohmann::ordered_json& snapshot,
+                                              const std::string& expectedServiceDef = defaultServiceDef);
+    static RangerPolicyEngine fromSnapshots(RangerEngineInputs inputs,
+                                            const std::string& expectedServiceDef = defaultServiceDef);
     // Export compiled evaluators, including selector programs and grant indexes.
     // thaw binds process-local objects without invoking the policy compiler.
     nlohmann::json freeze() const;
@@ -32,7 +35,7 @@ public:
 private:
     RangerPolicyEngine() = default;
     RangerPolicyEngine(const nlohmann::json& snapshot, const std::vector<std::string>& userOrder,
-                       const std::vector<std::string>& zoneOrder);
+                       const std::vector<std::string>& zoneOrder, const std::string& expectedServiceDef);
     nlohmann::json evaluate(const nlohmann::json&, const nlohmann::json& tokenText) const;
     nlohmann::json getResourceACLs(const nlohmann::json&, const nlohmann::json& tokenText) const;
     struct State;

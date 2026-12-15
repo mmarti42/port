@@ -177,7 +177,7 @@ Document readSnapshot(const GpDocument& doc, const char* service, const char* ke
     return value;
 }
 
-void configureGroups(ranger::RangerEngineInputs& inputs, int source) {
+void configureGroups(ranger::RangerEngineInputs& inputs, int source, const char* serviceDef) {
     if (source < GP_GROUPS_RANGER || source > GP_GROUPS_GREENPLUM)
         throw std::invalid_argument("invalid group source");
     auto& store = inputs.userStore;
@@ -194,8 +194,9 @@ void configureGroups(ranger::RangerEngineInputs& inputs, int source) {
     }
     const bool useStore = !store.is_null() && source != GP_GROUPS_GREENPLUM;
     auto& options = inputs.servicePolicies["pluginConfig"];
-    options["ranger.plugin.greenplum.use.rangerGroups"] = useStore;
-    options["ranger.plugin.greenplum.use.only.rangerGroups"] = useStore && source == GP_GROUPS_RANGER;
+    const auto prefix = ranger::pluginPrefixForType(serviceDef);
+    options[prefix + "use.rangerGroups"] = useStore;
+    options[prefix + "use.only.rangerGroups"] = useStore && source == GP_GROUPS_RANGER;
 }
 } // namespace
 
@@ -224,6 +225,13 @@ extern "C" int gp_dsm_compile(const char* bytes, size_t len, const char* service
 extern "C" int gp_dsm_compile_snapshots(const GpDocument* docs, const char* service, int groupSource,
                                         void** out, size_t* size, GpVersions* versions,
                                         char* error, size_t capacity) noexcept {
+    return gp_dsm_compile_snapshots_v2(docs, service, ranger::defaultServiceDef, groupSource,
+                                       out, size, versions, error, capacity);
+}
+
+extern "C" int gp_dsm_compile_snapshots_v2(const GpDocument* docs, const char* service, const char* serviceDef,
+                                           int groupSource, void** out, size_t* size, GpVersions* versions,
+                                           char* error, size_t capacity) noexcept {
     if (!docs || !out || !size || !versions) return -1;
     *out = nullptr;
     *size = 0;
@@ -234,6 +242,8 @@ extern "C" int gp_dsm_compile_snapshots(const GpDocument* docs, const char* serv
         auto& policies = inputs.servicePolicies;
         if (!service || !*service || !docs[GP_POLICIES].data)
             throw std::invalid_argument("service and ServicePolicies are required");
+        if (!serviceDef || !*serviceDef)
+            throw std::invalid_argument("sdp_authz.service_def must not be empty");
         policies = readSnapshot(docs[GP_POLICIES], service, "policyVersion", candidate.value[GP_POLICIES]);
         gp_access::checkSnapshot(policies, service);
         // Never allow embedded fields to re-enable a disabled endpoint.
@@ -243,8 +253,8 @@ extern "C" int gp_dsm_compile_snapshots(const GpDocument* docs, const char* serv
         if (!inputs.serviceTags.is_null() && inputs.serviceTags.value("isDelta", false))
             throw std::invalid_argument("a full ServiceTags snapshot is required");
         inputs.userStore = readSnapshot(docs[GP_USERSTORE], service, "userStoreVersion", candidate.value[GP_USERSTORE]);
-        configureGroups(inputs, groupSource);
-        encode(RangerPolicyEngine::fromSnapshots(std::move(inputs)), out, size);
+        configureGroups(inputs, groupSource, serviceDef);
+        encode(RangerPolicyEngine::fromSnapshots(std::move(inputs), serviceDef), out, size);
         *versions = candidate;
         return 0;
     } catch (const nlohmann::json::exception&) {

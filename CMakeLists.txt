@@ -16,7 +16,7 @@ if(SDP_AUTHZ_ENGINE_LIBRARY)
     # The old, monolithic sdp_authz.so cannot be used as the new engine.
     execute_process(COMMAND "${CMAKE_NM}" -D --defined-only --format=posix "${SDP_AUTHZ_ENGINE_LIBRARY}"
                     OUTPUT_VARIABLE engine_exports RESULT_VARIABLE nm_status)
-    foreach(symbol IN ITEMS gp_dsm_compile gp_dsm_compile_snapshots gp_dsm_evaluate gp_dsm_free)
+    foreach(symbol IN ITEMS gp_dsm_compile gp_dsm_compile_snapshots gp_dsm_compile_snapshots_v2 gp_dsm_evaluate gp_dsm_free)
         if(NOT nm_status EQUAL 0 OR NOT engine_exports MATCHES "(^|\n)${symbol} T ")
             message(FATAL_ERROR "Invalid SDP_AUTHZ_ENGINE_LIBRARY: missing C entry point ${symbol}")
         endif()

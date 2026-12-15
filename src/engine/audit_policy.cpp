@@ -1,5 +1,6 @@
 #include "engine/audit_policy.hpp"
 #include "engine/frozen.hpp"
+#include "engine/service_def.hpp"
 
 #include <algorithm>
 #include <iterator>
@@ -10,7 +11,7 @@ namespace {
 using nlohmann::json;
 using Names = std::set<std::string>;
 
-const json& field(const json& obj, const char* key) {
+const json& field(const json& obj, const std::string& key) {
     static const json absent;
     auto it = obj.find(key);
     return it == obj.end() ? absent : *it;
@@ -120,12 +121,12 @@ struct Filter {
 
 RangerResourceAuditCache::RangerResourceAuditCache(const json& snapshot, bool disabledTrie) {
     const auto& config = field(snapshot, "pluginConfig");
-    const auto& enabled = field(config, "ranger.plugin.greenplum.policyengine.option.cache.audit.results");
+    const auto& enabled = field(config, pluginPrefix(snapshot) + "policyengine.option.cache.audit.results");
     const auto mode = text(snapshot, "auditMode");
     if (!disabledTrie || mode == "audit-all" || mode == "audit-none" || enabled == false ||
         (enabled.is_string() && RangerPolicyResourceMatcher::sameAccess(enabled.get<std::string>(), "false"))) return;
     const std::string setting = "ranger.plugin." + text(snapshot, "serviceName") + ".policyengine.auditcachesize";
-    const auto& size = field(config,setting.c_str());
+    const auto& size = field(config, setting);
     int limit = 65536;
     if (!size.is_null()) {
         std::string number = size.is_string() ? size.get<std::string>() : size.dump();
@@ -191,9 +192,10 @@ void RangerResourceAuditCache::put(const std::string& key) {
 RangerServiceConfig::RangerServiceConfig(const json& snapshot) {
     const auto& config = field(snapshot, "serviceConfig");
     const auto& plugin = field(snapshot, "pluginConfig");
+    const auto prefix = pluginPrefix(snapshot);
     const auto principals = [&](const std::string& setting) {
         Names names = csv(config, ("ranger.plugin." + setting).c_str());
-        names.merge(csv(plugin, ("ranger.plugin.greenplum." + setting).c_str()));
+        names.merge(csv(plugin, (prefix + setting).c_str()));
         return names;
     };
     superUsers_ = principals("super.users");

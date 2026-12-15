@@ -224,6 +224,7 @@ cmake --build out/gp6 --parallel 2
 shared_preload_libraries = 'sdpgp-author1,sdpgp-author'
 sdp_authz.ranger_url = 'https://ranger.example.org:6182'
 sdp_authz.service = 'gpdb_dev'
+sdp_authz.service_def = 'greenplum'
 sdp_authz.ranger_auth = 'negotiate'
 sdp_authz.ranger_roles = on
 sdp_authz.ranger_tags = on
@@ -238,7 +239,7 @@ sdp_authz.ranger_max_bytes = 67108864
 ```
 
 - Убедитесь, что libcurl поддерживает SPNEGO, процесс GP6 читает keytab, а Ranger разрешает клиенту [скачивание четырёх документов](test/gp6/README.md#источники-ranger) через `policy.download.auth.users`, `tag.download.auth.users` и `userstore.download.auth.users`. Учитывайте отображение principal в короткое имя. Для системного доверенного УЦ можно опустить `ranger_ca_file`. [Настройка Kerberos](test/gp6/README.md#kerberos-по-keytab)
-- Перезапустите координатор для подключения библиотек и применения `ranger_url`, `service` и `ranger_principal`. Изменения остальных [параметров](README.md#параметры-конфигурации-greenplum-guc) применяются по SIGHUP. При замене файла keytab по прежнему пути воркер проверит его метаданные при следующем опросе.
+- Перезапустите координатор для подключения библиотек и применения `ranger_url`, `service`, `service_def` и `ranger_principal`. Изменения остальных [параметров](README.md#параметры-конфигурации-greenplum-guc) применяются по SIGHUP. При замене файла keytab по прежнему пути воркер проверит его метаданные при следующем опросе.
 - Для политик с расписанием заранее согласуйте `TZ` и [правила часовых поясов ICU](test/tzdb/README.md) с JVM Ranger.
 
 ### Контроль перед показом
@@ -248,6 +249,7 @@ sdp_authz.ranger_max_bytes = 67108864
 ```sql
 SHOW shared_preload_libraries;
 SHOW sdp_authz.service;
+SHOW sdp_authz.service_def;
 SHOW sdp_authz.ranger_auth;
 SHOW sdp_authz.ranger_roles;
 SHOW sdp_authz.ranger_tags;
@@ -265,7 +267,7 @@ GP6_LOG=/path/to/active-coordinator.log
 tail -n 100 -F "$GP6_LOG" | grep --line-buffered -E 'Ranger DSM published version|Ranger policy refresh failed:'
 ```
 
-Заранее повторите [чтение и запись](#2-чтение-разрешено-запись-запрещена). Если обе операции проходят при явном запрете, проверьте загрузку `sdpgp-author`, передачу права `insert` и обработку `false` в хуке. Если обе запрещены, проверьте последнюю ошибку воркера, имя сервиса, право скачивания и состав снимка. `Policy ID -1` сам по себе не указывает причину отказа.
+Заранее повторите [чтение и запись](#2-чтение-разрешено-запись-запрещена). Если обе операции проходят при явном запрете, проверьте загрузку `sdpgp-author`, передачу права `insert` и обработку `false` в хуке. Если обе запрещены, проверьте последнюю ошибку воркера, имя экземпляра `serviceName`, тип `serviceDef.name`, право скачивания и состав снимка. `Policy ID -1` сам по себе не указывает причину отказа.
 
 ## Вопросы коллег
 

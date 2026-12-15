@@ -235,8 +235,8 @@ refresh(const SdpAuthzSettings *settings)
     };
     GpRangerUpdate update;
     char error[256] = "";
-    int result = gp_ranger_prepare(&cache, &config, enabled, settings->group_source, &before.versions,
-                                   before.refresh_blocked, &update, error, sizeof(error));
+    int result = gp_ranger_prepare(&cache, &config, settings->service_def, enabled, settings->group_source,
+                                   &before.versions, before.refresh_blocked, &update, error, sizeof(error));
     dsm_segment *candidate = NULL;
 
     if (result > 0)

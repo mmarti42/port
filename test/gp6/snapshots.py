@@ -11,15 +11,19 @@ ENDPOINTS = (
 )
 
 
-def documents(service="gpdb_dev", version=1):
+def documents(service="gpdb_dev", version=1, service_def="greenplum"):
     root = Path(__file__).resolve().parents[1] / "pdp"
     policy = json.loads((root / "gp6/policies.json").read_text(encoding="utf-8"))
     policy.update(serviceName=service, policyVersion=version)
+    policy["serviceDef"]["name"] = service_def
     item = policy["policies"][0]["policyItems"][0]
     del item["users"]
     item["roles"] = ["readers"]
     tag_policy = json.loads((root / "greenplum/greenplum_tags.json").read_text(encoding="utf-8"))["tagPolicies"]
     tag_policy["policies"] = [p for p in tag_policy["policies"] if p["id"] == 203]
+    for access in tag_policy["serviceDef"]["accessTypes"]:
+        access["name"] = access["name"].replace("greenplum:", service_def + ":")
+    tag_policy["policies"][0]["denyPolicyItems"][0]["accesses"][0]["type"] = service_def + ":select"
     policy["tagPolicies"] = tag_policy
     roles = {"serviceName": service, "roleVersion": version + 1, "rangerRoles": [
         {"name": "readers", "roles": [{"name": "analysts"}]},

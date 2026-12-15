@@ -205,10 +205,12 @@ def run(server, control, reader):
 
     fixture = Path(__file__).resolve().parents[1] / "pdp" / "gp6" / "policies.json"
     base = json.loads(fixture.read_text(encoding="utf-8"))
+    service_def = control.query("SHOW sdp_authz.service_def")
+    base["serviceDef"]["name"] = service_def
     version = max(17, initial["version"], initial["role_version"], initial["tag_version"],
                   initial["user_store_version"])
     with server.lock:
-        server.docs = documents(version=version)
+        server.docs = documents(version=version, service_def=service_def)
     base["policyVersion"] = version
     allow = copy.deepcopy(base)
     add_protocol_policies(allow)
@@ -274,6 +276,8 @@ def run(server, control, reader):
         ("http_500", 500, b"admin failed", "HTTP 500"),
         ("http_204", 204, b"", "HTTP 204"),
         ("invalid_json", 200, b"this is not a JSON object", ""),
+        ("wrong_service_def", 200, encoded(dict(allow, serviceDef=dict(allow["serviceDef"], name=service_def + "_other"))),
+         "serviceDef.name"),
         ("regressing_version", 200, encoded(dict(allow, policyVersion=version - 1)), "regressing"),
         ("overflow_version", 200, encoded(dict(allow, policyVersion=2 ** 63)), "policyVersion"),
     ]:
@@ -320,7 +324,7 @@ def run(server, control, reader):
            decisions=["PERMIT", "DENY", "PERMIT"], backend=reader.pid)
 
     # Change one independent source at a time in the same SQL backend.
-    policy = documents(version=version + 3)[0]
+    policy = documents(version=version + 3, service_def=service_def)[0]
     current = publish("four_sources", policy, small, "permit")
     server.respond("stable_policies", 304)
     server.await_poll(control, "stable_policies", lambda s: s["not_modified"] > current["not_modified"])

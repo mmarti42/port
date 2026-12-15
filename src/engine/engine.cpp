@@ -10,6 +10,7 @@
 #include "engine/transforms.hpp"
 #include "engine/tag_policy.hpp"
 #include "engine/requested_access.hpp"
+#include "engine/service_def.hpp"
 
 #include <algorithm>
 #include <array>
@@ -94,7 +95,7 @@ std::string lowerAscii(std::string s) {
     return s;
 }
 
-bool option(const json& settings, const char* key, bool fallback) {
+bool option(const json& settings, const std::string& key, bool fallback) {
     if (settings.is_null()) return fallback;
     const auto& v = field(settings, key);
     if (v.is_null() || v == "") return fallback;
@@ -570,15 +571,15 @@ struct RangerPolicyRepository::State {
         : matcher(snapshot.at("serviceDef")), config(snapshot), auditEmptyService(auditEmptyService),
           tags(shared ? shared->tags : std::make_shared<TagEvaluators>()),
           disabledTrie(option(field(snapshot, "pluginConfig"),
-            "ranger.plugin.greenplum.policyengine.option.disable.trie.lookup.prefilter", false)),
+            pluginPrefix(snapshot) + "policyengine.option.disable.trie.lookup.prefilter", false)),
           auditCache(snapshot, disabledTrie) {
         definition = snapshot.at("serviceDef");
         aclHierarchies = RangerResourceACLs::compileHierarchies(definition);
         const auto& def = definition;
-        const bool disableConditions = option(field(snapshot,"pluginConfig"),
-                "ranger.plugin.greenplum.policyengine.option.disable.custom.conditions", false);
-        fallbackSupported = option(field(snapshot, "pluginConfig"), "ranger.plugin.greenplum.is.fallback.supported", false);
-        if (str(def, "name") != "greenplum") throw std::invalid_argument("expected serviceDef.name greenplum");
+        const auto prefix = pluginPrefix(snapshot);
+        const bool disableConditions = option(field(snapshot, "pluginConfig"),
+                prefix + "policyengine.option.disable.custom.conditions", false);
+        fallbackSupported = option(field(snapshot, "pluginConfig"), prefix + "is.fallback.supported", false);
         if (!snapshot.contains("policies") || !snapshot.at("policies").is_array()) {
             throw std::invalid_argument("full ServicePolicies.policies array is required");
         }
