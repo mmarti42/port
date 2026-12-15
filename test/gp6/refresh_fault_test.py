@@ -6,6 +6,7 @@ from pathlib import Path
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
+from snapshots import ENDPOINTS, documents, hold_tag
 
 from verify import (Session, register_resource_probe, report, verify_guc_registration,
                     verify_public_api, verify_resize, wait_status)
@@ -28,19 +29,28 @@ class Download(BaseHTTPRequestHandler):
 
     def do_GET(self):
         url = urlsplit(self.path)
-        if url.path != "/service/plugins/secure/policies/download/gpdb_dev":
+        paths = [f"/service/{part}/download/gpdb_dev" for part, _, _ in ENDPOINTS]
+        if url.path not in paths:
             self.send_error(404)
             return
+        i = paths.index(url.path)
         query = parse_qs(url.query)
         with self.server.lock:
-            label, status, body = self.server.response
-            self.server.peers.setdefault(label, self.client_address)
-            self.server.requests.setdefault(label, []).append((
-                int(query["lastKnownVersion"][0]), int(query["lastActivationTime"][0]),
-                query.get("supportsPolicyDeltas")))
-            if label == "broken_transfer":
-                self.close_connection = True
-                self.server.response = ("after_break", 304, b"")
+            if i:
+                label = ENDPOINTS[i][2]
+                doc = self.server.docs[i]
+                known = int(query[ENDPOINTS[i][1]][0])
+                status = 403 if doc is None else 304 if known == doc[label] else 200
+                body = encoded(doc) if status == 200 else b""
+            else:
+                label, status, body = self.server.response
+                self.server.peers.setdefault(label, self.client_address)
+                self.server.requests.setdefault(label, []).append((
+                    int(query["lastKnownVersion"][0]), int(query["lastActivationTime"][0]),
+                    query.get("supportsPolicyDeltas")))
+                if label == "broken_transfer":
+                    self.close_connection = True
+                    self.server.response = ("after_break", 304, b"")
         self.send_response(status)
         if status not in (204, 304):
             length = len(body) + (1 if label == "broken_transfer" else 0)
@@ -59,11 +69,16 @@ class Ranger(ThreadingHTTPServer):
         self.lock = threading.Lock()
         self.requests = {}
         self.peers = {}
+        self.docs = documents()
         self.response = ("cold_304", 304, b"")
 
     def respond(self, label, code, body=b""):
         with self.lock:
             self.response = (label, code, body)
+
+    def replace(self, i, doc):
+        with self.lock:
+            self.docs[i] = doc
 
     def seen(self, label):
         with self.lock:
@@ -83,7 +98,8 @@ class Ranger(ThreadingHTTPServer):
 
 def assert_access(reader, expected):
     if expected == "permit":
-        assert reader.query(TABLE_QUERY) == "2"
+        result = reader.query(TABLE_QUERY)
+        assert result == "2", result
         return
     result = reader.query(TABLE_QUERY, deny=True)
     if expected == "blocked":
@@ -189,7 +205,10 @@ def run(server, control, reader):
 
     fixture = Path(__file__).resolve().parents[1] / "pdp" / "gp6" / "policies.json"
     base = json.loads(fixture.read_text(encoding="utf-8"))
-    version = max(17, initial["version"])
+    version = max(17, initial["version"], initial["role_version"], initial["tag_version"],
+                  initial["user_store_version"])
+    with server.lock:
+        server.docs = documents(version=version)
     base["policyVersion"] = version
     allow = copy.deepcopy(base)
     add_protocol_policies(allow)
@@ -216,20 +235,19 @@ def run(server, control, reader):
     assert_access(reader, "permit")
     report("script_disabled", policy=3001, scripted="DENY 42501", declarative="PERMIT")
     verify_protocol_cases(control)
-    # Policy 102 grants SELECT on reports only through the GP group reporters.
-    # Both roles already have native SELECT. Only group_reader is a member.
+    # GP6 grants reporters to group_reader, while Ranger grants it only to bob.
     control.query("SET ROLE group_reader")
-    try:
-        assert control.query("SELECT count(*) FROM public.reports") == "1"
-    finally:
-        control.query("RESET ROLE")
-    control.query("SET ROLE bob")
     try:
         denied = control.query("SELECT count(*) FROM public.reports", expect_error="42501")
         assert "Policy ID -1" in denied, denied
     finally:
         control.query("RESET ROLE")
-    report("catalog_group_membership", member="PERMIT", nonmember="DENY 42501")
+    control.query("SET ROLE bob")
+    try:
+        assert control.query("SELECT count(*) FROM public.reports") == "1"
+    finally:
+        control.query("RESET ROLE")
+    report("ranger_group_membership", bob="PERMIT", group_reader="DENY 42501")
     server.respond("healthy_304", 304)
     unchanged = server.await_poll(control, "healthy_304", lambda s: s["not_modified"] > ready["not_modified"])
     known, activation, deltas = server.seen("healthy_304")[0]
@@ -301,6 +319,40 @@ def run(server, control, reader):
     report("dsm_replace", sizes=[ready["bytes"], grown["bytes"], small["bytes"]],
            decisions=["PERMIT", "DENY", "PERMIT"], backend=reader.pid)
 
+    # Change one independent source at a time in the same SQL backend.
+    policy = documents(version=version + 3)[0]
+    current = publish("four_sources", policy, small, "permit")
+    server.respond("stable_policies", 304)
+    server.await_poll(control, "stable_policies", lambda s: s["not_modified"] > current["not_modified"])
+    for i, key, deny_id in [(1, "role_version", -1), (2, "tag_version", 203), (3, "user_store_version", -1)]:
+        original = server.docs[i]
+        number = current[key] + 1
+        replacement = ({"serviceName": "gpdb_dev", "roleVersion": number} if i == 1 else
+                       hold_tag("gpdb_dev", number) if i == 2 else {"userStoreVersion": number})
+        server.replace(i, replacement)
+        changed = wait_status(control, key, lambda s: s[key] == number)
+        assert changed["version"] == current["version"] and changed["generation"] > current["generation"]
+        denial = reader.query(TABLE_QUERY, deny=True)
+        assert f"Policy ID {deny_id}" in denial and "refresh blocked:" not in denial, denial
+        server.replace(i, dict(original, **{ENDPOINTS[i][2]: number + 1}))
+        current = wait_status(control, key, lambda s: s[key] == number + 1)
+        assert_access(reader, "permit")
+        report("independent_" + key, version=current["version"], backend=reader.pid,
+               decisions=["PERMIT", "DENY", "PERMIT"])
+
+    server.respond("policy_same_version", 200, encoded(policy))
+    users = server.docs[3]
+    server.replace(3, None)
+    failed = wait_status(control, "userstore_failure", lambda s: s["refresh_blocked"] and
+                         "RangerUserStore" in s["last_error"] and s["last_http_status"] == 403)
+    assert failed["generation"] == current["generation"]
+    assert_access(reader, "blocked")
+    server.replace(3, users)
+    wait_status(control, "userstore_recovery", lambda s: not s["refresh_blocked"] and
+                s["generation"] > failed["generation"])
+    assert_access(reader, "permit")
+    report("userstore_403", backend=reader.pid, decisions=["DENY 42501", "PERMIT"])
+
 
 if __name__ == "__main__":
     with Session() as control, Session() as reader:
@@ -309,6 +361,9 @@ if __name__ == "__main__":
                 != "analytics|127.0.0.1|127.0.0.1" or
                 control.query("SHOW sdp_authz.ranger_url") != expected or
                 control.query("SHOW sdp_authz.service") != "gpdb_dev" or
+                any(control.query("SHOW sdp_authz." + name) != "on"
+                    for name in ("ranger_roles", "ranger_tags", "ranger_userstore")) or
+                control.query("SHOW sdp_authz.group_source") != "ranger" or
                 control.query("SHOW sdp_authz.ranger_auth") != "none"):
             raise SystemExit("Expected the dedicated local GP6 stub configuration in test/gp6/native-test.md")
         with Ranger() as server:

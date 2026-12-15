@@ -6,10 +6,10 @@
 #include "utils/memutils.h"
 
 #include "sdp_authz_settings.h"
+#include "snapshots.h"
 #include "cdb/cdbvars.h"
 #include "postmaster/bgworker.h"
 #include "pg_dsm.h"
-#include "sdp_authz_request.h"
 
 PG_MODULE_MAGIC;
 void _PG_init(void);
@@ -20,6 +20,12 @@ extern void sdp_test_hook_register(void);
 #endif
 
 static SdpAuthzSettings settings;
+static const struct config_enum_entry group_sources[] = {
+    {"ranger", GP_GROUPS_RANGER, false},
+    {"merge", GP_GROUPS_MERGE, false},
+    {"greenplum", GP_GROUPS_GREENPLUM, false},
+    {NULL, 0, false}
+};
 
 const SdpAuthzSettings *
 sdp_authz_register_gucs(void)
@@ -40,7 +46,15 @@ sdp_authz_register_gucs(void)
                                &settings.ranger_keytab, "", PGC_SIGHUP, 0, NULL, NULL, NULL);
     DefineCustomStringVariable("sdp_authz.ranger_ca_file", "Ranger HTTPS CA file.", NULL,
                                &settings.ranger_ca_file, "", PGC_SIGHUP, 0, NULL, NULL, NULL);
-    DefineCustomIntVariable("sdp_authz.refresh_ms", "Interval between policy requests in milliseconds.", NULL,
+    DefineCustomBoolVariable("sdp_authz.ranger_roles", "Download Ranger role memberships.", NULL,
+                             &settings.ranger_roles, true, PGC_SIGHUP, 0, NULL, NULL, NULL);
+    DefineCustomBoolVariable("sdp_authz.ranger_tags", "Download Ranger tag assignments.", NULL,
+                             &settings.ranger_tags, true, PGC_SIGHUP, 0, NULL, NULL, NULL);
+    DefineCustomBoolVariable("sdp_authz.ranger_userstore", "Download Ranger UserStore.", NULL,
+                             &settings.ranger_userstore, true, PGC_SIGHUP, 0, NULL, NULL, NULL);
+    DefineCustomEnumVariable("sdp_authz.group_source", "Group membership source when UserStore is enabled.", NULL,
+                             &settings.group_source, GP_GROUPS_RANGER, group_sources, PGC_SIGHUP, 0, NULL, NULL, NULL);
+    DefineCustomIntVariable("sdp_authz.refresh_ms", "Pause between Ranger refresh cycles in milliseconds.", NULL,
                             &settings.refresh_ms, 1000, 20, 3600000, PGC_SIGHUP, 0, NULL, NULL, NULL);
     DefineCustomIntVariable("sdp_authz.ranger_timeout_ms", "Ranger HTTP timeout in milliseconds.", NULL,
                             &settings.ranger_timeout_ms, 5000, 100, 120000, PGC_SIGHUP, 0, NULL, NULL, NULL);
@@ -95,9 +109,7 @@ sdp_authz_check(const SdpAuthzRangerRequest *request, bool report_error)
     MemoryContextSwitchTo(scratch);
     PG_TRY();
     {
-        const char *subject;
-        const char *batch = sdp_authz_build_batch(request, &subject);
-        permitted = gp_dsm_check(batch, subject, report_error);
+        permitted = gp_dsm_check(request, report_error);
     }
     PG_CATCH();
     {

@@ -17,9 +17,9 @@ class Config(c.Structure):
 
 
 lib = c.CDLL(None)
-lib.gp_dsm_fetch_v2.argtypes = [c.POINTER(Config), c.c_int64, c.c_int64, c.POINTER(c.c_void_p),
+lib.gp_ranger_fetch.argtypes = [c.POINTER(Config), c.c_int, c.c_int64, c.c_int64, c.POINTER(c.c_void_p),
                              c.POINTER(c.c_size_t), c.POINTER(c.c_long), c.c_char_p, c.c_size_t]
-lib.gp_dsm_fetch_v2.restype = c.c_int
+lib.gp_ranger_fetch.restype = c.c_int
 lib.gp_dsm_http_disconnect.argtypes = []
 lib.gp_dsm_http_disconnect.restype = None
 lib.gp_dsm_fetch_shutdown.argtypes = []
@@ -122,7 +122,7 @@ class FetchTest(unittest.TestCase):
         config = Config(base.encode(), b"gp db/dev", username, password, None, auth, timeout, maximum, keytab, principal)
         ptr, length, http = c.c_void_p(1), c.c_size_t(123), c.c_long(-1)
         error = c.create_string_buffer(512)
-        ret = lib.gp_dsm_fetch_v2(c.byref(config), version, 9753, c.byref(ptr), c.byref(length),
+        ret = lib.gp_ranger_fetch(c.byref(config), 0, version, 9753, c.byref(ptr), c.byref(length),
                                c.byref(http), error, len(error))
         if ret == 1:
             self.assertTrue(ptr.value)

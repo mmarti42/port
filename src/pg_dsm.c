@@ -23,9 +23,10 @@
 #include "utils/resowner.h"
 #include "utils/timestamp.h"
 
-#include "fetch.h"
+#include "refresh.h"
 #include "image.h"
 #include "pg_dsm.h"
+#include "sdp_authz_request.h"
 
 #ifdef SDP_AUTHZ_TEST_PROBES
 PG_FUNCTION_INFO_V1(gp_pdp_pid);
@@ -43,13 +44,14 @@ typedef struct PolicyImage
     dsm_handle handle;
     Size size;
     int64 version;
+    bool catalog_groups;
 } PolicyImage;
 
 typedef struct PolicyControl
 {
     LWLock *lock;
     PolicyImage current;
-    int64 last_version;
+    GpVersions versions;
     uint64 generation;
     uint64 polls;
     uint64 not_modified;
@@ -66,7 +68,7 @@ static PolicyControl *control;
 static shmem_startup_hook_type previous_startup;
 static volatile sig_atomic_t stopping, reloading;
 static dsm_segment *published_mapping;
-static int64 activation_ms;
+static GpRangerCache cache;
 static uint64 local_evals;
 
 static void
@@ -81,7 +83,9 @@ start_control(void)
     {
         memset(control, 0, sizeof(*control));
         control->lock = LWLockAssign();
-        control->current.version = control->last_version = -1;
+        control->current.version = -1;
+        for (int i = 0; i < GP_SNAPSHOT_COUNT; ++i)
+            control->versions.value[i] = -1;
         control->refresh_blocked = true;
         strlcpy(control->last_error, "no policy snapshot has been published", sizeof(control->last_error));
     }
@@ -138,6 +142,7 @@ unpublish(int code, Datum argument)
         strlcpy(control->last_error, "policy publisher stopped", sizeof(control->last_error));
     }
     LWLockRelease(control->lock);
+    gp_ranger_clear(&cache);
     gp_dsm_fetch_shutdown();
 }
 
@@ -180,7 +185,8 @@ create_image(const void *image, Size size, char *error, Size error_cap)
 }
 
 static void
-record_response(long http_status, const char *error, bool unchanged, const PolicyImage *next)
+record_response(long http_status, const char *error, bool unchanged, const PolicyImage *next,
+                const GpVersions *versions)
 {
     bool log_failure = false;
 
@@ -198,7 +204,7 @@ record_response(long http_status, const char *error, bool unchanged, const Polic
     else if (next)
     {
         control->current = *next;
-        control->last_version = next->version;
+        control->versions = *versions;
         control->generation++;
         control->refresh_blocked = false;
         control->last_error[0] = '\0';
@@ -223,50 +229,46 @@ refresh(const SdpAuthzSettings *settings)
         .max_bytes = (size_t) settings->ranger_max_bytes, .keytab = settings->ranger_keytab,
         .principal = settings->ranger_principal
     };
-    char *body = NULL;
-    size_t body_size = 0, image_size = 0;
-    int64_t version = -1;
-    long http_status = 0;
+    const int enabled[GP_SNAPSHOT_COUNT] = {
+        [GP_POLICIES] = true, [GP_ROLES] = settings->ranger_roles,
+        [GP_TAGS] = settings->ranger_tags, [GP_USERSTORE] = settings->ranger_userstore
+    };
+    GpRangerUpdate update;
     char error[256] = "";
-    void *image = NULL;
-    int result = gp_dsm_fetch_v2(&config, before.refresh_blocked ? -1 : before.current.version,
-                            before.refresh_blocked ? 0 : activation_ms, &body,
-                            &body_size, &http_status, error, sizeof(error));
+    int result = gp_ranger_prepare(&cache, &config, enabled, settings->group_source, &before.versions,
+                                   before.refresh_blocked, &update, error, sizeof(error));
     dsm_segment *candidate = NULL;
 
     if (result > 0)
     {
-        if (gp_dsm_compile(body, body_size, settings->service, &image, &image_size, &version, error, sizeof(error)) != 0)
-        {
-            if (!error[0]) strlcpy(error, "snapshot compilation failed", sizeof(error));
-        }
-        else if (!image || !image_size || version < 0 || version < before.last_version)
-            strlcpy(error, "invalid or regressing compiled policy generation", sizeof(error));
-        else if (before.refresh_blocked || version != before.current.version)
-            candidate = create_image(image, image_size, error, sizeof(error));
+        candidate = create_image(update.image, update.size, error, sizeof(error));
+        if (!candidate && !error[0])
+            strlcpy(error, "failed to publish Ranger snapshots", sizeof(error));
     }
-    else if (result < 0 && !error[0])
-        strlcpy(error, "policy download failed", sizeof(error));
-    else if (result == 0 && before.refresh_blocked)
-        strlcpy(error, "full policy snapshot required after refresh failure", sizeof(error));
 
-    free(body);
-    if (image)
-        gp_dsm_free(image);
     if (candidate)
     {
         dsm_segment *prior = published_mapping;
-        PolicyImage next = { dsm_segment_handle(candidate), image_size, version };
-        record_response(http_status, "", false, &next);
+        PolicyImage next = { dsm_segment_handle(candidate), update.size, update.versions.value[GP_POLICIES],
+                             update.group_source != GP_GROUPS_RANGER };
+        GpVersions versions = update.versions;
+        record_response(update.http_status, "", false, &next, &versions);
         published_mapping = candidate;
-        activation_ms = GetCurrentTimestamp() / 1000 + PG_EPOCH_MS;
+        gp_ranger_finish(&cache, &update, GetCurrentTimestamp() / 1000 + PG_EPOCH_MS);
         if (prior)
             dsm_detach(prior);
-        elog(LOG, "Ranger DSM published version " INT64_FORMAT " (%zu bytes, handle %u)",
-             (int64) version, image_size, next.handle);
+        elog(LOG, "Ranger DSM published version " INT64_FORMAT " (%zu bytes, handle %u)"
+             " roles=" INT64_FORMAT " tags=" INT64_FORMAT " userstore=" INT64_FORMAT,
+             next.version, next.size, next.handle, (int64) versions.value[GP_ROLES],
+             (int64) versions.value[GP_TAGS], (int64) versions.value[GP_USERSTORE]);
     }
     else
-        record_response(http_status, error, result == 0, NULL);
+    {
+        record_response(update.http_status, error, result == 0 && update.http_status == 304, NULL, NULL);
+        gp_ranger_finish(&cache, &update, 0);
+        if (error[0])
+            gp_ranger_clear(&cache);
+    }
     return result == GP_RANGER_DISCONNECTED;
 }
 
@@ -409,17 +411,30 @@ evaluate_and_detach(dsm_segment *segment, PolicyImage *image, uint64 epoch, cons
 }
 
 bool
-gp_dsm_check(const char *batch, const char *subject, bool report_error)
+gp_dsm_check(const SdpAuthzRangerRequest *request, bool report_error)
 {
     PolicyImage image;
     uint64 epoch;
     SdpAuthzResult result = {0};
-    dsm_segment *segment;
-    if (!batch || strnlen(batch, SDP_AUTHZ_MAX_REQUEST + 1) > SDP_AUTHZ_MAX_REQUEST)
-        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("invalid sdp_authz request")));
-    segment = attach_current(&image, &epoch, &result);
+    const char *subject = NULL;
+    dsm_segment *segment = attach_current(&image, &epoch, &result);
     if (segment)
+    {
+        const char *batch;
+        /* SIGHUP can arrive before the next image. Use the group source
+         * published with this handle, never the backend's local GUC. */
+        PG_TRY();
+        {
+            batch = sdp_authz_build_batch(request, image.catalog_groups, &subject);
+        }
+        PG_CATCH();
+        {
+            dsm_detach(segment);
+            PG_RE_THROW();
+        }
+        PG_END_TRY();
         evaluate_and_detach(segment, &image, epoch, batch, &result);
+    }
     if (result.decision == SDP_AUTHZ_PERMIT)
         return true;
     if (!report_error)
@@ -457,11 +472,15 @@ gp_pdp_dsm_status(PG_FUNCTION_ARGS)
     StringInfoData out;
     initStringInfo(&out);
     appendStringInfo(&out, "{\"generation\":" UINT64_FORMAT ",\"version\":" INT64_FORMAT
+                     ",\"role_version\":" INT64_FORMAT ",\"tag_version\":" INT64_FORMAT
+                     ",\"user_store_version\":" INT64_FORMAT
                      ",\"handle\":%u,\"bytes\":%zu,\"worker_pid\":%d,\"polls\":" UINT64_FORMAT
                      ",\"not_modified\":" UINT64_FORMAT ",\"refresh_errors\":" UINT64_FORMAT
                      ",\"refresh_blocked\":%s,\"last_http_status\":%ld,\"eval_count\":" UINT64_FORMAT
                      ",\"eval_pid\":%d,\"active_holds\":%d,\"last_error\":",
-                     s.generation, s.current.version, s.current.handle, s.current.size, s.worker_pid,
+                     s.generation, s.current.version, (int64) s.versions.value[GP_ROLES],
+                     (int64) s.versions.value[GP_TAGS], (int64) s.versions.value[GP_USERSTORE],
+                     s.current.handle, s.current.size, s.worker_pid,
                      s.polls, s.not_modified, s.refresh_errors, s.refresh_blocked ? "true" : "false",
                      s.last_http_status, local_evals,
                      local_evals ? MyProcPid : 0, s.active_holds);

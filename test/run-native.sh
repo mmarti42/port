@@ -65,7 +65,7 @@ case ${1:-} in
             expected=$(printf '%s\n' "$@" | LC_ALL=C sort)
             [ "$actual" = "$expected" ] || fail "unexpected exports from $file: $actual"
         }
-        check_exports ./sdp_authz.so gp_dsm_compile gp_dsm_evaluate gp_dsm_free
+        check_exports ./sdp_authz.so gp_dsm_compile gp_dsm_compile_snapshots gp_dsm_evaluate gp_dsm_free
         check_exports ./sdpgp-author1.so Pg_magic_func _PG_init sdp_authz_check_v2 sdp_authz_worker_main
         echo "PASS sdpgp-author1.so and sdp_authz.so release exports and dependencies"
         exit 0

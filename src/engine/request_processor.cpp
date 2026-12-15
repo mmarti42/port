@@ -53,7 +53,7 @@ RangerDefaultRequestProcessor::RangerDefaultRequestProcessor(const json& snapsho
     const auto store = snapshot.find("userStore");
     if (store == snapshot.end() || store->is_null()) return;
     if (!store->is_object()) throw std::invalid_argument("userStore must be a RangerUserStore document");
-    groups_ = store->value("userGroupMapping", json::object());
+    if (useGroups_) groups_ = store->value("userGroupMapping", json::object());
     if (!convertEmail_) return;
     const auto users = store->find("userAttrMapping");
     if (users == store->end() || users->is_null()) return;

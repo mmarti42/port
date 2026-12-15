@@ -18,7 +18,7 @@ def fetch(path=None, principal=None, base=None, version=-1):
                     b"negotiate", 5000, 1048576, os.fsencode(path) if path else None, principal)
     ptr, length, http = c.c_void_p(), c.c_size_t(), c.c_long()
     error = c.create_string_buffer(512)
-    result = lib.gp_dsm_fetch_v2(c.byref(config), version, 0, c.byref(ptr), c.byref(length),
+    result = lib.gp_ranger_fetch(c.byref(config), 0, version, 0, c.byref(ptr), c.byref(length),
                                  c.byref(http), error, len(error))
     if ptr.value:
         free_body(ptr)

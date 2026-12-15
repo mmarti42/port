@@ -1,6 +1,7 @@
 {
     global:
         gp_dsm_compile;
+        gp_dsm_compile_snapshots;
         gp_dsm_evaluate;
         gp_dsm_free;
     local: *;

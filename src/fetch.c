@@ -119,10 +119,19 @@ static int has_part(CURLU *url, CURLUPart part)
     return status == CURLUE_OK;
 }
 
-/* Preserve an optional Ranger Admin context path. Escape the service as a
- * single path component and always request a full image instead of deltas. */
+/* RangerRESTUtils uses different version parameters for roles and users. */
+static const struct {
+    const char *path, *version, *flags;
+} endpoints[GP_SNAPSHOT_COUNT] = {
+    [GP_POLICIES] = {"plugins/secure/policies", "lastKnownVersion", "&supportsPolicyDeltas=false"},
+    [GP_ROLES] = {"roles/secure", "lastKnownRoleVersion", ""},
+    [GP_TAGS] = {"tags/secure", "lastKnownVersion", "&supportsTagDeltas=false"},
+    [GP_USERSTORE] = {"xusers/secure", "lastKnownUserStoreVersion", ""}
+};
+
+/* Preserve an optional Admin context path. Escape the service as one component. */
 static char *download_url(CURL *easy, const GpRangerFetchConfig *config,
-                          int64_t version, int64_t activation)
+                          enum GpSnapshotKind kind, int64_t version, int64_t activation)
 {
     char *url = NULL, *scheme = NULL, *escaped = NULL;
     CURLU *base = curl_url();
@@ -137,14 +146,15 @@ static char *download_url(CURL *easy, const GpRangerFetchConfig *config,
         !strcmp(config->service, ".") || !strcmp(config->service, "..")) goto done;
     escaped = curl_easy_escape(easy, config->service, 0);
     if (!escaped) goto done;
-    const char *format = "%.*s/service/plugins/secure/policies/download/%s?"
-                         "lastKnownVersion=%" PRId64 "&lastActivationTime=%" PRId64
-                         "&pluginId=gp6-dsm&pluginCapabilities=0&supportsPolicyDeltas=false";
-    int length = snprintf(NULL, 0, format, (int)base_len, config->base_url, escaped, version, activation);
+    const char *format = "%.*s/service/%s/download/%s?%s=%" PRId64 "&lastActivationTime=%" PRId64
+                         "&pluginId=gp6-dsm&pluginCapabilities=0%s";
+    int length = snprintf(NULL, 0, format, (int)base_len, config->base_url, endpoints[kind].path,
+                          escaped, endpoints[kind].version, version, activation, endpoints[kind].flags);
     if (length >= 0) {
         url = malloc((size_t)length + 1);
         if (url) snprintf(url, (size_t)length + 1, format, (int)base_len, config->base_url,
-                          escaped, version, activation);
+                          endpoints[kind].path, escaped, endpoints[kind].version, version, activation,
+                          endpoints[kind].flags);
     }
 done:
     curl_free(escaped);
@@ -153,8 +163,9 @@ done:
     return url;
 }
 
-int gp_dsm_fetch_v2(const GpRangerFetchConfig *config, int64_t known_version, int64_t activation_ms,
-                 char **body, size_t *body_size, long *http_status, char *error, size_t error_cap)
+int gp_ranger_fetch(const GpRangerFetchConfig *config, enum GpSnapshotKind kind,
+                    int64_t known_version, int64_t activation_ms, char **body,
+                    size_t *body_size, long *http_status, char *error, size_t error_cap)
 {
     const char *failure = NULL;
     int result = -1;
@@ -172,7 +183,8 @@ int gp_dsm_fetch_v2(const GpRangerFetchConfig *config, int64_t known_version, in
     if (http_status) *http_status = 0;
     if (error && error_cap) *error = '\0';
     if (!body || !body_size || !http_status || !config || !config->base_url ||
-        !config->service || !*config->service || known_version < -1 || activation_ms < 0 ||
+        !config->service || !*config->service || (unsigned)kind >= GP_SNAPSHOT_COUNT ||
+        known_version < -1 || activation_ms < 0 ||
         config->timeout_ms <= 0 || !config->max_bytes || config->max_bytes > INT64_MAX ||
         config->max_bytes >= SIZE_MAX) {
         failure = "invalid Ranger download parameters";
@@ -209,7 +221,7 @@ int gp_dsm_fetch_v2(const GpRangerFetchConfig *config, int64_t known_version, in
     if (!client.easy) client.easy = curl_easy_init();
     easy = client.easy;
     if (!easy) { failure = "cannot create Ranger HTTP client"; goto done; }
-    url = download_url(easy, config, known_version, activation_ms);
+    url = download_url(easy, config, kind, known_version, activation_ms);
     if (!url) { failure = "invalid Ranger Admin base URL or service name"; goto done; }
     headers = curl_slist_append(NULL, "Accept: application/json");
     if (!headers) { failure = "cannot allocate HTTP request headers"; goto done; }
@@ -256,12 +268,12 @@ int gp_dsm_fetch_v2(const GpRangerFetchConfig *config, int64_t known_version, in
     if (auth == AUTH_KEYTAB && !auth_headers.sent && (*http_status == 200 || *http_status == 304)) {
         failure = "Ranger keytab authentication failed to send a Negotiate token";
     } else if (*http_status == 304) {
-        if (known_version < 0) failure = "Ranger returned 304 for a required full policy download";
+        if (known_version < 0) failure = "Ranger returned 304 for a required full download";
         else result = 0;
     } else if (*http_status == 200 && output.length) {
         result = 1;
     } else {
-        failure = *http_status == 200 ? "empty Ranger policy response" : "Ranger policy download rejected";
+        failure = *http_status == 200 ? "empty Ranger response" : "Ranger download rejected";
     }
 done:
     if (keytab_selected && gp_keytab_unselect(auth_error, sizeof(auth_error)) != 0) {

@@ -140,6 +140,65 @@ RangerPolicyEngine ImageView::thaw(const Json& decoded) const {
 
 } // namespace gp_dsm
 
+namespace {
+using Document = nlohmann::ordered_json;
+
+int64_t revision(const Document& snapshot, const char* key) {
+    const auto rev = snapshot.find(key);
+    if (rev == snapshot.end() || !rev->is_number_integer() ||
+        (rev->is_number_unsigned() && rev->get<uint64_t>() > INT64_MAX) || rev->get<int64_t>() < 0)
+        throw std::invalid_argument(std::string("expected nonnegative ") + key);
+    return rev->get<int64_t>();
+}
+
+void encode(const RangerPolicyEngine& engine, void** out, size_t* size) {
+    const EncodedImage encoded(engine);
+    auto* result = static_cast<uint8_t*>(std::malloc(encoded.size));
+    if (!result) throw std::bad_alloc();
+    encoded.write(result);
+    *out = result;
+    *size = encoded.size;
+}
+
+Document readSnapshot(const GpDocument& doc, const char* service, const char* key, int64_t& version) {
+    if (!doc.data && !doc.size) return nullptr;
+    if (!doc.data || !doc.size) throw std::invalid_argument("empty Ranger snapshot");
+    Document value;
+    try {
+        value = ranger::parseJavaJson(std::string_view(doc.data, doc.size));
+    } catch (const nlohmann::json::exception&) {
+        throw std::invalid_argument(std::string(key) + ": invalid snapshot JSON");
+    }
+    if (!value.is_object()) throw std::invalid_argument("expected a Ranger snapshot object");
+    // RangerUserStore is global and has no serviceName in Apache Ranger 2.9.
+    if (value.contains("serviceName") && value.at("serviceName") != service)
+        throw std::invalid_argument(std::string(key) + ": serviceName differs from sdp_authz.service");
+    version = revision(value, key);
+    return value;
+}
+
+void configureGroups(ranger::RangerEngineInputs& inputs, int source) {
+    if (source < GP_GROUPS_RANGER || source > GP_GROUPS_GREENPLUM)
+        throw std::invalid_argument("invalid group source");
+    auto& store = inputs.userStore;
+    if (!store.is_null()) {
+        const auto mapping = store.find("userGroupMapping");
+        if (mapping != store.end()) {
+            if (!mapping->is_object()) throw std::invalid_argument("invalid userGroupMapping");
+            for (const auto& groups : *mapping) {
+                if (!groups.is_array()) throw std::invalid_argument("invalid UserStore group list");
+                for (const auto& group : groups)
+                    if (!group.is_string()) throw std::invalid_argument("invalid UserStore group name");
+            }
+        }
+    }
+    const bool useStore = !store.is_null() && source != GP_GROUPS_GREENPLUM;
+    auto& options = inputs.servicePolicies["pluginConfig"];
+    options["ranger.plugin.greenplum.use.rangerGroups"] = useStore;
+    options["ranger.plugin.greenplum.use.only.rangerGroups"] = useStore && source == GP_GROUPS_RANGER;
+}
+} // namespace
+
 extern "C" int gp_dsm_compile(const char* bytes, size_t len, const char* service, void** out,
                               size_t* size, int64_t* version, char* error, size_t capacity) noexcept {
     if (!out || !size || !version) return -1;
@@ -150,22 +209,51 @@ extern "C" int gp_dsm_compile(const char* bytes, size_t len, const char* service
         if (!bytes || !len) throw std::invalid_argument("empty Ranger download");
         auto snapshot = ranger::parseJavaJson(std::string_view(bytes, len));
         gp_access::checkSnapshot(snapshot, service);
-        const auto& rev = snapshot.at("policyVersion");
-        if (!rev.is_number_integer() || (rev.is_number_unsigned() && rev.get<uint64_t>() > INT64_MAX) ||
-            rev.get<int64_t>() < 0) throw std::invalid_argument("expected nonnegative ServicePolicies.policyVersion");
-        const auto revision = rev.get<int64_t>();
-        const EncodedImage encoded(RangerPolicyEngine::fromOrderedJson(snapshot));
-        auto* result = static_cast<uint8_t*>(std::malloc(encoded.size));
-        if (!result) throw std::bad_alloc();
-        encoded.write(result);
-        *out = result;
-        *size = encoded.size;
-        *version = revision;
+        const auto versionNumber = revision(snapshot, "policyVersion");
+        encode(RangerPolicyEngine::fromOrderedJson(snapshot), out, size);
+        *version = versionNumber;
         return 0;
     } catch (const std::exception& e) {
         gp_access::copyText(error, capacity, e.what());
     } catch (...) {
         gp_access::copyText(error, capacity, "unknown exception compiling policy image");
+    }
+    return -1;
+}
+
+extern "C" int gp_dsm_compile_snapshots(const GpDocument* docs, const char* service, int groupSource,
+                                        void** out, size_t* size, GpVersions* versions,
+                                        char* error, size_t capacity) noexcept {
+    if (!docs || !out || !size || !versions) return -1;
+    *out = nullptr;
+    *size = 0;
+    GpVersions candidate{{-1, -1, -1, -1}};
+    *versions = candidate;
+    try {
+        ranger::RangerEngineInputs inputs;
+        auto& policies = inputs.servicePolicies;
+        if (!service || !*service || !docs[GP_POLICIES].data)
+            throw std::invalid_argument("service and ServicePolicies are required");
+        policies = readSnapshot(docs[GP_POLICIES], service, "policyVersion", candidate.value[GP_POLICIES]);
+        gp_access::checkSnapshot(policies, service);
+        // Never allow embedded fields to re-enable a disabled endpoint.
+        for (const char* key : {"roles", "serviceTags", "userStore"}) policies.erase(key);
+        inputs.roles = readSnapshot(docs[GP_ROLES], service, "roleVersion", candidate.value[GP_ROLES]);
+        inputs.serviceTags = readSnapshot(docs[GP_TAGS], service, "tagVersion", candidate.value[GP_TAGS]);
+        if (!inputs.serviceTags.is_null() && inputs.serviceTags.value("isDelta", false))
+            throw std::invalid_argument("a full ServiceTags snapshot is required");
+        inputs.userStore = readSnapshot(docs[GP_USERSTORE], service, "userStoreVersion", candidate.value[GP_USERSTORE]);
+        configureGroups(inputs, groupSource);
+        encode(RangerPolicyEngine::fromSnapshots(std::move(inputs)), out, size);
+        *versions = candidate;
+        return 0;
+    } catch (const nlohmann::json::exception&) {
+        // The text of a JSON exception may contain input from the user directory.
+        gp_access::copyText(error, capacity, "invalid Ranger snapshot JSON or field type");
+    } catch (const std::exception& e) {
+        gp_access::copyText(error, capacity, e.what());
+    } catch (...) {
+        gp_access::copyText(error, capacity, "unknown exception compiling Ranger snapshots");
     }
     return -1;
 }

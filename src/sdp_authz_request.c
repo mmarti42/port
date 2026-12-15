@@ -71,9 +71,9 @@ role_oid(const char *name)
 }
 
 static void
-write_identity(StringInfo out, Oid role, const char *subject)
+write_identity(StringInfo out, Oid role, const char *subject, bool catalog_groups)
 {
-    List *roles = list_make1_oid(role);
+    List *roles = catalog_groups ? list_make1_oid(role) : NIL;
     ListCell *cell;
     bool first = true;
 
@@ -210,7 +210,7 @@ write_context(StringInfo out, const SdpAuthzRequestContext *ctx, const char *req
 }
 
 char *
-sdp_authz_build_batch(const SdpAuthzRangerRequest *request, const char **subject)
+sdp_authz_build_batch(const SdpAuthzRangerRequest *request, bool catalog_groups, const char **subject)
 {
     static const SdpAuthzRequestContext empty_context = {0};
     static const struct { unsigned int bit; const char *name; } operations[] = {
@@ -242,7 +242,7 @@ sdp_authz_build_batch(const SdpAuthzRangerRequest *request, const char **subject
     initStringInfo(&out);
     initStringInfo(&identity);
     initStringInfo(&fields);
-    write_identity(&identity, role, *subject);
+    write_identity(&identity, role, *subject, catalog_groups);
     appendStringInfo(&out, "{\"version\":1,\"backendPid\":%d,\"statementId\":" INT64_FORMAT ",\"checks\":[",
                      MyProcPid, statement_timestamp(request));
     for (i = 0; i < request->n_resources; i++)

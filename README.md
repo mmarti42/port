@@ -10,7 +10,7 @@ flowchart TB
         subgraph bg["Фоновый процесс"]
             worker["sdpgp-author1.so · bgworker на C"]
             compiler["sdp_authz.so · компиляция политик на C++"]
-            worker -->|gp_dsm_compile| compiler
+            worker -->|gp_dsm_compile_snapshots| compiler
             compiler -->|бинарный образ| worker
         end
         dsm[("Разделяемая память (DSM)<br/>правила и имена таблиц")]
@@ -24,7 +24,7 @@ flowchart TB
             adapter -->|PERMIT или DENY| hook
         end
     end
-    ranger -->|снимок в ответ на опрос| worker
+    ranger -->|политики, роли, теги и UserStore| worker
     worker -->|публикация| dsm
     dsm -->|образ для проверки| adapter
     client -->|SQL-запрос| hook
@@ -35,7 +35,7 @@ flowchart TB
 | Файл | Назначение |
 |---|---|
 | `sdpgp-author1.so` | Модуль Greenplum на C. Регистрирует GUC, запускает bgworker, получает политики из Ranger, управляет DSM и обрабатывает запросы из хука. |
-| `sdp_authz.so` | Библиотека C++. Компилирует снимок в процессе воркера и проверяет права в процессе SQL-бэкенда. [C-интерфейс](include/image.h) включает `gp_dsm_compile`, `gp_dsm_free` и `gp_dsm_evaluate`. |
+| `sdp_authz.so` | Библиотека C++. Компилирует комплект снимков в процессе воркера и проверяет права в SQL-бэкенде. [C-интерфейс](include/image.h) включает `gp_dsm_compile_snapshots`, `gp_dsm_compile`, `gp_dsm_free` и `gp_dsm_evaluate`. |
 
 При `PERMIT` хук разрешает продолжить выполнение запроса. При `DENY` бэкенд возвращает ошибку «недостаточно прав» (`SQLSTATE 42501`).
 
@@ -43,11 +43,13 @@ flowchart TB
 
 Воркер GP6 принимает только политики ACCESS. Если в снимке есть DATAMASK или ROWFILTER, он отклоняет весь снимок. Внутренний движок C++ поддерживает маски, фильтры и ACL при автономном вызове. Эталон для сравнения — Apache Ranger 2.9.0. [Что исключено из порта и ограничения GP6](docs/OMISSIONS.md) · [Интерфейс C++ и тесты](docs/engine.md) · [Карта классов](docs/CLASS-MAP.md)
 
-При штатном ответе HTTP 304 воркер сохраняет действующее поколение. Ошибка загрузки или публикации политик закрывает доступ до успешной полной загрузки.
+**При обновлении установите обе библиотеки вместе.** По умолчанию воркер загружает политики, роли, назначения тегов и UserStore. Группы берутся только из Ranger. Проверьте [права на скачивание](test/gp6/README.md#источники-ranger) перед перезапуском. При ошибке любого включённого источника доступ закрывается до успешной полной загрузки всего комплекта.
+
+У каждого источника своя версия. Ответ `304` сохраняет его данные. Например, изменение ролей при неизменных политиках создаёт новое поколение DSM.
 
 ## Параметры конфигурации Greenplum (GUC)
 
-Модуль `sdpgp-author1.so` регистрирует на координаторе 11 параметров для опроса Ranger Admin. Префикс `sdp_authz.` в `postgresql.conf` сохранён. Укажите `sdpgp-author1` перед расширением с хуком в `shared_preload_libraries` и перезапустите координатор.
+Модуль `sdpgp-author1.so` регистрирует на координаторе 15 параметров для опроса Ranger Admin. Префикс `sdp_authz.` в `postgresql.conf` сохранён. Укажите `sdpgp-author1` перед расширением с хуком в `shared_preload_libraries` и перезапустите координатор.
 
 В таблице `''` означает пустую строку. Изменения параметров с контекстом `postmaster` вступают в силу после перезапуска координатора. Для `sighup` достаточно выполнить `SELECT pg_reload_conf();`.
 
@@ -62,8 +64,12 @@ flowchart TB
 | `sdp_authz.ranger_keytab` | `''` | `sighup` | Абсолютный путь к клиентскому keytab. Смена пути применяется после `pg_reload_conf()`. Замену файла по тому же пути воркер обнаружит при следующем опросе. При пустых principal и keytab в режиме `negotiate` используются учётные данные процесса. |
 | `sdp_authz.ranger_ca_file` | `''` | `sighup` | Файл доверенных сертификатов CA для HTTPS-соединения с Ranger. Пустое значение использует хранилище доверия по умолчанию в libcurl. |
 | `sdp_authz.ranger_timeout_ms` | `5000` | `sighup` | Таймаут HTTP-запроса к Ranger, включая установление соединения, в миллисекундах. Диапазон 100–120 000. |
-| `sdp_authz.refresh_ms` | `1000` | `sighup` | Пауза между опросами Ranger в миллисекундах. Диапазон 20–3 600 000. Воркер [переиспользует соединение](test/gp6/README.md#соединение-с-ranger) и при обрыве передачи делает одну попытку без паузы. |
-| `sdp_authz.ranger_max_bytes` | `67108864` | `sighup` | Максимальный размер тела HTTP-ответа со снимком, в байтах. По умолчанию 64 МиБ, диапазон на GP6 — 1 024–1 073 741 823. |
+| `sdp_authz.ranger_roles` | `on` | `sighup` | Загружать роли Ranger, включая вложенные роли и назначения пользователям и группам. |
+| `sdp_authz.ranger_tags` | `on` | `sighup` | Загружать назначения тегов объектам из `ServiceTags`. Теговые политики приходят с `ServicePolicies`. |
+| `sdp_authz.ranger_userstore` | `on` | `sighup` | Загружать `RangerUserStore`. При `off` группы берутся из каталогов GP6 независимо от `group_source`. |
+| `sdp_authz.group_source` | `ranger` | `sighup` | При включённом UserStore значение `ranger` использует только группы Ranger, `merge` объединяет их с группами GP6, `greenplum` оставляет только группы GP6. Если в режиме `ranger` у пользователя нет записи, список его групп пуст. |
+| `sdp_authz.refresh_ms` | `1000` | `sighup` | Пауза между циклами опроса Ranger в миллисекундах. Диапазон 20–3 600 000. Воркер [переиспользует соединение](test/gp6/README.md#соединение-с-ranger) и при обрыве передачи делает одну попытку без паузы. |
+| `sdp_authz.ranger_max_bytes` | `67108864` | `sighup` | Максимальный размер распакованного тела каждого HTTP-ответа, в байтах. По умолчанию 64 МиБ, диапазон на GP6 — 1 024–1 073 741 823. |
 
 ## Сборка и установка
 
@@ -135,7 +141,7 @@ cmake --install out/gp6 --prefix "$PWD/out/package"
 | Режим | Что проверяет |
 |---|---|
 | Без аргументов | 19 тестов движка. Одни и те же решения проверяются на JSON и скомпилированных политиках. |
-| `--runtime` | Ещё три теста. Проверяются образ DSM, загрузка политик через HTTP и решение о переподключении при обновлении TGT. |
+| `--runtime` | Ещё четыре теста. Проверяются образ DSM, HTTP, совместное обновление четырёх снимков и переподключение при обновлении TGT. |
 | `--java` | Сверка с Java Ranger 2.9.0 при наличии JDK 17 и JAR. Можно сочетать с `--runtime`. |
 | `--module out/gp6` | Проверка состава релизной пары, экспортируемых функций, зависимостей и пути загрузки с помощью `readelf` и `nm`. |
 | `--gp6 alice public orders 41` | Только SQL на подготовленном GP6. Ожидаются разрешение `SELECT` и запрет `INSERT` по политике 41. Подставьте свою роль, схему, таблицу и ID политики. |
@@ -153,6 +159,7 @@ cmake --install out/gp6 --prefix "$PWD/out/package"
 | [include/image.h](include/image.h) и [include/access_result.h](include/access_result.h) | Граница между C-модулем GP6 и движком C++ |
 | [src/sdp_authz.c](src/sdp_authz.c) и [src/sdp_authz_request.c](src/sdp_authz_request.c) | GUC, регистрация воркера, проверка и преобразование запроса |
 | [src/fetch.c](src/fetch.c) и [src/keytab.c](src/keytab.c) | Опрос Ranger Admin и Kerberos |
+| [src/refresh.c](src/refresh.c) и [include/snapshots.h](include/snapshots.h) | Независимые версии, подготовка общего образа и обновление кеша после публикации. |
 | [src/pg_dsm.c](src/pg_dsm.c) и [src/image.cpp](src/image.cpp) | Публикация снимков, работа с DSM и локальными объектами бэкенда |
 | [src/engine](src/engine/) и [include/engine](include/engine/) | Реализация движка и его заголовки. [Карта Java ↔ C++](docs/CLASS-MAP.md) |
 | [src/data](src/data/) | [Готовые таблицы](src/data/tables/) Unicode и часовых поясов JDK, исходные данные и [инструкция по их обновлению](docs/engine.md#обновление-таблиц) |
